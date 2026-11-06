@@ -1,0 +1,907 @@
+"""
+Database Module for User Request Forms.
+Uses SQLite (automate.db) for reliable, zero-dependency local storage.
+Stores only the 16 standard Thai columns with natural Ref No sorting.
+"""
+
+import csv
+import io
+import os
+import re
+import sqlite3
+from datetime import datetime
+from typing import Any
+
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from .config import DB_PATH, load_env
+from .form_parser import normalize_thai_text
+
+COLUMNS = [
+    "Ref No",
+    "ประเภทการขอ",
+    "ชื่อผู้ขอ (ภาษาไทย)",
+    "ชื่อผู้ขอ (ภาษาอังกฤษ)",
+    "รหัสพนักงานผู้ขอ",
+    "เลขที่บัตรประชาชน",
+    "ตำแหน่ง",
+    "สังกัด",
+    "ฝ่าย",
+    "แผนก",
+    "Domain Phyathai (AD)",
+    "E-mail (มีค่าใช้จ่าย)",
+    "External Web App",
+    "Internet",
+    "VPN (เฉพาะรังสีแพทย์)",
+    "ข้อมูลเพิ่มเติม",
+]
+
+DB_TO_DICT_MAPPING = {
+    "ref_no": "Ref No",
+    "req_type": "ประเภทการขอ",
+    "name_th": "ชื่อผู้ขอ (ภาษาไทย)",
+    "name_en": "ชื่อผู้ขอ (ภาษาอังกฤษ)",
+    "employee_id": "รหัสพนักงานผู้ขอ",
+    "citizen_id": "เลขที่บัตรประชาชน",
+    "position": "ตำแหน่ง",
+    "department_affil": "สังกัด",
+    "division": "ฝ่าย",
+    "department": "แผนก",
+    "ad_account": "Domain Phyathai (AD)",
+    "email_account": "E-mail (มีค่าใช้จ่าย)",
+    "ext_web_app": "External Web App",
+    "internet_account": "Internet",
+    "vpn_account": "VPN (เฉพาะรังสีแพทย์)",
+    "additional_info": "ข้อมูลเพิ่มเติม",
+}
+
+DICT_TO_DB_MAPPING = {v: k for k, v in DB_TO_DICT_MAPPING.items()}
+
+
+def get_db_connection(db_path: str | None = None) -> sqlite3.Connection:
+    target_path = db_path or DB_PATH
+    conn = sqlite3.connect(target_path)
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def init_db(db_path: str | None = None) -> None:
+    """Initializes SQLite tables and indexes."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ref_no TEXT UNIQUE,
+            req_type TEXT DEFAULT '',
+            name_th TEXT DEFAULT '',
+            name_en TEXT DEFAULT '',
+            employee_id TEXT DEFAULT '',
+            citizen_id TEXT DEFAULT '',
+            position TEXT DEFAULT '',
+            department_affil TEXT DEFAULT '',
+            division TEXT DEFAULT '',
+            department TEXT DEFAULT '',
+            ad_account TEXT DEFAULT '',
+            email_account TEXT DEFAULT '',
+            ext_web_app TEXT DEFAULT '',
+            internet_account TEXT DEFAULT '',
+            vpn_account TEXT DEFAULT '',
+            additional_info TEXT DEFAULT '',
+            hospital TEXT DEFAULT '',
+            status TEXT DEFAULT 'pending',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_ref_no ON user_requests(ref_no)")
+
+    # Ensure status and hospital columns exist if migrated from earlier schema
+    cursor.execute("PRAGMA table_info(user_requests)")
+    cols = [r["name"] for r in cursor.fetchall()]
+    if "status" not in cols:
+        cursor.execute(
+            "ALTER TABLE user_requests ADD COLUMN status TEXT DEFAULT 'pending'"
+        )
+    if "hospital" not in cols:
+        cursor.execute("ALTER TABLE user_requests ADD COLUMN hospital TEXT DEFAULT ''")
+
+    # Request Accounts Table (stores generated / assigned credentials per request)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS request_accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            ref_no TEXT NOT NULL,
+            username TEXT NOT NULL,
+            domain TEXT DEFAULT '',
+            status TEXT DEFAULT 'active',
+            created_by TEXT DEFAULT 'system',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (ref_no) REFERENCES user_requests(ref_no) ON DELETE CASCADE,
+            UNIQUE(ref_no)
+        )
+    """)
+    # Migration: stored passwords are no longer persisted
+    cursor.execute("PRAGMA table_info(request_accounts)")
+    acc_cols = [r["name"] for r in cursor.fetchall()]
+    if "encrypted_password" in acc_cols:
+        cursor.execute("ALTER TABLE request_accounts DROP COLUMN encrypted_password")
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_req_accounts_ref_no ON request_accounts(ref_no)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_req_accounts_username_domain ON request_accounts(username, domain)"
+    )
+
+    # System Users Table (RBAC: admin, operator, audit)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS system_users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            username TEXT UNIQUE NOT NULL,
+            password_hash TEXT NOT NULL,
+            full_name TEXT DEFAULT '',
+            role TEXT NOT NULL CHECK(role IN ('admin', 'operator', 'audit')),
+            must_change_password INTEGER DEFAULT 1,
+            is_active INTEGER DEFAULT 1,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_users_username ON system_users(username)"
+    )
+
+    conn.commit()
+    conn.close()
+
+    # Seed initial Admin from .env if needed
+    seed_initial_admin(db_path=db_path)
+
+
+def natural_sort_key(ref_no: str):
+    """Generates a sorting key for Ref No like ITUPTP-26-00499."""
+    if not ref_no:
+        return ("", [])
+    nums = [int(n) for n in re.findall(r"\d+", ref_no)]
+    return (ref_no, nums)
+
+
+def save_or_update_record(record: dict[str, Any], db_path: str | None = None) -> bool:
+    """
+    Inserts or updates a single record in SQLite.
+    Keyed by Ref No. Cleans Thai text 100%.
+    """
+    ref_no = (record.get("Ref No") or "").strip()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+
+    name_th = normalize_thai_text(record.get("ชื่อผู้ขอ (ภาษาไทย)", ""))
+    name_en = (record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)") or "").strip()
+    emp_id = (record.get("รหัสพนักงานผู้ขอ") or "").strip()
+    citizen_id = (record.get("เลขที่บัตรประชาชน") or "").strip()
+    position = normalize_thai_text(record.get("ตำแหน่ง", ""))
+    affil = normalize_thai_text(record.get("สังกัด", ""))
+    division = normalize_thai_text(record.get("ฝ่าย", ""))
+    department = normalize_thai_text(record.get("แผนก", ""))
+    req_type = normalize_thai_text(record.get("ประเภทการขอ", ""))
+    ad_acc = (record.get("Domain Phyathai (AD)") or "").strip()
+    email_acc = (record.get("E-mail (มีค่าใช้จ่าย)") or "").strip()
+    ext_acc = (record.get("External Web App") or "").strip()
+    inet_acc = (record.get("Internet") or "").strip()
+    vpn_acc = (record.get("VPN (เฉพาะรังสีแพทย์)") or "").strip()
+    add_info = normalize_thai_text(record.get("ข้อมูลเพิ่มเติม", ""))
+    hospital = normalize_thai_text(record.get("โรงพยาบาล", ""))
+
+    try:
+        if ref_no:
+            cursor.execute("SELECT id FROM user_requests WHERE ref_no = ?", (ref_no,))
+            existing = cursor.fetchone()
+        else:
+            existing = None
+
+        if existing:
+            cursor.execute(
+                """
+                UPDATE user_requests SET
+                    req_type = ?,
+                    name_th = ?,
+                    name_en = ?,
+                    employee_id = ?,
+                    citizen_id = ?,
+                    position = ?,
+                    department_affil = ?,
+                    division = ?,
+                    department = ?,
+                    ad_account = ?,
+                    email_account = ?,
+                    ext_web_app = ?,
+                    internet_account = ?,
+                    vpn_account = ?,
+                    additional_info = ?,
+                    hospital = ?,
+                    updated_at = ?
+                WHERE id = ?
+            """,
+                (
+                    req_type,
+                    name_th,
+                    name_en,
+                    emp_id,
+                    citizen_id,
+                    position,
+                    affil,
+                    division,
+                    department,
+                    ad_acc,
+                    email_acc,
+                    ext_acc,
+                    inet_acc,
+                    vpn_acc,
+                    add_info,
+                    hospital,
+                    now_str,
+                    existing["id"],
+                ),
+            )
+        else:
+            cursor.execute(
+                """
+                INSERT INTO user_requests (
+                    ref_no, req_type, name_th, name_en, employee_id, citizen_id,
+                    position, department_affil, division, department,
+                    ad_account, email_account, ext_web_app, internet_account,
+                    vpn_account, additional_info, hospital, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+                (
+                    ref_no if ref_no else None,
+                    req_type,
+                    name_th,
+                    name_en,
+                    emp_id,
+                    citizen_id,
+                    position,
+                    affil,
+                    division,
+                    department,
+                    ad_acc,
+                    email_acc,
+                    ext_acc,
+                    inet_acc,
+                    vpn_acc,
+                    add_info,
+                    hospital,
+                    now_str,
+                    now_str,
+                ),
+            )
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
+def save_or_update_batch(
+    records: list[dict[str, Any]], db_path: str | None = None
+) -> int:
+    """Saves multiple records in a single transaction."""
+    init_db(db_path)
+    count = 0
+    for r in records:
+        if save_or_update_record(r, db_path=db_path):
+            count += 1
+    return count
+
+
+def get_all_records(
+    search_query: str | None = None, db_path: str | None = None
+) -> list[dict[str, Any]]:
+    """
+    Retrieves records matching search query, formatted as dicts matching standard COLUMNS.
+    Always naturally sorted by Ref No.
+    """
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+
+    sql = "SELECT * FROM user_requests WHERE 1=1"
+    params = []
+
+    if search_query:
+        sq = f"%{search_query.strip()}%"
+        sql += """ AND (
+            ref_no LIKE ? OR
+            name_th LIKE ? OR
+            name_en LIKE ? OR
+            employee_id LIKE ? OR
+            department LIKE ? OR
+            division LIKE ? OR
+            req_type LIKE ? OR
+            additional_info LIKE ?
+        )"""
+        params.extend([sq] * 8)
+
+    cursor.execute(sql, params)
+    rows = cursor.fetchall()
+    conn.close()
+
+    results = []
+    for row in rows:
+        record = {}
+        for db_col, col_name in DB_TO_DICT_MAPPING.items():
+            record[col_name] = row[db_col] or ""
+        record["_id"] = row["id"]
+        record["_created_at"] = row["created_at"]
+        record["created_at"] = row["created_at"]
+        record["updated_at"] = row["updated_at"]
+        record["_status"] = (
+            row["status"] if "status" in row.keys() and row["status"] else "pending"
+        )
+        record["status"] = (
+            row["status"] if "status" in row.keys() and row["status"] else "pending"
+        )
+        record["โรงพยาบาล"] = (
+            row["hospital"] if "hospital" in row.keys() and row["hospital"] else ""
+        )
+        results.append(record)
+
+    # Sort by Ref No using natural sort
+    results.sort(key=lambda r: natural_sort_key(r.get("Ref No", "")))
+    return results
+
+
+def get_paginated_records(
+    search_query: str | None = None,
+    page: int = 1,
+    limit: int = 20,
+    sort_by: str = "ref_no",
+    order: str = "asc",
+    db_path: str | None = None,
+) -> dict[str, Any]:
+    """
+    Retrieves a paginated subset of records matching search query.
+    Returns dictionary with records, total count, page, limit, and total_pages.
+    """
+    all_records = get_all_records(search_query=search_query, db_path=db_path)
+    reverse = order.lower() == "desc"
+
+    # If sorted by Ref No, use natural_sort_key
+    if sort_by in ("ref_no", "Ref No"):
+        all_records.sort(
+            key=lambda r: natural_sort_key(r.get("Ref No", "")), reverse=reverse
+        )
+    elif sort_by in ("created_at", "updated_at", "status", "โรงพยาบาล"):
+        all_records.sort(key=lambda r: str(r.get(sort_by, "")), reverse=reverse)
+    elif sort_by in COLUMNS:
+        all_records.sort(key=lambda r: str(r.get(sort_by, "")), reverse=reverse)
+
+    total = len(all_records)
+    safe_page = max(1, page)
+    safe_limit = max(1, min(limit, 200))
+    total_pages = (total + safe_limit - 1) // safe_limit if total > 0 else 0
+
+    start_idx = (safe_page - 1) * safe_limit
+    end_idx = start_idx + safe_limit
+    records_slice = all_records[start_idx:end_idx]
+
+    return {
+        "records": records_slice,
+        "page": safe_page,
+        "limit": safe_limit,
+        "total": total,
+        "total_pages": total_pages,
+        "columns": COLUMNS,
+    }
+
+
+def delete_record_by_ref_no(ref_no: str, db_path: str | None = None) -> bool:
+    """Deletes a single request record by Ref No."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM user_requests WHERE ref_no = ?", (ref_no,))
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+
+def toggle_request_status(ref_no: str, db_path: str | None = None) -> str:
+    """Toggles request status between 'pending' and 'completed'."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("SELECT status FROM user_requests WHERE ref_no = ?", (ref_no,))
+    row = cursor.fetchone()
+    if not row:
+        conn.close()
+        return "pending"
+
+    current_status = row["status"] or "pending"
+    new_status = "completed" if current_status == "pending" else "pending"
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute(
+        "UPDATE user_requests SET status = ?, updated_at = ? WHERE ref_no = ?",
+        (new_status, now_str, ref_no),
+    )
+    conn.commit()
+    conn.close()
+    return new_status
+
+
+def clear_all_records(db_path: str | None = None) -> None:
+    """Clears all records in the user_requests table."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM user_requests")
+    cursor.execute("DELETE FROM sqlite_sequence WHERE name='user_requests'")
+    conn.commit()
+    conn.close()
+
+
+def export_records_to_csv_string(records: list[dict[str, Any]]) -> str:
+    """Exports records to CSV string with UTF-8 BOM."""
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=COLUMNS, quoting=csv.QUOTE_MINIMAL)
+    writer.writeheader()
+    for r in records:
+        filtered = {col: r.get(col, "") for col in COLUMNS}
+        writer.writerow(filtered)
+    return output.getvalue()
+
+
+def get_record_by_ref_no(
+    ref_no: str, db_path: str | None = None
+) -> dict[str, Any] | None:
+    """Retrieves a single request record by Ref No."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM user_requests WHERE ref_no = ?", (ref_no,))
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+
+    record = {}
+    for db_col, col_name in DB_TO_DICT_MAPPING.items():
+        record[col_name] = row[db_col] or ""
+    record["_id"] = row["id"]
+    record["_created_at"] = row["created_at"]
+    record["created_at"] = row["created_at"]
+    record["updated_at"] = row["updated_at"]
+    record["_status"] = (
+        row["status"] if "status" in row.keys() and row["status"] else "pending"
+    )
+    record["status"] = (
+        row["status"] if "status" in row.keys() and row["status"] else "pending"
+    )
+    record["โรงพยาบาล"] = (
+        row["hospital"] if "hospital" in row.keys() and row["hospital"] else ""
+    )
+    return record
+
+
+# ==========================================
+# Authentication & User Management (RBAC)
+# ==========================================
+
+
+def seed_initial_admin(
+    admin_username: str | None = None,
+    admin_password: str | None = None,
+    db_path: str | None = None,
+) -> None:
+    """Seeds default Admin from .env if system_users table has no admin."""
+    load_env()
+    uname = (
+        (admin_username or os.environ.get("ADMIN_USERNAME", "admin")).strip().lower()
+    )
+    pword = admin_password or os.environ.get("ADMIN_PASSWORD", "Admin@Automate2026")
+
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("SELECT id FROM system_users WHERE username = ?", (uname,))
+    existing = cursor.fetchone()
+
+    if not existing:
+        # Check if any admin exists
+        cursor.execute("SELECT id FROM system_users WHERE role = 'admin'")
+        any_admin = cursor.fetchone()
+        if not any_admin:
+            pwd_hash = generate_password_hash(pword)
+            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            cursor.execute(
+                """
+                INSERT INTO system_users (username, password_hash, full_name, role, must_change_password, is_active, created_at, updated_at)
+                VALUES (?, ?, ?, 'admin', 1, 1, ?, ?)
+            """,
+                (uname, pwd_hash, "Administrator (Default)", now_str, now_str),
+            )
+            conn.commit()
+    conn.close()
+
+
+def authenticate_user(
+    username: str, password: str, db_path: str | None = None
+) -> dict[str, Any] | None:
+    """Verifies username and password. Returns user dict or None."""
+    init_db(db_path)
+    uname = (username or "").strip().lower()
+    if not uname or not password:
+        return None
+
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT id, username, password_hash, full_name, role, must_change_password, is_active, created_at
+        FROM system_users WHERE username = ?
+    """,
+        (uname,),
+    )
+    row = cursor.fetchone()
+    conn.close()
+
+    if not row:
+        return None
+
+    if not row["is_active"]:
+        return None
+
+    if not check_password_hash(row["password_hash"], password):
+        return None
+
+    return {
+        "id": row["id"],
+        "username": row["username"],
+        "full_name": row["full_name"],
+        "role": row["role"],
+        "must_change_password": bool(row["must_change_password"]),
+        "is_active": bool(row["is_active"]),
+        "created_at": row["created_at"],
+    }
+
+
+def create_user(
+    username: str,
+    password: str,
+    full_name: str,
+    role: str,
+    must_change_password: int = 1,
+    db_path: str | None = None,
+) -> int:
+    """Creates a new system user with hashed password."""
+    init_db(db_path)
+    uname = (username or "").strip().lower()
+    role = (role or "operator").strip().lower()
+
+    if not uname:
+        raise ValueError("Username must not be empty")
+    if role not in ("admin", "operator", "audit"):
+        raise ValueError("Role must be admin, operator, or audit")
+    if len(password) < 8:
+        raise ValueError("Password must be at least 8 characters long")
+
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT id FROM system_users WHERE username = ?", (uname,))
+    if cursor.fetchone():
+        conn.close()
+        raise ValueError(f"Username '{uname}' already exists")
+
+    pwd_hash = generate_password_hash(password)
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    cursor.execute(
+        """
+        INSERT INTO system_users (username, password_hash, full_name, role, must_change_password, is_active, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+    """,
+        (
+            uname,
+            pwd_hash,
+            full_name.strip(),
+            role,
+            1 if must_change_password else 0,
+            now_str,
+            now_str,
+        ),
+    )
+
+    user_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return user_id
+
+
+def get_user_by_id(user_id: int, db_path: str | None = None) -> dict[str, Any] | None:
+    """Fetches user details by user ID."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT id, username, full_name, role, must_change_password, is_active, created_at, updated_at
+        FROM system_users WHERE id = ?
+    """,
+        (user_id,),
+    )
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    return dict(row)
+
+
+def get_user_by_username(
+    username: str, db_path: str | None = None
+) -> dict[str, Any] | None:
+    """Fetches user details by username."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT id, username, full_name, role, must_change_password, is_active, created_at, updated_at
+        FROM system_users WHERE username = ?
+    """,
+        (username.strip().lower(),),
+    )
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    return dict(row)
+
+
+def get_all_users(db_path: str | None = None) -> list[dict[str, Any]]:
+    """Returns list of all registered users."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("""
+        SELECT id, username, full_name, role, must_change_password, is_active, created_at, updated_at
+        FROM system_users ORDER BY id ASC
+    """)
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+def update_user_password(
+    user_id: int,
+    new_password: str,
+    clear_must_change: bool = True,
+    db_path: str | None = None,
+) -> bool:
+    """Updates password for a user and optionally clears must_change_password flag."""
+    init_db(db_path)
+    if len(new_password) < 8:
+        raise ValueError("New password must be at least 8 characters long")
+
+    pwd_hash = generate_password_hash(new_password)
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    must_change = 0 if clear_must_change else 1
+    cursor.execute(
+        """
+        UPDATE system_users
+        SET password_hash = ?, must_change_password = ?, updated_at = ?
+        WHERE id = ?
+    """,
+        (pwd_hash, must_change, now_str, user_id),
+    )
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+
+def update_user(
+    user_id: int, full_name: str, role: str, is_active: int, db_path: str | None = None
+) -> bool:
+    """Updates user full name, role, and active status."""
+    init_db(db_path)
+    role = (role or "operator").strip().lower()
+    if role not in ("admin", "operator", "audit"):
+        raise ValueError("Role must be admin, operator, or audit")
+
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+
+    # Safety: Ensure at least one active admin remains
+    if role != "admin" or not is_active:
+        cursor.execute(
+            "SELECT id FROM system_users WHERE role = 'admin' AND is_active = 1 AND id != ?",
+            (user_id,),
+        )
+        other_admins = cursor.fetchall()
+        cursor.execute("SELECT role FROM system_users WHERE id = ?", (user_id,))
+        cur = cursor.fetchone()
+        if cur and cur["role"] == "admin" and len(other_admins) == 0:
+            conn.close()
+            raise ValueError("Cannot demote or deactivate the last Administrator")
+
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute(
+        """
+        UPDATE system_users
+        SET full_name = ?, role = ?, is_active = ?, updated_at = ?
+        WHERE id = ?
+    """,
+        (full_name.strip(), role, 1 if is_active else 0, now_str, user_id),
+    )
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+
+def reset_user_password(
+    user_id: int,
+    temp_password: str,
+    must_change_password: int = 1,
+    db_path: str | None = None,
+) -> bool:
+    """Resets user password and sets must_change_password flag."""
+    init_db(db_path)
+    if len(temp_password) < 8:
+        raise ValueError("Temporary password must be at least 8 characters long")
+
+    pwd_hash = generate_password_hash(temp_password)
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        UPDATE system_users
+        SET password_hash = ?, must_change_password = ?, updated_at = ?
+        WHERE id = ?
+    """,
+        (pwd_hash, 1 if must_change_password else 0, now_str, user_id),
+    )
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+
+def delete_user(user_id: int, db_path: str | None = None) -> bool:
+    """Deletes a user account, preventing deletion of the last admin."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT role FROM system_users WHERE id = ?", (user_id,))
+    target = cursor.fetchone()
+    if not target:
+        conn.close()
+        return False
+
+    if target["role"] == "admin":
+        cursor.execute(
+            "SELECT id FROM system_users WHERE role = 'admin' AND is_active = 1 AND id != ?",
+            (user_id,),
+        )
+        other_admins = cursor.fetchall()
+        if len(other_admins) == 0:
+            conn.close()
+            raise ValueError("Cannot delete the last Administrator account")
+
+    cursor.execute("DELETE FROM system_users WHERE id = ?", (user_id,))
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+
+def get_request_account(
+    ref_no: str, db_path: str | None = None
+) -> dict[str, Any] | None:
+    """Retrieves an account associated with a ref_no, with decrypted password."""
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM request_accounts WHERE ref_no = ?", (ref_no,))
+    row = cursor.fetchone()
+    conn.close()
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "ref_no": row["ref_no"],
+        "username": row["username"],
+        "domain": row["domain"] or "",
+        "status": row["status"] if "status" in row.keys() else "active",
+        "created_by": row["created_by"] if "created_by" in row.keys() else "system",
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def save_or_update_request_account(
+    ref_no: str,
+    username: str,
+    domain: str = "",
+    status: str = "active",
+    created_by: str = "system",
+    db_path: str | None = None,
+) -> bool:
+    """
+    Saves or updates a request account (no password is stored).
+    Ensures domain defaults to empty string if falsy.
+    """
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    safe_domain = domain or ""
+
+    cursor.execute("SELECT id FROM request_accounts WHERE ref_no = ?", (ref_no,))
+    existing = cursor.fetchone()
+
+    if existing:
+        cursor.execute(
+            """
+            UPDATE request_accounts
+            SET username = ?,
+                domain = ?,
+                status = ?,
+                created_by = ?,
+                updated_at = ?
+            WHERE ref_no = ?
+        """,
+            (username, safe_domain, status, created_by, now_str, ref_no),
+        )
+    else:
+        cursor.execute(
+            """
+            INSERT INTO request_accounts (
+                ref_no, username, domain, status, created_by, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+            (ref_no, username, safe_domain, status, created_by, now_str, now_str),
+        )
+
+    conn.commit()
+    conn.close()
+    return True
+
+
+def is_username_taken(
+    username: str,
+    domain: str = "",
+    exclude_ref_no: str | None = None,
+    db_path: str | None = None,
+) -> bool:
+    """
+    Checks if a username is already assigned in request_accounts for a given domain.
+    If exclude_ref_no is provided, it excludes the account of that request.
+    """
+    init_db(db_path)
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    safe_domain = domain or ""
+
+    sql = (
+        "SELECT 1 FROM request_accounts WHERE LOWER(username) = LOWER(?) AND domain = ?"
+    )
+    params = [username.strip(), safe_domain]
+
+    if exclude_ref_no:
+        sql += " AND ref_no != ?"
+        params.append(exclude_ref_no)
+
+    cursor.execute(sql, params)
+    row = cursor.fetchone()
+    conn.close()
+    return row is not None

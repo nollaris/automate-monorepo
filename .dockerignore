@@ -1,0 +1,15 @@
+node_modules
+.next
+.turbo
+.venv
+__pycache__
+*.pyc
+.git
+.gitignore
+.env
+.env*.local
+.pytest_cache
+.ruff_cache
+dist
+build
+

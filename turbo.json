@@ -1,0 +1,39 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "tui",
+  "tasks": {
+    "@repo/api#build": {
+      "inputs": ["pyproject.toml", "uv.lock"],
+      "outputs": [".venv/**"],
+      "cache": true
+    },
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
+    "export:openapi": {
+      "inputs": ["app/**", "pyproject.toml"],
+      "outputs": ["openapi.json"],
+      "cache": true
+    },
+    "generate:client": {
+      "dependsOn": ["@repo/api#export:openapi"],
+      "inputs": ["../../apps/api/openapi.json", "src/**"],
+      "outputs": ["src/schema.d.ts", "dist/**"]
+    },
+    "lint": {
+      "dependsOn": ["^lint"]
+    },
+    "check-types": {
+      "dependsOn": ["^check-types", "^generate:client"]
+    },
+    "test": {
+      "dependsOn": ["^build"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}
