@@ -53,7 +53,7 @@ def login(payload: LoginRequest, response: Response):
         httponly=True,
         samesite="lax",
         max_age=REFRESH_TOKEN_EXPIRE_DAYS * 86400,
-        path="/api/v1/auth",
+        path="/",
     )
 
     user_info = UserInfo(
@@ -127,7 +127,7 @@ def refresh(
         httponly=True,
         samesite="lax",
         max_age=REFRESH_TOKEN_EXPIRE_DAYS * 86400,
-        path="/api/v1/auth",
+        path="/",
     )
 
     user_info = UserInfo(
@@ -153,7 +153,7 @@ def refresh(
 @router.post("/logout", response_model=ApiResponse[MessageData])
 def logout(response: Response):
     response.delete_cookie(key="access_token", path="/")
-    response.delete_cookie(key="refresh_token", path="/api/v1/auth")
+    response.delete_cookie(key="refresh_token", path="/")
     return api_success(data=MessageData(message="Successfully signed out"))
 
 

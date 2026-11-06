@@ -12,15 +12,19 @@ function extractErrorMessage(data: any, fallback: string): string {
   return fallback;
 }
 
-function setAuthCookies(token: string) {
+function setAuthCookies(token: string, refreshToken?: string) {
   if (typeof document !== 'undefined') {
     document.cookie = `access_token=${token}; path=/; max-age=3600; SameSite=Lax`;
+    if (refreshToken) {
+      document.cookie = `refresh_token=${refreshToken}; path=/; max-age=604800; SameSite=Lax`;
+    }
   }
 }
 
 function clearAuthCookies() {
   if (typeof document !== 'undefined') {
     document.cookie = `access_token=; path=/; max-age=0; SameSite=Lax`;
+    document.cookie = `refresh_token=; path=/; max-age=0; SameSite=Lax`;
   }
 }
 
@@ -46,10 +50,14 @@ export async function requestRefreshToken(): Promise<string | null> {
 
   refreshPromise = (async () => {
     try {
+      const storedRefreshToken =
+        typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null;
+
       const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include'
+        credentials: 'include',
+        body: JSON.stringify({ refresh_token: storedRefreshToken || undefined })
       });
 
       if (!res.ok) {
@@ -59,12 +67,16 @@ export async function requestRefreshToken(): Promise<string | null> {
       const data = await res.json();
       const accessToken =
         data.data?.access_token || data.data?.token || data.access_token || data.token;
+      const newRefreshToken = data.data?.refresh_token || data.refresh_token;
       const user = data.data?.user || (data.data?.id ? data.data : null) || data.user;
 
       if (accessToken) {
         if (typeof window !== 'undefined') {
           localStorage.setItem('token', accessToken);
-          setAuthCookies(accessToken);
+          if (newRefreshToken) {
+            localStorage.setItem('refreshToken', newRefreshToken);
+          }
+          setAuthCookies(accessToken, newRefreshToken);
           if (user) {
             localStorage.setItem('user', JSON.stringify(user));
           }
@@ -75,6 +87,7 @@ export async function requestRefreshToken(): Promise<string | null> {
     } catch {
       if (typeof window !== 'undefined') {
         localStorage.removeItem('token');
+        localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
         clearAuthCookies();
         window.dispatchEvent(new CustomEvent('auth:expired'));
@@ -142,39 +155,35 @@ export const authService = {
 
     const token =
       data.data?.access_token || data.data?.token || data.access_token || data.token;
+    const refreshToken = data.data?.refresh_token || data.refresh_token;
     const user = data.data?.user || (data.data?.id ? data.data : null) || data.user;
 
-    if (token && typeof window !== 'undefined') {
-      localStorage.setItem('token', token);
-      setAuthCookies(token);
+    if (typeof window !== 'undefined') {
+      if (token) {
+        localStorage.setItem('token', token);
+      }
+      if (refreshToken) {
+        localStorage.setItem('refreshToken', refreshToken);
+      }
+      if (token) {
+        setAuthCookies(token, refreshToken);
+      }
+      if (user) {
+        localStorage.setItem('user', JSON.stringify(user));
+      }
     }
-    if (user && typeof window !== 'undefined') {
-      localStorage.setItem('user', JSON.stringify(user));
-    }
-    return { token, user, ...data };
+    return { token, refresh_token: refreshToken, user, ...data };
   },
 
   async refreshToken(): Promise<{ token: string; refresh_token?: string; user: User }> {
-    const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include'
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to refresh session'));
-
-    const token =
-      data.data?.access_token || data.data?.token || data.access_token || data.token;
-    const user = data.data?.user || (data.data?.id ? data.data : null) || data.user;
-
-    if (token && typeof window !== 'undefined') {
-      localStorage.setItem('token', token);
-      setAuthCookies(token);
+    const token = await requestRefreshToken();
+    if (!token) {
+      throw new Error('Failed to refresh session');
     }
-    if (user && typeof window !== 'undefined') {
-      localStorage.setItem('user', JSON.stringify(user));
-    }
-    return { token, user, ...data };
+    const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+    const user = userStr ? JSON.parse(userStr) : null;
+    const refreshToken = typeof window !== 'undefined' ? localStorage.getItem('refreshToken') || undefined : undefined;
+    return { token, refresh_token: refreshToken, user };
   },
 
   async me(): Promise<{ user: User }> {
@@ -197,6 +206,7 @@ export const authService = {
     }
     if (typeof window !== 'undefined') {
       localStorage.removeItem('token');
+      localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
       clearAuthCookies();
     }

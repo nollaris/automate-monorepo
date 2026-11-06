@@ -14,18 +14,20 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const token = request.cookies.get("access_token")?.value;
+  const accessToken = request.cookies.get("access_token")?.value;
+  const refreshToken = request.cookies.get("refresh_token")?.value;
   const isAuthPage = pathname.startsWith("/login");
 
   if (isAuthPage) {
-    if (token) {
+    if (accessToken || refreshToken) {
       return NextResponse.redirect(new URL("/", request.url));
     }
     return NextResponse.next();
   }
 
-  // Protected pages
-  if (!token) {
+  // Protected pages: allow if either access_token is valid OR refresh_token exists
+  // (client AuthContext / authFetch will silently refresh expired access_token)
+  if (!accessToken && !refreshToken) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("from", pathname);
     return NextResponse.redirect(loginUrl);

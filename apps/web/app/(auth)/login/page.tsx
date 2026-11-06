@@ -48,11 +48,8 @@ export default function LoginPage() {
             <Shield className="w-7 h-7" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            Sign in to AccessOps IAM
+            Welcome back
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 dark:text-slate-500 mt-1">
-            Cloud Access Governance & Identity Management Platform
-          </p>
         </div>
 
         {/* Error Alert */}
@@ -70,7 +67,7 @@ export default function LoginPage() {
             type="text"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
-            placeholder="e.g. admin or username"
+            placeholder="e.g. john"
             icon={<User className="w-3.5 h-3.5" />}
             autoFocus
             required
@@ -99,12 +96,6 @@ export default function LoginPage() {
             </Button>
           </div>
         </form>
-
-        <div className="mt-8 pt-6 border-t border-slate-100 dark:border-slate-800 text-center">
-          <p className="text-[11px] text-slate-400 dark:text-slate-500">
-            Protected under enterprise Access Governance & IAM Security Policies
-          </p>
-        </div>
       </div>
     </div>
   );
