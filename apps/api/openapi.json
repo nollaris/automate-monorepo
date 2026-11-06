@@ -845,199 +845,6 @@
         }
       }
     },
-    "/api/v1/requests/{ref_no}/check-username": {
-      "get": {
-        "tags": [
-          "requests"
-        ],
-        "summary": "Check Username",
-        "operationId": "check_username_api_v1_requests__ref_no__check_username_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "ref_no",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Ref No"
-            }
-          },
-          {
-            "name": "username",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "title": "Username"
-            }
-          },
-          {
-            "name": "domain",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "",
-              "title": "Domain"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_CheckUsernameData_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/requests/{ref_no}/account": {
-      "get": {
-        "tags": [
-          "requests"
-        ],
-        "summary": "Get Or Create Account",
-        "operationId": "get_or_create_account_api_v1_requests__ref_no__account_get",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "ref_no",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Ref No"
-            }
-          },
-          {
-            "name": "domain",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": "",
-              "title": "Domain"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_RequestAccountData_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "requests"
-        ],
-        "summary": "Save Account",
-        "operationId": "save_account_api_v1_requests__ref_no__account_post",
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "ref_no",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Ref No"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AccountPayload"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_RequestAccountData_"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/requests/{ref_no}/status": {
       "patch": {
         "tags": [
@@ -1324,31 +1131,6 @@
   },
   "components": {
     "schemas": {
-      "AccountPayload": {
-        "properties": {
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "domain": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Domain",
-            "default": ""
-          }
-        },
-        "type": "object",
-        "required": [
-          "username"
-        ],
-        "title": "AccountPayload"
-      },
       "ApiMeta": {
         "properties": {
           "page": {
@@ -1444,37 +1226,6 @@
         "type": "object",
         "title": "ApiResponse[CandidatesData]"
       },
-      "ApiResponse_CheckUsernameData_": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "title": "Success",
-            "default": true
-          },
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/CheckUsernameData"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "meta": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ApiMeta"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "title": "ApiResponse[CheckUsernameData]"
-      },
       "ApiResponse_HealthData_": {
         "properties": {
           "success": {
@@ -1536,37 +1287,6 @@
         },
         "type": "object",
         "title": "ApiResponse[MessageData]"
-      },
-      "ApiResponse_RequestAccountData_": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "title": "Success",
-            "default": true
-          },
-          "data": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/RequestAccountData"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "meta": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ApiMeta"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "title": "ApiResponse[RequestAccountData]"
       },
       "ApiResponse_StatusUpdateData_": {
         "properties": {
@@ -1900,29 +1620,6 @@
         ],
         "title": "ChangePasswordRequest"
       },
-      "CheckUsernameData": {
-        "properties": {
-          "available": {
-            "type": "boolean",
-            "title": "Available"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "domain": {
-            "type": "string",
-            "title": "Domain"
-          }
-        },
-        "type": "object",
-        "required": [
-          "available",
-          "username",
-          "domain"
-        ],
-        "title": "CheckUsernameData"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2017,72 +1714,6 @@
         },
         "type": "object",
         "title": "RefreshTokenRequest"
-      },
-      "RequestAccountData": {
-        "properties": {
-          "id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Id"
-          },
-          "ref_no": {
-            "type": "string",
-            "title": "Ref No"
-          },
-          "username": {
-            "type": "string",
-            "title": "Username"
-          },
-          "domain": {
-            "type": "string",
-            "title": "Domain",
-            "default": ""
-          },
-          "status": {
-            "type": "string",
-            "title": "Status",
-            "default": "active"
-          },
-          "created_by": {
-            "type": "string",
-            "title": "Created By",
-            "default": "system"
-          },
-          "created_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created At"
-          },
-          "updated_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "ref_no",
-          "username"
-        ],
-        "title": "RequestAccountData"
       },
       "RootHealthResponse": {
         "properties": {

@@ -1,6 +1,5 @@
 from app import database as db
 from app.routers.requests import (
-    TITLE_PREFIXES,
     clean_english_name,
     generate_username_candidates,
 )
@@ -55,16 +54,15 @@ def test_generate_username_candidates():
     assert candidates == ["emp999"]
 
 
-def test_auto_heal_tainted_account(tmp_path):
-    # Setup temporary test database
-    db_file = str(tmp_path / "test_autoheal.db")
+def test_candidates_endpoint(tmp_path):
+    # Verify candidate generation works directly from request record without accounts table
+    db_file = str(tmp_path / "test_candidates.db")
     db.init_db(db_file)
 
-    ref_no = "REQ-TEST-001"
-    emp_id = "EMP123"
-    name_en = "Adjunct Assoc.Prof.Dr.John Doe"
+    ref_no = "REQ-TEST-002"
+    emp_id = "EMP789"
+    name_en = "John Doeasdas"
 
-    # Insert request record into database
     conn = db.get_db_connection(db_file)
     cursor = conn.cursor()
     cursor.execute(
@@ -75,42 +73,13 @@ def test_auto_heal_tainted_account(tmp_path):
         (ref_no, name_en, emp_id),
     )
     conn.commit()
+    conn.close()
 
-    # Insert an existing tainted account record (e.g. from legacy logic)
-    db.save_or_update_request_account(
-        ref_no=ref_no,
-        username="adjunct_ass",
-        domain="phyathai.local",
-        status="active",
-        created_by="system",
-        db_path=db_file,
-    )
-
-    account = db.get_request_account(ref_no, db_path=db_file)
-    assert account is not None
-    assert account["username"] == "adjunct_ass"
-
-    # Simulate get_or_create_account auto-heal logic
-    uname = account["username"].lower()
-    is_tainted = any(uname.startswith(prefix) for prefix in TITLE_PREFIXES)
-    assert is_tainted is True
-
-    # When auto-healed:
     record = db.get_record_by_ref_no(ref_no, db_path=db_file)
+    assert record is not None
     candidates = generate_username_candidates(
         record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)", ""), record.get("รหัสพนักงานผู้ขอ", "")
     )
-    chosen_username = candidates[0]
-    assert chosen_username == "john_doe"
-
-    db.save_or_update_request_account(
-        ref_no=ref_no,
-        username=chosen_username,
-        domain=account.get("domain", ""),
-        status=account.get("status", "active"),
-        created_by="system",
-        db_path=db_file,
-    )
-
-    healed_account = db.get_request_account(ref_no, db_path=db_file)
-    assert healed_account["username"] == "john_doe"
+    assert candidates[0] == "john_doe"
+    assert candidates[1] == "john_doa"
+    assert candidates[2] == "john_dos"

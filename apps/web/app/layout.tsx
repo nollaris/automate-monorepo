@@ -6,8 +6,8 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "AccessOps IAM | Enterprise Cloud Access Governance",
-  description: "Enterprise Cloud Access Governance & Automated Provisioning System",
+  title: "Automate Evolved",
+  description: "Access Management Evolution",
 };
 
 export default function RootLayout({

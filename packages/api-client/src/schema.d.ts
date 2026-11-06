@@ -276,41 +276,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/requests/{ref_no}/check-username": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Check Username */
-        get: operations["check_username_api_v1_requests__ref_no__check_username_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/requests/{ref_no}/account": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Or Create Account */
-        get: operations["get_or_create_account_api_v1_requests__ref_no__account_get"];
-        put?: never;
-        /** Save Account */
-        post: operations["save_account_api_v1_requests__ref_no__account_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/requests/{ref_no}/status": {
         parameters: {
             query?: never;
@@ -430,16 +395,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AccountPayload */
-        AccountPayload: {
-            /** Username */
-            username: string;
-            /**
-             * Domain
-             * @default
-             */
-            domain: string | null;
-        };
         /** ApiMeta */
         ApiMeta: {
             /** Page */
@@ -463,16 +418,6 @@ export interface components {
             data?: components["schemas"]["CandidatesData"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
-        /** ApiResponse[CheckUsernameData] */
-        ApiResponse_CheckUsernameData_: {
-            /**
-             * Success
-             * @default true
-             */
-            success: boolean;
-            data?: components["schemas"]["CheckUsernameData"] | null;
-            meta?: components["schemas"]["ApiMeta"] | null;
-        };
         /** ApiResponse[HealthData] */
         ApiResponse_HealthData_: {
             /**
@@ -491,16 +436,6 @@ export interface components {
              */
             success: boolean;
             data?: components["schemas"]["MessageData"] | null;
-            meta?: components["schemas"]["ApiMeta"] | null;
-        };
-        /** ApiResponse[RequestAccountData] */
-        ApiResponse_RequestAccountData_: {
-            /**
-             * Success
-             * @default true
-             */
-            success: boolean;
-            data?: components["schemas"]["RequestAccountData"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
         /** ApiResponse[StatusUpdateData] */
@@ -614,15 +549,6 @@ export interface components {
             /** Confirm Password */
             confirm_password: string;
         };
-        /** CheckUsernameData */
-        CheckUsernameData: {
-            /** Available */
-            available: boolean;
-            /** Username */
-            username: string;
-            /** Domain */
-            domain: string;
-        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -655,34 +581,6 @@ export interface components {
         RefreshTokenRequest: {
             /** Refresh Token */
             refresh_token?: string | null;
-        };
-        /** RequestAccountData */
-        RequestAccountData: {
-            /** Id */
-            id?: number | null;
-            /** Ref No */
-            ref_no: string;
-            /** Username */
-            username: string;
-            /**
-             * Domain
-             * @default
-             */
-            domain: string;
-            /**
-             * Status
-             * @default active
-             */
-            status: string;
-            /**
-             * Created By
-             * @default system
-             */
-            created_by: string;
-            /** Created At */
-            created_at?: string | null;
-            /** Updated At */
-            updated_at?: string | null;
         };
         /** RootHealthResponse */
         RootHealthResponse: {
@@ -1379,108 +1277,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_CandidatesData_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    check_username_api_v1_requests__ref_no__check_username_get: {
-        parameters: {
-            query: {
-                username: string;
-                domain?: string | null;
-            };
-            header?: never;
-            path: {
-                ref_no: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponse_CheckUsernameData_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_or_create_account_api_v1_requests__ref_no__account_get: {
-        parameters: {
-            query?: {
-                domain?: string | null;
-            };
-            header?: never;
-            path: {
-                ref_no: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponse_RequestAccountData_"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    save_account_api_v1_requests__ref_no__account_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ref_no: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AccountPayload"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponse_RequestAccountData_"];
                 };
             };
             /** @description Validation Error */

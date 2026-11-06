@@ -1,4 +1,4 @@
-import type { RequestRecord, User, RequestAccount } from '@/types';
+import type { RequestRecord, User } from '@/types';
 
 const API_BASE = '';
 
@@ -268,40 +268,6 @@ export const requestService = {
     const record = data.data?.record || data.record;
     const columns = data.data?.columns || data.columns || [];
     return { record, columns };
-  },
-
-  async getAccount(ref_no: string, domain = ''): Promise<RequestAccount | null> {
-    const url = domain
-      ? `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}/account?domain=${encodeURIComponent(domain)}`
-      : `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}/account`;
-    const res = await authFetch(url);
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.data || data.account || null;
-  },
-
-  async saveAccount(
-    ref_no: string,
-    payload: { username: string; domain?: string }
-  ): Promise<{ success: boolean; message: string; account: RequestAccount }> {
-    const res = await authFetch(`${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}/account`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to save account credentials'));
-    const account = data.data || data.account;
-    return { success: true, message: data.message || 'Account credentials saved successfully', account };
-  },
-
-  async checkUsernameAvailability(ref_no: string, username: string, domain = ''): Promise<boolean> {
-    const params = new URLSearchParams({ username, domain });
-    const res = await authFetch(
-      `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}/check-username?${params.toString()}`
-    );
-    if (!res.ok) return true;
-    const data = await res.json();
-    return Boolean(data.data?.available ?? data.available);
   },
 
   async toggleStatus(ref_no: string): Promise<{ status: string; message: string }> {

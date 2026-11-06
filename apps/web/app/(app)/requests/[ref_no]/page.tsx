@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { requestService } from "@/lib/api";
 import { generateRandomPassword } from "@/lib/password";
+import { generateUsernameCandidates } from "@/lib/username";
 import type { RequestRecord } from "@/types";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/Button";
@@ -43,11 +44,12 @@ export default function RequestDetailPage() {
   const [record, setRecord] = useState<RequestRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [notification, setNotification] = useState<{
-    type: "success" | "error";
+    type: "success" | "error" | "info";
     message: string;
   } | null>(null);
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
+  const [candidateIndex, setCandidateIndex] = useState<number>(0);
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
 
@@ -60,12 +62,12 @@ export default function RequestDetailPage() {
       .getRequest(ref_no)
       .then((res) => {
         setRecord(res.record);
-        return requestService.getAccount(ref_no);
-      })
-      .then((acc) => {
-        if (acc) {
-          if (acc.username) setUsername(acc.username);
-        }
+        const cands = generateUsernameCandidates(
+          res.record["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
+          res.record["รหัสพนักงานผู้ขอ"],
+        );
+        setCandidateIndex(0);
+        setUsername(cands[0] || "");
         setPassword(generateRandomPassword(8));
       })
       .catch((err) =>
@@ -187,6 +189,22 @@ export default function RequestDetailPage() {
       }
     }
   }
+
+  const handleRegenerateUsername = () => {
+    if (!record) return;
+    const cands = generateUsernameCandidates(
+      record["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
+      record["รหัสพนักงานผู้ขอ"],
+    );
+    if (cands.length === 0) return;
+    const nextIndex = (candidateIndex + 1) % cands.length;
+    setCandidateIndex(nextIndex);
+    setUsername(cands[nextIndex]);
+    setNotification({
+      type: "info",
+      message: `Generated username variant (Round ${nextIndex + 1}/${cands.length}): ${cands[nextIndex]}`,
+    });
+  };
 
   const handleRegeneratePassword = () => {
     setPassword(generateRandomPassword(8));
@@ -471,18 +489,30 @@ export default function RequestDetailPage() {
               {username || "-"}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => copyToClipboard(username, "user")}
-            className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700 transition cursor-pointer"
-            title="Copy username"
-          >
-            {copiedField === "user" ? (
-              <Check className="w-3.5 h-3.5 text-emerald-400" />
-            ) : (
-              <Copy className="w-3.5 h-3.5" />
+          <div className="flex items-center gap-1">
+            {canEdit && (
+              <button
+                type="button"
+                onClick={handleRegenerateUsername}
+                className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700 transition cursor-pointer"
+                title="Generate next username variant"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+              </button>
             )}
-          </button>
+            <button
+              type="button"
+              onClick={() => copyToClipboard(username, "user")}
+              className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700 transition cursor-pointer"
+              title="Copy username"
+            >
+              {copiedField === "user" ? (
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5" />
+              )}
+            </button>
+          </div>
         </div>
 
         <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700/60">

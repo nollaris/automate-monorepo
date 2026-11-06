@@ -8,10 +8,7 @@ from ..dependencies import get_current_user, require_role
 from ..form_parser import COLUMNS
 from ..schemas.common import ApiMeta, ApiResponse, MessageData, api_success
 from ..schemas.request import (
-    AccountPayload,
     CandidatesData,
-    CheckUsernameData,
-    RequestAccountData,
     StatusUpdateData,
 )
 
@@ -167,96 +164,6 @@ def get_candidates(
         record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)", ""), record.get("รหัสพนักงานผู้ขอ", "")
     )
     return api_success(data=CandidatesData(ref_no=ref_no, candidates=candidates))
-
-
-@router.get(
-    "/{ref_no:path}/check-username", response_model=ApiResponse[CheckUsernameData]
-)
-def check_username(
-    ref_no: str,
-    username: str = Query(..., min_length=1),
-    domain: str | None = Query(default=""),
-    current_user: dict[str, Any] = Depends(get_current_user),
-):
-    safe_domain = domain or ""
-    is_taken = db.is_username_taken(username, domain=safe_domain, exclude_ref_no=ref_no)
-    return api_success(
-        data=CheckUsernameData(
-            available=not is_taken,
-            username=username,
-            domain=safe_domain,
-        )
-    )
-
-
-@router.get("/{ref_no:path}/account", response_model=ApiResponse[RequestAccountData])
-def get_or_create_account(
-    ref_no: str,
-    domain: str | None = Query(default=""),
-    current_user: dict[str, Any] = Depends(get_current_user),
-):
-    record = db.get_record_by_ref_no(ref_no)
-    if not record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Request record not found for Ref No: {ref_no}",
-        )
-
-    account = db.get_request_account(ref_no)
-    is_tainted = False
-    if account and account.get("username"):
-        uname = account.get("username", "").lower()
-        if any(uname.startswith(prefix) for prefix in TITLE_PREFIXES):
-            is_tainted = True
-
-    if not account or is_tainted:
-        candidates = generate_username_candidates(
-            record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)", ""), record.get("รหัสพนักงานผู้ขอ", "")
-        )
-        safe_domain = domain or (account.get("domain", "") if account else "")
-        chosen_username = candidates[0]
-        for cand in candidates:
-            if not db.is_username_taken(
-                cand, domain=safe_domain, exclude_ref_no=ref_no
-            ):
-                chosen_username = cand
-                break
-
-        db.save_or_update_request_account(
-            ref_no=ref_no,
-            username=chosen_username,
-            domain=safe_domain,
-            status=account.get("status", "active") if account else "active",
-            created_by=current_user.get("username", "system"),
-        )
-        account = db.get_request_account(ref_no)
-
-    return api_success(data=account)
-
-
-@router.post("/{ref_no:path}/account", response_model=ApiResponse[RequestAccountData])
-def save_account(
-    ref_no: str,
-    payload: AccountPayload,
-    current_user: dict[str, Any] = Depends(require_role("admin", "operator")),
-):
-    record = db.get_record_by_ref_no(ref_no)
-    if not record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Request record not found for Ref No: {ref_no}",
-        )
-
-    safe_domain = payload.domain or ""
-    db.save_or_update_request_account(
-        ref_no=ref_no,
-        username=payload.username.strip(),
-        domain=safe_domain,
-        status="active",
-        created_by=current_user.get("username", "system"),
-    )
-    updated = db.get_request_account(ref_no)
-    return api_success(data=updated)
 
 
 @router.patch("/{ref_no:path}/status", response_model=ApiResponse[StatusUpdateData])

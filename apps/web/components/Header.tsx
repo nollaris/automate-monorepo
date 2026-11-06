@@ -61,7 +61,7 @@ export const Header: React.FC = () => {
           <Menu className="w-4 h-4" />
         </button>
 
-        <div className="flex items-center gap-2 lg:hidden">
+        <div className="hidden md:flex items-center gap-2 lg:hidden">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xs shadow-2xs">
             <Shield className="w-4 h-4" />
           </div>

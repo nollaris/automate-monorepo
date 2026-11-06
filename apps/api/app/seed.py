@@ -18,7 +18,6 @@ from .database import (
     get_user_by_username,
     init_db,
     save_or_update_record,
-    save_or_update_request_account,
 )
 
 DEFAULT_USERS = [
@@ -247,22 +246,8 @@ def seed_sample_requests(
     accounts_count = 0
 
     for item in SAMPLE_REQUESTS:
-        ref_no = item["Ref No"]
         save_or_update_record(item, db_path=db_path)
         requests_count += 1
-
-        # Save linked account if present
-        acc = item.get("account")
-        if acc:
-            save_or_update_request_account(
-                ref_no=ref_no,
-                username=acc["username"],
-                domain=acc.get("domain", ""),
-                status=acc.get("status", "active"),
-                created_by=acc.get("created_by", "system"),
-                db_path=db_path,
-            )
-            accounts_count += 1
 
     # Update status in a separate transaction after all records are saved
     conn = get_db_connection(db_path)
