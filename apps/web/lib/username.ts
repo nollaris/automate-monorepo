@@ -1,5 +1,13 @@
 import { cleanDoctorName } from "./adscript";
 
+export function isMissingOrNoData(val: string | undefined | null): boolean {
+  if (!val) return true;
+  const s = val.trim();
+  if (!s || /^[-—_]+$/.test(s) || /^0+$/.test(s)) return true;
+  const lower = s.toLowerCase();
+  return lower === "no data" || lower === "n/a" || lower === "none" || lower === "null";
+}
+
 /**
  * Generates an ordered list of Active Directory username candidates from
  * an English full name and an optional employee ID.
@@ -15,13 +23,15 @@ export function generateUsernameCandidates(
   enName: string | undefined | null,
   empId?: string | undefined | null,
 ): string[] {
-  const fallback = empId?.trim().toLowerCase() || "user.gen";
-  if (!enName || !enName.trim()) {
+  const safeEmpId = isMissingOrNoData(empId) ? "" : empId!.trim().toLowerCase();
+  const fallback = safeEmpId || "user.gen";
+
+  if (isMissingOrNoData(enName)) {
     return [fallback];
   }
 
-  const cleaned = cleanDoctorName(enName).trim();
-  if (!cleaned) {
+  const cleaned = cleanDoctorName(enName!).trim();
+  if (isMissingOrNoData(cleaned)) {
     return [fallback];
   }
 

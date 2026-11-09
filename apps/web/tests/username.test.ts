@@ -34,5 +34,13 @@ describe("generateUsernameCandidates", () => {
     expect(generateUsernameCandidates("", "EMP005")).toEqual(["emp005"]);
     expect(generateUsernameCandidates(null, "")).toEqual(["user.gen"]);
   });
+
+  it("handles 'No Data', dashes, and zeros safely without generating 'no_dat'", () => {
+    expect(generateUsernameCandidates("No Data", "EMP123")).toEqual(["emp123"]);
+    expect(generateUsernameCandidates("-", "EMP123")).toEqual(["emp123"]);
+    expect(generateUsernameCandidates("0000", "EMP123")).toEqual(["emp123"]);
+    expect(generateUsernameCandidates("No Data", "No Data")).toEqual(["user.gen"]);
+    expect(generateUsernameCandidates("No Data", "0000")).toEqual(["user.gen"]);
+  });
 });
 

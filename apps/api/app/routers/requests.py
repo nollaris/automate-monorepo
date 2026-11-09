@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from .. import database as db
 from ..dependencies import get_current_user, require_role
-from ..form_parser import COLUMNS
+from ..form_parser import COLUMNS, is_empty_or_no_data
 from ..schemas.common import ApiMeta, ApiResponse, MessageData, api_success
 from ..schemas.request import (
     CandidatesData,
@@ -69,24 +69,30 @@ def clean_english_name(raw_name: str) -> str:
 
 
 def generate_username_candidates(en_name: str, emp_id: str) -> list[str]:
-    if not en_name or not en_name.strip():
-        return [emp_id.lower()] if emp_id else ["user.gen"]
+    safe_emp_id = "" if is_empty_or_no_data(emp_id) else emp_id.strip()
+    fallback = safe_emp_id.lower() if safe_emp_id else "user.gen"
+
+    if is_empty_or_no_data(en_name):
+        return [fallback]
 
     clean = clean_english_name(en_name)
+    if is_empty_or_no_data(clean):
+        return [fallback]
+
     parts = clean.split()
     if not parts:
-        return [emp_id.lower()] if emp_id else ["user.gen"]
+        return [fallback]
 
     first_name = re.sub(r"[^a-zA-Z]", "", parts[0] or "").lower()[:9]
     if len(parts) < 2:
-        return [first_name[:12] or (emp_id.lower() if emp_id else "user.gen")]
+        return [first_name[:12] or fallback]
 
     last_name = re.sub(r"[^a-zA-Z]", "", parts[-1] or "").lower()
     if not last_name and len(parts) > 2:
         last_name = re.sub(r"[^a-zA-Z]", "", parts[1] or "").lower()
 
     if not first_name or not last_name:
-        return [emp_id.lower()] if emp_id else ["user.gen"]
+        return [fallback]
 
     candidates = []
 

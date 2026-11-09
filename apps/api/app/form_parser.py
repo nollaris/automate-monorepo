@@ -40,6 +40,41 @@ COLUMNS = [
 CHECK_CHARS = {"✓", "✔", "☑", "\uf00c", "√", "[x]", "[X]", "[✓]", "[✔]"}
 CHECK_REGEX = r"[\u2713\u2714\u2611\uf00c\u221a]|\[[xX✓✔]\]"
 
+PRINT_HEADER_FOOTER_PATTERNS = [
+    re.compile(r"^(?:https?://\S+|file:///\S+|about:blank|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?::\d+)?(?:/\S*)?)$", re.IGNORECASE),
+    re.compile(r"^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?:[,\s]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM|am|pm|น\.))?)?$", re.IGNORECASE),
+    re.compile(r"^\d{4}[/-]\d{1,2}[/-]\d{1,2}(?:[T\s]\d{1,2}:\d{2}(?::\d{2})?)?$", re.IGNORECASE),
+    re.compile(r"^(?:หน้า|Page)?\s*\d+\s*(?:/|of|จาก)\s*\d+$", re.IGNORECASE),
+    re.compile(r"^(?:หน้า|Page)\s*\d+$", re.IGNORECASE),
+    re.compile(r"^(?:แบบฟอร์มขอใช้บริการระบบเทคโนโลยีสารสนเทศ|แบบฟอร์ม|System Request Form|IT Service Request|ใบคำขอ).*$", re.IGNORECASE),
+]
+
+
+def is_empty_or_no_data(val: str | None) -> bool:
+    """
+    Checks if a field value is empty, dashes, all-zeros, or explicit null phrases.
+    """
+    if val is None:
+        return True
+    s = str(val).strip()
+    if not s:
+        return True
+    if re.match(r"^[-—_]+$", s):
+        return True
+    if re.match(r"^0+$", s):
+        return True
+    if s.lower() in ("no data", "n/a", "none", "null"):
+        return True
+    return False
+
+
+def is_print_header_or_footer(line: str) -> bool:
+    s = line.strip()
+    if not s:
+        return True
+    return any(p.match(s) for p in PRINT_HEADER_FOOTER_PATTERNS)
+
+
 # Mapping table for Thai Private Use Area (PUA) glyphs to standard Unicode Thai code points
 THAI_PUA_MAP = {
     # Descender-less consonant variants (for collision avoidance when combined with lower vowels like ุ / ู)
@@ -219,7 +254,27 @@ def is_other_label(text: str) -> bool:
     if not text:
         return False
     clean = re.sub(r"^[:\-\s]+", "", text).strip()
-    return any(re.match(rf"^{pat}", clean) for _, pat in LABEL_PATTERNS)
+    if any(re.match(rf"^{pat}", clean) for _, pat in LABEL_PATTERNS):
+        return True
+    if re.search(CHECK_REGEX, text):
+        return True
+    if any(
+        s in clean
+        for s in [
+            "Domain",
+            "E-mail",
+            "External Web",
+            "Internet",
+            "VPN",
+            "ข้อมูลเพิ่มเติม",
+            "เลือกโรงพยาบาล",
+            "INFRA",
+            "HIS",
+            "CIS",
+        ]
+    ):
+        return True
+    return False
 
 
 def extract_person_fields_from_text(section_text: str) -> dict[str, str]:
@@ -431,8 +486,30 @@ def extract_additional_info(
     """
     Extracts additional information (ข้อมูลเพิ่มเติม) regardless of which page it appears on.
     Handles character separation, floating tone marks, null bytes, and spatial tokens.
+    Excludes browser and PDF printout headers (URLs, timestamps) and footers (page numbers, audit trails).
+    Returns 'No Data' if no content remains.
     """
     info_regex = r"ข\s*[้อ\s]*ม\s*[ู\s]*ล\s*เ?\s*พ\s*[ิ่ืิีึ\s]*ม\s*(เ?\s*ต\s*[ิิีึ\s]*ม)?\s*:?"
+
+    def clean_collected_lines(raw_lines: list[str]) -> str:
+        cleaned = []
+        for line_item in raw_lines:
+            l_str = line_item.replace("\x00", "").strip()
+            if not l_str:
+                continue
+            if is_print_header_or_footer(l_str):
+                continue
+            if re.match(r"^[_\-=\s]{3,}$", l_str):
+                continue
+            l_str = re.sub(r"^[:\-\s]+", "", l_str).strip()
+            if l_str and not is_empty_or_no_data(l_str):
+                cleaned.append(l_str)
+        if cleaned:
+            res = " ".join(cleaned)
+            res = re.sub(r"[ \t]+", " ", res).strip()
+            if not is_empty_or_no_data(res):
+                return res
+        return "No Data"
 
     for i in range(len(pages_plain)):
         plain = pages_plain[i].replace("\x00", "")
@@ -454,21 +531,15 @@ def extract_additional_info(
                     continue
                 # Stop if hitting another major section or table header or collapse icon
                 if re.search(
-                    r"[\uf077]|Audit Trails|ตารางประวัติ|ประวัติการดำเนินการ|รายการแนบ|สถานะคำขอ|ผู้อนุมัติ|ลงชื่อ|หน้า\s*\d+",
+                    r"[\uf077]|Audit Trails|ตารางประวัติ|ประวัติการดำเนินการ|รายการแนบ|สถานะคำขอ|ผู้อนุมัติ|ลงชื่อ",
                     l_str,
                 ):
                     break
-                # Filter out pure icon markers or divider lines
-                if re.match(r"^[_\-=\s]{3,}$", l_str):
-                    break
-                l_str = re.sub(r"^[:\-\s]+", "", l_str)
-                if l_str:
-                    lines.append(l_str)
+                lines.append(l_str)
 
-            if lines:
-                res = " ".join(lines)
-                res = re.sub(r"[ \t]+", " ", res).strip()
-                return res
+            cleaned_res = clean_collected_lines(lines)
+            if cleaned_res != "No Data":
+                return cleaned_res
 
     # Spatial token fallback across pages
     for page in reader.pages:
@@ -491,12 +562,11 @@ def extract_additional_info(
                     ):
                         break
                     collected.append(t_clean)
-            if collected:
-                res = " ".join(collected)
-                res = re.sub(r"[ \t]+", " ", res).strip()
-                return res
+            cleaned_res = clean_collected_lines(collected)
+            if cleaned_res != "No Data":
+                return cleaned_res
 
-    return ""
+    return "No Data"
 
 
 def extract_selected_hospitals(reader: PdfReader, pages_layout: list[str]) -> str:
@@ -712,7 +782,21 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
     # 7. โรงพยาบาล (Hospital Selection)
     result["โรงพยาบาล"] = extract_selected_hospitals(reader, pages_layout)
 
-    # 8. Normalize Thai text across all text fields (100% clean)
+    # 8. Normalize Thai text across all text fields and map empty/dash/zeros to 'No Data'
+    TEXT_COLUMNS = {
+        "Ref No",
+        "ชื่อผู้ขอ (ภาษาไทย)",
+        "ชื่อผู้ขอ (ภาษาอังกฤษ)",
+        "รหัสพนักงานผู้ขอ",
+        "เลขที่บัตรประชาชน",
+        "ตำแหน่ง",
+        "สังกัด",
+        "ฝ่าย",
+        "แผนก",
+        "ประเภทการขอ",
+        "ข้อมูลเพิ่มเติม",
+    }
+
     for col in COLUMNS:
         if col in [
             "Domain Phyathai (AD)",
@@ -722,10 +806,14 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
             "VPN (เฉพาะรังสีแพทย์)",
         ]:
             result[col] = (result.get(col) or "").strip()
+        elif col in TEXT_COLUMNS:
+            normalized = normalize_thai_text(result.get(col, ""))
+            result[col] = "No Data" if is_empty_or_no_data(normalized) else normalized
         else:
             result[col] = normalize_thai_text(result.get(col, ""))
 
-    result["โรงพยาบาล"] = normalize_thai_text(result.get("โรงพยาบาล", ""))
+    hosp = normalize_thai_text(result.get("โรงพยาบาล", ""))
+    result["โรงพยาบาล"] = "No Data" if is_empty_or_no_data(hosp) else hosp
 
     return result
 

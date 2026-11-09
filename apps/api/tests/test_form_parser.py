@@ -5,6 +5,7 @@ from app.form_parser import (
     COLUMNS,
     extract_person_fields_from_text,
     extract_selected_hospitals,
+    is_empty_or_no_data,
     normalize_thai_text,
     parse_form_pdf,
 )
@@ -164,3 +165,70 @@ def test_parse_form_pdf_mock_reader():
         assert record["ประเภทการขอ"] == "ขอ Username"
         for col in COLUMNS:
             assert col in record
+        assert record["ฝ่าย"] == "No Data"
+        assert record["Domain Phyathai (AD)"] == ""
+
+
+def test_is_empty_or_no_data():
+    assert is_empty_or_no_data(None) is True
+    assert is_empty_or_no_data("") is True
+    assert is_empty_or_no_data("   ") is True
+    assert is_empty_or_no_data("-") is True
+    assert is_empty_or_no_data("--") is True
+    assert is_empty_or_no_data("—") is True
+    assert is_empty_or_no_data("0") is True
+    assert is_empty_or_no_data("00") is True
+    assert is_empty_or_no_data("0000") is True
+    assert is_empty_or_no_data("No Data") is True
+    assert is_empty_or_no_data("no data") is True
+    assert is_empty_or_no_data("N/A") is True
+    assert is_empty_or_no_data("none") is True
+
+    assert is_empty_or_no_data("John") is False
+    assert is_empty_or_no_data("EMP123") is False
+    assert is_empty_or_no_data("0001") is False
+
+
+def test_no_data_field_mapping_and_additional_info_cleaning():
+    mock_page = MagicMock()
+    mock_text = """
+    Ref No: REQ-2026-101
+    รหัสพนักงานผู้ขอ: 0000
+    ชื่อผู้ขอ (ภาษาไทย): สมคิด จิตแจ่มใส
+    ชื่อผู้ขอ (ภาษาอังกฤษ): Somkid Jitjamsai
+    เลขที่บัตรประชาชน: -
+    ตำแหน่ง: พยาบาลวิชาชีพ
+    สังกัด: -
+    ฝ่าย: 00000
+    แผนก: 
+    ✓ Domain Phyathai (AD)
+    ข้อมูลเพิ่มเติม:
+    https://intranet.hospital.local/forms/view?id=999
+    11/06/2026 16:30 น.
+    แบบฟอร์มขอใช้บริการระบบเทคโนโลยีสารสนเทศ
+    ขอเปิดสิทธิ์ใช้งานระบบ HIS วอร์ด 5 เพิ่มเติม
+    หน้า 1/2
+    """
+    mock_page.extract_text.return_value = mock_text
+
+    with patch("app.form_parser.PdfReader") as MockReader:
+        instance = MockReader.return_value
+        instance.pages = [mock_page]
+
+        record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
+        assert record["Ref No"] == "REQ-2026-101"
+        assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "สมคิด จิตแจ่มใส"
+        assert record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] == "Somkid Jitjamsai"
+        # 0000 mapped to No Data
+        assert record["รหัสพนักงานผู้ขอ"] == "No Data"
+        # '-' mapped to No Data
+        assert record["เลขที่บัตรประชาชน"] == "No Data"
+        assert record["สังกัด"] == "No Data"
+        assert record["ฝ่าย"] == "No Data"
+        assert record["แผนก"] == "No Data"
+        # Service checkbox preserves checkmark value ('Y')
+        assert record["Domain Phyathai (AD)"] == "Y"
+        # Unchecked services preserve empty string
+        assert record["External Web App"] == ""
+        # ข้อมูลเพิ่มเติม: stripped browser URL, timestamp, form title, and pagination
+        assert record["ข้อมูลเพิ่มเติม"] == "ขอเปิดสิทธิ์ใช้งานระบบ HIS วอร์ด 5 เพิ่มเติม"

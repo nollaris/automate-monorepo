@@ -49,9 +49,13 @@ def test_generate_username_candidates():
     candidates = generate_username_candidates("Missy Elliott", "EMP004")
     assert candidates[0] == "missy_ell"
 
-    # Empty name fallback
-    candidates = generate_username_candidates("", "EMP999")
-    assert candidates == ["emp999"]
+    # Empty / No Data fallback
+    assert generate_username_candidates("", "EMP999") == ["emp999"]
+    assert generate_username_candidates("No Data", "EMP123") == ["emp123"]
+    assert generate_username_candidates("-", "EMP123") == ["emp123"]
+    assert generate_username_candidates("0000", "EMP123") == ["emp123"]
+    assert generate_username_candidates("No Data", "No Data") == ["user.gen"]
+    assert generate_username_candidates("No Data", "0000") == ["user.gen"]
 
 
 def test_candidates_endpoint(tmp_path):
