@@ -383,15 +383,29 @@ export interface SyncJob {
   id: string;
   scope: string;
   source: 'manual' | 'auto';
-  status: 'running' | 'completed' | 'error';
+  status: 'running' | 'completed' | 'error' | 'cancelled';
   step: string;
   progress: number;
   message: string;
   logs: string[];
   result: { saved_count?: number; skipped_existing?: number } | null;
   error: string | null;
+  triggered_by?: string;
   created_at: number;
   finished_at: number | null;
+}
+
+export interface SyncHistoryItem {
+  id: string;
+  scope: string;
+  source: string;
+  status: string;
+  records_count: number;
+  message: string;
+  triggered_by: string;
+  started_at: string;
+  finished_at: string | null;
+  logs: string;
 }
 
 export const syncService = {
@@ -426,6 +440,23 @@ export const syncService = {
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to read sync job'));
     return (data.data as SyncJob) || null;
+  },
+
+  /** Cancels a running sync job. */
+  async cancelJob(id?: string): Promise<SyncJob> {
+    const url = id ? `${API_BASE}/api/v1/sync/jobs/${id}/cancel` : `${API_BASE}/api/v1/sync/cancel`;
+    const res = await authFetch(url, { method: 'POST' });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to cancel sync job'));
+    return data.data as SyncJob;
+  },
+
+  /** Fetches sync history records. */
+  async getHistory(limit: number = 30): Promise<SyncHistoryItem[]> {
+    const res = await authFetch(`${API_BASE}/api/v1/sync/history?limit=${limit}`);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch sync history'));
+    return (data.data as SyncHistoryItem[]) || [];
   },
 
   async startSync(
@@ -481,5 +512,123 @@ export const syncService = {
         // ignore incomplete trailing buffer
       }
     }
+  }
+};
+
+export interface AuditLog {
+  id: number;
+  timestamp: string;
+  user_id: number | null;
+  username: string;
+  role: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details: string;
+  ip_address: string;
+  status: string;
+}
+
+export interface AuditLogResponse {
+  logs: AuditLog[];
+  meta?: {
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+  };
+}
+
+export const auditService = {
+  async getLogs(params: {
+    page?: number;
+    limit?: number;
+    action?: string;
+    username?: string;
+    search?: string;
+    start_date?: string;
+    end_date?: string;
+  } = {}): Promise<AuditLogResponse> {
+    const query = new URLSearchParams();
+    if (params.page) query.set('page', String(params.page));
+    if (params.limit) query.set('limit', String(params.limit));
+    if (params.action) query.set('action', params.action);
+    if (params.username) query.set('username', params.username);
+    if (params.search) query.set('search', params.search);
+    if (params.start_date) query.set('start_date', params.start_date);
+    if (params.end_date) query.set('end_date', params.end_date);
+
+    const res = await authFetch(`${API_BASE}/api/v1/logs?${query.toString()}`);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch audit logs'));
+    return {
+      logs: data.data?.logs || [],
+      meta: data.meta
+    };
+  },
+
+  async clearLogs(olderThanDays?: number): Promise<{ message: string }> {
+    const url = olderThanDays
+      ? `${API_BASE}/api/v1/logs?older_than_days=${olderThanDays}`
+      : `${API_BASE}/api/v1/logs`;
+    const res = await authFetch(url, { method: 'DELETE' });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to clear audit logs'));
+    return data.data;
+  }
+};
+
+export interface DatabaseStats {
+  requests_count: number;
+  logs_count: number;
+  sync_history_count: number;
+  users_count: number;
+  db_size_bytes: number;
+  db_path: string;
+}
+
+export const settingsService = {
+  async getDbStats(): Promise<DatabaseStats> {
+    const res = await authFetch(`${API_BASE}/api/v1/settings/database/stats`);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch database statistics'));
+    return data.data as DatabaseStats;
+  },
+
+  async clearRequests(): Promise<{ message: string }> {
+    const res = await authFetch(`${API_BASE}/api/v1/settings/database/clear-requests`, {
+      method: 'POST'
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to clear requests from database'));
+    return data.data;
+  },
+
+  async clearLogs(olderThanDays?: number): Promise<{ message: string }> {
+    const res = await authFetch(`${API_BASE}/api/v1/settings/database/clear-logs`, {
+      method: 'POST',
+      body: JSON.stringify({ older_than_days: olderThanDays ?? null })
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to clear audit logs'));
+    return data.data;
+  },
+
+  async clearSyncHistory(): Promise<{ message: string }> {
+    const res = await authFetch(`${API_BASE}/api/v1/settings/database/clear-sync-history`, {
+      method: 'POST'
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to clear sync history'));
+    return data.data;
+  },
+
+  async resetDatabase(): Promise<{ message: string }> {
+    const res = await authFetch(`${API_BASE}/api/v1/settings/database/reset`, {
+      method: 'POST'
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to reset database'));
+    return data.data;
   }
 };

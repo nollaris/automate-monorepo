@@ -20,7 +20,7 @@ interface RequestsTableProps {
   records: RequestRecord[];
   onToggleStatus: (ref_no: string) => void;
   onDeleteRecord: (ref_no: string) => void;
-  onClearAll: () => void;
+  onClearAll?: () => void;
   onOpenUpload: () => void;
   onOpenSync?: () => void;
   onOpenView: (record: RequestRecord) => void;
@@ -192,16 +192,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 Completed
               </button>
             </div>
-
-            {isAdmin && (
-              <button
-                type="button"
-                onClick={onClearAll}
-                className="text-xs text-rose-500 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:underline inline-flex items-center gap-1 cursor-pointer min-h-[32px] px-2"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Clear Database
-              </button>
-            )}
           </div>
 
           {/* Search Bar & Actions */}

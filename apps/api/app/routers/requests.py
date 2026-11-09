@@ -143,6 +143,16 @@ def clear_all_requests(admin: dict[str, Any] = Depends(require_role("admin"))):
     """
     try:
         db.clear_all_records()
+        db.record_audit_log(
+            action="DB_CLEAR_REQUESTS",
+            user_id=admin.get("id"),
+            username=admin.get("username", ""),
+            role=admin.get("role", "admin"),
+            target_type="database",
+            target_id="user_requests",
+            details="All records in SQLite database cleared",
+            status="success",
+        )
         return api_success(
             data=MessageData(
                 message="All records in SQLite database cleared successfully"
@@ -188,6 +198,16 @@ def patch_status(
             )
 
         new_status = db.toggle_request_status(ref_no)
+        db.record_audit_log(
+            action="REQUEST_STATUS_UPDATE",
+            user_id=current_user.get("id"),
+            username=current_user.get("username", ""),
+            role=current_user.get("role", ""),
+            target_type="request",
+            target_id=ref_no,
+            details={"status": new_status},
+            status="success",
+        )
         return api_success(
             data=StatusUpdateData(
                 ref_no=ref_no,
@@ -228,6 +248,17 @@ def delete_request(ref_no: str, admin: dict[str, Any] = Depends(require_role("ad
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Request record not found for Ref No: {ref_no}",
             )
+
+        db.record_audit_log(
+            action="REQUEST_DELETE",
+            user_id=admin.get("id"),
+            username=admin.get("username", ""),
+            role=admin.get("role", "admin"),
+            target_type="request",
+            target_id=ref_no,
+            details=f"Admin deleted request Ref No: {ref_no}",
+            status="success",
+        )
 
         return api_success(
             data=MessageData(message=f"Deleted record Ref No: {ref_no} successfully")

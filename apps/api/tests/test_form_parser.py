@@ -232,3 +232,51 @@ def test_no_data_field_mapping_and_additional_info_cleaning():
         assert record["External Web App"] == ""
         # ข้อมูลเพิ่มเติม: stripped browser URL, timestamp, form title, and pagination
         assert record["ข้อมูลเพิ่มเติม"] == "ขอเปิดสิทธิ์ใช้งานระบบ HIS วอร์ด 5 เพิ่มเติม"
+
+
+def test_parse_form_pdf_acting_on_behalf_prioritizes_target_user():
+    # Page 1: Requester profile (Target user)
+    page1 = MagicMock()
+    page1.extract_text.return_value = """
+    Ref No: ITUPLK-26-09999
+    รายละเอียดผู้ขอ
+    รหัสพนักงานผู้ขอ: 629995
+    ชื่อผู้ขอ (ภาษาไทย): นพ. ธนา บารมี
+    ชื่อผู้ขอ (ภาษาอังกฤษ): Dr. Thana Baramee
+    เลขที่บัตรประชาชน: 1100200345678
+    ตำแหน่ง: แพทย์
+    สังกัด: รพ. เปาโล เกษตร
+    ฝ่าย: การแพทย์
+    แผนก / คลินิก: ศัลยกรรม
+    [X] ขอแทน
+    ✓ Domain Phyathai (AD)
+    ✓ E-mail (มีค่าใช้จ่าย)
+    """
+
+    # Page 2: Proxy section (Submitter)
+    page2 = MagicMock()
+    page2.extract_text.return_value = """
+    ข้อมูลผู้ขอแทน
+    ขอแทน
+    รหัสพนักงาน: 780114
+    ชื่อผู้ขอ (ภาษาไทย): นาย วิทวินทร์ ชนะ
+    ตำแหน่ง: เจ้าหน้าที่แผนกนิติการและติดตามหนี้อื่น 1
+    """
+
+    with patch("app.form_parser.PdfReader") as MockReader:
+        instance = MockReader.return_value
+        instance.pages = [page1, page2]
+
+        record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
+        # Must extract target user (Dr. Thana), NOT the proxy submitter (Wittawin)!
+        assert record["Ref No"] == "ITUPLK-26-09999"
+        assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "นพ. ธนา บารมี"
+        assert record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] == "Dr. Thana Baramee"
+        assert record["รหัสพนักงานผู้ขอ"] == "629995"
+        assert record["ตำแหน่ง"] == "แพทย์"
+        assert record["แผนก"] == "ศัลยกรรม"
+        assert record["Domain Phyathai (AD)"] == "Y"
+        assert record["E-mail (มีค่าใช้จ่าย)"] == "Y"
+        # Proxy submitter note included in ข้อมูลเพิ่มเติม
+        assert "ขอแทนโดย" in record["ข้อมูลเพิ่มเติม"]
+        assert "วิทวินทร์" in record["ข้อมูลเพิ่มเติม"]

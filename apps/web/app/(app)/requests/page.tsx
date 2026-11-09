@@ -7,7 +7,6 @@ import { requestService } from "@/lib/api";
 import type { RequestRecord } from "@/types";
 import { RequestsTable } from "@/components/RequestsTable";
 import { UploadModal } from "@/components/UploadModal";
-import { SyncModal } from "@/components/SyncModal";
 import { Alert } from "@/components/ui/Alert";
 
 export default function RequestsPage() {
@@ -26,7 +25,6 @@ export default function RequestsPage() {
 
   // Modals state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [isSyncOpen, setIsSyncOpen] = useState(false);
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
   const isAdmin = user?.role === "admin";
@@ -108,28 +106,6 @@ export default function RequestsPage() {
     }
   };
 
-  const handleClearAll = async () => {
-    if (
-      !window.confirm(
-        "Are you sure you want to clear all requests in the database? This action cannot be undone.",
-      )
-    )
-      return;
-    try {
-      const res = await requestService.clearAll();
-      setNotification({ type: "success", message: res.message || "Database cleared successfully" });
-      setRecords([]);
-      setTotalRecords(0);
-      setTotalPages(1);
-      setPage(1);
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to clear database",
-      });
-    }
-  };
-
   const handleOpenView = (record: RequestRecord) => {
     if (record["Ref No"]) {
       router.push(`/requests/${encodeURIComponent(record["Ref No"])}`);
@@ -162,9 +138,8 @@ export default function RequestsPage() {
         records={records}
         onToggleStatus={handleToggleStatus}
         onDeleteRecord={handleDeleteRecord}
-        onClearAll={handleClearAll}
         onOpenUpload={() => setIsUploadOpen(true)}
-        onOpenSync={() => setIsSyncOpen(true)}
+        onOpenSync={() => router.push("/sync")}
         onOpenView={handleOpenView}
         canEdit={canEdit}
         isAdmin={isAdmin}
@@ -181,16 +156,6 @@ export default function RequestsPage() {
       <UploadModal
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
-        onSuccess={(msg) => {
-          setNotification({ type: "success", message: msg });
-          loadData(1, search);
-        }}
-      />
-
-      {/* Sync from Paolo Portal Modal */}
-      <SyncModal
-        isOpen={isSyncOpen}
-        onClose={() => setIsSyncOpen(false)}
         onSuccess={(msg) => {
           setNotification({ type: "success", message: msg });
           loadData(1, search);

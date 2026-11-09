@@ -27,8 +27,17 @@ router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 @router.post("/login", response_model=ApiResponse[TokenData])
 def login(request: Request, payload: LoginRequest, response: Response):
+    client_ip = request.client.host if request.client else ""
     user = db.authenticate_user(payload.username.strip(), payload.password)
     if not user:
+        db.record_audit_log(
+            action="AUTH_LOGIN_FAILED",
+            username=payload.username.strip(),
+            target_type="auth",
+            details="Failed login attempt: invalid credentials or inactive account",
+            ip_address=client_ip,
+            status="failed",
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid username or password, or account is disabled",
@@ -86,6 +95,18 @@ def login(request: Request, payload: LoginRequest, response: Response):
         samesite="lax",
         max_age=REFRESH_TOKEN_EXPIRE_DAYS * 86400,
         path="/",
+    )
+
+    db.record_audit_log(
+        action="AUTH_LOGIN",
+        user_id=user["id"],
+        username=user["username"],
+        role=user["role"],
+        target_type="user",
+        target_id=str(user["id"]),
+        details=f"User signed in via session {session_id[:8]}",
+        ip_address=client_ip,
+        status="success",
     )
 
     user_info = UserInfo(
@@ -291,6 +312,16 @@ def logout(
     if sid:
         db.revoke_session(sid)
 
+    client_ip = request.client.host if request.client else ""
+    db.record_audit_log(
+        action="AUTH_LOGOUT",
+        target_type="session",
+        target_id=sid or "",
+        details="User signed out",
+        ip_address=client_ip,
+        status="success",
+    )
+
     response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
     response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
     return api_success(data=MessageData(message="Successfully signed out"))
@@ -329,6 +360,16 @@ def change_password(
     try:
         db.update_user_password(
             current_user["id"], payload.new_password, clear_must_change=True
+        )
+        db.record_audit_log(
+            action="AUTH_CHANGE_PASSWORD",
+            user_id=current_user["id"],
+            username=current_user["username"],
+            role=current_user["role"],
+            target_type="user",
+            target_id=str(current_user["id"]),
+            details="Password successfully changed",
+            status="success",
         )
         return api_success(data=MessageData(message="Password changed successfully"))
     except Exception as e:

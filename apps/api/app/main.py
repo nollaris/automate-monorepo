@@ -17,7 +17,9 @@ from app import database as db
 from app.routers import (
     auth_router,
     export_router,
+    logs_router,
     requests_router,
+    settings_router,
     sync_router,
     upload_router,
     users_router,
@@ -144,3 +146,5 @@ app.include_router(requests_router)
 app.include_router(sync_router)
 app.include_router(upload_router)
 app.include_router(export_router)
+app.include_router(logs_router)
+app.include_router(settings_router)

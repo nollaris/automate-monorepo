@@ -58,6 +58,16 @@ def create_user(
             role=payload.role.strip(),
             must_change_password=must_change,
         )
+        db.record_audit_log(
+            action="USER_CREATE",
+            user_id=admin.get("id"),
+            username=admin.get("username", ""),
+            role=admin.get("role", "admin"),
+            target_type="user",
+            target_id=str(new_id),
+            details={"username": payload.username.strip(), "role": payload.role.strip()},
+            status="success",
+        )
         return api_success(
             data=UserCreatedData(
                 user_id=new_id,
@@ -88,6 +98,16 @@ def update_user(
             role=payload.role.strip(),
             is_active=is_active,
         )
+        db.record_audit_log(
+            action="USER_UPDATE",
+            user_id=admin.get("id"),
+            username=admin.get("username", ""),
+            role=admin.get("role", "admin"),
+            target_type="user",
+            target_id=str(user_id),
+            details={"role": payload.role.strip(), "is_active": is_active},
+            status="success",
+        )
         return api_success(
             data=MessageData(message="User profile updated successfully")
         )
@@ -113,6 +133,16 @@ def reset_password(
             new_password=payload.new_password,
             must_change_password=must_change,
         )
+        db.record_audit_log(
+            action="USER_RESET_PASSWORD",
+            user_id=admin.get("id"),
+            username=admin.get("username", ""),
+            role=admin.get("role", "admin"),
+            target_type="user",
+            target_id=str(user_id),
+            details="Admin reset password for user",
+            status="success",
+        )
         return api_success(data=MessageData(message="Password reset successfully"))
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
@@ -131,6 +161,16 @@ def delete_user(user_id: int, admin: dict[str, Any] = Depends(require_role("admi
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="User to delete not found"
             )
+        db.record_audit_log(
+            action="USER_DELETE",
+            user_id=admin.get("id"),
+            username=admin.get("username", ""),
+            role=admin.get("role", "admin"),
+            target_type="user",
+            target_id=str(user_id),
+            details=f"Admin deleted user ID: {user_id}",
+            status="success",
+        )
         return api_success(data=MessageData(message="User deleted successfully"))
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))

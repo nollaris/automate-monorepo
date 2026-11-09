@@ -29,3 +29,21 @@ class SyncEventData(BaseModel):
     message: str
     data: dict[str, Any] | None = None
     error: str | None = None
+
+
+class SyncHistoryItem(BaseModel):
+    id: str
+    scope: str
+    source: str = "manual"
+    status: str
+    records_count: int = 0
+    message: str = ""
+    triggered_by: str = ""
+    started_at: str
+    finished_at: str | None = None
+    logs: str = ""
+
+
+class SyncHistoryListData(BaseModel):
+    history: list[SyncHistoryItem]
+

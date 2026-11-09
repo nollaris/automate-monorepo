@@ -1,3 +1,4 @@
+from .audit import AuditLogItem, AuditLogListData, ClearAuditLogsRequest
 from .auth import (
     ChangePasswordRequest,
     LoginRequest,
@@ -24,7 +25,18 @@ from .request import (
     RequestRecord,
     StatusUpdateData,
 )
-from .sync import SyncEventData, SyncRequest, SyncScopeItem
+from .settings import (
+    ClearLogsRequest,
+    ClearRequestsRequest,
+    DatabaseStatsData,
+)
+from .sync import (
+    SyncEventData,
+    SyncHistoryItem,
+    SyncHistoryListData,
+    SyncRequest,
+    SyncScopeItem,
+)
 from .upload import UploadResultData
 from .user import (
     UserCreatedData,
@@ -45,6 +57,14 @@ __all__ = [
     "HealthData",
     "api_success",
     "api_error",
+    "AuditLogItem",
+    "AuditLogListData",
+    "ClearAuditLogsRequest",
+    "DatabaseStatsData",
+    "ClearRequestsRequest",
+    "ClearLogsRequest",
+    "SyncHistoryItem",
+    "SyncHistoryListData",
     "LoginRequest",
     "ChangePasswordRequest",
     "RefreshTokenRequest",

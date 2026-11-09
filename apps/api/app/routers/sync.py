@@ -4,6 +4,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 
+from .. import database as db
 from ..dependencies import require_role
 from ..schemas.common import ApiResponse, api_success
 from ..schemas.sync import SyncRequest, SyncScopeItem
@@ -43,10 +44,54 @@ async def start_sync_job(
             scope=payload.hospital,
             username=payload.username,
             password=payload.password,
+            triggered_by=user.get("username", ""),
+        )
+        db.record_audit_log(
+            action="SYNC_STARTED",
+            user_id=user.get("id"),
+            username=user.get("username", ""),
+            role=user.get("role", ""),
+            target_type="sync_job",
+            target_id=job.id,
+            details={"scope": payload.hospital},
+            status="success",
         )
     except JobBusyError as e:
         raise HTTPException(status_code=409, detail=str(e))
     return api_success(data=job.to_dict())
+
+
+@router.post("/jobs/{job_id}/cancel")
+@router.post("/cancel")
+async def cancel_sync_job(
+    job_id: str | None = None,
+    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+):
+    """Cancels a running sync job."""
+    job = job_manager.cancel(job_id)
+    if not job:
+        raise HTTPException(status_code=404, detail="No active sync job to cancel")
+    db.record_audit_log(
+        action="SYNC_CANCELLED",
+        user_id=user.get("id"),
+        username=user.get("username", ""),
+        role=user.get("role", ""),
+        target_type="sync_job",
+        target_id=job.id,
+        details=f"User requested cancellation of sync job {job.id}",
+        status="success",
+    )
+    return api_success(data=job.to_dict())
+
+
+@router.get("/history", response_model=ApiResponse[list[dict[str, Any]]])
+async def get_sync_history_list(
+    limit: int = 30,
+    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+):
+    """Returns past sync history records from SQLite."""
+    history = db.get_sync_history(limit=limit)
+    return api_success(data=history)
 
 
 @router.get("/jobs/current")

@@ -6,6 +6,7 @@ Stores only the 16 standard Thai columns with natural Ref No sorting.
 
 import csv
 import io
+import json
 import os
 import re
 import sqlite3
@@ -164,6 +165,51 @@ def init_db(db_path: str | None = None) -> None:
     )
     cursor.execute(
         "CREATE INDEX IF NOT EXISTS idx_refresh_tokens_session_id ON refresh_tokens(session_id)"
+    )
+
+    # Audit Logs Table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            user_id INTEGER,
+            username TEXT DEFAULT '',
+            role TEXT DEFAULT '',
+            action TEXT NOT NULL,
+            target_type TEXT DEFAULT '',
+            target_id TEXT DEFAULT '',
+            details TEXT DEFAULT '',
+            ip_address TEXT DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'success'
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp DESC)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_audit_logs_username ON audit_logs(username)"
+    )
+
+    # Sync History Table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS sync_history (
+            id TEXT PRIMARY KEY,
+            scope TEXT NOT NULL,
+            source TEXT DEFAULT 'manual',
+            status TEXT NOT NULL,
+            records_count INTEGER DEFAULT 0,
+            message TEXT DEFAULT '',
+            triggered_by TEXT DEFAULT '',
+            started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            finished_at TIMESTAMP,
+            logs TEXT DEFAULT ''
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_sync_history_started_at ON sync_history(started_at DESC)"
     )
 
     conn.commit()
@@ -937,3 +983,278 @@ def revoke_refresh_token(
     conn.commit()
     conn.close()
     return affected > 0
+
+
+# ----------------------------------------------------------------------
+# Audit Logs
+# ----------------------------------------------------------------------
+
+
+def record_audit_log(
+    action: str,
+    user_id: int | None = None,
+    username: str = "",
+    role: str = "",
+    target_type: str = "",
+    target_id: str = "",
+    details: str | dict[str, Any] = "",
+    ip_address: str = "",
+    status: str = "success",
+    db_path: str | None = None,
+) -> int:
+    """Records an audit log entry in SQLite."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    details_str = (
+        json.dumps(details, ensure_ascii=False)
+        if isinstance(details, (dict, list))
+        else str(details)
+    )
+
+    cursor.execute(
+        """
+        INSERT INTO audit_logs (
+            timestamp, user_id, username, role, action,
+            target_type, target_id, details, ip_address, status
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            now_str,
+            user_id,
+            username,
+            role,
+            action,
+            target_type,
+            target_id,
+            details_str,
+            ip_address,
+            status,
+        ),
+    )
+    new_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return new_id or 0
+
+
+def get_audit_logs(
+    page: int = 1,
+    limit: int = 50,
+    action: str | None = None,
+    username: str | None = None,
+    search: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    db_path: str | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """
+    Returns paginated audit logs filtered by action, username, search query, or date range.
+    Returns (logs, total_count).
+    """
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+
+    conditions = []
+    params: list[Any] = []
+
+    if action:
+        conditions.append("action = ?")
+        params.append(action)
+
+    if username:
+        conditions.append("username = ?")
+        params.append(username)
+
+    if start_date:
+        conditions.append("timestamp >= ?")
+        params.append(f"{start_date} 00:00:00")
+
+    if end_date:
+        conditions.append("timestamp <= ?")
+        params.append(f"{end_date} 23:59:59")
+
+    if search:
+        search_term = f"%{search.strip()}%"
+        conditions.append(
+            "(action LIKE ? OR username LIKE ? OR target_type LIKE ? OR target_id LIKE ? OR details LIKE ?)"
+        )
+        params.extend([search_term, search_term, search_term, search_term, search_term])
+
+    where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+
+    # Count total
+    count_query = f"SELECT COUNT(*) FROM audit_logs {where_clause}"
+    cursor.execute(count_query, params)
+    total = cursor.fetchone()[0]
+
+    # Paginated select
+    offset = max(0, (page - 1) * limit)
+    select_query = f"""
+        SELECT id, timestamp, user_id, username, role, action,
+               target_type, target_id, details, ip_address, status
+        FROM audit_logs
+        {where_clause}
+        ORDER BY id DESC
+        LIMIT ? OFFSET ?
+    """
+    cursor.execute(select_query, params + [limit, offset])
+    rows = cursor.fetchall()
+    conn.close()
+
+    logs = [dict(row) for row in rows]
+    return logs, total
+
+
+def clear_audit_logs(
+    older_than_days: int | None = None,
+    db_path: str | None = None,
+) -> int:
+    """Clears audit logs, optionally older than a given number of days."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    if older_than_days is not None and older_than_days > 0:
+        cursor.execute(
+            """
+            DELETE FROM audit_logs
+            WHERE timestamp < datetime('now', '-' || ? || ' days')
+            """,
+            (older_than_days,),
+        )
+    else:
+        cursor.execute("DELETE FROM audit_logs")
+    deleted = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return deleted
+
+
+# ----------------------------------------------------------------------
+# Sync History
+# ----------------------------------------------------------------------
+
+
+def record_sync_history(
+    job_id: str,
+    scope: str,
+    status: str,
+    source: str = "manual",
+    records_count: int = 0,
+    message: str = "",
+    triggered_by: str = "",
+    started_at: str | None = None,
+    finished_at: str | None = None,
+    logs: list[str] | str | None = None,
+    db_path: str | None = None,
+) -> None:
+    """Inserts or updates a sync job in SQLite sync_history table."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+    logs_str = "\n".join(logs) if isinstance(logs, list) else (logs or "")
+
+    cursor.execute(
+        """
+        INSERT INTO sync_history (
+            id, scope, source, status, records_count, message,
+            triggered_by, started_at, finished_at, logs
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            status = excluded.status,
+            records_count = excluded.records_count,
+            message = excluded.message,
+            finished_at = excluded.finished_at,
+            logs = excluded.logs
+        """,
+        (
+            job_id,
+            scope,
+            source,
+            status,
+            records_count,
+            message,
+            triggered_by,
+            started_at or now_str,
+            finished_at,
+            logs_str,
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_sync_history(
+    limit: int = 30,
+    db_path: str | None = None,
+) -> list[dict[str, Any]]:
+    """Fetches recent sync history ordered by started_at DESC."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT id, scope, source, status, records_count, message,
+               triggered_by, started_at, finished_at, logs
+        FROM sync_history
+        ORDER BY started_at DESC, id DESC
+        LIMIT ?
+        """,
+        (limit,),
+    )
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(row) for row in rows]
+
+
+def clear_sync_history(db_path: str | None = None) -> int:
+    """Clears all records in sync_history."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM sync_history")
+    deleted = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return deleted
+
+
+# ----------------------------------------------------------------------
+# Database Diagnostics / Stats
+# ----------------------------------------------------------------------
+
+
+def get_database_stats(db_path: str | None = None) -> dict[str, Any]:
+    """Returns database record counts and file size."""
+    effective_path = db_path or DB_PATH
+    conn = get_db_connection(effective_path)
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT COUNT(*) FROM user_requests")
+    requests_count = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM audit_logs")
+    logs_count = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM sync_history")
+    sync_count = cursor.fetchone()[0]
+
+    cursor.execute("SELECT COUNT(*) FROM system_users")
+    users_count = cursor.fetchone()[0]
+
+    conn.close()
+
+    size_bytes = 0
+    if os.path.exists(effective_path):
+        size_bytes = os.path.getsize(effective_path)
+
+    return {
+        "requests_count": requests_count,
+        "logs_count": logs_count,
+        "sync_history_count": sync_count,
+        "users_count": users_count,
+        "db_size_bytes": size_bytes,
+        "db_path": os.path.abspath(effective_path),
+    }
+

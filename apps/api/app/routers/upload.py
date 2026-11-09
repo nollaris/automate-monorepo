@@ -70,6 +70,21 @@ async def upload_pdf(
         saved_count = db.save_or_update_batch(parsed_records)
         all_records = db.get_all_records()
 
+        db.record_audit_log(
+            action="REQUEST_UPLOAD_PDF",
+            user_id=user.get("id"),
+            username=user.get("username", ""),
+            role=user.get("role", ""),
+            target_type="upload",
+            target_id=f"{saved_count} records",
+            details={
+                "saved_count": saved_count,
+                "files": processed_names,
+                "errors": errors,
+            },
+            status="success",
+        )
+
         upload_data = UploadResultData(
             saved_count=saved_count,
             total_records=len(all_records),

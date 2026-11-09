@@ -261,12 +261,15 @@ def parse_printable_html(html_text: str, hospital_hint: str = "") -> dict[str, s
     soup = BeautifulSoup(html_text, "html.parser")
     record: dict[str, str] = {col: "" for col in COLUMNS}
     record["hospital"] = hospital_hint
+    record["โรงพยาบาล"] = hospital_hint
 
     text = soup.get_text(separator="\n")
 
     # Ref No pattern: e.g. ITUPTP-26-00499 or similar
     ref_match = re.search(
-        r"(?:Ref\s*No\.?|เลขที่(?:อ้างอิง)?)\s*[:.]?\s*([A-Za-z0-9_-]{5,30})", text, re.I
+        r"(?:Ref\s*No\.?|Request\s*No\.?|เลขที่(?:คำขอ|อ้างอิง)?)\s*[:.]?\s*([A-Za-z0-9_-]{5,30})",
+        text,
+        re.I,
     )
     if ref_match:
         record["Ref No"] = ref_match.group(1).strip()
@@ -279,53 +282,114 @@ def parse_printable_html(html_text: str, hospital_hint: str = "") -> dict[str, s
 
     # Employee ID: 4-12 digits
     emp_match = re.search(
-        r"(?:รหัสพนักงาน|Emp(?:\.|loyee)?\s*ID)\s*[:.]?\s*(\d{4,12})", text, re.I
+        r"(?:รหัสพนักงาน(?:ผู้ขอ)?|Emp(?:\.|loyee)?\s*ID)\s*[:.]?\s*(\d{4,12})",
+        text,
+        re.I,
     )
     if emp_match:
         record["รหัสพนักงานผู้ขอ"] = emp_match.group(1).strip()
 
-    # Thai Name
+    # Thai Name: Supports titles/prefixes (นาย/นางสาว/นพ./พญ./ดร.), compound words, and spaced labels
     th_name_match = re.search(
-        r"(?:ชื่อ-นามสกุล|ชื่อผู้ขอ)\s*(?:\(ภาษาไทย\))?\s*[:.]?\s*([ก-๙]{2,}\s+[ก-๙]{2,})",
+        r"(?:ชื่อ\s*[-–]?\s*(?:นาม)?สกุล|ชื่อผู้ขอ(?:ใช้งาน)?|ชื่อพนักงาน)\s*(?:\(\s*ภาษาไทย\s*\))?\s*[:.]?\s*"
+        r"((?:นาย|นางสาว|นาง|นพ\.|พญ\.|ดร\.|ทพ\.|ทพญ\.|ภก\.|ภญ\.|[ก-๙]{2,})[^\n\r<]{2,60})",
         text,
     )
     if th_name_match:
-        record["ชื่อผู้ขอ (ภาษาไทย)"] = th_name_match.group(1).strip()
+        raw_th = th_name_match.group(1).strip()
+        for stop_word in [
+            "รหัสพนักงาน",
+            "Emp",
+            "ตำแหน่ง",
+            "เลขที่บัตร",
+            "Citizen",
+            "Name",
+            "สังกัด",
+            "ฝ่าย",
+            "แผนก",
+            "E-mail",
+            "Email",
+            "เลือกโรงพยาบาล",
+        ]:
+            if stop_word in raw_th:
+                raw_th = raw_th.split(stop_word)[0].strip()
+        record["ชื่อผู้ขอ (ภาษาไทย)"] = re.sub(r"[:\-\s]+$", "", raw_th).strip()
 
-    # English Name
+    # English Name: Supports full names and spaced labels
     en_name_match = re.search(
-        r"(?:Name-Surname|ชื่อผู้ขอ\s*\(ภาษาอังกฤษ\))\s*[:.]?\s*([A-Za-z]{2,}\s+[A-Za-z]{2,})",
+        r"(?:Name\s*[-–]?\s*Surname|Full\s*Name|Name\s*\(\s*English\s*\)|ชื่อผู้ขอ\s*\(\s*ภาษาอังกฤษ\s*\)|ชื่อ\s*[-–]?\s*(?:นาม)?สกุล\s*\(\s*ภาษาอังกฤษ\s*\))\s*[:.]?\s*"
+        r"([A-Za-z.]{2,}(?:\s+[A-Za-z.]{2,}){1,5})",
         text,
         re.I,
     )
     if en_name_match:
-        record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] = en_name_match.group(1).strip()
+        raw_en = en_name_match.group(1).strip()
+        for stop_word in [
+            "Emp",
+            "Position",
+            "Citizen",
+            "Department",
+            "Division",
+            "Ref",
+            "Hospital",
+        ]:
+            if stop_word in raw_en:
+                raw_en = raw_en.split(stop_word)[0].strip()
+        record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] = re.sub(r"[:\-\s]+$", "", raw_en).strip()
 
     # Citizen ID: 13 digits
     cid_match = re.search(
-        r"(?:เลขที่บัตรประชาชน|Citizen\s*ID)\s*[:.]?\s*(\d{13}|\d-\d{4}-\d{5}-\d{2}-\d)",
+        r"(?:เลขที่บัตรประชาชน|เลขประจำตัวประชาชน|Citizen\s*ID)\s*[:.]?\s*(\d[\d\-\s]{11,18}\d)",
         text,
         re.I,
     )
     if cid_match:
-        record["เลขที่บัตรประชาชน"] = cid_match.group(1).replace("-", "").strip()
+        clean_cid = re.sub(r"\D", "", cid_match.group(1))
+        if len(clean_cid) == 13:
+            record["เลขที่บัตรประชาชน"] = clean_cid
 
     # Department / Division / Affiliation / Position
-    dept_match = re.search(r"แผนก\s*[:.]?\s*([^\n\r,]+)", text)
-    if dept_match:
-        record["แผนก"] = dept_match.group(1).strip()
-
-    div_match = re.search(r"ฝ่าย\s*[:.]?\s*([^\n\r,]+)", text)
-    if div_match:
-        record["ฝ่าย"] = div_match.group(1).strip()
-
-    affil_match = re.search(r"สังกัด\s*[:.]?\s*([^\n\r,]+)", text)
-    if affil_match:
-        record["สังกัด"] = affil_match.group(1).strip()
+    def clean_html_field(raw_str: str) -> str:
+        s = raw_str.strip()
+        for stop_word in [
+            "ฝ่าย",
+            "แผนก",
+            "สังกัด",
+            "ตำแหน่ง",
+            "เบอร์โทร",
+            "E-mail",
+            "Email",
+            "Code แผนก",
+            "ระบุผู้อนุมัติ",
+            "Domain",
+            "Internet",
+            "VPN",
+        ]:
+            if stop_word in s:
+                s = s.split(stop_word)[0].strip()
+        return re.sub(r"^[:\-\s/]+|[:\-\s/]+$", "", s).strip()
 
     pos_match = re.search(r"ตำแหน่ง\s*[:.]?\s*([^\n\r,]+)", text)
     if pos_match:
-        record["ตำแหน่ง"] = pos_match.group(1).strip()
+        record["ตำแหน่ง"] = clean_html_field(pos_match.group(1))
+
+    affil_match = re.search(
+        r"สังกัด(?:\s*/\s*ฝ่าย)?\s*[:.]?\s*([^\n\r,]+)", text
+    )
+    if affil_match:
+        record["สังกัด"] = clean_html_field(affil_match.group(1))
+
+    div_match = re.search(
+        r"ฝ่าย(?:\s*/\s*(?:ส่วน|งาน))?\s*[:.]?\s*([^\n\r,]+)", text
+    )
+    if div_match:
+        record["ฝ่าย"] = clean_html_field(div_match.group(1))
+
+    dept_match = re.search(
+        r"แผนก(?:\s*/\s*(?:คลินิก|หน่วย))?\s*[:.]?\s*([^\n\r,]+)", text
+    )
+    if dept_match:
+        record["แผนก"] = clean_html_field(dept_match.group(1))
 
     # Checkboxes / Request options
     for cb in soup.find_all("input", {"type": "checkbox"}):
@@ -372,6 +436,18 @@ class PaoloSyncService:
         self.hospital_scope = hospital_scope.lower()
         self.headless = headless
         self.session = PaoloSession(username=self.username, password=self.password)
+        self._cancel_event = threading.Event()
+
+    def cancel(self) -> None:
+        """Signals the sync worker to stop immediately and closes the session."""
+        self._cancel_event.set()
+        try:
+            self.session.close()
+        except Exception:
+            pass
+
+    def is_cancelled(self) -> bool:
+        return self._cancel_event.is_set()
 
     @staticmethod
     def _is_blocked(page) -> bool:
@@ -382,15 +458,14 @@ class PaoloSyncService:
             return False
         return any(marker in haystack for marker in BLOCK_MARKERS)
 
-    @staticmethod
-    def _sleep_with_heartbeat(q: queue.Queue, seconds: float, progress: int, why: str):
-        """Sleep in 5s slices, emitting a heartbeat so the UI never looks frozen."""
+    def _sleep_with_heartbeat(self, q: queue.Queue, seconds: float, progress: int, why: str):
+        """Sleep in 1s slices, emitting a heartbeat or exiting early if cancelled."""
         remaining = seconds
-        while remaining > 0:
-            chunk = min(5.0, remaining)
+        while remaining > 0 and not self._cancel_event.is_set():
+            chunk = min(1.0, remaining)
             sleep(chunk)
             remaining -= chunk
-            if remaining > 0:
+            if remaining > 0 and int(remaining) % 5 == 0:
                 q.put(
                     {
                         "step": "waiting",
@@ -401,7 +476,11 @@ class PaoloSyncService:
 
     def _polite_pause(self, q: queue.Queue, processed: int, progress: int) -> None:
         """Jittered delay between rows + longer cooldown after every batch."""
+        if self._cancel_event.is_set():
+            return
         sleep(random.uniform(PAOLO_MIN_DELAY, PAOLO_MAX_DELAY))
+        if self._cancel_event.is_set():
+            return
         if PAOLO_BATCH_SIZE > 0 and processed % PAOLO_BATCH_SIZE == 0:
             self._sleep_with_heartbeat(
                 q,
@@ -500,6 +579,16 @@ class PaoloSyncService:
                 page = context.new_page()
 
                 for t_idx, (hosp_name, target_url) in enumerate(targets):
+                    if self._cancel_event.is_set():
+                        q.put(
+                            {
+                                "step": "cancelled",
+                                "progress": 20,
+                                "message": "การ Sync ถูกยกเลิกโดยผู้ใช้งาน",
+                            }
+                        )
+                        return
+
                     q.put(
                         {
                             "step": "navigating",
@@ -598,6 +687,16 @@ class PaoloSyncService:
                     hospital_records = []
                     with tempfile.TemporaryDirectory() as tmpdir:
                         for current_idx, row_index in enumerate(valid_row_indices):
+                            if self._cancel_event.is_set():
+                                q.put(
+                                    {
+                                        "step": "cancelled",
+                                        "progress": pct if "pct" in locals() else 35,
+                                        "message": "การ Sync ถูกยกเลิกโดยผู้ใช้งาน",
+                                    }
+                                )
+                                return
+
                             current_num = current_idx + 1
                             pct = 35 + int((current_num / total_rows) * 55)
 
@@ -646,8 +745,20 @@ class PaoloSyncService:
                                 }
                             )
 
+                            # Ensure previous modal is closed before opening next
+                            try:
+                                open_modal = page.query_selector(
+                                    ".modal.show, .modal.in, div[role='dialog']:not([style*='display: none'])"
+                                )
+                                if open_modal:
+                                    page.keyboard.press("Escape")
+                                    sleep(0.3)
+                            except Exception:
+                                pass
+
                             # Click row to open modal
                             try:
+                                target_row.scroll_into_view_if_needed(timeout=3000)
                                 target_row.click()
                                 sleep(0.8)
                             except Exception as ce:
@@ -664,10 +775,22 @@ class PaoloSyncService:
                                 continue
                             blocks = 0
 
-                            # Find print button
-                            print_btn = None
+                            # Wait for modal to appear
+                            modal_el = None
                             try:
-                                print_btn = page.wait_for_selector(
+                                modal_el = page.wait_for_selector(
+                                    ".modal.show, .modal.in, div[role='dialog']:not([style*='display: none'])",
+                                    state="visible",
+                                    timeout=7000,
+                                )
+                            except Exception:
+                                logger.debug("Modal did not become visible within 7s")
+
+                            # Find print button: prefer inside visible modal
+                            print_btn = None
+                            search_ctx = modal_el if modal_el else page
+                            try:
+                                print_btn = search_ctx.wait_for_selector(
                                     "a.btn-print-small, a.btn-print, a[class*='btn-print'], button[class*='btn-print']",
                                     timeout=6000,
                                 )
@@ -734,13 +857,25 @@ class PaoloSyncService:
                                 except Exception:
                                     pass
 
-                            if not record.get("Ref No") and not record.get(
-                                "ชื่อผู้ขอ (ภาษาไทย)"
+                            # Merge with modal HTML if PDF missed key identity fields
+                            if (
+                                not record.get("Ref No")
+                                or not record.get("ชื่อผู้ขอ (ภาษาไทย)")
+                                or not record.get("รหัสพนักงานผู้ขอ")
                             ):
-                                modal_html = page.content()
-                                record = parse_printable_html(
+                                modal_html = (
+                                    modal_el.inner_html() if modal_el else page.content()
+                                )
+                                html_record = parse_printable_html(
                                     modal_html, hospital_hint=hosp_name
                                 )
+                                for col, val in html_record.items():
+                                    if val and not record.get(col):
+                                        record[col] = val
+
+                            # Fallback Ref No from table row preview if still missing
+                            if not record.get("Ref No") and ref_match:
+                                record["Ref No"] = ref_match.group(0).strip()
 
                             if (
                                 record.get("Ref No")
@@ -748,6 +883,7 @@ class PaoloSyncService:
                                 or record.get("รหัสพนักงานผู้ขอ")
                             ):
                                 record["hospital"] = hosp_name
+                                record["โรงพยาบาล"] = hosp_name
                                 hospital_records.append(record)
                                 # Persist immediately: partial progress survives a
                                 # Cloudflare block / crash, and the UI table fills live.
@@ -763,14 +899,34 @@ class PaoloSyncService:
 
                             # Close modal
                             try:
-                                page.keyboard.press("Escape")
-                                sleep(0.3)
                                 close_btn = page.query_selector(
-                                    ".modal.show button.close, .modal.show .btn-close, .modal.show [data-dismiss='modal'], .modal.show [data-bs-dismiss='modal'], button:has-text('ปิด'), button:has-text('Close')"
+                                    ".modal.show button.close, .modal.show .btn-close, "
+                                    ".modal.show [data-dismiss='modal'], .modal.show [data-bs-dismiss='modal'], "
+                                    ".modal.show button:has-text('ปิด'), .modal.show button:has-text('Close')"
                                 )
                                 if close_btn:
                                     close_btn.click()
-                                    sleep(0.3)
+                                else:
+                                    page.keyboard.press("Escape")
+
+                                # Wait for modal & backdrop to be hidden before next iteration
+                                try:
+                                    page.wait_for_selector(
+                                        ".modal.show, .modal.in",
+                                        state="hidden",
+                                        timeout=3000,
+                                    )
+                                except Exception:
+                                    pass
+                                try:
+                                    page.wait_for_selector(
+                                        ".modal-backdrop",
+                                        state="hidden",
+                                        timeout=3000,
+                                    )
+                                except Exception:
+                                    pass
+                                sleep(0.4)
                             except Exception as cle:
                                 logger.debug("Error closing modal: %s", cle)
 

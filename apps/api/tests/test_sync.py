@@ -77,6 +77,33 @@ def test_parse_printable_html():
     assert record["Domain Phyathai (AD)"] == "Y"
     assert record["Internet"] == "Y"
     assert record["hospital"] == "เปาโล"
+    assert record["โรงพยาบาล"] == "เปาโล"
+
+
+def test_parse_printable_html_spaced_and_titles():
+    html = """
+    <div>
+        <span>Request No : ITUPLK-26-01202</span>
+        <span>ชื่อ - นามสกุล (ภาษาไทย) : พญ. ศิริพร บุญส่ง</span>
+        <span>Name - Surname : Dr. Siriporn Boonsong</span>
+        <span>รหัสพนักงาน : 629995</span>
+        <span>เลขที่บัตรประชาชน : 1-4805-00179-14-4</span>
+        <span>ตำแหน่ง : แพทย์เฉพาะทาง</span>
+        <span>สังกัด / ฝ่าย : สายการแพทย์</span>
+        <span>แผนก / คลินิก : อายุรกรรม</span>
+    </div>
+    """
+    record = parse_printable_html(html, hospital_hint="เปาโล เกษตร")
+    assert record["Ref No"] == "ITUPLK-26-01202"
+    assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "พญ. ศิริพร บุญส่ง"
+    assert record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] == "Dr. Siriporn Boonsong"
+    assert record["รหัสพนักงานผู้ขอ"] == "629995"
+    assert record["เลขที่บัตรประชาชน"] == "1480500179144"
+    assert record["ตำแหน่ง"] == "แพทย์เฉพาะทาง"
+    assert record["สังกัด"] == "สายการแพทย์"
+    assert record["แผนก"] == "อายุรกรรม"
+    assert record["hospital"] == "เปาโล เกษตร"
+    assert record["โรงพยาบาล"] == "เปาโล เกษตร"
 
 
 def test_paolo_sync_endpoint_stream(auth_headers):

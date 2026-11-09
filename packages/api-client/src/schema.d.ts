@@ -358,6 +358,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Sync Job
+         * @description Cancels a running sync job.
+         */
+        post: operations["cancel_sync_job_api_v1_sync_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/jobs/{job_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel Sync Job
+         * @description Cancels a running sync job.
+         */
+        post: operations["cancel_sync_job_api_v1_sync_jobs__job_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sync History List
+         * @description Returns past sync history records from SQLite.
+         */
+        get: operations["get_sync_history_list_api_v1_sync_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/jobs/current": {
         parameters: {
             query?: never;
@@ -490,6 +550,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/logs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit Logs
+         * @description Returns paginated audit log events.
+         *     Accessible to users with role 'admin' or 'audit'.
+         */
+        get: operations["list_audit_logs_api_v1_logs__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear Logs
+         * @description Clears audit logs (admin only).
+         */
+        delete: operations["clear_logs_api_v1_logs__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Audit Logs
+         * @description Returns paginated audit log events.
+         *     Accessible to users with role 'admin' or 'audit'.
+         */
+        get: operations["list_audit_logs_api_v1_logs_get"];
+        put?: never;
+        post?: never;
+        /**
+         * Clear Logs
+         * @description Clears audit logs (admin only).
+         */
+        delete: operations["clear_logs_api_v1_logs_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/database/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Db Stats
+         * @description Returns database counts and disk storage footprint (Admin only).
+         */
+        get: operations["get_db_stats_api_v1_settings_database_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/database/clear-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear All Requests Setting
+         * @description Clears all records in the user_requests table.
+         *     Admin only, audited.
+         */
+        post: operations["clear_all_requests_setting_api_v1_settings_database_clear_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/database/clear-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Audit Logs Setting
+         * @description Clears audit logs, optionally filtered by age.
+         *     Admin only, audited.
+         */
+        post: operations["clear_audit_logs_setting_api_v1_settings_database_clear_logs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/database/clear-sync-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear Sync History Setting
+         * @description Clears all sync job records from sync_history.
+         *     Admin only, audited.
+         */
+        post: operations["clear_sync_history_setting_api_v1_settings_database_clear_sync_history_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/database/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Database Setting
+         * @description Resets application data (user_requests, sync_history).
+         *     Admin only, audited.
+         */
+        post: operations["reset_database_setting_api_v1_settings_database_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -507,6 +721,16 @@ export interface components {
             /** Columns */
             columns?: string[] | null;
         };
+        /** ApiResponse[AuditLogListData] */
+        ApiResponse_AuditLogListData_: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            data?: components["schemas"]["AuditLogListData"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
         /** ApiResponse[CandidatesData] */
         ApiResponse_CandidatesData_: {
             /**
@@ -515,6 +739,16 @@ export interface components {
              */
             success: boolean;
             data?: components["schemas"]["CandidatesData"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
+        /** ApiResponse[DatabaseStatsData] */
+        ApiResponse_DatabaseStatsData_: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            data?: components["schemas"]["DatabaseStatsData"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
         /** ApiResponse[HealthData] */
@@ -635,6 +869,57 @@ export interface components {
             }[] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
+        /** AuditLogItem */
+        AuditLogItem: {
+            /** Id */
+            id: number;
+            /** Timestamp */
+            timestamp: string;
+            /** User Id */
+            user_id?: number | null;
+            /**
+             * Username
+             * @default
+             */
+            username: string;
+            /**
+             * Role
+             * @default
+             */
+            role: string;
+            /** Action */
+            action: string;
+            /**
+             * Target Type
+             * @default
+             */
+            target_type: string;
+            /**
+             * Target Id
+             * @default
+             */
+            target_id: string;
+            /**
+             * Details
+             * @default
+             */
+            details: string;
+            /**
+             * Ip Address
+             * @default
+             */
+            ip_address: string;
+            /**
+             * Status
+             * @default success
+             */
+            status: string;
+        };
+        /** AuditLogListData */
+        AuditLogListData: {
+            /** Logs */
+            logs: components["schemas"]["AuditLogItem"][];
+        };
         /** Body_upload_pdf_api_v1_uploads__post */
         Body_upload_pdf_api_v1_uploads__post: {
             /** Pdf Files */
@@ -658,6 +943,26 @@ export interface components {
             new_password: string;
             /** Confirm Password */
             confirm_password: string;
+        };
+        /** ClearLogsRequest */
+        ClearLogsRequest: {
+            /** Older Than Days */
+            older_than_days?: number | null;
+        };
+        /** DatabaseStatsData */
+        DatabaseStatsData: {
+            /** Requests Count */
+            requests_count: number;
+            /** Logs Count */
+            logs_count: number;
+            /** Sync History Count */
+            sync_history_count: number;
+            /** Users Count */
+            users_count: number;
+            /** Db Size Bytes */
+            db_size_bytes: number;
+            /** Db Path */
+            db_path: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1585,6 +1890,99 @@ export interface operations {
             };
         };
     };
+    cancel_sync_job_api_v1_sync_cancel_post: {
+        parameters: {
+            query?: {
+                job_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_sync_job_api_v1_sync_jobs__job_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string | null;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sync_history_list_api_v1_sync_history_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_dict_str__Any___"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_current_sync_job_api_v1_sync_jobs_current_get: {
         parameters: {
             query?: never;
@@ -1771,6 +2169,255 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    list_audit_logs_api_v1_logs__get: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                action?: string | null;
+                username?: string | null;
+                search?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AuditLogListData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_logs_api_v1_logs__delete: {
+        parameters: {
+            query?: {
+                older_than_days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_MessageData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_audit_logs_api_v1_logs_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+                action?: string | null;
+                username?: string | null;
+                search?: string | null;
+                start_date?: string | null;
+                end_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AuditLogListData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_logs_api_v1_logs_delete: {
+        parameters: {
+            query?: {
+                older_than_days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_MessageData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_db_stats_api_v1_settings_database_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_DatabaseStatsData_"];
+                };
+            };
+        };
+    };
+    clear_all_requests_setting_api_v1_settings_database_clear_requests_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_MessageData_"];
+                };
+            };
+        };
+    };
+    clear_audit_logs_setting_api_v1_settings_database_clear_logs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearLogsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_MessageData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_sync_history_setting_api_v1_settings_database_clear_sync_history_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_MessageData_"];
+                };
+            };
+        };
+    };
+    reset_database_setting_api_v1_settings_database_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_MessageData_"];
                 };
             };
         };

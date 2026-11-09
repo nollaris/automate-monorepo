@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useSidebar } from "@/context/SidebarContext";
-import { Shield, X, LayoutDashboard, ListChecks, Users, Settings, Logs } from "lucide-react";
+import { Shield, X, LayoutDashboard, ListChecks, Users, Settings, Logs, RefreshCw } from "lucide-react";
 
 export const Sidebar: React.FC = () => {
   const { user } = useAuth();
@@ -34,6 +34,13 @@ export const Sidebar: React.FC = () => {
       show: true,
     },
     {
+      href: "/sync",
+      label: "Sync Portal",
+      icon: RefreshCw,
+      exact: false,
+      show: user?.role === "admin" || user?.role === "operator",
+    },
+    {
       href: "/users",
       label: "User Management",
       icon: Users,
@@ -45,7 +52,7 @@ export const Sidebar: React.FC = () => {
       label: "Logs",
       icon: Logs,
       exact: false,
-      show: user?.role === "admin",
+      show: user?.role === "admin" || user?.role === "audit",
     },
     {
       href: "/settings",

@@ -238,21 +238,29 @@ LABEL_PATTERNS = [
     ("รหัสพนักงานผู้ขอ", r"รหัสพนักงาน(?:ผู้ขอ)?(?::|-|\s+|$)"),
     (
         "ชื่อผู้ขอ (ภาษาไทย)",
-        r"ช[ื่ิือ]+\s*(?:ผู้ขอ)?\s*\(\s*ภาษาไทย\s*\)(?::|-|\s+|$)|\bช[ื่ิือ]+\s*-\s*นามสกุล\s*\(\s*ภาษาไทย\s*\)(?::|-|\s+|$)|\bช[ื่ิือ]+\s*ผู้ขอ(?::|-|\s+|$)",
+        r"ช[ื่ิือ]+\s*(?:ผู้ขอ)?\s*\(\s*ภาษาไทย\s*\)(?::|-|\s+|$)|"
+        r"\bช[ื่ิือ]+\s*[-–]\s*(?:นาม)?สกุล\s*(?:\(\s*ภาษาไทย\s*\))?(?::|-|\s+|$)|"
+        r"\bช[ื่ิือ]+\s*ผู้ขอ(?:ใช้งาน)?(?::|-|\s+|$)|"
+        r"\bช[ื่ิือ]+พนักงาน(?::|-|\s+|$)",
     ),
     (
         "ชื่อผู้ขอ (ภาษาอังกฤษ)",
-        r"ช[ื่ิือ]+\s*(?:ผู้ขอ)?\s*\(\s*ภาษาอังกฤษ\s*\)(?::|-|\s+|$)|\bName\s*-\s*Surname(?::|-|\s+|$)|\bName\s*\(English\)(?::|-|\s+|$)",
+        r"ช[ื่ิือ]+\s*(?:ผู้ขอ)?\s*\(\s*ภาษาอังกฤษ\s*\)(?::|-|\s+|$)|"
+        r"\bName\s*[-–]\s*Surname(?::|-|\s+|$)|"
+        r"\bFull\s*Name(?::|-|\s+|$)|"
+        r"\bName\s*\(English\)(?::|-|\s+|$)|"
+        r"\bEnglish\s*Name(?::|-|\s+|$)",
     ),
     (
         "เลขที่บัตรประชาชน",
-        r"เลข[ทิี่]+\s*บัตรประชาชน(?::|-|\s+|$)|\bเลขประจำตัวประชาชน(?::|-|\s+|$)",
+        r"เลข[ทิี่]+\s*บัตรประชาชน(?::|-|\s+|$)|"
+        r"\bเลขประจำตัวประชาชน(?::|-|\s+|$)",
     ),
     ("ตำแหน่ง", r"ต[ำาํ]+แหน่ง(?::|-|\s+|$)"),
-    ("สังกัด", r"สังกัด(?::|-|\s+|$)"),
+    ("สังกัด", r"สังกัด(?:\s*/\s*ฝ่าย)?(?::|-|\s+|$)"),
     ("Code แผนก", r"Code\s*แผนก(?::|-|\s+|$)"),
-    ("แผนก", r"แผนก(?:\s*/\s*หน่วย)?(?::|-|\s+|$)"),
-    ("ฝ่าย", r"[ฝฟ][่้ิา]*ย(?::|-|\s+|$)"),
+    ("แผนก", r"แผนก(?:\s*/\s*(?:คลินิก|หน่วย|ส่วน))?(?::|-|\s+|$)"),
+    ("ฝ่าย", r"[ฝฟ][่้ิา]*ย(?:\s*/\s*(?:ส่วน|งาน))?(?::|-|\s+|$)"),
     ("ส่วน", r"ส่วน(?::|-|\s+|$)"),
     ("หน่วย", r"หน่วย(?::|-|\s+|$)"),
     ("E-mail", r"E-mail(?::|-|\s+|$)"),
@@ -748,24 +756,30 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
         ):
             proxy_page_text = p_plain
 
-    # 3. Person Information
+    # 3. Person Information (Priority: Target User / Requester Profile)
     person = {}
-    if is_acting_on_behalf and proxy_page_text:
-        person = extract_person_fields_from_text(proxy_page_text)
+    if requester_page_text:
+        person = extract_person_fields_from_text(requester_page_text)
 
-    # Fall back to requester section if proxy section wasn't checked or yielded no valid identity data
+    # Fall back to page 0 if requester section header wasn't found or yielded no valid identity data
     if not (
         person.get("ชื่อผู้ขอ (ภาษาไทย)")
         or person.get("รหัสพนักงานผู้ขอ")
         or person.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
         or person.get("เลขที่บัตรประชาชน")
     ):
-        if requester_page_text:
-            person = extract_person_fields_from_text(requester_page_text)
-        else:
-            person = extract_person_fields_from_text(
-                pages_plain[0] if pages_plain else ""
-            )
+        person = extract_person_fields_from_text(
+            pages_plain[0] if pages_plain else ""
+        )
+
+    # If still empty and proxy section exists, fall back to proxy section
+    if not (
+        person.get("ชื่อผู้ขอ (ภาษาไทย)")
+        or person.get("รหัสพนักงานผู้ขอ")
+        or person.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
+        or person.get("เลขที่บัตรประชาชน")
+    ) and proxy_page_text:
+        person = extract_person_fields_from_text(proxy_page_text)
 
     for k in [
         "ชื่อผู้ขอ (ภาษาไทย)",
@@ -778,7 +792,11 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
         "แผนก",
     ]:
         if k in person:
-            result[k] = person[k]
+            val = person[k]
+            # Clean leading colons, hyphens, and slashes often left by compound labels (e.g. แผนก/คลินิก)
+            if k in ("แผนก", "ฝ่าย", "สังกัด"):
+                val = re.sub(r"^[:\-\s/]+", "", val).strip()
+            result[k] = val
 
     # 4. ประเภทการขอ (Universal Search)
     result["ประเภทการขอ"] = detect_request_type(reader, full_plain, full_layout)
@@ -795,7 +813,21 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
         result[k] = infra_results.get(k, "")
 
     # 6. ข้อมูลเพิ่มเติม (Universal Search across all pages)
-    result["ข้อมูลเพิ่มเติม"] = extract_additional_info(reader, pages_plain, pages_layout)
+    add_info = extract_additional_info(reader, pages_plain, pages_layout)
+    if is_acting_on_behalf and proxy_page_text:
+        proxy_info = extract_person_fields_from_text(proxy_page_text)
+        proxy_name = (
+            proxy_info.get("ชื่อผู้ขอ (ภาษาไทย)")
+            or proxy_info.get("รหัสพนักงานผู้ขอ")
+            or ""
+        )
+        if proxy_name and proxy_name != result.get("ชื่อผู้ขอ (ภาษาไทย)"):
+            proxy_note = f"ขอแทนโดย: {proxy_name}"
+            if add_info == "No Data" or not add_info:
+                add_info = proxy_note
+            elif proxy_note not in add_info:
+                add_info = f"{add_info} ({proxy_note})"
+    result["ข้อมูลเพิ่มเติม"] = add_info
 
     # 7. โรงพยาบาล (Hospital Selection)
     result["โรงพยาบาล"] = extract_selected_hospitals(reader, pages_layout)
