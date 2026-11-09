@@ -24,6 +24,7 @@ from .request import (
     RequestRecord,
     StatusUpdateData,
 )
+from .sync import SyncEventData, SyncRequest, SyncScopeItem
 from .upload import UploadResultData
 from .user import (
     UserCreatedData,
@@ -62,4 +63,7 @@ __all__ = [
     "StatusUpdateData",
     "RequestRecord",
     "UploadResultData",
+    "SyncScopeItem",
+    "SyncRequest",
+    "SyncEventData",
 ]

@@ -45,7 +45,8 @@ export const Header: React.FC = () => {
   const handleLogout = async () => {
     setIsOpen(false);
     await logout();
-    router.push("/login");
+    router.replace("/login");
+    router.refresh();
   };
 
   return (

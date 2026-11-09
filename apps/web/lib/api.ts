@@ -12,19 +12,10 @@ function extractErrorMessage(data: any, fallback: string): string {
   return fallback;
 }
 
-function setAuthCookies(token: string, refreshToken?: string) {
-  if (typeof document !== 'undefined') {
-    document.cookie = `access_token=${token}; path=/; max-age=3600; SameSite=Lax`;
-    if (refreshToken) {
-      document.cookie = `refresh_token=${refreshToken}; path=/; max-age=604800; SameSite=Lax`;
-    }
-  }
-}
-
 function clearAuthCookies() {
   if (typeof document !== 'undefined') {
-    document.cookie = `access_token=; path=/; max-age=0; SameSite=Lax`;
-    document.cookie = `refresh_token=; path=/; max-age=0; SameSite=Lax`;
+    document.cookie = `access_token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
+    document.cookie = `refresh_token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
   }
 }
 
@@ -76,7 +67,6 @@ export async function requestRefreshToken(): Promise<string | null> {
           if (newRefreshToken) {
             localStorage.setItem('refreshToken', newRefreshToken);
           }
-          setAuthCookies(accessToken, newRefreshToken);
           if (user) {
             localStorage.setItem('user', JSON.stringify(user));
           }
@@ -165,9 +155,6 @@ export const authService = {
       if (refreshToken) {
         localStorage.setItem('refreshToken', refreshToken);
       }
-      if (token) {
-        setAuthCookies(token, refreshToken);
-      }
       if (user) {
         localStorage.setItem('user', JSON.stringify(user));
       }
@@ -196,10 +183,13 @@ export const authService = {
 
   async logout() {
     try {
+      const storedRefreshToken =
+        typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null;
       await fetch(`${API_BASE}/api/v1/auth/logout`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        credentials: 'include'
+        credentials: 'include',
+        body: JSON.stringify({ refresh_token: storedRefreshToken || undefined })
       });
     } catch {
       // ignore
@@ -373,5 +363,81 @@ export const userService = {
     const data = await res.json();
     if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to delete user'));
     return data;
+  }
+};
+
+export interface SyncScope {
+  key: string;
+  name: string;
+}
+
+export interface SyncEvent {
+  step: string;
+  progress: number;
+  message: string;
+  data?: any;
+  error?: string;
+}
+
+export const syncService = {
+  async getScopes(): Promise<SyncScope[]> {
+    const res = await authFetch(`${API_BASE}/api/v1/sync/scopes`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch sync scopes'));
+    return data.data || [];
+  },
+
+  async startSync(
+    payload: { hospital: string; username?: string; password?: string },
+    onEvent: (event: SyncEvent) => void
+  ): Promise<void> {
+    const res = await authFetch(`${API_BASE}/api/v1/sync/paolo`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(extractErrorMessage(data, 'Failed to initiate sync with Paolo Automate'));
+    }
+
+    if (!res.body) {
+      throw new Error('ReadableStream not supported on this response');
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const chunks = buffer.split('\n\n');
+      buffer = chunks.pop() || '';
+
+      for (const chunk of chunks) {
+        const trimmed = chunk.trim();
+        if (trimmed.startsWith('data: ')) {
+          const jsonStr = trimmed.slice(6);
+          try {
+            const parsed = JSON.parse(jsonStr);
+            onEvent(parsed);
+          } catch (e) {
+            console.error('Failed to parse SSE JSON payload', e, jsonStr);
+          }
+        }
+      }
+    }
+
+    if (buffer.trim().startsWith('data: ')) {
+      try {
+        const parsed = JSON.parse(buffer.trim().slice(6));
+        onEvent(parsed);
+      } catch {
+        // ignore incomplete trailing buffer
+      }
+    }
   }
 };

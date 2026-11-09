@@ -44,4 +44,10 @@ DB_PATH = os.environ.get("AUTOMATE_DB_PATH") or str(
     MONOREPO_ROOT / "data" / "automate.db"
 )
 
+# Paolo Automate Portal Configuration
+PAOLO_BASE_URL = os.environ.get("PAOLO_BASE_URL", "https://automate.paolohospital.com")
+PAOLO_AUTH_URL = os.environ.get("PAOLO_AUTH_URL", "https://automate-auth.phyathai.com")
+PAOLO_USERNAME = os.environ.get("PAOLO_USERNAME", "")
+PAOLO_PASSWORD = os.environ.get("PAOLO_PASSWORD", "")
+
 os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)

@@ -986,6 +986,78 @@
         }
       }
     },
+    "/api/v1/sync/scopes": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Get Sync Scopes",
+        "description": "Returns available hospital scopes for synchronization.",
+        "operationId": "get_sync_scopes_api_v1_sync_scopes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_SyncScopeItem__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sync/paolo": {
+      "post": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Start Paolo Sync",
+        "description": "Initiates synchronization from https://automate.paolohospital.com/\nStreams progress updates via Server-Sent Events (SSE).",
+        "operationId": "start_paolo_sync_api_v1_sync_paolo_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/uploads/": {
       "post": {
         "tags": [
@@ -1476,6 +1548,41 @@
         "type": "object",
         "title": "ApiResponse[dict[str, Any]]"
       },
+      "ApiResponse_list_SyncScopeItem__": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SyncScopeItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[list[SyncScopeItem]]"
+      },
       "ApiResponse_list_UserResponse__": {
         "properties": {
           "success": {
@@ -1750,6 +1857,60 @@
           "status"
         ],
         "title": "StatusUpdateData"
+      },
+      "SyncRequest": {
+        "properties": {
+          "hospital": {
+            "type": "string",
+            "title": "Hospital",
+            "description": "Hospital scope: all, phyathai, paolo, prasit",
+            "default": "all"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username",
+            "description": "Optional employee ID or email override"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password",
+            "description": "Optional password override"
+          }
+        },
+        "type": "object",
+        "title": "SyncRequest"
+      },
+      "SyncScopeItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "name"
+        ],
+        "title": "SyncScopeItem"
       },
       "TokenData": {
         "properties": {

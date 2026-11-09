@@ -60,7 +60,7 @@ DICT_TO_DB_MAPPING = {v: k for k, v in DB_TO_DICT_MAPPING.items()}
 
 def get_db_connection(db_path: str | None = None) -> sqlite3.Connection:
     target_path = db_path or DB_PATH
-    conn = sqlite3.connect(target_path)
+    conn = sqlite3.connect(target_path, timeout=30.0)
     conn.execute("PRAGMA foreign_keys = ON")
     conn.row_factory = sqlite3.Row
     return conn
@@ -69,6 +69,7 @@ def get_db_connection(db_path: str | None = None) -> sqlite3.Connection:
 def init_db(db_path: str | None = None) -> None:
     """Initializes SQLite tables and indexes."""
     conn = get_db_connection(db_path)
+    conn.execute("PRAGMA journal_mode = WAL")
     cursor = conn.cursor()
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS user_requests (
@@ -126,6 +127,43 @@ def init_db(db_path: str | None = None) -> None:
     """)
     cursor.execute(
         "CREATE INDEX IF NOT EXISTS idx_users_username ON system_users(username)"
+    )
+
+    # User Sessions Table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS user_sessions (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL REFERENCES system_users(id),
+            device_info TEXT DEFAULT '',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            expires_at TIMESTAMP NOT NULL,
+            revoked_at TIMESTAMP,
+            status TEXT NOT NULL DEFAULT 'active'
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions(user_id)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_user_sessions_status ON user_sessions(status)"
+    )
+
+    # Refresh Tokens Table (Token Rotation & Revocation)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS refresh_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            session_id TEXT NOT NULL REFERENCES user_sessions(id),
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at TIMESTAMP NOT NULL,
+            revoked_at TIMESTAMP,
+            replaced_by_token_id INTEGER REFERENCES refresh_tokens(id)
+        )
+    """)
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_refresh_tokens_hash ON refresh_tokens(token_hash)"
+    )
+    cursor.execute(
+        "CREATE INDEX IF NOT EXISTS idx_refresh_tokens_session_id ON refresh_tokens(session_id)"
     )
 
     conn.commit()
@@ -778,3 +816,127 @@ def delete_user(user_id: int, db_path: str | None = None) -> bool:
     conn.commit()
     conn.close()
     return affected > 0
+
+
+# ==============================================================================
+# User Sessions & Refresh Tokens Management
+# ==============================================================================
+
+
+def create_session(
+    session_id: str,
+    user_id: int,
+    device_info: str,
+    expires_at: str,
+    db_path: str | None = None,
+) -> None:
+    """Inserts a new session into user_sessions."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute(
+        """
+        INSERT INTO user_sessions (id, user_id, device_info, created_at, expires_at, status)
+        VALUES (?, ?, ?, ?, ?, 'active')
+        """,
+        (session_id, user_id, device_info, now_str, expires_at),
+    )
+    conn.commit()
+    conn.close()
+
+
+def get_session(session_id: str, db_path: str | None = None) -> dict[str, Any] | None:
+    """Fetches a session by session ID."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM user_sessions WHERE id = ?", (session_id,))
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def revoke_session(session_id: str, db_path: str | None = None) -> bool:
+    """Revokes a session and all its active refresh tokens."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute(
+        """
+        UPDATE user_sessions
+        SET status = 'revoked', revoked_at = ?
+        WHERE id = ? AND status = 'active'
+        """,
+        (now_str, session_id),
+    )
+    affected = cursor.rowcount
+    cursor.execute(
+        """
+        UPDATE refresh_tokens
+        SET revoked_at = ?
+        WHERE session_id = ? AND revoked_at IS NULL
+        """,
+        (now_str, session_id),
+    )
+    conn.commit()
+    conn.close()
+    return affected > 0
+
+
+def save_refresh_token(
+    session_id: str,
+    token_hash: str,
+    expires_at: str,
+    db_path: str | None = None,
+) -> int:
+    """Inserts a new refresh token record."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO refresh_tokens (session_id, token_hash, expires_at)
+        VALUES (?, ?, ?)
+        """,
+        (session_id, token_hash, expires_at),
+    )
+    new_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+    return new_id or 0
+
+
+def get_refresh_token(
+    token_hash: str, db_path: str | None = None
+) -> dict[str, Any] | None:
+    """Fetches a refresh token by its SHA-256 hash."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    cursor.execute(
+        "SELECT * FROM refresh_tokens WHERE token_hash = ?", (token_hash,)
+    )
+    row = cursor.fetchone()
+    conn.close()
+    return dict(row) if row else None
+
+
+def revoke_refresh_token(
+    token_id: int,
+    replaced_by_token_id: int | None = None,
+    db_path: str | None = None,
+) -> bool:
+    """Marks a refresh token as revoked, optionally linking to its replacement token."""
+    conn = get_db_connection(db_path)
+    cursor = conn.cursor()
+    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    cursor.execute(
+        """
+        UPDATE refresh_tokens
+        SET revoked_at = ?, replaced_by_token_id = ?
+        WHERE id = ?
+        """,
+        (now_str, replaced_by_token_id, token_id),
+    )
+    affected = cursor.rowcount
+    conn.commit()
+    conn.close()
+    return affected > 0
+

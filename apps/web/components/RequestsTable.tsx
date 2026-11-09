@@ -8,6 +8,7 @@ import {
   Trash2,
   Search,
   Upload,
+  RefreshCw,
   FileSpreadsheet,
   FolderOpen,
   Eye,
@@ -21,6 +22,7 @@ interface RequestsTableProps {
   onDeleteRecord: (ref_no: string) => void;
   onClearAll: () => void;
   onOpenUpload: () => void;
+  onOpenSync?: () => void;
   onOpenView: (record: RequestRecord) => void;
   onOpenAdScript?: (record: RequestRecord) => void;
   canEdit: boolean;
@@ -41,6 +43,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   onDeleteRecord,
   onClearAll,
   onOpenUpload,
+  onOpenSync,
   onOpenView,
   onOpenAdScript: _onOpenAdScript,
   canEdit,
@@ -216,6 +219,19 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
+              {/* Sync from Paolo Portal Button */}
+              {canEdit && onOpenSync && (
+                <Button
+                  variant="outline"
+                  size="md"
+                  onClick={onOpenSync}
+                  className="flex-1 sm:flex-none justify-center border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500 dark:text-emerald-400 dark:hover:bg-emerald-950/30 gap-1.5"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>Sync ข้อมูล</span>
+                </Button>
+              )}
+
               {/* Import PDF Button */}
               {canEdit && (
                 <Button

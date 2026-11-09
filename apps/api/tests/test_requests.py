@@ -33,7 +33,9 @@ def test_clean_english_name_titles_and_credentials():
 
 def test_generate_username_candidates():
     # Multi-title case
-    candidates = generate_username_candidates("Adjunct Assoc.Prof.Dr.John Doe", "EMP001")
+    candidates = generate_username_candidates(
+        "Adjunct Assoc.Prof.Dr.John Doe", "EMP001"
+    )
     assert candidates[0] == "john_doe"
     assert "adjunct" not in candidates[0]
     assert "assoc" not in candidates[0]

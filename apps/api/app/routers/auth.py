@@ -1,3 +1,5 @@
+import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -8,6 +10,7 @@ from ..dependencies import (
     create_access_token,
     create_refresh_token,
     get_current_user,
+    hash_token,
     verify_jwt_token,
 )
 from ..schemas.auth import (
@@ -23,7 +26,7 @@ router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
 @router.post("/login", response_model=ApiResponse[TokenData])
-def login(payload: LoginRequest, response: Response):
+def login(request: Request, payload: LoginRequest, response: Response):
     user = db.authenticate_user(payload.username.strip(), payload.password)
     if not user:
         raise HTTPException(
@@ -31,11 +34,40 @@ def login(payload: LoginRequest, response: Response):
             detail="Invalid username or password, or account is disabled",
         )
 
+    session_id = str(uuid.uuid4())
+    device_info = request.headers.get("user-agent", "")
+    session_expires_at = (
+        datetime.now(UTC) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    ).strftime("%Y-%m-%d %H:%M:%S")
+
+    db.create_session(
+        session_id=session_id,
+        user_id=user["id"],
+        device_info=device_info,
+        expires_at=session_expires_at,
+    )
+
     token = create_access_token(
-        {"user_id": user["id"], "username": user["username"], "role": user["role"]}
+        {
+            "user_id": user["id"],
+            "username": user["username"],
+            "role": user["role"],
+            "sid": session_id,
+        }
     )
     refresh_token = create_refresh_token(
-        {"user_id": user["id"], "username": user["username"]}
+        {
+            "user_id": user["id"],
+            "username": user["username"],
+            "sid": session_id,
+        }
+    )
+
+    token_hash = hash_token(refresh_token)
+    db.save_refresh_token(
+        session_id=session_id,
+        token_hash=token_hash,
+        expires_at=session_expires_at,
     )
 
     # Set httpOnly cookies for security
@@ -98,20 +130,74 @@ def refresh(
 
     token_data = verify_jwt_token(token, expected_type="refresh")
     user_id = token_data.get("user_id")
+    sid = token_data.get("sid")
+
+    token_hash = hash_token(token)
+    stored_rt = db.get_refresh_token(token_hash)
+
+    # Reuse Detection & Invalidation:
+    # If token not found, or already revoked, or already replaced by another token
+    if not stored_rt or stored_rt.get("revoked_at") or stored_rt.get("replaced_by_token_id"):
+        target_sid = sid or (stored_rt["session_id"] if stored_rt else None)
+        if target_sid:
+            db.revoke_session(target_sid)
+        response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
+        response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or revoked refresh token. Session has been revoked.",
+        )
+
+    session_id = stored_rt["session_id"]
+    session = db.get_session(session_id)
+    if (
+        not session
+        or session.get("status") != "active"
+        or session.get("revoked_at")
+    ):
+        response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
+        response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been revoked or expired. Please sign in again.",
+        )
 
     user = db.get_user_by_id(user_id)
     if not user or not user.get("is_active"):
+        response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
+        response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account is disabled or user not found",
         )
 
     new_access_token = create_access_token(
-        {"user_id": user["id"], "username": user["username"], "role": user["role"]}
+        {
+            "user_id": user["id"],
+            "username": user["username"],
+            "role": user["role"],
+            "sid": session_id,
+        }
     )
     new_refresh_token = create_refresh_token(
-        {"user_id": user["id"], "username": user["username"]}
+        {
+            "user_id": user["id"],
+            "username": user["username"],
+            "sid": session_id,
+        }
     )
+
+    new_token_hash = hash_token(new_refresh_token)
+    new_expires_at = (
+        datetime.now(UTC) + timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
+    ).strftime("%Y-%m-%d %H:%M:%S")
+
+    new_rt_id = db.save_refresh_token(
+        session_id=session_id,
+        token_hash=new_token_hash,
+        expires_at=new_expires_at,
+    )
+    db.revoke_refresh_token(stored_rt["id"], replaced_by_token_id=new_rt_id)
 
     response.set_cookie(
         key="access_token",
@@ -151,9 +237,50 @@ def refresh(
 
 
 @router.post("/logout", response_model=ApiResponse[MessageData])
-def logout(response: Response):
-    response.delete_cookie(key="access_token", path="/")
-    response.delete_cookie(key="refresh_token", path="/")
+def logout(
+    request: Request,
+    response: Response,
+    payload: RefreshTokenRequest | None = None,
+):
+    sid = None
+    # 1. Try extracting session id from access token
+    auth_header = request.headers.get("Authorization")
+    raw_token = None
+    if auth_header and auth_header.startswith("Bearer "):
+        raw_token = auth_header.replace("Bearer ", "").strip()
+    elif "access_token" in request.cookies:
+        raw_token = request.cookies.get("access_token")
+
+    if raw_token:
+        try:
+            token_data = verify_jwt_token(raw_token, expected_type="access")
+            sid = token_data.get("sid")
+        except Exception:
+            pass
+
+    # 2. If no sid from access token, check refresh token
+    if not sid:
+        rt = (
+            payload.refresh_token
+            if payload and payload.refresh_token
+            else request.cookies.get("refresh_token")
+        )
+        if rt:
+            try:
+                rt_data = verify_jwt_token(rt, expected_type="refresh")
+                sid = rt_data.get("sid")
+            except Exception:
+                pass
+            if not sid:
+                stored = db.get_refresh_token(hash_token(rt))
+                if stored:
+                    sid = stored.get("session_id")
+
+    if sid:
+        db.revoke_session(sid)
+
+    response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
+    response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
     return api_success(data=MessageData(message="Successfully signed out"))
 
 

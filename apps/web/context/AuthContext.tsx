@@ -122,9 +122,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-    await authService.logout();
-    setToken(null);
-    setUser(null);
+    try {
+      await authService.logout();
+    } finally {
+      setToken(null);
+      setUser(null);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('token');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+      }
+    }
   };
 
   return (

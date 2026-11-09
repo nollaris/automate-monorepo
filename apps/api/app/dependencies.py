@@ -1,3 +1,5 @@
+import hashlib
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -16,12 +18,17 @@ from .config import (
 security = HTTPBearer(auto_error=False)
 
 
+def hash_token(token: str) -> str:
+    """Computes SHA-256 hash of a token string."""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
 def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
     to_encode = data.copy()
     expire = datetime.now(UTC) + (
         expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     )
-    to_encode.update({"exp": expire, "type": "access"})
+    to_encode.update({"exp": expire, "type": "access", "jti": str(uuid.uuid4())})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=JWT_ALGORITHM)
 
 
@@ -30,7 +37,7 @@ def create_refresh_token(data: dict, expires_delta: timedelta | None = None) -> 
     expire = datetime.now(UTC) + (
         expires_delta or timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
     )
-    to_encode.update({"exp": expire, "type": "refresh"})
+    to_encode.update({"exp": expire, "type": "refresh", "jti": str(uuid.uuid4())})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=JWT_ALGORITHM)
 
 
@@ -78,6 +85,19 @@ async def get_current_user(
 
     payload = verify_jwt_token(token, expected_type="access")
     user_id = payload.get("user_id")
+    sid = payload.get("sid")
+
+    if sid:
+        session = db.get_session(sid)
+        if (
+            not session
+            or session.get("status") != "active"
+            or session.get("revoked_at")
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Session has been revoked or expired. Please sign in again.",
+            )
 
     user = db.get_user_by_id(user_id)
     if not user or not user.get("is_active"):
@@ -86,7 +106,11 @@ async def get_current_user(
             detail="Account is disabled or user not found",
         )
 
-    return user
+    # Attach session id to user context
+    user_dict = dict(user)
+    if sid:
+        user_dict["session_id"] = sid
+    return user_dict
 
 
 def require_role(*allowed_roles: str):

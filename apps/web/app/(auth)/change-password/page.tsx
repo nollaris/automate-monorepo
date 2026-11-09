@@ -82,7 +82,8 @@ export default function ChangePasswordPage() {
 
   const handleSignOut = async () => {
     await logout();
-    router.push('/login');
+    router.replace('/login');
+    router.refresh();
   };
 
   const isMatching = confirmPassword ? newPassword === confirmPassword : true;

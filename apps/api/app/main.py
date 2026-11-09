@@ -10,6 +10,7 @@ from app.routers import (
     auth_router,
     export_router,
     requests_router,
+    sync_router,
     upload_router,
     users_router,
 )
@@ -107,5 +108,6 @@ async def health_check():
 app.include_router(auth_router)
 app.include_router(users_router)
 app.include_router(requests_router)
+app.include_router(sync_router)
 app.include_router(upload_router)
 app.include_router(export_router)

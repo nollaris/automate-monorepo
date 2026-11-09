@@ -41,12 +41,24 @@ CHECK_CHARS = {"✓", "✔", "☑", "\uf00c", "√", "[x]", "[X]", "[✓]", "[�
 CHECK_REGEX = r"[\u2713\u2714\u2611\uf00c\u221a]|\[[xX✓✔]\]"
 
 PRINT_HEADER_FOOTER_PATTERNS = [
-    re.compile(r"^(?:https?://\S+|file:///\S+|about:blank|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?::\d+)?(?:/\S*)?)$", re.IGNORECASE),
-    re.compile(r"^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?:[,\s]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM|am|pm|น\.))?)?$", re.IGNORECASE),
-    re.compile(r"^\d{4}[/-]\d{1,2}[/-]\d{1,2}(?:[T\s]\d{1,2}:\d{2}(?::\d{2})?)?$", re.IGNORECASE),
+    re.compile(
+        r"^(?:https?://\S+|file:///\S+|about:blank|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?::\d+)?(?:/\S*)?)$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}(?:[,\s]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM|am|pm|น\.))?)?$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"^\d{4}[/-]\d{1,2}[/-]\d{1,2}(?:[T\s]\d{1,2}:\d{2}(?::\d{2})?)?$",
+        re.IGNORECASE,
+    ),
     re.compile(r"^(?:หน้า|Page)?\s*\d+\s*(?:/|of|จาก)\s*\d+$", re.IGNORECASE),
     re.compile(r"^(?:หน้า|Page)\s*\d+$", re.IGNORECASE),
-    re.compile(r"^(?:แบบฟอร์มขอใช้บริการระบบเทคโนโลยีสารสนเทศ|แบบฟอร์ม|System Request Form|IT Service Request|ใบคำขอ).*$", re.IGNORECASE),
+    re.compile(
+        r"^(?:แบบฟอร์มขอใช้บริการระบบเทคโนโลยีสารสนเทศ|แบบฟอร์ม|System Request Form|IT Service Request|ใบคำขอ).*$",
+        re.IGNORECASE,
+    ),
 ]
 
 
@@ -302,7 +314,9 @@ def extract_person_fields_from_text(section_text: str) -> dict[str, str]:
                 if key in data and data[key]:
                     continue
 
-                next_start = matches[idx + 1][0] if idx + 1 < len(matches) else len(line)
+                next_start = (
+                    matches[idx + 1][0] if idx + 1 < len(matches) else len(line)
+                )
                 same_line_val = line[end:next_start].strip()
                 same_line_val = re.sub(r"^[:\-\s]+", "", same_line_val).strip()
 
@@ -707,7 +721,9 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
                 checkmarks.append((x, y))
         for px, py in proxy_coords:
             for cx, cy in checkmarks:
-                if abs(py - cy) <= 18 and (0 <= (px - cx) <= 60 or 0 <= (cx - px) <= 60):
+                if abs(py - cy) <= 18 and (
+                    0 <= (px - cx) <= 60 or 0 <= (cx - px) <= 60
+                ):
                     is_acting_on_behalf = True
                     break
 
@@ -747,7 +763,9 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
         if requester_page_text:
             person = extract_person_fields_from_text(requester_page_text)
         else:
-            person = extract_person_fields_from_text(pages_plain[0] if pages_plain else "")
+            person = extract_person_fields_from_text(
+                pages_plain[0] if pages_plain else ""
+            )
 
     for k in [
         "ชื่อผู้ขอ (ภาษาไทย)",

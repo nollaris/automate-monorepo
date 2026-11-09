@@ -317,6 +317,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sync/scopes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sync Scopes
+         * @description Returns available hospital scopes for synchronization.
+         */
+        get: operations["get_sync_scopes_api_v1_sync_scopes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/paolo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Paolo Sync
+         * @description Initiates synchronization from https://automate.paolohospital.com/
+         *     Streams progress updates via Server-Sent Events (SSE).
+         */
+        post: operations["start_paolo_sync_api_v1_sync_paolo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/uploads/": {
         parameters: {
             query?: never;
@@ -501,6 +542,17 @@ export interface components {
             } | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
+        /** ApiResponse[list[SyncScopeItem]] */
+        ApiResponse_list_SyncScopeItem__: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Data */
+            data?: components["schemas"]["SyncScopeItem"][] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
         /** ApiResponse[list[UserResponse]] */
         ApiResponse_list_UserResponse__: {
             /**
@@ -595,6 +647,32 @@ export interface components {
             ref_no: string;
             /** Status */
             status: string;
+        };
+        /** SyncRequest */
+        SyncRequest: {
+            /**
+             * Hospital
+             * @description Hospital scope: all, phyathai, paolo, prasit
+             * @default all
+             */
+            hospital: string;
+            /**
+             * Username
+             * @description Optional employee ID or email override
+             */
+            username?: string | null;
+            /**
+             * Password
+             * @description Optional password override
+             */
+            password?: string | null;
+        };
+        /** SyncScopeItem */
+        SyncScopeItem: {
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
         };
         /** TokenData */
         TokenData: {
@@ -1370,6 +1448,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_MessageData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sync_scopes_api_v1_sync_scopes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_list_SyncScopeItem__"];
+                };
+            };
+        };
+    };
+    start_paolo_sync_api_v1_sync_paolo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

@@ -1,6 +1,7 @@
 from .auth import router as auth_router
 from .export import router as export_router
 from .requests import router as requests_router
+from .sync import router as sync_router
 from .upload import router as upload_router
 from .users import router as users_router
 
@@ -8,6 +9,7 @@ __all__ = [
     "auth_router",
     "export_router",
     "requests_router",
+    "sync_router",
     "upload_router",
     "users_router",
 ]
