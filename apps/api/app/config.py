@@ -50,4 +50,15 @@ PAOLO_AUTH_URL = os.environ.get("PAOLO_AUTH_URL", "https://automate-auth.phyatha
 PAOLO_USERNAME = os.environ.get("PAOLO_USERNAME", "")
 PAOLO_PASSWORD = os.environ.get("PAOLO_PASSWORD", "")
 
+# Polite-crawling limits (avoid tripping Cloudflare rate limiting / bot checks)
+PAOLO_MIN_DELAY = float(os.environ.get("PAOLO_MIN_DELAY", "2.0"))  # sec between rows
+PAOLO_MAX_DELAY = float(os.environ.get("PAOLO_MAX_DELAY", "5.0"))
+PAOLO_BATCH_SIZE = int(os.environ.get("PAOLO_BATCH_SIZE", "10"))  # rows per burst
+PAOLO_BATCH_COOLDOWN = float(os.environ.get("PAOLO_BATCH_COOLDOWN", "20.0"))  # sec
+PAOLO_MAX_ITEMS = int(os.environ.get("PAOLO_MAX_ITEMS", "50"))  # per run, 0 = no cap
+PAOLO_SKIP_EXISTING = os.environ.get("PAOLO_SKIP_EXISTING", "true").lower() == "true"
+# Opt-in periodic background sync (minutes, 0 = disabled; needs PAOLO_USERNAME/PASSWORD)
+PAOLO_AUTO_SYNC_MINUTES = int(os.environ.get("PAOLO_AUTO_SYNC_MINUTES", "0"))
+PAOLO_AUTO_SYNC_SCOPE = os.environ.get("PAOLO_AUTO_SYNC_SCOPE", "all")
+
 os.makedirs(os.path.dirname(os.path.abspath(DB_PATH)), exist_ok=True)

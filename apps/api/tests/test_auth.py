@@ -154,4 +154,3 @@ def test_refresh_token_rotation_and_reuse_detection():
     ref_client3 = TestClient(app)
     rt2_res = ref_client3.post("/api/v1/auth/refresh", json={"refresh_token": rt2})
     assert rt2_res.status_code == 401
-

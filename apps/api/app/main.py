@@ -1,4 +1,12 @@
+import asyncio
+import sys
 from contextlib import asynccontextmanager
+
+if sys.platform == "win32":
+    try:
+        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+    except Exception:
+        pass
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -23,11 +31,36 @@ from app.schemas.common import (
 )
 
 
+async def _auto_sync_loop(minutes: int, scope: str) -> None:
+    """Opt-in periodic background sync (PAOLO_AUTO_SYNC_MINUTES > 0)."""
+    from app.config import PAOLO_PASSWORD, PAOLO_USERNAME
+    from app.services.sync_jobs import JobBusyError, job_manager
+
+    if not (PAOLO_USERNAME and PAOLO_PASSWORD):
+        return  # nothing to log in with
+    await asyncio.sleep(60)  # let the server settle after startup
+    while True:
+        try:
+            job_manager.start(scope=scope, source="auto")
+        except JobBusyError:
+            pass  # a manual run is in progress; try again next tick
+        await asyncio.sleep(minutes * 60)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: ensure db tables exist
     db.init_db()
+    from app.config import PAOLO_AUTO_SYNC_MINUTES, PAOLO_AUTO_SYNC_SCOPE
+
+    task = None
+    if PAOLO_AUTO_SYNC_MINUTES > 0:
+        task = asyncio.create_task(
+            _auto_sync_loop(PAOLO_AUTO_SYNC_MINUTES, PAOLO_AUTO_SYNC_SCOPE)
+        )
     yield
+    if task:
+        task.cancel()
 
 
 app = FastAPI(

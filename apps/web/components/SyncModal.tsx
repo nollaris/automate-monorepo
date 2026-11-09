@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
-import { syncService, type SyncScope, type SyncEvent } from "@/lib/api";
+import { syncService, type SyncScope, type SyncJob } from "@/lib/api";
 import {
   RefreshCw,
   Building2,
@@ -56,74 +56,110 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     }
   }, [logs]);
 
-  // Load scopes on mount/open
-  useEffect(() => {
-    if (isOpen) {
-      syncService
-        .getScopes()
-        .then((data) => {
-          if (data && data.length > 0) setScopes(data);
-        })
-        .catch(() => {
-          // fallback to default scopes
-        });
-      // Reset state
-      setProgress(0);
-      setStatusMessage("");
-      setLogs([]);
-      setErrorMsg("");
-      setIsDone(false);
-      setIsSyncing(false);
-    }
-  }, [isOpen]);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const notifiedRef = useRef<string | null>(null);
+  const onSuccessRef = useRef(onSuccess);
+  onSuccessRef.current = onSuccess;
 
-  const handleStartSync = async () => {
-    setIsSyncing(true);
+  // Mirror a server-side job into the UI state
+  const applyJob = useCallback((job: SyncJob) => {
+    setProgress(job.progress);
+    setStatusMessage(job.message);
+    setLogs(job.logs);
+    if (job.status === "completed") {
+      setIsSyncing(false);
+      setIsDone(true);
+      setErrorMsg("");
+      if (notifiedRef.current !== job.id) {
+        notifiedRef.current = job.id;
+        onSuccessRef.current(job.message || "ซิงค์ข้อมูลจากระบบสำเร็จเรียบร้อย");
+      }
+    } else if (job.status === "error") {
+      setIsSyncing(false);
+      setErrorMsg(job.error || job.message || "เกิดข้อผิดพลาด");
+    } else {
+      setIsSyncing(true);
+    }
+  }, []);
+
+  // On open: load scopes, reset, and re-attach to a job still running in background
+  useEffect(() => {
+    if (!isOpen) return;
+    syncService
+      .getScopes()
+      .then((data) => {
+        if (data && data.length > 0) setScopes(data);
+      })
+      .catch(() => {
+        // fallback to default scopes
+      });
+    setProgress(0);
+    setStatusMessage("");
+    setLogs([]);
     setErrorMsg("");
     setIsDone(false);
-    setProgress(5);
-    setStatusMessage("กำลังเตรียมพร้อมการเชื่อมต่อ...");
-    setLogs(["[0%] เริ่มต้นกระบวนการเชื่อมต่อระบบ Paolo Automate..."]);
-
-    try {
-      await syncService.startSync(
-        {
-          hospital: selectedScope,
-          username: customUsername.trim() || undefined,
-          password: customPassword.trim() || undefined,
-        },
-        (event: SyncEvent) => {
-          if (event.progress !== undefined) {
-            setProgress(event.progress);
-          }
-          if (event.message) {
-            setStatusMessage(event.message);
-            setLogs((prev) => [
-              ...prev,
-              `[${event.progress || 0}%] ${event.message}`,
-            ]);
-          }
-          if (event.step === "error" || event.error) {
-            setErrorMsg(event.message || event.error || "เกิดข้อผิดพลาด");
-          }
-          if (event.step === "completed") {
-            setIsDone(true);
-            setIsSyncing(false);
-            onSuccess(event.message || "ซิงค์ข้อมูลจากระบบสำเร็จเรียบร้อย");
-          }
+    setIsSyncing(false);
+    setJobId(null);
+    syncService
+      .getCurrentJob()
+      .then((job) => {
+        if (job && job.status === "running") {
+          setJobId(job.id);
+          applyJob(job);
         }
-      );
+      })
+      .catch(() => {});
+  }, [isOpen, applyJob]);
+
+  // Poll the job: short, independent requests (no long-lived stream to buffer/time out)
+  useEffect(() => {
+    if (!isOpen || !jobId || !isSyncing) return;
+    let stopped = false;
+    const tick = async () => {
+      try {
+        const job = await syncService.getJob(jobId);
+        if (!stopped) applyJob(job);
+      } catch {
+        // transient network error: keep polling
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1500);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [isOpen, jobId, isSyncing, applyJob]);
+
+  const handleStartSync = async () => {
+    setErrorMsg("");
+    setIsDone(false);
+    setProgress(0);
+    setStatusMessage("กำลังเริ่มงาน Sync เบื้องหลัง...");
+    setLogs([]);
+    try {
+      const job = await syncService.startJob({
+        hospital: selectedScope,
+        username: customUsername.trim() || undefined,
+        password: customPassword.trim() || undefined,
+      });
+      setJobId(job.id);
+      applyJob(job);
     } catch (err: any) {
-      const msg = err.message || "ไม่สามารถเชื่อมต่อกับ Server เพื่อดึงข้อมูลได้";
+      const msg = err.message || "ไม่สามารถเริ่มงาน Sync ได้";
       setErrorMsg(msg);
       setLogs((prev) => [...prev, `[ERROR] ${msg}`]);
-    } finally {
-      setIsSyncing(false);
+      // Another job already running (409)? attach to it instead.
+      const current = await syncService.getCurrentJob().catch(() => null);
+      if (current && current.status === "running") {
+        setJobId(current.id);
+        applyJob(current);
+      }
     }
   };
 
+  // Closing is safe: the job keeps running on the server
   const handleClose = () => {
-    if (isSyncing) return; // Prevent closing while running
     onClose();
   };
 
@@ -311,10 +347,13 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           <Button
             type="button"
             variant="outline"
-            disabled={isSyncing}
             onClick={handleClose}
           >
-            {isDone ? "ปิดหน้าต่าง" : "ยกเลิก"}
+            {isSyncing
+              ? "ปิด (ทำงานต่อเบื้องหลัง)"
+              : isDone
+                ? "ปิดหน้าต่าง"
+                : "ยกเลิก"}
           </Button>
 
           <Button

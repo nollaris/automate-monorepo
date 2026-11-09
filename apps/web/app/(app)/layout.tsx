@@ -14,14 +14,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading && user) {
-      if (user.must_change_password && pathname !== "/change-password") {
+    if (!isLoading) {
+      if (!user) {
+        const fromParam =
+          pathname && pathname !== "/" ? `?from=${encodeURIComponent(pathname)}` : "";
+        router.replace(`/login${fromParam}`);
+      } else if (user.must_change_password && pathname !== "/change-password") {
         router.push("/change-password");
       }
     }
   }, [user, isLoading, pathname, router]);
 
-  if (isLoading) {
+  if (isLoading || !user) {
     return (
       <div className="w-screen h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950">
         <div className="text-center text-slate-400">

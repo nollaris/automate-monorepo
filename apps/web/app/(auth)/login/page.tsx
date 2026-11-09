@@ -27,7 +27,15 @@ export default function LoginPage() {
     try {
       setLoading(true);
       await login(username.trim(), password);
-      router.push("/");
+      const fromParam =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("from")
+          : null;
+      const targetUrl =
+        fromParam && fromParam.startsWith("/") && !fromParam.startsWith("//")
+          ? fromParam
+          : "/";
+      router.replace(targetUrl);
     } catch (err: any) {
       const msg =
         err?.message ||

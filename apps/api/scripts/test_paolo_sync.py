@@ -35,6 +35,11 @@ async def main():
         choices=["all", "phyathai", "paolo", "prasit"],
         help="Hospital scope (all, phyathai, paolo, prasit)",
     )
+    parser.add_argument(
+        "--headed",
+        action="store_true",
+        help="Open Chromium in visible/headed mode to visually observe clicks and modals",
+    )
     args = parser.parse_args()
 
     username = args.username or PAOLO_USERNAME or os.environ.get("PAOLO_USERNAME", "")
@@ -62,6 +67,7 @@ async def main():
         username=username,
         password=password,
         hospital_scope=args.scope,
+        headless=not args.headed,
     )
 
     async for event in service.run_sync_stream():

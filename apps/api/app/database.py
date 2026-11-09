@@ -910,9 +910,7 @@ def get_refresh_token(
     """Fetches a refresh token by its SHA-256 hash."""
     conn = get_db_connection(db_path)
     cursor = conn.cursor()
-    cursor.execute(
-        "SELECT * FROM refresh_tokens WHERE token_hash = ?", (token_hash,)
-    )
+    cursor.execute("SELECT * FROM refresh_tokens WHERE token_hash = ?", (token_hash,))
     row = cursor.fetchone()
     conn.close()
     return dict(row) if row else None
@@ -939,4 +937,3 @@ def revoke_refresh_token(
     conn.commit()
     conn.close()
     return affected > 0
-

@@ -379,12 +379,53 @@ export interface SyncEvent {
   error?: string;
 }
 
+export interface SyncJob {
+  id: string;
+  scope: string;
+  source: 'manual' | 'auto';
+  status: 'running' | 'completed' | 'error';
+  step: string;
+  progress: number;
+  message: string;
+  logs: string[];
+  result: { saved_count?: number; skipped_existing?: number } | null;
+  error: string | null;
+  created_at: number;
+  finished_at: number | null;
+}
+
 export const syncService = {
   async getScopes(): Promise<SyncScope[]> {
     const res = await authFetch(`${API_BASE}/api/v1/sync/scopes`);
     const data = await res.json();
     if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch sync scopes'));
     return data.data || [];
+  },
+
+  /** Starts a background job; returns immediately (no long-lived connection). */
+  async startJob(payload: { hospital: string; username?: string; password?: string }): Promise<SyncJob> {
+    const res = await authFetch(`${API_BASE}/api/v1/sync/jobs`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to start sync job'));
+    return data.data as SyncJob;
+  },
+
+  async getJob(id: string): Promise<SyncJob> {
+    const res = await authFetch(`${API_BASE}/api/v1/sync/jobs/${id}`);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to read sync job'));
+    return data.data as SyncJob;
+  },
+
+  /** Running job, else the most recent one (null if none). */
+  async getCurrentJob(): Promise<SyncJob | null> {
+    const res = await authFetch(`${API_BASE}/api/v1/sync/jobs/current`);
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to read sync job'));
+    return (data.data as SyncJob) || null;
   },
 
   async startSync(
@@ -413,6 +454,7 @@ export const syncService = {
       const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
+      buffer = buffer.replace(/\r\n/g, '\n');
 
       const chunks = buffer.split('\n\n');
       buffer = chunks.pop() || '';

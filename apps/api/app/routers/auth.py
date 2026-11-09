@@ -137,12 +137,20 @@ def refresh(
 
     # Reuse Detection & Invalidation:
     # If token not found, or already revoked, or already replaced by another token
-    if not stored_rt or stored_rt.get("revoked_at") or stored_rt.get("replaced_by_token_id"):
+    if (
+        not stored_rt
+        or stored_rt.get("revoked_at")
+        or stored_rt.get("replaced_by_token_id")
+    ):
         target_sid = sid or (stored_rt["session_id"] if stored_rt else None)
         if target_sid:
             db.revoke_session(target_sid)
-        response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
-        response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
+        response.delete_cookie(
+            key="access_token", path="/", httponly=True, samesite="lax"
+        )
+        response.delete_cookie(
+            key="refresh_token", path="/", httponly=True, samesite="lax"
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or revoked refresh token. Session has been revoked.",
@@ -150,13 +158,13 @@ def refresh(
 
     session_id = stored_rt["session_id"]
     session = db.get_session(session_id)
-    if (
-        not session
-        or session.get("status") != "active"
-        or session.get("revoked_at")
-    ):
-        response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
-        response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
+    if not session or session.get("status") != "active" or session.get("revoked_at"):
+        response.delete_cookie(
+            key="access_token", path="/", httponly=True, samesite="lax"
+        )
+        response.delete_cookie(
+            key="refresh_token", path="/", httponly=True, samesite="lax"
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session has been revoked or expired. Please sign in again.",
@@ -164,8 +172,12 @@ def refresh(
 
     user = db.get_user_by_id(user_id)
     if not user or not user.get("is_active"):
-        response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
-        response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
+        response.delete_cookie(
+            key="access_token", path="/", httponly=True, samesite="lax"
+        )
+        response.delete_cookie(
+            key="refresh_token", path="/", httponly=True, samesite="lax"
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account is disabled or user not found",

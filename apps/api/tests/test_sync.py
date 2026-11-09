@@ -104,3 +104,164 @@ def test_paolo_sync_endpoint_stream(auth_headers):
         assert "data: {" in body
         assert "Authenticating..." in body
         assert "completed" in body
+
+
+# ---------------------------------------------------------------- background jobs
+import threading  # noqa: E402
+import time  # noqa: E402
+
+from app.services.paolo_sync_service import (  # noqa: E402
+    PaoloSyncService,
+    SyncBlockedError,
+)
+from app.services.sync_jobs import job_manager  # noqa: E402
+
+
+def _wait_idle(timeout=5.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        cur = job_manager.current()
+        if not cur or cur.status != "running":
+            return
+        time.sleep(0.05)
+    raise AssertionError("job did not finish")
+
+
+def _poll(auth_headers, job_id, want, timeout=5.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        data = client.get(f"/api/v1/sync/jobs/{job_id}", headers=auth_headers).json()[
+            "data"
+        ]
+        if data["status"] == want:
+            return data
+        time.sleep(0.05)
+    raise AssertionError(f"job never reached {want}: {data}")
+
+
+def test_sync_job_runs_in_background_and_is_pollable(auth_headers):
+    _wait_idle()
+
+    def fake_worker(self, q):
+        q.put({"step": "auth", "progress": 5, "message": "login"})
+        q.put({"step": "processing_item", "progress": 50, "message": "half"})
+        q.put(
+            {
+                "step": "completed",
+                "progress": 100,
+                "message": "done",
+                "data": {"saved_count": 3, "skipped_existing": 7},
+            }
+        )
+        q.put(None)
+
+    with patch.object(PaoloSyncService, "_run_sync_worker", fake_worker):
+        res = client.post(
+            "/api/v1/sync/jobs",
+            json={"hospital": "paolo", "username": "u", "password": "SECRET-PW"},
+            headers=auth_headers,
+        )
+        assert res.status_code == 202
+        body = res.text
+        assert "SECRET-PW" not in body  # credentials never echoed
+        job_id = res.json()["data"]["id"]
+
+        data = _poll(auth_headers, job_id, "completed")
+        assert data["progress"] == 100
+        assert data["result"]["saved_count"] == 3
+        assert data["result"]["skipped_existing"] == 7
+        assert any("half" in line for line in data["logs"])
+        assert "SECRET-PW" not in str(data)
+
+
+def test_sync_job_rejects_parallel_runs(auth_headers):
+    _wait_idle()
+    gate = threading.Event()
+
+    def slow_worker(self, q):
+        q.put({"step": "auth", "progress": 5, "message": "working"})
+        gate.wait(5)
+        q.put({"step": "completed", "progress": 100, "message": "ok"})
+        q.put(None)
+
+    with patch.object(PaoloSyncService, "_run_sync_worker", slow_worker):
+        first = client.post(
+            "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
+        )
+        assert first.status_code == 202
+        second = client.post(
+            "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
+        )
+        assert second.status_code == 409  # never two Cloudflare sessions at once
+
+        cur = client.get("/api/v1/sync/jobs/current", headers=auth_headers)
+        assert cur.json()["data"]["id"] == first.json()["data"]["id"]
+
+        gate.set()
+        _poll(auth_headers, first.json()["data"]["id"], "completed")
+
+
+def test_sync_job_error_keeps_last_progress(auth_headers):
+    _wait_idle()
+
+    def failing_worker(self, q):
+        q.put({"step": "processing_item", "progress": 60, "message": "mid"})
+        q.put({"step": "error", "progress": 0, "message": "boom", "error": "boom"})
+        q.put(None)
+
+    with patch.object(PaoloSyncService, "_run_sync_worker", failing_worker):
+        res = client.post(
+            "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
+        )
+        data = _poll(auth_headers, res.json()["data"]["id"], "error")
+        assert data["progress"] == 60
+        assert data["error"] == "boom"
+
+
+def test_sync_job_unknown_scope_and_unknown_id(auth_headers):
+    assert (
+        client.post(
+            "/api/v1/sync/jobs", json={"hospital": "nope"}, headers=auth_headers
+        ).status_code
+        == 400
+    )
+    assert (
+        client.get("/api/v1/sync/jobs/doesnotexist", headers=auth_headers).status_code
+        == 404
+    )
+
+
+def test_cloudflare_backoff_aborts_after_repeated_blocks():
+    svc = PaoloSyncService(username="u", password="p")
+    waits = []
+    with patch.object(
+        PaoloSyncService,
+        "_sleep_with_heartbeat",
+        staticmethod(lambda q, secs, pct, why: waits.append(secs)),
+    ):
+        blocks = svc._handle_block(None, None, 0, 40)
+        blocks = svc._handle_block(None, None, blocks, 40)
+        assert waits == [30, 60]  # exponential backoff
+        try:
+            svc._handle_block(None, None, blocks, 40)
+        except SyncBlockedError:
+            pass
+        else:
+            raise AssertionError("expected SyncBlockedError")
+
+
+def test_polite_pause_cools_down_after_each_batch():
+    svc = PaoloSyncService(username="u", password="p")
+    cooldowns = []
+    with (
+        patch("app.services.paolo_sync_service.sleep"),
+        patch("app.services.paolo_sync_service.PAOLO_BATCH_SIZE", 3),
+        patch.object(
+            PaoloSyncService,
+            "_sleep_with_heartbeat",
+            staticmethod(lambda q, secs, pct, why: cooldowns.append(secs)),
+        ),
+    ):
+        for n in range(1, 7):
+            svc._polite_pause(None, n, 50)
+    assert len(cooldowns) == 2  # after item 3 and item 6

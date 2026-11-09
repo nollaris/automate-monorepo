@@ -70,6 +70,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         localStorage.removeItem('token');
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
+        const currentPath = window.location.pathname;
+        if (!currentPath.startsWith('/login')) {
+          const fromParam =
+            currentPath !== '/' ? `?from=${encodeURIComponent(currentPath)}` : '';
+          window.location.href = `/login${fromParam}`;
+        }
       }
       setUser(null);
       setToken(null);
@@ -85,6 +91,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const handleAuthExpired = () => {
       setUser(null);
       setToken(null);
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem('token');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+        const currentPath = window.location.pathname;
+        if (!currentPath.startsWith('/login')) {
+          const fromParam =
+            currentPath !== '/' ? `?from=${encodeURIComponent(currentPath)}` : '';
+          window.location.href = `/login${fromParam}`;
+        }
+      }
     };
 
     window.addEventListener('auth:expired', handleAuthExpired);
