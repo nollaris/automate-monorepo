@@ -44,6 +44,7 @@ wheels/
 # Environment Variables
 .env
 .env*.local
+!.env.example
 
 # SQLite & Data
 *.db

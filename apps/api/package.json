@@ -3,14 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
-    "build": "uv sync",
-    "export:openapi": "uv run python scripts/export_openapi.py",
-    "lint": "uv run ruff check . && uv run ruff format --check .",
-    "format": "uv run ruff format .",
-    "test": "uv run pytest",
-    "seed": "uv run python -m app.seed",
+    "dev": "node scripts/venv.mjs run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "build": "node scripts/venv.mjs setup",
+    "venv": "node scripts/venv.mjs setup",
+    "setup": "node scripts/venv.mjs setup",
+    "export:openapi": "node scripts/venv.mjs run python scripts/export_openapi.py",
+    "lint": "node scripts/venv.mjs run ruff check . && node scripts/venv.mjs run ruff format --check .",
+    "format": "node scripts/venv.mjs run ruff format .",
+    "test": "node scripts/venv.mjs run pytest",
+    "seed": "node scripts/venv.mjs run python -m app.seed",
     "clean": "rimraf --glob \".venv\" \"**/__pycache__\" \"**/*.pyc\" \".pytest_cache\" \".ruff_cache\" \"test-results\" \"playwright-report\" \"*.log\""
   }
 }
-

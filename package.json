@@ -3,6 +3,8 @@
   "private": true,
   "packageManager": "pnpm@11.5.2",
   "scripts": {
+    "setup": "pnpm install && pnpm setup:api && pnpm generate:client",
+    "setup:api": "pnpm --filter @repo/api run setup",
     "dev": "turbo run dev",
     "build": "turbo run build",
     "lint": "turbo run lint",
