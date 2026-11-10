@@ -743,7 +743,9 @@ def split_requester_and_proxy_sections(
     proxy_text = ""
 
     for p_plain in pages_plain:
-        if ("รายละเอียดผู้ขอ" in p_plain or "Requester Profile" in p_plain) and not requester_text:
+        if (
+            "รายละเอียดผู้ขอ" in p_plain or "Requester Profile" in p_plain
+        ) and not requester_text:
             requester_text = p_plain
         if is_proxy_section_text(p_plain) and not proxy_text:
             proxy_text = p_plain
@@ -753,7 +755,11 @@ def split_requester_and_proxy_sections(
         ("รายละเอียดผู้ขอ" in full_plain or "Requester Profile" in full_plain)
         and is_proxy_section_text(full_plain)
     ):
-        text_to_split = requester_text if (requester_text and requester_text == proxy_text) else full_plain
+        text_to_split = (
+            requester_text
+            if (requester_text and requester_text == proxy_text)
+            else full_plain
+        )
 
         m_req = re.search(r"(?:รายละเอียดผู้ขอ|Requester\s*Profile)", text_to_split)
         m_proxy = re.search(r"(?:ข้อมูลผู้ขอแทน|รายละเอียดผู้ขอแทน|ผู้ขอแทน)", text_to_split)
@@ -763,9 +769,9 @@ def split_requester_and_proxy_sections(
                 start = m.start()
                 prefix = text_to_split[max(0, start - 15) : start]
                 suffix = text_to_split[m.end() : min(len(text_to_split), m.end() + 15)]
-                if not re.search(rf"(?:{CHECK_REGEX}|\[\s*\])[^\S\r\n]*$", prefix) and not re.search(
-                    rf"^[^\S\r\n]*(?:{CHECK_REGEX}|\[\s*\])", suffix
-                ):
+                if not re.search(
+                    rf"(?:{CHECK_REGEX}|\[\s*\])[^\S\r\n]*$", prefix
+                ) and not re.search(rf"^[^\S\r\n]*(?:{CHECK_REGEX}|\[\s*\])", suffix):
                     m_proxy = m
                     break
 
@@ -779,12 +785,12 @@ def split_requester_and_proxy_sections(
                 requester_text = text_to_split[idx_req:idx_proxy]
                 remainder = text_to_split[idx_proxy:]
                 b_match = re.search(boundary_pattern, remainder)
-                proxy_text = remainder[:b_match.start()] if b_match else remainder
+                proxy_text = remainder[: b_match.start()] if b_match else remainder
             else:
                 proxy_text = text_to_split[idx_proxy:idx_req]
                 remainder = text_to_split[idx_req:]
                 b_match = re.search(boundary_pattern, remainder)
-                requester_text = remainder[:b_match.start()] if b_match else remainder
+                requester_text = remainder[: b_match.start()] if b_match else remainder
 
     return requester_text, proxy_text
 
@@ -874,13 +880,20 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
         full_plain, pages_plain
     )
 
-    requester_fields = extract_person_fields_from_text(requester_text) if requester_text else {}
+    requester_fields = (
+        extract_person_fields_from_text(requester_text) if requester_text else {}
+    )
     proxy_fields = extract_person_fields_from_text(proxy_text) if proxy_text else {}
 
     # Fall back to page 0 if requester section header wasn't found or yielded no valid identity data
     if not any(
         requester_fields.get(k)
-        for k in ["ชื่อผู้ขอ (ภาษาไทย)", "รหัสพนักงานผู้ขอ", "ชื่อผู้ขอ (ภาษาอังกฤษ)", "เลขที่บัตรประชาชน"]
+        for k in [
+            "ชื่อผู้ขอ (ภาษาไทย)",
+            "รหัสพนักงานผู้ขอ",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)",
+            "เลขที่บัตรประชาชน",
+        ]
     ):
         requester_fields = extract_person_fields_from_text(
             pages_plain[0] if pages_plain else ""
@@ -902,7 +915,9 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
             "แผนก",
             "ส่วน",
         ]:
-            if is_empty_or_no_data(person.get(k)) and not is_empty_or_no_data(requester_fields.get(k)):
+            if is_empty_or_no_data(person.get(k)) and not is_empty_or_no_data(
+                requester_fields.get(k)
+            ):
                 person[k] = requester_fields[k]
     else:
         person = dict(requester_fields)

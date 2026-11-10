@@ -46,4 +46,3 @@ class SyncHistoryItem(BaseModel):
 
 class SyncHistoryListData(BaseModel):
     history: list[SyncHistoryItem]
-

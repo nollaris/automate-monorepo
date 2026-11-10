@@ -200,9 +200,9 @@ def patch_status(
         new_status = db.toggle_request_status(ref_no)
         db.record_audit_log(
             action="REQUEST_STATUS_UPDATE",
-            user_id=current_user.get("id"),
-            username=current_user.get("username", ""),
-            role=current_user.get("role", ""),
+            user_id=user.get("id"),
+            username=user.get("username", ""),
+            role=user.get("role", ""),
             target_type="request",
             target_id=ref_no,
             details={"status": new_status},

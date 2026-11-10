@@ -65,7 +65,10 @@ def create_user(
             role=admin.get("role", "admin"),
             target_type="user",
             target_id=str(new_id),
-            details={"username": payload.username.strip(), "role": payload.role.strip()},
+            details={
+                "username": payload.username.strip(),
+                "role": payload.role.strip(),
+            },
             status="success",
         )
         return api_success(

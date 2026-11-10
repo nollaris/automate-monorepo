@@ -1,5 +1,7 @@
 from typing import Any
+
 from fastapi import APIRouter, Depends, Request
+
 from .. import database as db
 from ..dependencies import require_role
 from ..schemas import (
@@ -140,5 +142,7 @@ def reset_database_setting(
     )
 
     return api_success(
-        data=MessageData(message="Database requests and sync history reset successfully")
+        data=MessageData(
+            message="Database requests and sync history reset successfully"
+        )
     )

@@ -373,27 +373,19 @@ def parse_printable_html(html_text: str, hospital_hint: str = "") -> dict[str, s
     if pos_match:
         record["ตำแหน่ง"] = clean_html_field(pos_match.group(1))
 
-    affil_match = re.search(
-        r"สังกัด(?:\s*/\s*ฝ่าย)?\s*[:.]?\s*([^\n\r,]+)", text
-    )
+    affil_match = re.search(r"สังกัด(?:\s*/\s*ฝ่าย)?\s*[:.]?\s*([^\n\r,]+)", text)
     if affil_match:
         record["สังกัด"] = clean_html_field(affil_match.group(1))
 
-    div_match = re.search(
-        r"ฝ่าย(?:\s*/\s*(?:ส่วน|งาน))?\s*[:.]?\s*([^\n\r,]+)", text
-    )
+    div_match = re.search(r"ฝ่าย(?:\s*/\s*(?:ส่วน|งาน))?\s*[:.]?\s*([^\n\r,]+)", text)
     if div_match:
         record["ฝ่าย"] = clean_html_field(div_match.group(1))
 
-    dept_match = re.search(
-        r"แผนก(?:\s*/\s*(?:คลินิก|หน่วย))?\s*[:.]?\s*([^\n\r,]+)", text
-    )
+    dept_match = re.search(r"แผนก(?:\s*/\s*(?:คลินิก|หน่วย))?\s*[:.]?\s*([^\n\r,]+)", text)
     if dept_match:
         record["แผนก"] = clean_html_field(dept_match.group(1))
 
-    sec_match = re.search(
-        r"ส่วน(?:\s*/\s*งาน)?\s*[:.]?\s*([^\n\r,]+)", text
-    )
+    sec_match = re.search(r"ส่วน(?:\s*/\s*งาน)?\s*[:.]?\s*([^\n\r,]+)", text)
     raw_sec = clean_html_field(sec_match.group(1)) if sec_match else ""
 
     # Priority hierarchy for ฝ่าย (Division): ฝ่าย > แผนก > ส่วน
@@ -434,6 +426,7 @@ def parse_printable_html(html_text: str, hospital_hint: str = "") -> dict[str, s
 
     if not req_type:
         from ..form_parser import CHECK_REGEX
+
         for type_name, pats in [
             ("ขอ Username", [r"ขอ\s*Username", r"\bUsername\b"]),
             ("ขอ Reset Password", [r"ขอ\s*Reset\s*Password", r"Reset\s*Password"]),
@@ -441,7 +434,9 @@ def parse_printable_html(html_text: str, hospital_hint: str = "") -> dict[str, s
             ("ขอยกเลิกผู้ใช้", [r"ขอยกเลิก(?:ผู้ใช้|สิทธิ์)?", r"ยกเลิกการใช้งาน", r"ยกเลิกผู้ใช้"]),
         ]:
             for p in pats:
-                if re.search(rf"({CHECK_REGEX})\s*{p}|{p}\s*({CHECK_REGEX})", text, re.I):
+                if re.search(
+                    rf"({CHECK_REGEX})\s*{p}|{p}\s*({CHECK_REGEX})", text, re.I
+                ):
                     req_type = type_name
                     break
             if req_type:
@@ -517,7 +512,9 @@ class PaoloSyncService:
             return False
         return any(marker in haystack for marker in BLOCK_MARKERS)
 
-    def _sleep_with_heartbeat(self, q: queue.Queue, seconds: float, progress: int, why: str):
+    def _sleep_with_heartbeat(
+        self, q: queue.Queue, seconds: float, progress: int, why: str
+    ):
         """Sleep in 1s slices, emitting a heartbeat or exiting early if cancelled."""
         remaining = seconds
         while remaining > 0 and not self._cancel_event.is_set():
@@ -744,13 +741,14 @@ class PaoloSyncService:
                     )
 
                     hospital_records = []
+                    pct = 35
                     with tempfile.TemporaryDirectory() as tmpdir:
                         for current_idx, row_index in enumerate(valid_row_indices):
                             if self._cancel_event.is_set():
                                 q.put(
                                     {
                                         "step": "cancelled",
-                                        "progress": pct if "pct" in locals() else 35,
+                                        "progress": pct,
                                         "message": "การ Sync ถูกยกเลิกโดยผู้ใช้งาน",
                                     }
                                 )
@@ -843,7 +841,9 @@ class PaoloSyncService:
                                     timeout=7000,
                                 )
                             except Exception as me:
-                                logger.debug("Modal did not become visible within 7s: %s", me)
+                                logger.debug(
+                                    "Modal did not become visible within 7s: %s", me
+                                )
 
                             # Find print button: prefer inside visible modal
                             print_btn = None
@@ -877,9 +877,14 @@ class PaoloSyncService:
                                             onclick: e.getAttribute('onclick') || ''
                                         }));
                                     }""")
-                                    logger.info("Diagnostic: Buttons/links found in modal context: %s", diagnostic_elements)
+                                    logger.info(
+                                        "Diagnostic: Buttons/links found in modal context: %s",
+                                        diagnostic_elements,
+                                    )
                                 except Exception as de:
-                                    logger.debug("Could not collect diagnostic buttons: %s", de)
+                                    logger.debug(
+                                        "Could not collect diagnostic buttons: %s", de
+                                    )
 
                             if print_btn:
                                 try:
@@ -890,7 +895,11 @@ class PaoloSyncService:
                                         href: e.getAttribute('href') || '',
                                         onclick: e.getAttribute('onclick') || ''
                                     })""")
-                                    logger.info("Found print button on row %d: %s", current_num, btn_info)
+                                    logger.info(
+                                        "Found print button on row %d: %s",
+                                        current_num,
+                                        btn_info,
+                                    )
                                 except Exception:
                                     pass
 
@@ -943,8 +952,14 @@ class PaoloSyncService:
                                         if "Timeout" in err_str or "timeout" in err_str:
                                             pdf_error_reason = "Timeout รอเปิดหน้าต่าง Popup พิมพ์ 7s (ปุ่มอาจไม่ได้เปิดแท็บใหม่)"
                                         else:
-                                            pdf_error_reason = f"เปิด Popup หรือ render PDF ล้มเหลว: {pe}"
-                                        logger.warning("Popup print failed on row %d: %s", current_num, pe)
+                                            pdf_error_reason = (
+                                                f"เปิด Popup หรือ render PDF ล้มเหลว: {pe}"
+                                            )
+                                        logger.warning(
+                                            "Popup print failed on row %d: %s",
+                                            current_num,
+                                            pe,
+                                        )
 
                             record: dict[str, Any] = {}
                             if pdf_generated and os.path.exists(tmp_pdf):
@@ -978,9 +993,14 @@ class PaoloSyncService:
                                 or record.get("รหัสพนักงานผู้ขอ")
                                 or record.get("เลขที่บัตรประชาชน")
                             ):
-                                if not record.get("โรงพยาบาล") or record.get("โรงพยาบาล") == "No Data":
+                                if (
+                                    not record.get("โรงพยาบาล")
+                                    or record.get("โรงพยาบาล") == "No Data"
+                                ):
                                     record["โรงพยาบาล"] = hosp_name
-                                record["hospital"] = record.get("โรงพยาบาล") or hosp_name
+                                record["hospital"] = (
+                                    record.get("โรงพยาบาล") or hosp_name
+                                )
 
                                 hospital_records.append(record)
                                 # Persist immediately: partial progress survives a

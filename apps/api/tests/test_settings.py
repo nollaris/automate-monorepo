@@ -11,7 +11,13 @@ def setup_test_db(tmp_path, monkeypatch):
     monkeypatch.setattr("app.database.DB_PATH", test_db)
     monkeypatch.setattr("app.config.DB_PATH", test_db)
     init_db(test_db)
-    create_user(username="testadmin", password="TestAdmin123!", full_name="Test Admin", role="admin", db_path=test_db)
+    create_user(
+        username="testadmin",
+        password="TestAdmin123!",
+        full_name="Test Admin",
+        role="admin",
+        db_path=test_db,
+    )
     return test_db
 
 
@@ -20,8 +26,12 @@ def client():
     return TestClient(app)
 
 
-def get_auth_token(client: TestClient, username: str = "testadmin", password: str = "TestAdmin123!"):
-    res = client.post("/api/v1/auth/login", json={"username": username, "password": password})
+def get_auth_token(
+    client: TestClient, username: str = "testadmin", password: str = "TestAdmin123!"
+):
+    res = client.post(
+        "/api/v1/auth/login", json={"username": username, "password": password}
+    )
     assert res.status_code == 200
     return res.json()["data"]["access_token"]
 

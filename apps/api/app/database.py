@@ -1257,4 +1257,3 @@ def get_database_stats(db_path: str | None = None) -> dict[str, Any]:
         "db_size_bytes": size_bytes,
         "db_path": os.path.abspath(effective_path),
     }
-

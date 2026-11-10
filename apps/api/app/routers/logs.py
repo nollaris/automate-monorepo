@@ -1,5 +1,7 @@
 from typing import Any
+
 from fastapi import APIRouter, Depends, Query, Request
+
 from .. import database as db
 from ..dependencies import require_role
 from ..schemas import (

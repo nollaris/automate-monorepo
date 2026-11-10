@@ -233,9 +233,7 @@ class SyncJobManager:
                     scope=job.scope,
                     status=job.status,
                     source=job.source,
-                    records_count=job.result.get("saved_count", 0)
-                    if job.result
-                    else 0,
+                    records_count=job.result.get("saved_count", 0) if job.result else 0,
                     message=job.message,
                     triggered_by=job.triggered_by,
                     finished_at=datetime.fromtimestamp(job.finished_at).strftime(
@@ -247,6 +245,4 @@ class SyncJobManager:
                 pass
 
 
-
 job_manager = SyncJobManager()
-
