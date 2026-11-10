@@ -4,11 +4,11 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { userService } from "@/lib/api";
 import type { User } from "@/types";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import { Alert } from "@/components/ui/Alert";
-import { UserFormModal } from "@/components/UserFormModal";
-import { ResetPasswordModal } from "@/components/ResetPasswordModal";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Alert } from "@/components/ui/alert";
+import { UserFormModal } from "@/components/user-form-modal";
+import { ResetPasswordModal } from "@/components/reset-password-modal";
 import {
   Shield,
   UserCog,

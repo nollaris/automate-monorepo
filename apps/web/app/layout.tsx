@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import { Providers } from "@/components/Providers";
+import { Providers } from "@/components/provider";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Automate Evolved",
+  title: {
+    template: '%s | Automate Evolved',
+    default: "Automate Evolved"
+  },
   description: "Access Management Evolution",
 };
 

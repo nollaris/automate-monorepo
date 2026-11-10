@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import type { RequestRecord } from "@/types";
-import { Button } from "./ui/Button";
+import { Button } from "./ui/button";
 import {
   Check,
   Trash2,
@@ -41,7 +41,7 @@ interface RequestsTableProps {
 export const RequestsTable: React.FC<RequestsTableProps> = ({
   records,
   onDeleteRecord,
-  onClearAll,
+  onClearAll: _onClearAll,
   onOpenUpload,
   onOpenSync,
   onOpenView,
@@ -161,33 +161,30 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               <button
                 type="button"
                 onClick={() => setStatusFilter("all")}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer text-xs min-h-8 ${
-                  statusFilter === "all"
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer text-xs min-h-8 ${statusFilter === "all"
                     ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 font-semibold shadow-2xs"
                     : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                }`}
+                  }`}
               >
                 All
               </button>
               <button
                 type="button"
                 onClick={() => setStatusFilter("pending")}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer text-xs min-h-8 ${
-                  statusFilter === "pending"
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer text-xs min-h-8 ${statusFilter === "pending"
                     ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 font-semibold shadow-2xs"
                     : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                }`}
+                  }`}
               >
                 Pending
               </button>
               <button
                 type="button"
                 onClick={() => setStatusFilter("completed")}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer text-xs min-h-[32px] ${
-                  statusFilter === "completed"
+                className={`px-3 py-1.5 rounded-lg transition cursor-pointer text-xs min-h-[32px] ${statusFilter === "completed"
                     ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 font-semibold shadow-2xs"
                     : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                }`}
+                  }`}
               >
                 Completed
               </button>
@@ -354,11 +351,10 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                       </td>
                       <td className="px-4 py-3.5 text-center whitespace-nowrap">
                         <span
-                          className={`text-xs font-semibold ${
-                            isCompleted
+                          className={`text-xs font-semibold ${isCompleted
                               ? "text-emerald-600 dark:text-emerald-400"
                               : "text-amber-600 dark:text-amber-400"
-                          }`}
+                            }`}
                         >
                           {isCompleted ? "Completed" : "Pending"}
                         </span>

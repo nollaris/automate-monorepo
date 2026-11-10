@@ -8,10 +8,10 @@ import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
 import type { RequestRecord } from "@/types";
 import { useAuth } from "@/context/AuthContext";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import { ToggleSwitch } from "@/components/ui/ToggleSwitch";
-import { Alert } from "@/components/ui/Alert";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { ToggleSwitch } from "@/components/ui/toggle-switch";
+import { Alert } from "@/components/ui/alert";
 import {
   generateAdScript,
   generateEmailScript,
@@ -216,9 +216,9 @@ export default function RequestDetailPage() {
 
   const hospitals = record["โรงพยาบาล"]
     ? record["โรงพยาบาล"]
-        .split(",")
-        .map((h) => h.trim())
-        .filter(Boolean)
+      .split(",")
+      .map((h) => h.trim())
+      .filter(Boolean)
     : [];
 
   const services = [
@@ -304,11 +304,10 @@ export default function RequestDetailPage() {
                 size="sm"
               />
               <span
-                className={`text-xs font-bold ${
-                  isCompleted
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-amber-600 dark:text-amber-400"
-                }`}
+                className={`text-xs font-bold ${isCompleted
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-amber-600 dark:text-amber-400"
+                  }`}
               >
                 {isCompleted ? "Completed" : "Pending"}
               </span>
@@ -435,28 +434,25 @@ export default function RequestDetailPage() {
                 return (
                   <div
                     key={i}
-                    className={`flex items-center justify-between p-3 rounded-xl border text-xs sm:text-sm ${
-                      isGranted
-                        ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-300 font-medium"
-                        : "bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-700 text-slate-400 dark:text-slate-500"
-                    }`}
+                    className={`flex items-center justify-between p-3 rounded-xl border text-xs sm:text-sm ${isGranted
+                      ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-300 font-medium"
+                      : "bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-700 text-slate-400 dark:text-slate-500"
+                      }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <Icon
-                        className={`w-4 h-4 ${
-                          isGranted
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-slate-300 dark:text-slate-600"
-                        }`}
+                        className={`w-4 h-4 ${isGranted
+                          ? "text-emerald-600 dark:text-emerald-400"
+                          : "text-slate-300 dark:text-slate-600"
+                          }`}
                       />
                       <span>{svc.label}</span>
                     </div>
                     <span
-                      className={`px-2.5 py-0.5 rounded-lg font-bold text-xs ${
-                        isGranted
-                          ? "bg-emerald-200 dark:bg-emerald-800/60 text-emerald-800 dark:text-emerald-200"
-                          : "bg-slate-200/60 dark:bg-slate-700 text-slate-500 dark:text-slate-400"
-                      }`}
+                      className={`px-2.5 py-0.5 rounded-lg font-bold text-xs ${isGranted
+                        ? "bg-emerald-200 dark:bg-emerald-800/60 text-emerald-800 dark:text-emerald-200"
+                        : "bg-slate-200/60 dark:bg-slate-700 text-slate-500 dark:text-slate-400"
+                        }`}
                     >
                       {isGranted ? "Y" : "-"}
                     </span>

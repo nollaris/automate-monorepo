@@ -3,8 +3,8 @@
 import React, { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SidebarProvider } from "@/context/SidebarContext";
-import { Sidebar } from "@/components/Sidebar";
-import { Header } from "@/components/Header";
+import { Sidebar } from "@/components/sidebar";
+import { Header } from "@/components/header";
 import { useAuth } from "@/context/AuthContext";
 import { Loader2 } from "lucide-react";
 

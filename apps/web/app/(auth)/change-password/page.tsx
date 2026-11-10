@@ -6,9 +6,9 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { authService } from '@/lib/api';
 import { generateRandomPassword, validatePasswordPolicy } from '@/lib/password';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
-import { Alert } from '@/components/ui/Alert';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
 import {
   Shield,
   Sparkles,

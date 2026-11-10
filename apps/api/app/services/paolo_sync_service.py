@@ -391,6 +391,65 @@ def parse_printable_html(html_text: str, hospital_hint: str = "") -> dict[str, s
     if dept_match:
         record["แผนก"] = clean_html_field(dept_match.group(1))
 
+    sec_match = re.search(
+        r"ส่วน(?:\s*/\s*งาน)?\s*[:.]?\s*([^\n\r,]+)", text
+    )
+    raw_sec = clean_html_field(sec_match.group(1)) if sec_match else ""
+
+    # Priority hierarchy for ฝ่าย (Division): ฝ่าย > แผนก > ส่วน
+    raw_div = record.get("ฝ่าย", "")
+    raw_dept = record.get("แผนก", "")
+    if raw_div:
+        record["ฝ่าย"] = raw_div
+    elif raw_dept:
+        record["ฝ่าย"] = raw_dept
+    elif raw_sec:
+        record["ฝ่าย"] = raw_sec
+
+    # Request Type from Radio/Checkbox or Text
+    req_type = ""
+    for cb in soup.find_all("input", {"type": ["checkbox", "radio"]}):
+        is_checked = cb.has_attr("checked") or cb.get("value") in ("1", "true", "on")
+        lbl_text = ""
+        parent = cb.parent
+        if parent:
+            lbl_text = parent.get_text(strip=True)
+        if not lbl_text and cb.get("id"):
+            lbl = soup.find("label", {"for": cb.get("id")})
+            if lbl:
+                lbl_text = lbl.get_text(strip=True)
+        if is_checked and lbl_text:
+            if "Username" in lbl_text:
+                req_type = "ขอ Username"
+                break
+            elif "Reset" in lbl_text:
+                req_type = "ขอ Reset Password"
+                break
+            elif any(k in lbl_text for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]):
+                req_type = "ขอเพิ่ม/เปลี่ยนสิทธิ์"
+                break
+            elif any(k in lbl_text for k in ["ยกเลิก", "ลบ"]):
+                req_type = "ขอยกเลิกผู้ใช้"
+                break
+
+    if not req_type:
+        from ..form_parser import CHECK_REGEX
+        for type_name, pats in [
+            ("ขอ Username", [r"ขอ\s*Username", r"\bUsername\b"]),
+            ("ขอ Reset Password", [r"ขอ\s*Reset\s*Password", r"Reset\s*Password"]),
+            ("ขอเพิ่ม/เปลี่ยนสิทธิ์", [r"ขอ(?:สิทธิ์)?เพิ่ม(?:เติม)?(?:/เปลี่ยนสิทธิ์)?", r"เพิ่มสิทธิ์"]),
+            ("ขอยกเลิกผู้ใช้", [r"ขอยกเลิก(?:ผู้ใช้|สิทธิ์)?", r"ยกเลิกการใช้งาน", r"ยกเลิกผู้ใช้"]),
+        ]:
+            for p in pats:
+                if re.search(rf"({CHECK_REGEX})\s*{p}|{p}\s*({CHECK_REGEX})", text, re.I):
+                    req_type = type_name
+                    break
+            if req_type:
+                break
+
+    if req_type:
+        record["ประเภทการขอ"] = req_type
+
     # Checkboxes / Request options
     for cb in soup.find_all("input", {"type": "checkbox"}):
         is_checked = cb.has_attr("checked") or cb.get("value") in ("1", "true", "on")
@@ -783,8 +842,8 @@ class PaoloSyncService:
                                     state="visible",
                                     timeout=7000,
                                 )
-                            except Exception:
-                                logger.debug("Modal did not become visible within 7s")
+                            except Exception as me:
+                                logger.debug("Modal did not become visible within 7s: %s", me)
 
                             # Find print button: prefer inside visible modal
                             print_btn = None
@@ -795,14 +854,46 @@ class PaoloSyncService:
                                     timeout=6000,
                                 )
                             except Exception:
-                                logger.debug("Print button not found immediately")
+                                pass
 
                             tmp_pdf = os.path.join(
                                 tmpdir, f"req_{hosp_name}_{current_num}.pdf"
                             )
                             pdf_generated = False
+                            pdf_error_reason = "ไม่ทราบสาเหตุ"
+
+                            if modal_el is None:
+                                pdf_error_reason = "หน้าต่าง Modal ไม่แสดงผลภายใน 7 วินาที"
+                            elif print_btn is None:
+                                pdf_error_reason = "ไม่พบบุ่มพิมพ์ (Selector: a.btn-print-small, a.btn-print) บนหน้าต่าง Modal"
+                                try:
+                                    diagnostic_elements = search_ctx.evaluate("""() => {
+                                        const els = Array.from(document.querySelectorAll('.modal.show a, .modal.show button, div[role="dialog"] a, div[role="dialog"] button, a, button'));
+                                        return els.slice(0, 10).map(e => ({
+                                            tag: e.tagName,
+                                            text: (e.textContent || '').trim().slice(0, 30),
+                                            className: e.className,
+                                            href: e.getAttribute('href') || '',
+                                            onclick: e.getAttribute('onclick') || ''
+                                        }));
+                                    }""")
+                                    logger.info("Diagnostic: Buttons/links found in modal context: %s", diagnostic_elements)
+                                except Exception as de:
+                                    logger.debug("Could not collect diagnostic buttons: %s", de)
 
                             if print_btn:
+                                try:
+                                    btn_info = print_btn.evaluate("""e => ({
+                                        tag: e.tagName,
+                                        text: (e.textContent || '').trim(),
+                                        className: e.className,
+                                        href: e.getAttribute('href') || '',
+                                        onclick: e.getAttribute('onclick') || ''
+                                    })""")
+                                    logger.info("Found print button on row %d: %s", current_num, btn_info)
+                                except Exception:
+                                    pass
+
                                 href = print_btn.get_attribute("href")
                                 if (
                                     href
@@ -825,6 +916,7 @@ class PaoloSyncService:
                                         )
                                         pdf_generated = True
                                     except Exception as pfe:
+                                        pdf_error_reason = f"เปิด URL พิมพ์หรือ render PDF ล้มเหลว ({href}): {pfe}"
                                         logger.warning(
                                             "Error generating PDF from href %s: %s",
                                             full_print_url,
@@ -847,43 +939,49 @@ class PaoloSyncService:
                                         pdf_generated = True
                                         popup.close()
                                     except Exception as pe:
-                                        logger.debug("Popup wait timed out: %s", pe)
+                                        err_str = str(pe)
+                                        if "Timeout" in err_str or "timeout" in err_str:
+                                            pdf_error_reason = "Timeout รอเปิดหน้าต่าง Popup พิมพ์ 7s (ปุ่มอาจไม่ได้เปิดแท็บใหม่)"
+                                        else:
+                                            pdf_error_reason = f"เปิด Popup หรือ render PDF ล้มเหลว: {pe}"
+                                        logger.warning("Popup print failed on row %d: %s", current_num, pe)
 
                             record: dict[str, Any] = {}
                             if pdf_generated and os.path.exists(tmp_pdf):
-                                record = parse_form_pdf(tmp_pdf)
                                 try:
-                                    os.remove(tmp_pdf)
-                                except Exception:
-                                    pass
-
-                            # Merge with modal HTML if PDF missed key identity fields
-                            if (
-                                not record.get("Ref No")
-                                or not record.get("ชื่อผู้ขอ (ภาษาไทย)")
-                                or not record.get("รหัสพนักงานผู้ขอ")
-                            ):
-                                modal_html = (
-                                    modal_el.inner_html() if modal_el else page.content()
+                                    record = parse_form_pdf(tmp_pdf)
+                                finally:
+                                    try:
+                                        os.remove(tmp_pdf)
+                                    except Exception:
+                                        pass
+                            else:
+                                logger.warning(
+                                    "Could not generate PDF for request row %d (%s) - Reason: %s; skipping",
+                                    current_num,
+                                    row_preview,
+                                    pdf_error_reason,
                                 )
-                                html_record = parse_printable_html(
-                                    modal_html, hospital_hint=hosp_name
+                                q.put(
+                                    {
+                                        "step": "item_error",
+                                        "progress": pct,
+                                        "message": f"ไม่สามารถสร้างไฟล์ PDF ({pdf_error_reason}) สำหรับรายการ: {row_preview}",
+                                    }
                                 )
-                                for col, val in html_record.items():
-                                    if val and not record.get(col):
-                                        record[col] = val
 
-                            # Fallback Ref No from table row preview if still missing
-                            if not record.get("Ref No") and ref_match:
-                                record["Ref No"] = ref_match.group(0).strip()
-
-                            if (
+                            # Strictly use parse_form_pdf data (identical to Import/Upload feature 100%)
+                            if record and (
                                 record.get("Ref No")
                                 or record.get("ชื่อผู้ขอ (ภาษาไทย)")
+                                or record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
                                 or record.get("รหัสพนักงานผู้ขอ")
+                                or record.get("เลขที่บัตรประชาชน")
                             ):
-                                record["hospital"] = hosp_name
-                                record["โรงพยาบาล"] = hosp_name
+                                if not record.get("โรงพยาบาล") or record.get("โรงพยาบาล") == "No Data":
+                                    record["โรงพยาบาล"] = hosp_name
+                                record["hospital"] = record.get("โรงพยาบาล") or hosp_name
+
                                 hospital_records.append(record)
                                 # Persist immediately: partial progress survives a
                                 # Cloudflare block / crash, and the UI table fills live.
@@ -894,6 +992,19 @@ class PaoloSyncService:
                                         "progress": pct,
                                         "message": f"อ่านข้อมูลสำเร็จ: {record.get('Ref No') or record.get('ชื่อผู้ขอ (ภาษาไทย)') or row_preview}",
                                         "data": {"record": record},
+                                    }
+                                )
+                            elif pdf_generated:
+                                logger.warning(
+                                    "Valid form data not detected in PDF for row %d (%s); skipping",
+                                    current_num,
+                                    row_preview,
+                                )
+                                q.put(
+                                    {
+                                        "step": "item_error",
+                                        "progress": pct,
+                                        "message": f"ไม่พบข้อมูลที่ถูกต้องใน PDF สำหรับรายการ: {row_preview}",
                                     }
                                 )
 

@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { Modal } from "./ui/Modal";
-import { Button } from "./ui/Button";
+import { Modal } from "./ui/modal";
+import { Button } from "./ui/button";
 import { requestService } from "@/lib/api";
 import { UploadCloud, AlertCircle, FileText, X } from "lucide-react";
 
@@ -124,11 +124,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition ${
-            isDragging
-              ? "drag-active"
-              : "border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-slate-800/40"
-          }`}
+          className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition ${isDragging
+            ? "drag-active"
+            : "border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-slate-800/40"
+            }`}
         >
           <input
             type="file"

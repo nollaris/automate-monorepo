@@ -362,67 +362,104 @@ def extract_page_tokens(page) -> list[tuple[str, float, float]]:
     return tokens
 
 
+REQUEST_TYPE_SPECS = [
+    (
+        "ขอ Username",
+        [r"ขอ\s*Username", r"\bUsername\b"],
+    ),
+    (
+        "ขอ Reset Password",
+        [r"ขอ\s*Reset\s*Password", r"Reset\s*Password"],
+    ),
+    (
+        "ขอเพิ่ม/เปลี่ยนสิทธิ์",
+        [
+            r"ขอ(?:สิทธิ์)?เพิ่ม(?:เติม)?(?:/เปลี่ยนสิทธิ์)?",
+            r"ขอเพิ่ม/เปลี่ยนสิทธิ์",
+            r"ขอเปลี่ยนแปลงสิทธิ์",
+            r"เพิ่มสิทธิ์",
+            r"ขอสิทธิ์",
+        ],
+    ),
+    (
+        "ขอยกเลิกผู้ใช้",
+        [
+            r"ขอยกเลิก(?:ผู้ใช้|สิทธิ์)?",
+            r"ยกเลิกการใช้งาน",
+            r"ยกเลิกผู้ใช้",
+            r"ลบผู้ใช้",
+        ],
+    ),
+]
+
+
 def detect_request_type(reader: PdfReader, full_plain: str, full_layout: str) -> str:
     """
-    Detects whether 'ขอ Username' or 'ขอ Reset Password' is selected.
+    Detects request type:
+    - 'ขอ Username'
+    - 'ขอ Reset Password'
+    - 'ขอเพิ่ม/เปลี่ยนสิทธิ์'
+    - 'ขอยกเลิกผู้ใช้'
     Uses spatial visitor analysis first, then regex stream analysis.
     """
-    # 1. Spatial Coordinate Analysis on any page containing the request types
+    # 1. Spatial Coordinate Analysis on any page containing request types
     for page in reader.pages:
         tokens = extract_page_tokens(page)
-        u_coord: tuple[float, float] | None = None
-        r_coord: tuple[float, float] | None = None
+        target_coords: list[tuple[str, float, float]] = []
         checkmarks: list[tuple[float, float]] = []
 
         for t, x, y in tokens:
-            if "ขอ Username" in t or "ขอ  Username" in t:
-                u_coord = (x, y)
-            elif "ขอ Reset Password" in t or "Reset Password" in t:
-                r_coord = (x, y)
-            elif is_check_symbol(t):
+            for type_name, pats in REQUEST_TYPE_SPECS:
+                if any(re.search(p, t, re.IGNORECASE) for p in pats):
+                    target_coords.append((type_name, x, y))
+                    break
+            if is_check_symbol(t):
                 checkmarks.append((x, y))
 
-        if u_coord and r_coord and checkmarks:
+        if target_coords and checkmarks:
             for cx, cy in checkmarks:
-                # Check if checkmark is on the same vertical level (row)
-                if abs(cy - u_coord[1]) <= 18:
-                    # Is it to the left of Username or Reset Password?
-                    dist_u = u_coord[0] - cx
-                    dist_r = r_coord[0] - cx
-                    if 0 < dist_u <= 55:
-                        return "ขอ Username"
-                    elif 0 < dist_r <= 55:
-                        return "ขอ Reset Password"
+                best_match = None
+                min_dist = 999999.0
+                for type_name, tx, ty in target_coords:
+                    if abs(cy - ty) <= 18:
+                        dist = tx - cx
+                        if 0 <= dist <= 60 and dist < min_dist:
+                            min_dist = dist
+                            best_match = type_name
+                if best_match:
+                    return best_match
 
     # 2. Text Stream & Proximity Regex Analysis
     combined_text = full_layout + "\n" + full_plain
 
-    # Check for checkmark immediately before or after 'ขอ Username'
-    if re.search(rf"({CHECK_REGEX})\s*ขอ\s*Username", combined_text):
-        return "ขอ Username"
-    if re.search(rf"ขอ\s*Username\s*({CHECK_REGEX})", combined_text):
-        return "ขอ Username"
+    for type_name, pats in REQUEST_TYPE_SPECS:
+        for p in pats:
+            if re.search(rf"({CHECK_REGEX})\s*{p}", combined_text, re.IGNORECASE):
+                return type_name
+            if re.search(rf"{p}\s*({CHECK_REGEX})", combined_text, re.IGNORECASE):
+                return type_name
 
-    # Check for checkmark immediately before or after 'ขอ Reset Password'
-    if re.search(rf"({CHECK_REGEX})\s*ขอ\s*Reset\s*Password", combined_text):
-        return "ขอ Reset Password"
-    if re.search(rf"ขอ\s*Reset\s*Password\s*({CHECK_REGEX})", combined_text):
-        return "ขอ Reset Password"
-
-    # Check line patterns
+    # 3. Check line patterns where checkmark is before one of the types
     for line in combined_text.splitlines():
         line = line.strip()
-        if "ขอ Username" in line and "ขอ Reset Password" in line:
-            # e.g. " ขอ Username ขอ Reset Password" -> checkmark is at the start (for Username)
-            m = re.search(CHECK_REGEX, line)
-            if m:
-                pos = m.start()
-                pos_u = line.find("ขอ Username")
-                pos_r = line.find("ขอ Reset Password")
-                if abs(pos - pos_u) < abs(pos - pos_r):
-                    return "ขอ Username"
+        m = re.search(CHECK_REGEX, line)
+        if m:
+            c_pos = m.start()
+            found_types: list[tuple[int, str]] = []
+            for type_name, pats in REQUEST_TYPE_SPECS:
+                for p in pats:
+                    pm = re.search(p, line, re.IGNORECASE)
+                    if pm:
+                        found_types.append((pm.start(), type_name))
+                        break
+            if found_types:
+                found_after = [(pos, t) for pos, t in found_types if pos >= c_pos]
+                if found_after:
+                    found_after.sort(key=lambda x: x[0])
+                    return found_after[0][1]
                 else:
-                    return "ขอ Reset Password"
+                    found_types.sort(key=lambda x: abs(x[0] - c_pos))
+                    return found_types[0][1]
 
     return ""
 
@@ -678,6 +715,80 @@ def extract_selected_hospitals(reader: PdfReader, pages_layout: list[str]) -> st
     return ""
 
 
+def is_proxy_section_text(page_text: str) -> bool:
+    """Checks if text contains an actual proxy user section (not just a checkbox)."""
+    if any(h in page_text for h in ["ข้อมูลผู้ขอแทน", "รายละเอียดผู้ขอแทน", "ผู้ขอแทน"]):
+        return True
+    # Strip any checkbox line containing ขอแทน e.g. [X] ขอแทน or ✓ ขอแทน or [ ] ขอแทน
+    cleaned = re.sub(
+        rf"(?:{CHECK_REGEX}|\[\s*\])[^\S\r\n]*ขอแทน|ขอแทน[^\S\r\n]*(?:{CHECK_REGEX}|\[\s*\])",
+        "",
+        page_text,
+    )
+    if "ขอแทน" in cleaned and any(
+        k in cleaned for k in ["ชื่อผู้ขอ", "รหัสพนักงาน", "เลขที่บัตร", "ตำแหน่ง"]
+    ):
+        return True
+    return False
+
+
+def split_requester_and_proxy_sections(
+    full_plain: str, pages_plain: list[str]
+) -> tuple[str, str]:
+    """
+    Identifies and separates the Requester Profile section and Proxy section.
+    Handles both multi-page forms and single-page forms where both sections reside together.
+    """
+    requester_text = ""
+    proxy_text = ""
+
+    for p_plain in pages_plain:
+        if ("รายละเอียดผู้ขอ" in p_plain or "Requester Profile" in p_plain) and not requester_text:
+            requester_text = p_plain
+        if is_proxy_section_text(p_plain) and not proxy_text:
+            proxy_text = p_plain
+
+    # If both ended up in the same page or both headers are in full_plain
+    if (requester_text and requester_text == proxy_text) or (
+        ("รายละเอียดผู้ขอ" in full_plain or "Requester Profile" in full_plain)
+        and is_proxy_section_text(full_plain)
+    ):
+        text_to_split = requester_text if (requester_text and requester_text == proxy_text) else full_plain
+
+        m_req = re.search(r"(?:รายละเอียดผู้ขอ|Requester\s*Profile)", text_to_split)
+        m_proxy = re.search(r"(?:ข้อมูลผู้ขอแทน|รายละเอียดผู้ขอแทน|ผู้ขอแทน)", text_to_split)
+        if not m_proxy:
+            # Match ขอแทน that is not part of a checkbox
+            for m in re.finditer(r"ขอแทน", text_to_split):
+                start = m.start()
+                prefix = text_to_split[max(0, start - 15) : start]
+                suffix = text_to_split[m.end() : min(len(text_to_split), m.end() + 15)]
+                if not re.search(rf"(?:{CHECK_REGEX}|\[\s*\])[^\S\r\n]*$", prefix) and not re.search(
+                    rf"^[^\S\r\n]*(?:{CHECK_REGEX}|\[\s*\])", suffix
+                ):
+                    m_proxy = m
+                    break
+
+        if m_req and m_proxy:
+            idx_req = m_req.start()
+            idx_proxy = m_proxy.start()
+
+            boundary_pattern = r"(?:ประเภทการขอ|เลือกโรงพยาบาล|ส่วน\s*INFRA|ข้อมูลเพิ่มเติม)"
+
+            if idx_req < idx_proxy:
+                requester_text = text_to_split[idx_req:idx_proxy]
+                remainder = text_to_split[idx_proxy:]
+                b_match = re.search(boundary_pattern, remainder)
+                proxy_text = remainder[:b_match.start()] if b_match else remainder
+            else:
+                proxy_text = text_to_split[idx_proxy:idx_req]
+                remainder = text_to_split[idx_req:]
+                b_match = re.search(boundary_pattern, remainder)
+                requester_text = remainder[:b_match.start()] if b_match else remainder
+
+    return requester_text, proxy_text
+
+
 def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
     """
     Universal form parser for User Request PDFs.
@@ -714,8 +825,18 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
 
     # 2. Check if "ขอแทน" is checked and locate sections
     is_acting_on_behalf = False
-    proxy_page_text = ""
-    requester_page_text = ""
+
+    # Check AcroForm / annotations if present
+    try:
+        fields = reader.get_fields()
+        if fields:
+            for f_name, f_data in fields.items():
+                if "ขอแทน" in str(f_name) or "proxy" in str(f_name).lower():
+                    val = str(f_data.get("/V", "")).lower()
+                    if val in ("/yes", "/1", "/true", "/on", "yes", "true", "1"):
+                        is_acting_on_behalf = True
+    except Exception:
+        pass
 
     # Spatial check for 'ขอแทน' checkbox across pages
     for page in reader.pages:
@@ -738,48 +859,69 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
     for i, p_plain in enumerate(pages_plain):
         p_layout = pages_layout[i] if i < len(pages_layout) else p_plain
 
-        # Check for 'ขอแทน' checkbox
+        # Check for 'ขอแทน' checkbox (horizontal whitespace only to prevent multi-line bleeding)
         if re.search(
-            rf"({CHECK_REGEX})\s*ขอแทน|ขอแทน\s*({CHECK_REGEX})",
+            rf"({CHECK_REGEX})[^\S\r\n]*ขอแทน|ขอแทน[^\S\r\n]*({CHECK_REGEX})",
             p_layout,
         ) or re.search(
-            rf"({CHECK_REGEX})\s*ขอแทน|ขอแทน\s*({CHECK_REGEX})",
+            rf"({CHECK_REGEX})[^\S\r\n]*ขอแทน|ขอแทน[^\S\r\n]*({CHECK_REGEX})",
             p_plain,
         ):
             is_acting_on_behalf = True
 
-        # Identify requester section vs proxy section
-        if "รายละเอียดผู้ขอ" in p_plain or "Requester Profile" in p_plain:
-            requester_page_text = p_plain
-        if "ขอแทน" in p_plain and any(
-            k in p_plain for k in ["ชื่อผู้ขอ", "รหัสพนักงาน", "เลขที่บัตร"]
-        ):
-            proxy_page_text = p_plain
+    # Separate Requester Section and Proxy Section
+    requester_text, proxy_text = split_requester_and_proxy_sections(
+        full_plain, pages_plain
+    )
 
-    # 3. Person Information (Priority: Target User / Requester Profile)
-    person = {}
-    if requester_page_text:
-        person = extract_person_fields_from_text(requester_page_text)
+    requester_fields = extract_person_fields_from_text(requester_text) if requester_text else {}
+    proxy_fields = extract_person_fields_from_text(proxy_text) if proxy_text else {}
 
     # Fall back to page 0 if requester section header wasn't found or yielded no valid identity data
-    if not (
-        person.get("ชื่อผู้ขอ (ภาษาไทย)")
-        or person.get("รหัสพนักงานผู้ขอ")
-        or person.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
-        or person.get("เลขที่บัตรประชาชน")
+    if not any(
+        requester_fields.get(k)
+        for k in ["ชื่อผู้ขอ (ภาษาไทย)", "รหัสพนักงานผู้ขอ", "ชื่อผู้ขอ (ภาษาอังกฤษ)", "เลขที่บัตรประชาชน"]
     ):
-        person = extract_person_fields_from_text(
+        requester_fields = extract_person_fields_from_text(
             pages_plain[0] if pages_plain else ""
         )
 
-    # If still empty and proxy section exists, fall back to proxy section
-    if not (
-        person.get("ชื่อผู้ขอ (ภาษาไทย)")
-        or person.get("รหัสพนักงานผู้ขอ")
-        or person.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
-        or person.get("เลขที่บัตรประชาชน")
-    ) and proxy_page_text:
-        person = extract_person_fields_from_text(proxy_page_text)
+    # 3. Person Information
+    # If "ขอแทน" is checked: prioritize target user from proxy section, fallback to requester
+    # If NOT checked: prioritize target user from requester section
+    if is_acting_on_behalf and proxy_fields:
+        person = dict(proxy_fields)
+        for k in [
+            "ชื่อผู้ขอ (ภาษาไทย)",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)",
+            "รหัสพนักงานผู้ขอ",
+            "เลขที่บัตรประชาชน",
+            "ตำแหน่ง",
+            "สังกัด",
+            "ฝ่าย",
+            "แผนก",
+            "ส่วน",
+        ]:
+            if is_empty_or_no_data(person.get(k)) and not is_empty_or_no_data(requester_fields.get(k)):
+                person[k] = requester_fields[k]
+    else:
+        person = dict(requester_fields)
+
+    # 4. Department / Division / Section hierarchy: ฝ่าย > แผนก > ส่วน
+    raw_div = person.get("ฝ่าย", "")
+    raw_dept = person.get("แผนก", "")
+    raw_sec = person.get("ส่วน", "")
+
+    selected_division = ""
+    if not is_empty_or_no_data(raw_div):
+        selected_division = raw_div
+    elif not is_empty_or_no_data(raw_dept):
+        selected_division = raw_dept
+    elif not is_empty_or_no_data(raw_sec):
+        selected_division = raw_sec
+
+    result["ฝ่าย"] = re.sub(r"^[:\-\s/]+", "", selected_division).strip()
+    result["แผนก"] = re.sub(r"^[:\-\s/]+", "", raw_dept).strip()
 
     for k in [
         "ชื่อผู้ขอ (ภาษาไทย)",
@@ -788,20 +930,17 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
         "เลขที่บัตรประชาชน",
         "ตำแหน่ง",
         "สังกัด",
-        "ฝ่าย",
-        "แผนก",
     ]:
         if k in person:
             val = person[k]
-            # Clean leading colons, hyphens, and slashes often left by compound labels (e.g. แผนก/คลินิก)
-            if k in ("แผนก", "ฝ่าย", "สังกัด"):
+            if k == "สังกัด":
                 val = re.sub(r"^[:\-\s/]+", "", val).strip()
             result[k] = val
 
-    # 4. ประเภทการขอ (Universal Search)
+    # 5. ประเภทการขอ (Universal Search)
     result["ประเภทการขอ"] = detect_request_type(reader, full_plain, full_layout)
 
-    # 5. INFRA Checkboxes (Universal Spatial + Layout Search)
+    # 6. INFRA Checkboxes (Universal Spatial + Layout Search)
     infra_results = detect_infra_checkboxes(reader, full_layout)
     for k in [
         "Domain Phyathai (AD)",
@@ -812,21 +951,28 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
     ]:
         result[k] = infra_results.get(k, "")
 
-    # 6. ข้อมูลเพิ่มเติม (Universal Search across all pages)
+    # 7. ข้อมูลเพิ่มเติม (Universal Search across all pages)
     add_info = extract_additional_info(reader, pages_plain, pages_layout)
-    if is_acting_on_behalf and proxy_page_text:
-        proxy_info = extract_person_fields_from_text(proxy_page_text)
-        proxy_name = (
-            proxy_info.get("ชื่อผู้ขอ (ภาษาไทย)")
-            or proxy_info.get("รหัสพนักงานผู้ขอ")
+    if is_acting_on_behalf:
+        submitter_name = (
+            requester_fields.get("ชื่อผู้ขอ (ภาษาไทย)")
+            or requester_fields.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
             or ""
         )
-        if proxy_name and proxy_name != result.get("ชื่อผู้ขอ (ภาษาไทย)"):
-            proxy_note = f"ขอแทนโดย: {proxy_name}"
+        submitter_id = requester_fields.get("รหัสพนักงานผู้ขอ") or ""
+
+        submitter_parts = []
+        if submitter_name and not is_empty_or_no_data(submitter_name):
+            submitter_parts.append(submitter_name)
+        if submitter_id and not is_empty_or_no_data(submitter_id):
+            submitter_parts.append(f"รหัสพนักงาน: {submitter_id}")
+
+        if submitter_parts:
+            submitter_str = f"ยื่นคำขอแทนโดย: {' ('.join(submitter_parts)}{')' if len(submitter_parts) > 1 else ''}"
             if add_info == "No Data" or not add_info:
-                add_info = proxy_note
-            elif proxy_note not in add_info:
-                add_info = f"{add_info} ({proxy_note})"
+                add_info = submitter_str
+            elif submitter_str not in add_info:
+                add_info = f"{add_info} ({submitter_str})"
     result["ข้อมูลเพิ่มเติม"] = add_info
 
     # 7. โรงพยาบาล (Hospital Selection)

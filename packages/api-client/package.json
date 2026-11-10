@@ -10,7 +10,8 @@
   "scripts": {
     "generate:client": "openapi-typescript ../../apps/api/openapi.json -o ./src/schema.d.ts",
     "check-types": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "clean": "rimraf --glob dist node_modules \"*.log\""
   },
   "dependencies": {
     "openapi-fetch": "^0.13.4"

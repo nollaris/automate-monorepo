@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Modal } from "./ui/Modal";
-import { Button } from "./ui/Button";
+import { Modal } from "./ui/modal";
+import { Button } from "./ui/button";
 import { syncService, type SyncScope, type SyncJob } from "@/lib/api";
 import {
   RefreshCw,
@@ -108,7 +108,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           applyJob(job);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [isOpen, applyJob]);
 
   // Poll the job: short, independent requests (no long-lived stream to buffer/time out)
@@ -184,28 +184,25 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                   type="button"
                   disabled={isSyncing}
                   onClick={() => setSelectedScope(scope.key)}
-                  className={`flex items-center gap-3 p-3 rounded-lg border text-left transition-all ${
-                    isSelected
-                      ? "border-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20 dark:border-emerald-500 ring-2 ring-emerald-500/20"
-                      : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900"
-                  } ${isSyncing ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                  className={`flex items-center gap-3 p-3 rounded-lg border text-left transition-all ${isSelected
+                    ? "border-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20 dark:border-emerald-500 ring-2 ring-emerald-500/20"
+                    : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 bg-white dark:bg-slate-900"
+                    } ${isSyncing ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
                 >
                   <div
-                    className={`p-2 rounded-md ${
-                      isSelected
-                        ? "bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-500"
-                    }`}
+                    className={`p-2 rounded-md ${isSelected
+                      ? "bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-400"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-500"
+                      }`}
                   >
                     <Building2 className="w-4 h-4" />
                   </div>
                   <div className="flex-1 min-w-0">
                     <p
-                      className={`text-sm font-medium truncate ${
-                        isSelected
-                          ? "text-emerald-900 dark:text-emerald-300 font-semibold"
-                          : "text-slate-700 dark:text-slate-300"
-                      }`}
+                      className={`text-sm font-medium truncate ${isSelected
+                        ? "text-emerald-900 dark:text-emerald-300 font-semibold"
+                        : "text-slate-700 dark:text-slate-300"
+                        }`}
                     >
                       {scope.name}
                     </p>
@@ -291,13 +288,12 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             {/* Visual Bar */}
             <div className="w-full h-2.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
               <div
-                className={`h-full transition-all duration-300 rounded-full ${
-                  errorMsg
-                    ? "bg-rose-500"
-                    : isDone
+                className={`h-full transition-all duration-300 rounded-full ${errorMsg
+                  ? "bg-rose-500"
+                  : isDone
                     ? "bg-emerald-500"
                     : "bg-emerald-600"
-                }`}
+                  }`}
                 style={{ width: `${progress}%` }}
               />
             </div>
@@ -329,8 +325,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                         log.includes("ERROR")
                           ? "text-rose-400"
                           : log.includes("สำเร็จ") || log.includes("100%")
-                          ? "text-emerald-400"
-                          : "text-slate-300"
+                            ? "text-emerald-400"
+                            : "text-slate-300"
                       }
                     >
                       {log}

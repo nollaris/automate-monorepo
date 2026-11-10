@@ -9,7 +9,8 @@
     "lint": "uv run ruff check . && uv run ruff format --check .",
     "format": "uv run ruff format .",
     "test": "uv run pytest",
-    "seed": "uv run python -m app.seed"
+    "seed": "uv run python -m app.seed",
+    "clean": "rimraf --glob \".venv\" \"**/__pycache__\" \"**/*.pyc\" \".pytest_cache\" \".ruff_cache\" \"test-results\" \"playwright-report\" \"*.log\""
   }
 }
 

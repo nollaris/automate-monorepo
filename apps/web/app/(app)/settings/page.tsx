@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { settingsService, type DatabaseStats } from "@/lib/api";
-import { Alert } from "@/components/ui/Alert";
-import { Modal } from "@/components/ui/Modal";
+import { Alert } from "@/components/ui/alert";
+import { Modal } from "@/components/ui/modal";
 import {
   Database,
   Trash2,
@@ -167,7 +167,7 @@ export default function SettingPage() {
   }
 
   return (
-    <div className="space-y-6 w-full max-w-7xl mx-auto">
+    <div className="space-y-6 w-full">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -422,7 +422,7 @@ export default function SettingPage() {
         isOpen={isClearRequestsOpen}
         onClose={() => !actionLoading && setIsClearRequestsOpen(false)}
         title="Clear All Access Requests"
-        size="md"
+        maxWidth="md"
       >
         <div className="space-y-4">
           <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs leading-relaxed flex gap-3">
@@ -461,7 +461,7 @@ export default function SettingPage() {
         isOpen={isClearLogsOpen}
         onClose={() => !actionLoading && setIsClearLogsOpen(false)}
         title="Clean Audit Logs"
-        size="md"
+        maxWidth="md"
       >
         <div className="space-y-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -538,7 +538,7 @@ export default function SettingPage() {
         isOpen={isClearSyncOpen}
         onClose={() => !actionLoading && setIsClearSyncOpen(false)}
         title="Clear Sync History"
-        size="md"
+        maxWidth="md"
       >
         <div className="space-y-4">
           <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -571,7 +571,7 @@ export default function SettingPage() {
         isOpen={isResetDbOpen}
         onClose={() => !actionLoading && setIsResetDbOpen(false)}
         title="Confirm Database Reset"
-        size="md"
+        maxWidth="md"
       >
         <div className="space-y-4">
           <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-900/20 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs leading-relaxed space-y-2">

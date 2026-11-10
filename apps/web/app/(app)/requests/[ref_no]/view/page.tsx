@@ -1,2 +1,5 @@
-export { default } from "../page";
+import RequestDetailPage from "../page";
 
+export default function RequestDetailViewPage() {
+  return <RequestDetailPage />;
+}

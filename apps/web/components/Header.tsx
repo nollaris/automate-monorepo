@@ -5,7 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useSidebar } from "@/context/SidebarContext";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ThemeToggle } from "./ThemeToggle";
+import { ThemeToggle } from "./theme-toggle";
 import { Menu, Shield, KeyRound, LogOut } from "lucide-react";
 
 export const Header: React.FC = () => {

@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { auditService, type AuditLog } from "@/lib/api";
-import { Alert } from "@/components/ui/Alert";
-import { Modal } from "@/components/ui/Modal";
+import { Alert } from "@/components/ui/alert";
+import { Modal } from "@/components/ui/modal";
 import {
   Logs,
   Search,
@@ -142,7 +142,7 @@ export default function LogsPage() {
   }
 
   return (
-    <div className="space-y-6 w-full max-w-7xl mx-auto">
+    <div className="space-y-6 w-full">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -158,7 +158,7 @@ export default function LogsPage() {
             Real-time immutable audit trail of authentication events, user management, sync jobs, and database actions.
           </p>
         </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        {/* <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => fetchLogs(page)}
@@ -168,7 +168,7 @@ export default function LogsPage() {
             <RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh Logs
           </button>
-        </div>
+        </div> */}
       </div>
 
       {/* Notifications */}
@@ -181,7 +181,7 @@ export default function LogsPage() {
       )}
 
       {/* Filter Toolbar Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-100 dark:border-slate-800 shadow-2xs space-y-4">
+      <div>
         <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Search Box */}
           <div className="relative lg:col-span-2">
@@ -337,11 +337,10 @@ export default function LogsPage() {
                     </td>
                     <td className="py-3.5 px-4">
                       <span
-                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold ${
-                          item.status === "success"
-                            ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
-                            : "bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400"
-                        }`}
+                        className={`inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold ${item.status === "success"
+                          ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
+                          : "bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400"
+                          }`}
                       >
                         {item.status}
                       </span>
@@ -423,9 +422,8 @@ export default function LogsPage() {
               <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                 <span className="text-2xs text-slate-400 block font-medium">Status</span>
                 <span
-                  className={`font-semibold ${
-                    selectedLog.status === "success" ? "text-emerald-600" : "text-rose-600"
-                  }`}
+                  className={`font-semibold ${selectedLog.status === "success" ? "text-emerald-600" : "text-rose-600"
+                    }`}
                 >
                   {selectedLog.status.toUpperCase()}
                 </span>
