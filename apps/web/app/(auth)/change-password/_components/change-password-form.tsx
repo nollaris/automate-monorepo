@@ -89,11 +89,11 @@ export function ChangePasswordForm() {
   const isMatching = confirmPassword ? newPassword === confirmPassword : true;
 
   return (
-    <div className="min-h-dvh w-full flex items-center justify-center p-4 bg-gradient-to-tr from-slate-100 via-white to-blue-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950/20">
+    <div className="min-h-dvh w-full flex items-center justify-center p-4 bg-linear-to-tr from-slate-100 via-white to-blue-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950/20">
       <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xl shadow-blue-500/5 dark:shadow-black/50 p-6 sm:p-10">
         {/* Brand Header */}
         <div className="text-center mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-blue-700 flex items-center justify-center text-white shadow-md shadow-blue-500/25 mx-auto mb-4 text-2xl">
+          <div className="w-14 h-14 rounded-2xl bg-linear-to-tr from-blue-600 via-indigo-600 to-blue-700 flex items-center justify-center text-white shadow-md shadow-blue-500/25 mx-auto mb-4 text-2xl">
             <Shield className="w-7 h-7" />
           </div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">

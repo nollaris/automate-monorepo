@@ -16,7 +16,8 @@ import {
   ShieldAlert,
   Loader2,
   Calendar,
-  Filter,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 
 const LIMIT_OPTIONS = [10, 20, 50, 100];
@@ -26,8 +27,7 @@ export function LogsDataTable() {
   const canViewLogs = user?.role === "admin" || user?.role === "audit";
 
   const [logs, setLogs] = useState<AuditLog[]>([]);
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalLogs, setTotalLogs] = useState(0);
@@ -49,23 +49,14 @@ export function LogsDataTable() {
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
   const [copied, setCopied] = useState(false);
 
-  // Infinite scroll observer sentinel
-  const observerTarget = useRef<HTMLDivElement | null>(null);
-
-  // Keep a ref to prevent concurrent fetches
-  const fetchingRef = useRef(false);
+  // Table container ref for scrolling to top on page change
+  const tableContainerRef = useRef<HTMLDivElement | null>(null);
 
   const fetchLogs = useCallback(
-    async (targetPage = 1, append = false, currentLimit = limit) => {
-      if (!canViewLogs || fetchingRef.current) return;
-      fetchingRef.current = true;
+    async (targetPage = 1, currentLimit = limit) => {
+      if (!canViewLogs) return;
 
-      if (append) {
-        setLoadingMore(true);
-      } else {
-        setInitialLoading(true);
-      }
-
+      setLoading(true);
       try {
         const res = await auditService.getLogs({
           page: targetPage,
@@ -77,12 +68,7 @@ export function LogsDataTable() {
           end_date: endDate || undefined,
         });
 
-        if (append) {
-          setLogs((prev) => [...prev, ...res.logs]);
-        } else {
-          setLogs(res.logs);
-        }
-
+        setLogs(res.logs || []);
         if (res.meta) {
           setPage(res.meta.page);
           setTotalPages(res.meta.total_pages);
@@ -94,9 +80,7 @@ export function LogsDataTable() {
           message: err.message || "Failed to load audit logs",
         });
       } finally {
-        setInitialLoading(false);
-        setLoadingMore(false);
-        fetchingRef.current = false;
+        setLoading(false);
       }
     },
     [canViewLogs, limit, search, selectedAction, selectedUser, startDate, endDate],
@@ -104,42 +88,23 @@ export function LogsDataTable() {
 
   // Initial fetch and fetch when filters or limit change (resets to page 1)
   useEffect(() => {
-    fetchLogs(1, false, limit);
+    fetchLogs(1, limit);
   }, [fetchLogs, limit]);
 
-  // Infinite scroll intersection observer
-  useEffect(() => {
-    const target = observerTarget.current;
-    if (!target) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (
-          entries[0].isIntersecting &&
-          !fetchingRef.current &&
-          !initialLoading &&
-          !loadingMore &&
-          page < totalPages
-        ) {
-          fetchLogs(page + 1, true, limit);
-        }
-      },
-      {
-        root: null,
-        rootMargin: "200px",
-        threshold: 0.1,
-      },
-    );
-
-    observer.observe(target);
-    return () => {
-      observer.disconnect();
-    };
-  }, [fetchLogs, initialLoading, loadingMore, page, totalPages, limit]);
+  // Page navigation handler
+  const handlePageChange = (newPage: number) => {
+    if (newPage < 1 || newPage > totalPages || newPage === page || loading) return;
+    setPage(newPage);
+    fetchLogs(newPage, limit);
+    if (tableContainerRef.current) {
+      tableContainerRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchLogs(1, false, limit);
+    setPage(1);
+    fetchLogs(1, limit);
   };
 
   const handleResetFilters = () => {
@@ -153,6 +118,8 @@ export function LogsDataTable() {
   const handleLimitChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newLimit = Number(e.target.value);
     setLimit(newLimit);
+    setPage(1);
+    fetchLogs(1, newLimit);
   };
 
   const handleCopyDetails = (text: string) => {
@@ -189,6 +156,21 @@ export function LogsDataTable() {
     return "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700";
   };
 
+  // Helper to generate numbered pagination items with ellipses
+  const getPaginationItems = () => {
+    const items: (number | string)[] = [];
+    const delta = 1;
+
+    for (let i = 1; i <= totalPages; i++) {
+      if (i === 1 || i === totalPages || (i >= page - delta && i <= page + delta)) {
+        items.push(i);
+      } else if (items[items.length - 1] !== "...") {
+        items.push("...");
+      }
+    }
+    return items;
+  };
+
   if (!canViewLogs) {
     return (
       <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm max-w-md mx-auto my-12">
@@ -200,6 +182,9 @@ export function LogsDataTable() {
       </div>
     );
   }
+
+  const startRecord = totalLogs === 0 ? 0 : (page - 1) * limit + 1;
+  const endRecord = Math.min(page * limit, totalLogs);
 
   return (
     <div className="space-y-6 w-full">
@@ -288,44 +273,41 @@ export function LogsDataTable() {
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100 dark:border-slate-800 text-xs">
           <div className="flex items-center gap-2">
-            <span className="text-slate-400 text-2xs uppercase font-medium">Standard Limit:</span>
+            <span className="text-slate-400 text-2xs uppercase font-medium">Page Size:</span>
             <select
               value={limit}
               onChange={handleLimitChange}
-              className="px-2.5 py-1 text-xs rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-primary"
+              className="px-2.5 py-1 text-xs rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-primary cursor-pointer"
             >
               {LIMIT_OPTIONS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt} per load
+                  {opt} per page
                 </option>
               ))}
             </select>
             <span className="text-slate-400 text-2xs">
-              Showing {logs.length} of {totalLogs} events
+              Showing {startRecord}–{endRecord} of {totalLogs} events
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          {(search || selectedAction || selectedUser || startDate || endDate) && (
             <button
               type="button"
               onClick={handleResetFilters}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer"
             >
-              <RotateCcw className="w-3 h-3" /> Reset
+              <RotateCcw className="w-3 h-3" />
+              <span>Reset filters</span>
             </button>
-            <button
-              type="button"
-              onClick={() => fetchLogs(1, false, limit)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium rounded-xl bg-primary text-white hover:bg-primary/90 shadow-sm transition cursor-pointer"
-            >
-              <Filter className="w-3 h-3" /> Apply Filters
-            </button>
-          </div>
+          )}
         </div>
       </div>
 
       {/* Logs Table Container */}
-      <div className="bg-white dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm backdrop-blur-sm">
+      <div
+        ref={tableContainerRef}
+        className="bg-white dark:bg-slate-900/80 rounded-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden shadow-sm backdrop-blur-sm"
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
@@ -340,7 +322,7 @@ export function LogsDataTable() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 text-xs">
-              {initialLoading ? (
+              {loading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
@@ -417,20 +399,57 @@ export function LogsDataTable() {
           </table>
         </div>
 
-        {/* Infinite Scroll Sentinel & Loading Indicator */}
-        <div ref={observerTarget} className="py-4 text-center border-t border-slate-100 dark:border-slate-800">
-          {loadingMore && (
-            <div className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 py-1">
-              <Loader2 className="w-4 h-4 animate-spin text-primary" />
-              Loading more events (page {page + 1} of {totalPages})...
-            </div>
-          )}
-          {!loadingMore && page >= totalPages && logs.length > 0 && (
-            <span className="text-2xs text-slate-400 dark:text-slate-500">
-              All {totalLogs} events loaded
+        {/* Standard Pagination Toolbar */}
+        {totalPages > 1 && (
+          <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-800/20 text-xs">
+            <span className="text-slate-500 dark:text-slate-400 font-medium">
+              Page {page} of {totalPages} ({totalLogs.toLocaleString()} total events)
             </span>
-          )}
-        </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={page <= 1 || loading}
+                onClick={() => handlePageChange(page - 1)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700 font-medium transition cursor-pointer flex items-center gap-1"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" /> Previous
+              </button>
+
+              <div className="hidden sm:flex items-center gap-1">
+                {getPaginationItems().map((item, idx) =>
+                  typeof item === "number" ? (
+                    <button
+                      key={idx}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => handlePageChange(item)}
+                      className={`min-w-8 h-8 px-2 rounded-lg font-medium text-xs transition cursor-pointer ${item === page
+                          ? "bg-primary text-white shadow-sm"
+                          : "border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+                        }`}
+                    >
+                      {item}
+                    </button>
+                  ) : (
+                    <span key={idx} className="px-1 text-slate-400">
+                      ...
+                    </span>
+                  ),
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={page >= totalPages || loading}
+                onClick={() => handlePageChange(page + 1)}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700 font-medium transition cursor-pointer flex items-center gap-1"
+              >
+                Next <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* MODAL: Audit Log Detail View */}
@@ -464,9 +483,8 @@ export function LogsDataTable() {
               <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                 <span className="text-2xs text-slate-400 block font-medium">Status</span>
                 <span
-                  className={`font-semibold ${
-                    selectedLog.status === "success" ? "text-emerald-600" : "text-rose-600"
-                  }`}
+                  className={`font-semibold ${selectedLog.status === "success" ? "text-emerald-600" : "text-rose-600"
+                    }`}
                 >
                   {selectedLog.status.toUpperCase()}
                 </span>

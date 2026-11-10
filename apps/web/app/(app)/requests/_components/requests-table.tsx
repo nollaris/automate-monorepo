@@ -24,6 +24,7 @@ interface RequestsTableProps {
   onOpenUpload: () => void;
   onOpenSync?: () => void;
   onOpenView: (record: RequestRecord) => void;
+  onRowClick?: (record: RequestRecord) => void;
   onOpenAdScript?: (record: RequestRecord) => void;
   canEdit: boolean;
   isAdmin: boolean;
@@ -45,6 +46,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   onOpenUpload,
   onOpenSync,
   onOpenView,
+  onRowClick,
   onOpenAdScript: _onOpenAdScript,
   canEdit,
   isAdmin,
@@ -312,7 +314,10 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                   return (
                     <tr
                       key={r["Ref No"] || idx}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors duration-150"
+                      onClick={() => onRowClick && onRowClick(r)}
+                      className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors duration-150 ${
+                        onRowClick ? "cursor-pointer" : ""
+                      }`}
                     >
                       <td className="px-4 py-3.5 text-center text-slate-400 dark:text-slate-500 font-mono text-xs">
                         {itemIndex}
@@ -320,7 +325,10 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                       <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
                         <button
                           type="button"
-                          onClick={() => onOpenView(r)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenView(r);
+                          }}
                           className="hover:text-blue-600 dark:hover:text-blue-400 hover:underline cursor-pointer"
                         >
                           {r["Ref No"]}
@@ -365,7 +373,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                       <td className="px-3 py-3.5 text-center text-xs">
                         {formatDate(r.updated_at)}
                       </td>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
+                      <td className="px-4 py-3.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             type="button"
