@@ -3,97 +3,139 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* UI/UX Pro Max Design System Tokens (AccessOps IAM) */
-  --color-primary: #2563eb;
-  --color-on-primary: #ffffff;
-  --color-secondary: #3b82f6;
-  --color-on-secondary: #000000;
-  --color-accent: #059669;
-  --color-on-accent: #000000;
-  --color-background: #f8fafc;
-  --color-foreground: #0f172a;
-  --color-card: #ffffff;
-  --color-card-foreground: #0f172a;
-  --color-muted: #f1f5fd;
-  --color-muted-foreground: #475569;
-  --color-border: #e2e8f0;
-  --color-destructive: #dc2626;
-  --color-on-destructive: #ffffff;
-  --color-ring: #2563eb;
+  /* Provisioning Desk Tokens */
+  --color-paper: #f6f6f3;
+  --color-graphite: #1d2330;
+  
+  --color-ad-blue: #2f5bea;
+  --color-ad-blue-hover: #2449bf;
+  --color-ad-blue-surface: #eff3fe;
+  
+  --color-mail-violet: #7a4fd6;
+  --color-mail-violet-hover: #653bbd;
+  --color-mail-violet-surface: #f5f0fc;
 
-  /* Density: 8/10 Spacing Tokens */
-  --space-xs: 2px;
-  --space-sm: 4px;
-  --space-md: 8px;
-  --space-lg: 12px;
-  --space-xl: 16px;
-  --space-2xl: 24px;
-  --space-3xl: 32px;
+  --color-done: #1f8f5f;
+  --color-done-surface: #edf8f3;
+  --color-pending: #d98a00;
+  --color-pending-surface: #fdf6ea;
+  --color-destructive: #dc2626;
+
+  /* Surfaces & Structural */
+  --color-background: #f6f6f3;
+  --color-foreground: #1d2330;
+  --color-card: #ffffff;
+  --color-card-foreground: #1d2330;
+  --color-muted: #eeeee9;
+  --color-muted-foreground: #667085;
+  --color-border: #e2e2dc;
+  
+  /* Primary mapped to AD blue */
+  --color-primary: #2f5bea;
+  --color-primary-hover: #2449bf;
+  --color-accent: #7a4fd6;
+
+  /* Density & Precision Spacing */
+  --space-2xs: 2px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+}
+
+.dark {
+  --color-background: #11151c;
+  --color-foreground: #f3f4f6;
+  --color-card: #181e28;
+  --color-card-foreground: #f3f4f6;
+  --color-muted: #202735;
+  --color-muted-foreground: #94a3b8;
+  --color-border: #283244;
+
+  --color-ad-blue-surface: #1e2844;
+  --color-mail-violet-surface: #261f3d;
+  --color-done-surface: #142a22;
+  --color-pending-surface: #2b2210;
 }
 
 @layer base {
   body {
     -webkit-font-smoothing: antialiased;
-    background-color: #f8fafc;
-    color: #0f172a;
+    -moz-osx-font-smoothing: grayscale;
+    font-family: var(--font-geist), var(--font-thai), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    letter-spacing: -0.011em;
   }
 
   .dark body {
-    background-color: #0b0f19;
-    color: #f8fafc;
+    background-color: #11151c;
+    color: #f3f4f6;
   }
 }
 
+/* Precision Code, Terminal & Telemetry Typography */
+.font-mono-num,
+.font-mono {
+  font-family: var(--font-mono), ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-feature-settings: "tnum" on, "zero" on;
+}
+
+/* Drag & Drop Highlight */
 .drag-active {
-  border-color: #2563eb !important;
-  background-color: #eff6ff !important;
+  border-color: #2f5bea !important;
+  background-color: rgba(47, 91, 234, 0.04) !important;
 }
 
 .dark .drag-active {
-  border-color: #3b82f6 !important;
-  background-color: rgba(37, 99, 235, 0.12) !important;
+  border-color: #5c82ff !important;
+  background-color: rgba(92, 130, 255, 0.08) !important;
 }
 
+/* Hairline Scrollbars */
 ::-webkit-scrollbar {
   height: 6px;
   width: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f8fafc;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: #d4d4ce;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: #a8a89f;
 }
 
-.dark ::-webkit-scrollbar-track {
-  background: #0f172a;
-}
 .dark ::-webkit-scrollbar-thumb {
-  background: #334155;
+  background: #2b3548;
 }
 .dark ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: #3e4c66;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.98) translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
+/* Status borders on items */
+.status-indicator-completed {
+  border-left: 3px solid #1f8f5f;
 }
 
-.animate-fadeIn {
-  animation: fadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.status-indicator-pending {
+  border-left: 3px solid #d98a00;
 }
 
 .toggle-track {
   transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+/* Reduce motion when user prefers */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

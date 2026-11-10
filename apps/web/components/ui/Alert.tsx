@@ -19,10 +19,10 @@ export const Alert: React.FC<AlertProps> = ({
   if (!message) return null;
 
   const styles = {
-    success: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60',
-    error: 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800/60',
-    warning: 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800/60',
-    info: 'bg-sky-50 dark:bg-sky-950/40 text-sky-800 dark:text-sky-300 border-sky-200 dark:border-sky-800/60'
+    success: 'bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] dark:text-[#38c187] border-[#1f8f5f]/30 dark:border-[#1f8f5f]/40',
+    error: 'bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] dark:text-[#f87171] border-[#dc2626]/30 dark:border-[#dc2626]/40',
+    warning: 'bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] dark:text-[#f5ad2b] border-[#d98a00]/30 dark:border-[#d98a00]/40',
+    info: 'bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border-[#2f5bea]/30 dark:border-[#2f5bea]/40'
   }[type];
 
   const IconComponent = {
@@ -33,15 +33,15 @@ export const Alert: React.FC<AlertProps> = ({
   }[type];
 
   const iconColor = {
-    success: 'text-emerald-500',
-    error: 'text-rose-500',
-    warning: 'text-amber-500',
-    info: 'text-sky-500'
+    success: 'text-[#1f8f5f]',
+    error: 'text-[#dc2626]',
+    warning: 'text-[#d98a00]',
+    info: 'text-[#2f5bea]'
   }[type];
 
   return (
-    <div className={`p-4 rounded-2xl text-xs sm:text-sm border flex items-center justify-between shadow-2xs ${styles} ${className}`}>
-      <div className="flex items-center gap-3 min-w-0">
+    <div className={`p-3 rounded-md text-xs border flex items-center justify-between ${styles} ${className}`}>
+      <div className="flex items-center gap-2.5 min-w-0">
         <IconComponent className={`w-4 h-4 shrink-0 ${iconColor}`} />
         <span className="font-medium truncate">{message}</span>
       </div>
@@ -49,12 +49,11 @@ export const Alert: React.FC<AlertProps> = ({
         <button
           type="button"
           onClick={onClose}
-          className="w-7 h-7 rounded-lg text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 flex items-center justify-center transition shrink-0 ml-2 cursor-pointer"
+          className="w-6 h-6 rounded text-current hover:opacity-75 flex items-center justify-center transition shrink-0 ml-2 cursor-pointer"
         >
-          <X className="w-4 h-4" />
+          <X className="w-3.5 h-3.5" />
         </button>
       )}
     </div>
   );
 };
-

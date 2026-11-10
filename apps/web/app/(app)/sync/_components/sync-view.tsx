@@ -7,8 +7,9 @@ import {
   type SyncJob,
   type SyncHistoryItem,
 } from "@/lib/api";
-import { Alert } from "@/components/ui/alert";
-import { Modal } from "@/components/ui/modal";
+import { Alert } from "@/components/ui/Alert";
+import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
 import {
   RefreshCw,
   XCircle,
@@ -47,7 +48,8 @@ export function SyncView() {
   const [autoScroll, setAutoScroll] = useState(true);
   const [copiedLogs, setCopiedLogs] = useState(false);
   const [viewHistoryJob, setViewHistoryJob] = useState<SyncHistoryItem | null>(null);
-  const terminalBottomRef = useRef<HTMLDivElement>(null);
+  const terminalContainerRef = useRef<HTMLDivElement>(null);
+  const isFirstMount = useRef(true);
 
   const [notification, setNotification] = useState<{
     type: "success" | "error";
@@ -74,7 +76,7 @@ export function SyncView() {
       .then((job) => {
         if (job) setCurrentJob(job);
       })
-      .catch(() => { });
+      .catch(() => {});
   }, [loadHistory]);
 
   // Polling mechanism while a job is running
@@ -90,12 +92,12 @@ export function SyncView() {
           if (updated.status === "completed") {
             setNotification({
               type: "success",
-              message: `Sync completed! Processed ${updated.result?.saved_count ?? 0} request records.`,
+              message: `Sync completed: processed ${updated.result?.saved_count ?? 0} request records.`,
             });
           } else if (updated.status === "cancelled") {
             setNotification({
               type: "error",
-              message: "Sync operation was cancelled by user.",
+              message: "Sync operation cancelled by operator.",
             });
           }
         }
@@ -107,10 +109,14 @@ export function SyncView() {
     return () => clearInterval(interval);
   }, [currentJob, loadHistory]);
 
-  // Terminal auto-scroll
+  // Terminal internal auto-scroll (keeps terminal container pinned to bottom on log stream without scrolling the window)
   useEffect(() => {
-    if (autoScroll && terminalBottomRef.current) {
-      terminalBottomRef.current.scrollIntoView({ behavior: "smooth" });
+    if (isFirstMount.current) {
+      isFirstMount.current = false;
+      return;
+    }
+    if (autoScroll && terminalContainerRef.current) {
+      terminalContainerRef.current.scrollTop = terminalContainerRef.current.scrollHeight;
     }
   }, [currentJob?.logs, autoScroll]);
 
@@ -127,12 +133,12 @@ export function SyncView() {
       setCurrentJob(job);
       setNotification({
         type: "success",
-        message: `Sync job initiated (ID: ${job.id}). Running in background.`,
+        message: `Sync job #${job.id} initiated in background.`,
       });
     } catch (err: any) {
       setNotification({
         type: "error",
-        message: err.message || "Failed to start sync job",
+        message: err.message || "Failed to start sync job.",
       });
     } finally {
       setSubmitting(false);
@@ -148,13 +154,13 @@ export function SyncView() {
       setIsCancelConfirmOpen(false);
       setNotification({
         type: "error",
-        message: "Sync cancellation signal sent successfully. Halting crawler.",
+        message: "Cancellation request dispatched to crawler.",
       });
       loadHistory();
     } catch (err: any) {
       setNotification({
         type: "error",
-        message: err.message || "Failed to cancel sync job",
+        message: err.message || "Failed to cancel sync job.",
       });
     } finally {
       setCancelling(false);
@@ -170,33 +176,36 @@ export function SyncView() {
   const isRunning = currentJob?.status === "running";
 
   return (
-    <div className="space-y-6 w-full">
+    <div className="space-y-4 w-full max-w-7xl">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+            <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
               Portal Synchronization
             </h1>
             {isRunning && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 animate-pulse">
-                <RefreshCw className="w-3 h-3 animate-spin" /> In Progress
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#2f5bea]/10 text-[#2f5bea] border border-[#2f5bea]/30 animate-pulse">
+                <RefreshCw className="w-2.5 h-2.5 animate-spin" /> RUNNING
               </span>
             )}
           </div>
-          <p className="text-xs sm:text-sm text-slate-400 dark:text-slate-500 mt-1">
-            Automated crawler synchronizes employee IT access requests from Paolo, Phyathai, and Prasit Pattana portals.
+          <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
+            Synchronize employee IT access requests from Paolo, Phyathai, and Prasit Pattana portals
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
             onClick={loadHistory}
             disabled={loadingHistory}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition shadow-2xs cursor-pointer"
+            className="gap-1.5"
           >
-            <History className="w-3.5 h-3.5" /> Refresh History
-          </button>
+            <History className="w-3.5 h-3.5 text-[#667085]" />
+            <span>Refresh history</span>
+          </Button>
         </div>
       </div>
 
@@ -210,95 +219,105 @@ export function SyncView() {
       )}
 
       {/* Grid: Trigger Control & Live Monitor */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Sync Trigger Configuration Card */}
-        <div className="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-2xs p-5 sm:p-6 flex flex-col justify-between">
-          <form onSubmit={handleStartSync} className="space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left Column: Scope & Config (5 cols) */}
+        <div className="lg:col-span-5 bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4 flex flex-col justify-between">
+          <form onSubmit={handleStartSync} className="space-y-3.5">
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <Building className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                Select Hospital Scope
+              <h2 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6] flex items-center gap-2">
+                <Building className="w-4 h-4 text-[#2f5bea]" />
+                Select Portal Scope
               </h2>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                Choose the target hospital network to crawl and import access requests.
+              <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
+                Target hospital network to synchronize access requests
               </p>
             </div>
 
-            <div className="space-y-2">
+            {/* Scope Selection as Compact Radio Rows */}
+            <div className="space-y-1.5">
               {[
-                { key: "all", name: "All Hospital Networks", desc: "Paolo + Phyathai + Prasit" },
+                { key: "all", name: "All Networks", desc: "Paolo + Phyathai + Prasit" },
                 { key: "paolo", name: "Paolo Hospital Group", desc: "Paolo affiliates only" },
                 { key: "phyathai", name: "Phyathai Hospital Group", desc: "Phyathai branches" },
                 { key: "prasit", name: "Prasit Pattana Network", desc: "Prasit affiliates" },
-              ].map((item) => (
-                <label
-                  key={item.key}
-                  className={`flex items-center justify-between p-3.5 rounded-xl border transition cursor-pointer ${selectedScope === item.key
-                    ? "border-blue-500 bg-blue-50/50 dark:bg-blue-950/20 shadow-2xs"
-                    : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/40"
+              ].map((item) => {
+                const isSelected = selectedScope === item.key;
+                return (
+                  <label
+                    key={item.key}
+                    className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${
+                      isSelected
+                        ? "border-[#2f5bea] bg-[#2f5bea]/10 text-[#1d2330] dark:text-[#f3f4f6] font-semibold"
+                        : "border-[#e2e2dc] dark:border-[#283244] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6]"
                     }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <input
-                      type="radio"
-                      name="hospital_scope"
-                      value={item.key}
-                      checked={selectedScope === item.key}
-                      onChange={(e) => setSelectedScope(e.target.value)}
-                      disabled={isRunning}
-                      className="text-blue-600 focus:ring-blue-500"
-                    />
-                    <div>
-                      <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
-                        {item.name}
-                      </span>
-                      <span className="text-2xs text-slate-400 dark:text-slate-500 block">
-                        {item.desc}
-                      </span>
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <input
+                        type="radio"
+                        name="hospital_scope"
+                        value={item.key}
+                        checked={isSelected}
+                        onChange={(e) => setSelectedScope(e.target.value)}
+                        disabled={isRunning}
+                        className="text-[#2f5bea] focus:ring-[#2f5bea]"
+                      />
+                      <div>
+                        <span className="block">{item.name}</span>
+                        <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] font-normal block">
+                          {item.desc}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                </label>
-              ))}
+                    <span className="font-mono text-[10px] text-[#667085] uppercase">
+                      {item.key}
+                    </span>
+                  </label>
+                );
+              })}
             </div>
 
             {/* Optional SSO Credential Override Toggle */}
-            <div className="pt-2">
+            <div className="pt-1">
               <button
                 type="button"
                 onClick={() => setShowCredentials(!showCredentials)}
-                className="text-xs text-blue-600 dark:text-blue-400 hover:underline inline-flex items-center gap-1 cursor-pointer"
+                className="text-xs text-[#2f5bea] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                {showCredentials ? "Hide custom credentials override" : "Custom SSO credentials override (Optional)"}
-                {showCredentials ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                <span>{showCredentials ? "Hide credential overrides" : "Custom credentials override (optional)"}</span>
+                {showCredentials ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
               </button>
 
               {showCredentials && (
-                <div className="mt-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-800 space-y-3">
+                <div className="mt-2 p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] space-y-2">
                   <div>
-                    <label className="text-2xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                      Employee ID / Username
+                    <label className="text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] block mb-1">
+                      Portal Username / ID
                     </label>
                     <input
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       disabled={isRunning}
-                      placeholder="Uses PAOLO_USERNAME from environment if blank"
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      placeholder="Uses PAOLO_USERNAME from .env if blank"
+                      className="w-full px-2.5 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
                     />
                   </div>
                   <div>
-                    <label className="text-2xs font-semibold text-slate-600 dark:text-slate-400 block mb-1">
-                      SSO Password
+                    <label className="text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] block mb-1">
+                      Portal Password
                     </label>
                     <input
                       type="password"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       disabled={isRunning}
-                      placeholder="Uses PAOLO_PASSWORD from environment if blank"
-                      className="w-full px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100"
+                      placeholder="Uses PAOLO_PASSWORD from .env if blank"
+                      className="w-full px-2.5 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
                     />
                   </div>
                 </div>
@@ -306,298 +325,357 @@ export function SyncView() {
             </div>
 
             {/* Start Button */}
-            <button
+            <Button
               type="submit"
+              variant="primary"
               disabled={isRunning || submitting}
-              className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 text-white shadow-sm shadow-blue-500/25 transition flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full gap-2"
             >
               {submitting ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Starting Job...
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Starting job...</span>
                 </>
               ) : isRunning ? (
                 <>
-                  <RefreshCw className="w-4 h-4 animate-spin" /> Sync Currently Running...
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Sync currently running...</span>
                 </>
               ) : (
                 <>
-                  <Play className="w-4 h-4" /> Start Portal Synchronization
+                  <Play className="w-4 h-4" />
+                  <span>Start portal synchronization</span>
                 </>
               )}
-            </button>
+            </Button>
           </form>
 
-          {/* Polite crawling notice */}
-          <div className="mt-5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-2xs text-slate-400 dark:text-slate-500 leading-relaxed flex items-start gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+          {/* Polite crawling telemetry note */}
+          <div className="mt-4 p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-[11px] text-[#667085] leading-relaxed flex items-start gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#1f8f5f] shrink-0 mt-0.5" />
             <span>
-              Polite crawling active: includes automated backoff delays and batch cooldowns to respect Cloudflare anti-bot thresholds.
+              Polite crawling active: automated jitter delays and batch cooldowns avoid Cloudflare rate-limits. Closing this tab will not interrupt active background jobs.
             </span>
           </div>
         </div>
 
-        {/* Right Column: Live Monitor & Cancel Controls */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-2xs p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${isRunning
-                  ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600"
-                  : currentJob?.status === "completed"
-                    ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600"
-                    : currentJob?.status === "cancelled"
-                      ? "bg-amber-50 dark:bg-amber-900/30 text-amber-600"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-400"
-                  }`}>
-                  <Terminal className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                    Live Monitor & Execution State
-                  </h3>
-                  <p className="text-2xs text-slate-400">
-                    {currentJob ? `Job ID: #${currentJob.id} (${currentJob.scope.toUpperCase()})` : "No active job running"}
-                  </p>
-                </div>
+        {/* Right Column: Live Monitor & Execution State (7 cols) */}
+        <div className="lg:col-span-7 bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4 space-y-3.5">
+          <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e2dc] dark:border-[#283244]">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-md bg-[#11151c] text-[#1f8f5f] flex items-center justify-center">
+                <Terminal className="w-4 h-4" />
               </div>
+              <div>
+                <h3 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                  Live Execution Monitor
+                </h3>
+                <p className="text-[11px] text-[#667085] font-mono">
+                  {currentJob
+                    ? `Job #${currentJob.id} · Scope: ${currentJob.scope.toUpperCase()}`
+                    : "No active job running"}
+                </p>
+              </div>
+            </div>
 
-              {/* Status Badge & Cancel Action */}
-              <div className="flex items-center gap-2">
-                {currentJob && (
-                  <span className={`px-2.5 py-1 text-2xs font-semibold rounded-full uppercase tracking-wider ${isRunning
-                    ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 border border-blue-200 dark:border-blue-800"
-                    : currentJob.status === "completed"
-                      ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 border border-emerald-200 dark:border-emerald-800"
+            {/* Status & Cancel Action */}
+            <div className="flex items-center gap-2">
+              {currentJob && (
+                <span
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-medium ${
+                    isRunning
+                      ? "bg-[#2f5bea]/10 text-[#2f5bea] border border-[#2f5bea]/30"
+                      : currentJob.status === "completed"
+                      ? "bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] border border-[#1f8f5f]/30"
                       : currentJob.status === "cancelled"
-                        ? "bg-amber-50 dark:bg-amber-900/30 text-amber-600 border border-amber-200 dark:border-amber-800"
-                        : "bg-rose-50 dark:bg-rose-900/30 text-rose-600 border border-rose-200 dark:border-rose-800"
-                    }`}>
-                    {currentJob.status}
-                  </span>
-                )}
+                      ? "bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30"
+                      : "bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] border border-[#dc2626]/30"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isRunning
+                        ? "bg-[#2f5bea]"
+                        : currentJob.status === "completed"
+                        ? "bg-[#1f8f5f]"
+                        : currentJob.status === "cancelled"
+                        ? "bg-[#d98a00]"
+                        : "bg-[#dc2626]"
+                    }`}
+                  />
+                  <span>{currentJob.status.toUpperCase()}</span>
+                </span>
+              )}
 
-                {/* CANCEL BUTTON */}
-                {isRunning && (
+              {isRunning && (
+                <button
+                  type="button"
+                  onClick={() => setIsCancelConfirmOpen(true)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-[#dc2626] hover:bg-[#b91c1c] text-white transition cursor-pointer"
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>Cancel sync</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Progress Bar */}
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-xs text-[#667085]">
+              <span className="truncate max-w-md">{currentJob?.message || "Ready"}</span>
+              <span className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                {currentJob?.progress ?? 0}%
+              </span>
+            </div>
+            {/* Slim progress bar with status color */}
+            <div className="w-full h-1.5 bg-[#e2e2dc] dark:bg-[#283244] rounded-full overflow-hidden">
+              <div
+                className={`h-full transition-all duration-200 ${
+                  isRunning
+                    ? "bg-[#2f5bea]"
+                    : currentJob?.status === "completed"
+                    ? "bg-[#1f8f5f]"
+                    : currentJob?.status === "cancelled"
+                    ? "bg-[#d98a00]"
+                    : "bg-[#dc2626]"
+                }`}
+                style={{ width: `${currentJob?.progress ?? 0}%` }}
+              />
+            </div>
+          </div>
+
+          {/* Terminal Console */}
+          <div className="rounded-md bg-[#11151c] border border-[#283244] overflow-hidden text-xs font-mono shadow-xs">
+            <div className="px-3 py-1.5 bg-[#181e28] border-b border-[#283244] flex items-center justify-between text-[#94a3b8] text-[11px]">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#1f8f5f]" />
+                <span>crawler.stdout</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-1 text-[11px] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoScroll}
+                    onChange={(e) => setAutoScroll(e.target.checked)}
+                    className="rounded text-[#2f5bea]"
+                  />
+                  <span>Auto-scroll</span>
+                </label>
+                {currentJob?.logs && currentJob.logs.length > 0 && (
                   <button
                     type="button"
-                    onClick={() => setIsCancelConfirmOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition cursor-pointer"
+                    onClick={() => handleCopyLogs(currentJob.logs)}
+                    className="hover:text-white inline-flex items-center gap-1 text-[11px] cursor-pointer"
                   >
-                    <XCircle className="w-3.5 h-3.5" /> ยกเลิกการ Sync
+                    {copiedLogs ? (
+                      <Check className="w-3 h-3 text-[#1f8f5f]" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                    <span>{copiedLogs ? "Copied" : "Copy"}</span>
                   </button>
                 )}
               </div>
             </div>
 
-            {/* Progress Bar */}
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-2xs font-medium text-slate-500 dark:text-slate-400">
-                <span className="truncate max-w-md">{currentJob?.message || "Idle"}</span>
-                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                  {currentJob?.progress ?? 0}%
-                </span>
-              </div>
-              <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                <div
-                  className={`h-full transition-all duration-300 ${isRunning
-                    ? "bg-blue-600 animate-pulse"
-                    : currentJob?.status === "completed"
-                      ? "bg-emerald-500"
-                      : currentJob?.status === "cancelled"
-                        ? "bg-amber-500"
-                        : "bg-slate-400"
-                    }`}
-                  style={{ width: `${currentJob?.progress ?? 0}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Terminal Window */}
-            <div className="rounded-xl bg-slate-950 border border-slate-800 overflow-hidden text-2xs font-mono">
-              <div className="px-3.5 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-slate-400">
-                <div className="flex items-center gap-1.5">
-                  <div className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
-                  <div className="w-2.5 h-2.5 rounded-full bg-amber-500/80" />
-                  <div className="w-2.5 h-2.5 rounded-full bg-emerald-500/80" />
-                  <span className="ml-2 text-3xs text-slate-400">crawler.stdout</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-1 text-3xs cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={autoScroll}
-                      onChange={(e) => setAutoScroll(e.target.checked)}
-                      className="rounded-sm text-blue-500 text-3xs"
-                    />
-                    Auto-scroll
-                  </label>
-                  {currentJob?.logs && currentJob.logs.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => handleCopyLogs(currentJob.logs)}
-                      className="hover:text-slate-200 inline-flex items-center gap-1 text-3xs cursor-pointer"
+            <div
+              ref={terminalContainerRef}
+              className="p-3 h-64 overflow-y-auto space-y-0.5 text-[#d4d4ce] text-[11px] leading-relaxed"
+            >
+              {currentJob?.logs && currentJob.logs.length > 0 ? (
+                currentJob.logs.map((line, idx) => (
+                  <div key={idx} className="hover:bg-[#181e28]/60 px-1 py-0.2 rounded">
+                    <span className="text-[#667085] select-none mr-2">›</span>
+                    <span
+                      className={
+                        line.includes("ERROR")
+                          ? "text-[#dc2626]"
+                          : line.includes("completed") || line.includes("100%")
+                          ? "text-[#1f8f5f]"
+                          : ""
+                      }
                     >
-                      {copiedLogs ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                      Copy
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="p-3.5 h-56 overflow-y-auto space-y-1 text-slate-300 leading-relaxed">
-                {currentJob?.logs && currentJob.logs.length > 0 ? (
-                  currentJob.logs.map((line, idx) => (
-                    <div key={idx} className="hover:bg-slate-900/60 rounded px-1">
-                      <span className="text-slate-500 select-none mr-2">›</span>
-                      <span>{line}</span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="text-slate-600 italic py-8 text-center">
-                    No active log output. Start a synchronization run to view real-time crawler events.
+                      {line}
+                    </span>
                   </div>
-                )}
-                <div ref={terminalBottomRef} />
-              </div>
+                ))
+              ) : (
+                <div className="text-[#667085] italic py-8 text-center">
+                  Awaiting crawler events. Run portal synchronization to stream logs.
+                </div>
+              )}
             </div>
           </div>
         </div>
       </div>
 
       {/* Recent Sync History Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-xs overflow-hidden">
-        <div className="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <History className="w-4 h-4 text-purple-600 dark:text-purple-400" />
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              Recent Synchronization History
+      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs overflow-hidden">
+        <div className="px-4 py-3 border-b border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-[#7a4fd6]" />
+            <h3 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+              Synchronization History
             </h3>
           </div>
-          <span className="text-2xs text-slate-400">
-            {history.length} past executions recorded
+          <span className="text-[11px] text-[#667085] font-mono">
+            {history.length} executions logged
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-2xs">
-                <th className="py-3 px-4 w-28">Job ID</th>
-                <th className="py-3 px-4 w-32">Scope</th>
-                <th className="py-3 px-4 w-28">Status</th>
-                <th className="py-3 px-4 w-28">Records</th>
-                <th className="py-3 px-4 w-32">Triggered By</th>
-                <th className="py-3 px-4">Started At</th>
-                <th className="py-3 px-4">Message</th>
-                <th className="py-3 px-4 text-right w-20">Logs</th>
+              <tr className="border-b border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3]/80 dark:bg-[#11151c]/80 text-[#667085] dark:text-[#94a3b8] font-medium">
+                <th className="py-2 px-3 w-24 font-mono">Job ID</th>
+                <th className="py-2 px-3 w-28">Scope</th>
+                <th className="py-2 px-3 w-28 text-center">Status</th>
+                <th className="py-2 px-3 w-24 text-right font-mono">Records</th>
+                <th className="py-2 px-3 w-32">Operator</th>
+                <th className="py-2 px-3 font-mono">Started At</th>
+                <th className="py-2 px-3">Message</th>
+                <th className="py-2 px-3 text-right w-16">Log</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+            <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
               {loadingHistory && history.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-purple-500" />
-                    Loading sync history...
+                  <td colSpan={8} className="py-8 text-center text-[#667085]">
+                    <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-1 text-[#2f5bea]" />
+                    <span>Loading history...</span>
                   </td>
                 </tr>
               ) : history.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-8 text-center text-slate-400 dark:text-slate-500 italic">
-                    No past synchronization jobs recorded yet.
+                  <td colSpan={8} className="py-8 text-center text-[#667085]">
+                    No past synchronization jobs recorded.
                   </td>
                 </tr>
               ) : (
-                history.map((h) => (
-                  <tr key={h.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-slate-100 text-2xs">
-                      #{h.id}
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase font-mono text-3xs font-semibold">
-                        {h.scope}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-2xs font-semibold ${h.status === "completed"
-                        ? "bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400"
-                        : h.status === "cancelled"
-                          ? "bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400"
-                          : h.status === "running"
-                            ? "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 animate-pulse"
-                            : "bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400"
-                        }`}>
-                        {h.status}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200 font-mono">
-                      {h.records_count}
-                    </td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
-                      {h.triggered_by || "System"}
-                    </td>
-                    <td className="py-3 px-4 text-slate-500 dark:text-slate-400 font-mono text-2xs whitespace-nowrap">
-                      {h.started_at}
-                    </td>
-                    <td className="py-3 px-4 text-slate-500 dark:text-slate-400 truncate max-w-xs" title={h.message}>
-                      {h.message || "—"}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setViewHistoryJob(h)}
-                        className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                      >
-                        View
-                      </button>
-                    </td>
-                  </tr>
-                ))
+                history.map((h) => {
+                  const isCompleted = h.status === "completed";
+                  const isFailed = h.status === "error" || h.status === "failed";
+                  return (
+                    <tr
+                      key={h.id}
+                      className={`hover:bg-[#f6f6f3]/60 dark:hover:bg-[#202735]/40 transition ${
+                        isCompleted
+                          ? "status-indicator-completed"
+                          : isFailed
+                          ? "border-l-[3px] border-l-[#dc2626]"
+                          : "status-indicator-pending"
+                      }`}
+                    >
+                      <td className="py-2 px-3 font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+                        #{h.id}
+                      </td>
+                      <td className="py-2 px-3">
+                        <span className="px-1.5 py-0.5 rounded bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] uppercase font-mono text-[10px]">
+                          {h.scope}
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 text-center">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              h.status === "completed"
+                                ? "bg-[#1f8f5f]"
+                                : h.status === "cancelled"
+                                ? "bg-[#d98a00]"
+                                : h.status === "running"
+                                ? "bg-[#2f5bea] animate-ping"
+                                : "bg-[#dc2626]"
+                            }`}
+                          />
+                          <span
+                            className={
+                              h.status === "completed"
+                                ? "text-[#1f8f5f]"
+                                : h.status === "cancelled"
+                                ? "text-[#d98a00]"
+                                : h.status === "running"
+                                ? "text-[#2f5bea]"
+                                : "text-[#dc2626]"
+                            }
+                          >
+                            {h.status}
+                          </span>
+                        </span>
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+                        {h.records_count}
+                      </td>
+                      <td className="py-2 px-3 text-[#1d2330] dark:text-[#f3f4f6]">
+                        {h.triggered_by || "System"}
+                      </td>
+                      <td className="py-2 px-3 text-[#667085] font-mono text-[11px] whitespace-nowrap">
+                        {h.started_at}
+                      </td>
+                      <td className="py-2 px-3 text-[#667085] truncate max-w-xs" title={h.message}>
+                        {h.message || "—"}
+                      </td>
+                      <td className="py-2 px-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setViewHistoryJob(h)}
+                          className="text-xs font-medium text-[#2f5bea] hover:underline cursor-pointer"
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* MODAL: Cancel Sync Confirmation */}
+      {/* Cancel Sync Confirmation Modal */}
       <Modal
         isOpen={isCancelConfirmOpen}
         onClose={() => !cancelling && setIsCancelConfirmOpen(false)}
         title="Confirm Cancellation"
         maxWidth="md"
       >
-        <div className="space-y-4">
-          <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs leading-relaxed flex gap-3">
-            <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600" />
+        <div className="space-y-3.5 text-xs">
+          <div className="p-3 rounded-md bg-[#fdf6ea] dark:bg-[#2b2210] border border-[#d98a00]/30 text-[#d98a00] flex gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 text-[#d98a00] mt-0.5" />
             <div>
-              <p className="font-semibold text-sm">Are you sure you want to cancel the active sync?</p>
-              <p className="mt-1">
-                The crawler will stop fetching remaining items immediately and safely close browser connections.
-                Any access requests imported so far have already been saved to the database.
+              <p className="font-semibold text-xs text-[#1d2330] dark:text-[#f3f4f6]">
+                Stop active synchronization run?
+              </p>
+              <p className="mt-1 leading-relaxed">
+                The crawler will immediately halt fetching remaining records and safely disconnect. Records imported so far remain saved in the database.
               </p>
             </div>
           </div>
-          <div className="flex justify-end gap-3 pt-2">
-            <button
+          <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
+            <Button
               type="button"
+              variant="secondary"
+              size="sm"
               disabled={cancelling}
               onClick={() => setIsCancelConfirmOpen(false)}
-              className="px-4 py-2 text-xs font-medium rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition cursor-pointer"
             >
-              Keep Running
-            </button>
-            <button
+              Keep running
+            </Button>
+            <Button
               type="button"
+              variant="danger"
+              size="sm"
               disabled={cancelling}
               onClick={handleCancelSync}
-              className="px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition flex items-center gap-1.5 cursor-pointer shadow-sm shadow-rose-600/25"
             >
-              {cancelling ? "Stopping..." : "Stop & Cancel Sync"}
-            </button>
+              {cancelling ? "Stopping..." : "Stop & cancel sync"}
+            </Button>
           </div>
         </div>
       </Modal>
 
-      {/* MODAL: View History Logs */}
+      {/* History Log Modal */}
       <Modal
         isOpen={viewHistoryJob !== null}
         onClose={() => setViewHistoryJob(null)}
@@ -605,25 +683,26 @@ export function SyncView() {
         maxWidth="lg"
       >
         {viewHistoryJob && (
-          <div className="space-y-4 text-xs">
-            <div className="flex items-center justify-between text-2xs text-slate-500 border-b border-slate-100 dark:border-slate-800 pb-2">
-              <span>Scope: <strong className="uppercase">{viewHistoryJob.scope}</strong></span>
-              <span>Status: <strong className="uppercase">{viewHistoryJob.status}</strong></span>
+          <div className="space-y-3 text-xs">
+            <div className="flex items-center justify-between text-[11px] text-[#667085] border-b border-[#e2e2dc] dark:border-[#283244] pb-2 font-mono">
+              <span>Scope: <strong className="uppercase text-[#1d2330] dark:text-[#f3f4f6]">{viewHistoryJob.scope}</strong></span>
+              <span>Status: <strong className="uppercase text-[#1d2330] dark:text-[#f3f4f6]">{viewHistoryJob.status}</strong></span>
               <span>Started: {viewHistoryJob.started_at}</span>
             </div>
 
-            <pre className="p-4 rounded-xl bg-slate-950 text-slate-200 font-mono text-2xs overflow-x-auto max-h-80 border border-slate-800 leading-relaxed whitespace-pre-wrap break-all">
+            <pre className="p-3 rounded-md bg-[#11151c] text-[#f3f4f6] font-mono text-[11px] overflow-x-auto max-h-80 border border-[#283244] leading-relaxed whitespace-pre-wrap break-all">
               {viewHistoryJob.logs || "(No log output recorded for this run)"}
             </pre>
 
-            <div className="flex justify-end pt-2">
-              <button
+            <div className="flex justify-end pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
+              <Button
                 type="button"
+                variant="secondary"
+                size="sm"
                 onClick={() => setViewHistoryJob(null)}
-                className="px-4 py-2 text-xs font-medium rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition cursor-pointer"
               >
                 Close
-              </button>
+              </Button>
             </div>
           </div>
         )}

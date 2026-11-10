@@ -8,10 +8,10 @@ import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
 import type { RequestRecord } from "@/types";
 import { useAuth } from "@/context/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Badge";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { Alert } from "@/components/ui/alert";
+import { Alert } from "@/components/ui/Alert";
 import {
   generateAdScript,
   generateEmailScript,
@@ -22,40 +22,66 @@ import {
   Loader2,
   AlertTriangle,
   ArrowLeft,
-  Building2,
-  Network,
-  Mail,
-  Globe,
-  Wifi,
-  Shield,
   Copy,
   Check,
   RotateCw,
   Terminal,
   Server,
+  Mail,
+  Globe,
+  Wifi,
+  Shield,
+  ExternalLink,
 } from "lucide-react";
 
-export function RequestDetailView() {
+export interface RequestDetailViewProps {
+  refNoOverride?: string;
+  initialRecord?: RequestRecord | null;
+  onStatusUpdated?: (refNo: string, newStatus: "pending" | "completed") => void;
+  isInline?: boolean;
+}
+
+export function RequestDetailView({
+  refNoOverride,
+  initialRecord,
+  onStatusUpdated,
+  isInline = false,
+}: RequestDetailViewProps = {}) {
   const params = useParams();
-  const rawRefNo = params?.ref_no as string | undefined;
+  const rawRefNo = refNoOverride || (params?.ref_no as string | undefined);
   const ref_no = rawRefNo ? decodeURIComponent(rawRefNo) : "";
 
   const { user } = useAuth();
-  const [record, setRecord] = useState<RequestRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [record, setRecord] = useState<RequestRecord | null>(initialRecord || null);
+  const [loading, setLoading] = useState(!initialRecord && !!ref_no);
   const [notification, setNotification] = useState<{
     type: "success" | "error" | "info";
     message: string;
   } | null>(null);
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [candidateIndex, setCandidateIndex] = useState<number>(0);
+  const [candidates, setCandidates] = useState<string[]>([]);
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
+  const [activeScriptTab, setActiveScriptTab] = useState<"ad" | "email" | "exchange">("ad");
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
 
+  // When initialRecord changes or ref_no changes
   useEffect(() => {
+    if (initialRecord) {
+      setRecord(initialRecord);
+      const cands = generateUsernameCandidates(
+        initialRecord["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
+        initialRecord["รหัสพนักงานผู้ขอ"],
+      );
+      setCandidates(cands);
+      setUsername(cands[0] || "");
+      setPassword((prev) => prev || generateRandomPassword(8));
+      setLoading(false);
+      return;
+    }
+
     if (!ref_no) return;
     setLoading(true);
     requestService
@@ -66,25 +92,25 @@ export function RequestDetailView() {
           res.record["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
           res.record["รหัสพนักงานผู้ขอ"],
         );
-        setCandidateIndex(0);
+        setCandidates(cands);
         setUsername(cands[0] || "");
         setPassword(generateRandomPassword(8));
       })
       .catch((err) =>
         setNotification({
           type: "error",
-          message: err.message || "Request record not found",
+          message: err.message || "Request record not found.",
         }),
       )
       .finally(() => setLoading(false));
-  }, [ref_no]);
+  }, [ref_no, initialRecord]);
 
   if (loading) {
     return (
-      <div className="p-8 flex items-center justify-center flex-1 min-h-[50vh]">
-        <div className="text-center text-slate-400 dark:text-slate-500">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-2" />
-          <p className="text-xs font-semibold">Loading request details...</p>
+      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-12 flex items-center justify-center min-h-[300px]">
+        <div className="text-center text-[#667085]">
+          <Loader2 className="w-6 h-6 text-[#2f5bea] animate-spin mx-auto mb-2" />
+          <p className="text-xs font-medium">Loading provisioning profile...</p>
         </div>
       </div>
     );
@@ -92,19 +118,21 @@ export function RequestDetailView() {
 
   if (!record) {
     return (
-      <div className="p-8 max-w-xl mx-auto text-center mt-12">
-        <div className="w-12 h-12 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-500 dark:text-rose-400 flex items-center justify-center mx-auto mb-3 text-xl">
-          <AlertTriangle className="w-6 h-6" />
+      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-8 text-center">
+        <div className="w-8 h-8 rounded-md bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] flex items-center justify-center mx-auto mb-2">
+          <AlertTriangle className="w-4 h-4" />
         </div>
-        <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-          Request not found in system
+        <h2 className="text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+          Request record not found
         </h2>
-        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-          Ref No: {ref_no}
-        </p>
-        <Link href="/requests" className="mt-4 inline-block">
-          <Button variant="primary">Back to Requests</Button>
-        </Link>
+        <p className="text-xs text-[#667085] mt-1 font-mono">Ref No: {ref_no}</p>
+        {!isInline && (
+          <Link href="/requests" className="mt-4 inline-block">
+            <Button variant="primary" size="sm">
+              Back to queue
+            </Button>
+          </Link>
+        )}
       </div>
     );
   }
@@ -116,9 +144,11 @@ export function RequestDetailView() {
     try {
       const res = await requestService.toggleStatus(record["Ref No"]);
       setNotification({ type: "success", message: res.message });
-      setRecord((prev) =>
-        prev ? { ...prev, status: res.status as any } : null,
-      );
+      const nextStatus = res.status as "pending" | "completed";
+      setRecord((prev) => (prev ? { ...prev, status: nextStatus } : null));
+      if (onStatusUpdated) {
+        onStatusUpdated(record["Ref No"], nextStatus);
+      }
     } catch (err: any) {
       setNotification({
         type: "error",
@@ -135,7 +165,6 @@ export function RequestDetailView() {
 
   const department = record["แผนก"] || record["ฝ่าย"];
   const displayName = record["ชื่อผู้ขอ (ภาษาอังกฤษ)"];
-
   const adRequested = shouldAssignProxyGroup(record);
   const emailRequested =
     (record["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y";
@@ -143,7 +172,7 @@ export function RequestDetailView() {
   let standardScript = "";
   if (adRequested) {
     if (!username) {
-      standardScript = "# Enter a username above to generate the AD script.";
+      standardScript = "# Select or enter a username above to generate the AD script.";
     } else {
       try {
         standardScript = generateAdScript({
@@ -164,9 +193,8 @@ export function RequestDetailView() {
   let exchangeHybridScript = "";
   if (emailRequested) {
     if (!username) {
-      emailScript = "# Enter a username above to generate the Email script.";
-      exchangeHybridScript =
-        "# Enter a username above to generate the Exchange Hybrid command.";
+      emailScript = "# Select or enter a username above to generate the Email script.";
+      exchangeHybridScript = "# Select or enter a username above to generate the Exchange Hybrid command.";
     } else {
       try {
         emailScript = generateEmailScript({
@@ -190,79 +218,76 @@ export function RequestDetailView() {
     }
   }
 
-  const handleRegenerateUsername = () => {
-    if (!record) return;
-    const cands = generateUsernameCandidates(
-      record["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
-      record["รหัสพนักงานผู้ขอ"],
-    );
-    if (cands.length === 0) return;
-    const nextIndex = (candidateIndex + 1) % cands.length;
-    setCandidateIndex(nextIndex);
-    setUsername(cands[nextIndex]);
-    setNotification({
-      type: "info",
-      message: `Generated username variant (Round ${nextIndex + 1}/${cands.length}): ${cands[nextIndex]}`,
-    });
-  };
-
   const handleRegeneratePassword = () => {
-    setPassword(generateRandomPassword(8));
+    const newPass = generateRandomPassword(8);
+    setPassword(newPass);
     setNotification({
       type: "success",
-      message: "Generated new secure password (temporary session)",
+      message: "Generated compliant temporary password.",
     });
   };
 
-  const hospitals = record["โรงพยาบาล"]
-    ? record["โรงพยาบาล"]
-      .split(",")
-      .map((h) => h.trim())
-      .filter(Boolean)
+  const _hospitals = record["โรงพยาบาล"]
+    ? record["โรงพยาบาล"].split(",").map((h) => h.trim()).filter(Boolean)
     : [];
 
   const services = [
     {
-      label: "Domain Phyathai (AD)",
+      label: "Active Directory Account",
+      badge: "AD Domain",
       key: "Domain Phyathai (AD)",
-      icon: Network,
+      color: "blue",
+      icon: Server,
     },
     {
-      label: "Email Account",
+      label: "Exchange Mailbox",
+      badge: "Mailbox",
       key: "E-mail (มีค่าใช้จ่าย)",
+      color: "violet",
       icon: Mail,
     },
     {
+      label: "Internet Access",
+      badge: "Internet",
+      key: "Internet",
+      color: "neutral",
+      icon: Wifi,
+    },
+    {
       label: "External Web App",
+      badge: "Web App",
       key: "External Web App",
+      color: "neutral",
       icon: Globe,
     },
-    { label: "Internet", key: "Internet", icon: Wifi },
     {
-      label: "VPN Access (Radiology)",
+      label: "Radiology VPN",
+      badge: "VPN",
       key: "VPN (เฉพาะรังสีแพทย์)",
+      color: "neutral",
       icon: Shield,
     },
   ];
 
   return (
-    <div className="space-y-6 w-full">
-      {/* Breadcrumb / Back button */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <Link
-          href="/requests"
-          className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to Requests</span>
-        </Link>
+    <div className="space-y-3.5 w-full">
+      {/* Top Breadcrumb & Status Bar */}
+      {!isInline && (
+        <div className="flex items-center justify-between gap-3 text-xs">
+          <Link
+            href="/requests"
+            className="inline-flex items-center gap-1.5 font-medium text-[#667085] hover:text-[#2f5bea] transition"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to requests queue</span>
+          </Link>
+          <span className="font-mono text-[11px] text-[#667085]">
+            Ref No: {record["Ref No"]}
+          </span>
+        </div>
+      )}
 
-        <span className="text-xs text-slate-400 dark:text-slate-500 font-mono">
-          Ref No: {record["Ref No"]}
-        </span>
-      </div>
-
-      {/* Notification Alert */}
+      {/* Notification Toast */}
       {notification && (
         <Alert
           type={notification.type}
@@ -271,388 +296,323 @@ export function RequestDetailView() {
         />
       )}
 
-      {/* Action Header Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-6 border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight font-mono">
+      {/* Profile & Status Header */}
+      <div
+        className={`bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs ${
+          isCompleted ? "status-indicator-completed" : "status-indicator-pending"
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
+          <div className="flex items-center gap-2.5">
+            <span className="font-mono text-base font-bold text-[#1d2330] dark:text-[#f3f4f6]">
               {record["Ref No"]}
-            </h1>
-            <Badge variant={isCompleted ? "success" : "warning"}>
-              {isCompleted ? "Completed" : "Pending"}
+            </span>
+            <Badge variant={isCompleted ? "success" : "warning"} dot>
+              {isCompleted ? "Provisioned" : "Pending action"}
             </Badge>
             {record["ประเภทการขอ"] && (
               <Badge variant="neutral">{record["ประเภทการขอ"]}</Badge>
             )}
           </div>
-          <p className="text-xs text-slate-400 dark:text-slate-500">
-            Imported: {record.created_at || "-"}{" "}
-            {record.updated_at && `• Updated: ${record.updated_at}`}
-          </p>
-        </div>
 
-        {/* Status Toggle */}
-        <div className="flex items-center gap-3 w-full md:w-auto justify-start md:justify-end">
-          {canEdit && (
-            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-100 dark:border-slate-700">
-              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                Status:
-              </span>
-              <ToggleSwitch
-                checked={isCompleted}
-                onChange={handleToggle}
-                size="sm"
-              />
-              <span
-                className={`text-xs font-bold ${isCompleted
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : "text-amber-600 dark:text-amber-400"
-                  }`}
-              >
-                {isCompleted ? "Completed" : "Pending"}
-              </span>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Hospital Tags (Multi-select display) */}
-      {hospitals.length > 0 && (
-        <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-100 dark:border-slate-800 shadow-sm flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-slate-500 dark:text-slate-400 mr-2 flex items-center gap-1.5">
-            <Building2 className="w-4 h-4 text-blue-500" />
-            Affiliated Hospitals:
-          </span>
-          {hospitals.map((h, i) => (
-            <span
-              key={i}
-              className="px-2.5 py-1 rounded-lg bg-blue-50/80 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/60 text-blue-600 dark:text-blue-400 text-xs font-semibold"
-            >
-              {h}
-            </span>
-          ))}
-        </div>
-      )}
-
-      {/* Main Info Grid */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Left Column: Personal Info */}
-          <div className="space-y-4">
-            <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Requester Information
-            </h3>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                  Full Name (TH)
-                </span>
-                <span className="font-bold text-slate-800 dark:text-slate-200 text-sm mt-0.5 block">
-                  {record["ชื่อผู้ขอ (ภาษาไทย)"] || "-"}
-                </span>
-              </div>
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                  Full Name (EN)
-                </span>
-                <span className="font-bold text-slate-800 dark:text-slate-200 text-sm mt-0.5 block">
-                  {record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || "-"}
-                </span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                  Employee ID
-                </span>
-                <span className="font-bold text-slate-800 dark:text-slate-200 text-sm mt-0.5 block font-mono">
-                  {record["รหัสพนักงานผู้ขอ"] || "-"}
-                </span>
-              </div>
-              <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                  Citizen ID
-                </span>
-                <span className="font-bold text-slate-800 dark:text-slate-200 text-sm mt-0.5 block font-mono">
-                  {record["เลขที่บัตรประชาชน"] || "-"}
-                </span>
-              </div>
-            </div>
-
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-              <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                Position
-              </span>
-              <span className="font-bold text-slate-800 dark:text-slate-200 text-sm mt-0.5 block">
-                {record["ตำแหน่ง"] || "-"}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div className="p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                  Affiliation
-                </span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs mt-0.5 block">
-                  {record["สังกัด"] || "-"}
-                </span>
-              </div>
-              <div className="p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                  Division
-                </span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs mt-0.5 block">
-                  {record["ฝ่าย"] || "-"}
-                </span>
-              </div>
-              <div className="p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 block">
-                  Department
-                </span>
-                <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs mt-0.5 block">
-                  {record["แผนก"] || "-"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Column: Requested Services */}
-          <div className="space-y-4">
-            <h3 className="font-bold text-xs uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Requested Permissions & Services
-            </h3>
-
-            <div className="space-y-2">
-              {services.map((svc, i) => {
-                const val = record[
-                  svc.key as keyof RequestRecord
-                ] as string;
-                const isGranted = val && val.trim().toUpperCase() === "Y";
-                const Icon = svc.icon;
-                return (
-                  <div
-                    key={i}
-                    className={`flex items-center justify-between p-3 rounded-xl border text-xs sm:text-sm ${isGranted
-                      ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-300 font-medium"
-                      : "bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-700 text-slate-400 dark:text-slate-500"
-                      }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Icon
-                        className={`w-4 h-4 ${isGranted
-                          ? "text-emerald-600 dark:text-emerald-400"
-                          : "text-slate-300 dark:text-slate-600"
-                          }`}
-                      />
-                      <span>{svc.label}</span>
-                    </div>
-                    <span
-                      className={`px-2.5 py-0.5 rounded-lg font-bold text-xs ${isGranted
-                        ? "bg-emerald-200 dark:bg-emerald-800/60 text-emerald-800 dark:text-emerald-200"
-                        : "bg-slate-200/60 dark:bg-slate-700 text-slate-500 dark:text-slate-400"
-                        }`}
-                    >
-                      {isGranted ? "Y" : "-"}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Center */}
-        <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-xl">
-          <span className="text-[11px] text-slate-400 dark:text-slate-500 block">
-            Additional Information
-          </span>
-          <div className="mt-1 text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap min-h-[50px]">
-            {record["ข้อมูลเพิ่มเติม"] || "-"}
-          </div>
-        </div>
-      </div>
-
-      {/* Credential Tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-900 p-4 rounded-2xl text-white shadow-sm">
-        <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700/60 flex items-center justify-between">
-          <div>
-            <span className="text-[11px] text-slate-400 block font-medium">
-              Active Directory Username
-            </span>
-            <span className="font-mono font-bold text-blue-300 text-sm tracking-wide select-all">
-              {username || "-"}
-            </span>
-          </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             {canEdit && (
-              <button
-                type="button"
-                onClick={handleRegenerateUsername}
-                className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700 transition cursor-pointer"
-                title="Generate next username variant"
-              >
-                <RotateCw className="w-3.5 h-3.5" />
-              </button>
+              <div className="flex items-center gap-2 bg-[#f6f6f3] dark:bg-[#11151c] px-2.5 py-1 rounded border border-[#e2e2dc] dark:border-[#283244]">
+                <span className="text-xs text-[#667085] dark:text-[#94a3b8]">
+                  Status:
+                </span>
+                <ToggleSwitch
+                  checked={isCompleted}
+                  onChange={handleToggle}
+                  size="sm"
+                  activeLabel="Done"
+                  inactiveLabel="Pending"
+                />
+              </div>
             )}
+            {isInline && (
+              <Link
+                href={`/requests/${encodeURIComponent(record["Ref No"])}`}
+                className="p-1 rounded text-[#667085] hover:text-[#2f5bea] transition"
+                title="Open full page"
+              >
+                <ExternalLink className="w-4 h-4" />
+              </Link>
+            )}
+          </div>
+        </div>
+
+        {/* Identity Details */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-3 text-xs">
+          <div>
+            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+              Requester (EN)
+            </span>
+            <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+              {record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || "-"}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+              Requester (TH)
+            </span>
+            <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+              {record["ชื่อผู้ขอ (ภาษาไทย)"] || "-"}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+              Employee ID
+            </span>
+            <span className="font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+              {record["รหัสพนักงานผู้ขอ"] || "-"}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+              Department / Role
+            </span>
+            <span className="text-[#1d2330] dark:text-[#f3f4f6]">
+              {record["แผนก"] || record["ฝ่าย"] || record["ตำแหน่ง"] || "-"}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+              Hospital Branch
+            </span>
+            <span className="text-[#1d2330] dark:text-[#f3f4f6]">
+              {record["โรงพยาบาล"] || record["สังกัด"] || "-"}
+            </span>
+          </div>
+
+          <div>
+            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+              Created Timestamp
+            </span>
+            <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
+              {record.created_at || "-"}
+            </span>
+          </div>
+        </div>
+
+        {/* Entitlements requested strip */}
+        <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] mr-1">
+            Entitlements:
+          </span>
+          {services.map((svc, i) => {
+            const val = record[svc.key as keyof RequestRecord] as string;
+            const isGranted = val && val.trim().toUpperCase() === "Y";
+            if (!isGranted) return null;
+
+            return (
+              <span
+                key={i}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium border ${
+                  svc.color === "blue"
+                    ? "bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border-[#2f5bea]/30"
+                    : svc.color === "violet"
+                    ? "bg-[#f5f0fc] dark:bg-[#261f3d] text-[#7a4fd6] dark:text-[#aa8bf5] border-[#7a4fd6]/30"
+                    : "bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] border-[#e2e2dc] dark:border-[#283244]"
+                }`}
+              >
+                <svc.icon className="w-3 h-3" />
+                <span>{svc.badge}</span>
+              </span>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Username Selection Chips & Password Generator */}
+      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs space-y-3">
+        {/* Username candidate chips */}
+        <div>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+              AD SAMAccountName Candidate
+            </label>
+            <span className="text-[10px] text-[#667085] font-mono">
+              Click candidate chip to select
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 mb-2">
+            {candidates.map((cand, idx) => {
+              const isSelected = username === cand;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setUsername(cand)}
+                  className={`font-mono text-xs px-2.5 py-1 rounded border transition cursor-pointer ${
+                    isSelected
+                      ? "bg-[#2f5bea] text-white border-[#2f5bea] font-semibold shadow-xs"
+                      : "bg-[#f6f6f3] dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] border-[#e2e2dc] dark:border-[#283244] hover:border-[#2f5bea]"
+                  }`}
+                >
+                  {cand}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Manual input override */}
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="Custom username..."
+              className="w-full max-w-xs px-3 py-1 text-xs font-mono rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
+            />
             <button
               type="button"
               onClick={() => copyToClipboard(username, "user")}
-              className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700 transition cursor-pointer"
+              className="px-2 py-1 rounded text-xs border border-[#e2e2dc] dark:border-[#283244] hover:bg-[#eeeee9] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] flex items-center gap-1 transition cursor-pointer shrink-0"
               title="Copy username"
             >
               {copiedField === "user" ? (
-                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <Check className="w-3 h-3 text-[#1f8f5f]" />
               ) : (
-                <Copy className="w-3.5 h-3.5" />
+                <Copy className="w-3 h-3" />
               )}
+              <span>{copiedField === "user" ? "Copied" : "Copy"}</span>
             </button>
           </div>
         </div>
 
-        <div className="bg-slate-800/80 p-3.5 rounded-xl border border-slate-700/60">
-          <div className="flex items-center justify-between">
-            <div>
-              <span className="text-[11px] text-slate-400 block font-medium">
-                Password
-              </span>
-              <span className="font-mono font-bold text-amber-300 text-sm tracking-wide select-all">
-                {password || "-"}
-              </span>
-            </div>
-            <div className="flex items-center gap-1">
-              {canEdit && (
-                <button
-                  type="button"
-                  onClick={handleRegeneratePassword}
-                  className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700 transition cursor-pointer"
-                  title="Generate new temporary password"
-                >
-                  <RotateCw className="w-3.5 h-3.5" />
-                </button>
+        {/* Temporary Password */}
+        <div className="pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
+          <div className="flex items-center justify-between mb-1">
+            <label className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+              Initial Provisioning Password
+            </label>
+            <button
+              type="button"
+              onClick={handleRegeneratePassword}
+              className="text-[11px] text-[#2f5bea] hover:underline flex items-center gap-1 cursor-pointer"
+            >
+              <RotateCw className="w-3 h-3" />
+              <span>Regenerate</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs px-3 py-1 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-[#d98a00] font-bold tracking-wider select-all">
+              {password}
+            </span>
+            <button
+              type="button"
+              onClick={() => copyToClipboard(password, "pass")}
+              className="px-2 py-1 rounded text-xs border border-[#e2e2dc] dark:border-[#283244] hover:bg-[#eeeee9] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] flex items-center gap-1 transition cursor-pointer"
+              title="Copy password"
+            >
+              {copiedField === "pass" ? (
+                <Check className="w-3 h-3 text-[#1f8f5f]" />
+              ) : (
+                <Copy className="w-3 h-3" />
               )}
-              <button
-                type="button"
-                onClick={() => copyToClipboard(password, "pass")}
-                className="p-2 text-slate-400 hover:text-white rounded-lg hover:bg-slate-700 transition cursor-pointer"
-                title="Copy password"
-              >
-                {copiedField === "pass" ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
+              <span>{copiedField === "pass" ? "Copied" : "Copy"}</span>
+            </button>
           </div>
         </div>
       </div>
 
-      {adRequested && (
-        <div className="grid gap-3 bg-slate-900 p-4 rounded-2xl text-white shadow-sm">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
-            <div className="flex items-center gap-2">
-              <Terminal className="w-4 h-4 text-amber-400" />
-              <h3 className="text-sm font-bold text-slate-100">
-                AD Account Creation Script
-              </h3>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => copyToClipboard(standardScript, "fullScript")}
-              >
-                {copiedField === "fullScript" ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-400" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" />
-                )}
-                <span>
-                  {copiedField === "fullScript" ? "Copied" : "Copy Script"}
-                </span>
-              </Button>
-            </div>
+      {/* Script Panel — The Memorable Element */}
+      <div className="bg-[#11151c] rounded-md border border-[#283244] overflow-hidden shadow-sm flex flex-col">
+        {/* Terminal Header & Mode Bar */}
+        <div className="px-3.5 py-2.5 bg-[#181e28] border-b border-[#283244] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Terminal className="w-4 h-4 text-[#1f8f5f]" />
+            <span className="text-xs font-mono font-semibold text-[#f3f4f6]">
+              PowerShell Script Desk
+            </span>
           </div>
 
-          <pre className="p-4 rounded-xl font-mono text-xs text-slate-200 overflow-x-auto whitespace-pre leading-relaxed border border-slate-800">
-            {standardScript}
+          {/* Script Mode Tabs */}
+          <div className="flex items-center gap-1 bg-[#11151c] p-0.5 rounded border border-[#283244] text-xs">
+            {adRequested && (
+              <button
+                type="button"
+                onClick={() => setActiveScriptTab("ad")}
+                className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
+                  activeScriptTab === "ad"
+                    ? "bg-[#2f5bea] text-white font-semibold"
+                    : "text-[#94a3b8] hover:text-[#f3f4f6]"
+                }`}
+              >
+                AD User
+              </button>
+            )}
+            {emailRequested && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveScriptTab("email")}
+                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
+                    activeScriptTab === "email"
+                      ? "bg-[#7a4fd6] text-white font-semibold"
+                      : "text-[#94a3b8] hover:text-[#f3f4f6]"
+                  }`}
+                >
+                  Mailbox Script
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveScriptTab("exchange")}
+                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
+                    activeScriptTab === "exchange"
+                      ? "bg-[#7a4fd6] text-white font-semibold"
+                      : "text-[#94a3b8] hover:text-[#f3f4f6]"
+                  }`}
+                >
+                  Exchange Hybrid
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Primary Copy Script Button */}
+          <Button
+            variant="primary"
+            size="xs"
+            onClick={() => {
+              const targetScript =
+                activeScriptTab === "ad"
+                  ? standardScript
+                  : activeScriptTab === "email"
+                  ? emailScript
+                  : exchangeHybridScript;
+              copyToClipboard(targetScript, activeScriptTab);
+            }}
+            className="text-[11px] gap-1 font-mono"
+          >
+            {copiedField === activeScriptTab ? (
+              <Check className="w-3 h-3 text-white" />
+            ) : (
+              <Copy className="w-3 h-3" />
+            )}
+            <span>{copiedField === activeScriptTab ? "Copied" : "Copy script"}</span>
+          </Button>
+        </div>
+
+        {/* Terminal Code Viewer */}
+        <div className="p-3.5 bg-[#11151c] overflow-x-auto min-h-[200px] max-h-[360px] font-mono text-xs text-[#d4d4ce] leading-relaxed selection:bg-[#2f5bea]/30">
+          <pre className="whitespace-pre">
+            {activeScriptTab === "ad" &&
+              (standardScript || "# No Active Directory assignment requested.")}
+            {activeScriptTab === "email" &&
+              (emailScript || "# No Exchange email assignment requested.")}
+            {activeScriptTab === "exchange" &&
+              (exchangeHybridScript || "# No Exchange Hybrid command requested.")}
           </pre>
         </div>
-      )}
-
-      {/* Email Provisioning Section (Visible only if Email requested) */}
-      {emailRequested && (
-        <>
-          {/* Email Account Creation Script */}
-          <div className="grid gap-3 bg-slate-900 p-4 rounded-2xl text-white shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Mail className="w-4 h-4 text-blue-400" />
-                <h3 className="text-sm font-bold text-slate-100">
-                  Email Account Creation Script
-                </h3>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => copyToClipboard(emailScript, "emailScript")}
-                >
-                  {copiedField === "emailScript" ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {copiedField === "emailScript" ? "Copied" : "Copy Script"}
-                  </span>
-                </Button>
-              </div>
-            </div>
-
-            <pre className="p-4 rounded-xl font-mono text-xs text-slate-200 overflow-x-auto whitespace-pre leading-relaxed border border-slate-800">
-              {emailScript}
-            </pre>
-          </div>
-
-          {/* Exchange Hybrid Mailbox Script */}
-          <div className="grid gap-3 bg-slate-900 p-4 rounded-2xl text-white shadow-sm">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Server className="w-4 h-4 text-indigo-400" />
-                <h3 className="text-sm font-bold text-slate-100">
-                  Exchange Hybrid Mailbox Script
-                </h3>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    copyToClipboard(exchangeHybridScript, "hybridScript")
-                  }
-                >
-                  {copiedField === "hybridScript" ? (
-                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5" />
-                  )}
-                  <span>
-                    {copiedField === "hybridScript" ? "Copied" : "Copy Script"}
-                  </span>
-                </Button>
-              </div>
-            </div>
-
-            <pre className="p-4 rounded-xl font-mono text-xs text-slate-200 overflow-x-auto whitespace-pre leading-relaxed border border-slate-800">
-              {exchangeHybridScript}
-            </pre>
-          </div>
-        </>
-      )}
+      </div>
     </div>
   );
 }
-

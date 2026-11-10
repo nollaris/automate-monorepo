@@ -6,11 +6,11 @@ import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { authService } from '@/lib/api';
 import { generateRandomPassword, validatePasswordPolicy } from '@/lib/password';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Alert } from '@/components/ui/alert';
+import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/ui/Button';
+import { Alert } from '@/components/ui/Alert';
 import {
-  Shield,
+  Server,
   Sparkles,
   Copy,
   Check,
@@ -56,25 +56,25 @@ export function ChangePasswordForm() {
 
     const validation = validatePasswordPolicy(newPassword, 8);
     if (!validation.valid) {
-      setError(validation.errors[0] || 'Password must be at least 8 characters');
+      setError(validation.errors[0] || 'Password must be at least 8 characters.');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError('New password and confirmation password do not match');
+      setError('New password and confirmation password do not match.');
       return;
     }
 
     setLoading(true);
     try {
       const res = await authService.changePassword(newPassword, confirmPassword);
-      setSuccess(res.message || 'Password changed successfully');
+      setSuccess(res.message || 'Password updated successfully.');
       await refreshUser();
       setTimeout(() => {
         router.push('/');
-      }, 1200);
+      }, 1000);
     } catch (err: any) {
-      setError(err.message || 'Failed to change password');
+      setError(err.message || 'Failed to update password.');
     } finally {
       setLoading(false);
     }
@@ -89,20 +89,30 @@ export function ChangePasswordForm() {
   const isMatching = confirmPassword ? newPassword === confirmPassword : true;
 
   return (
-    <div className="min-h-dvh w-full flex items-center justify-center p-4 bg-linear-to-tr from-slate-100 via-white to-blue-50/40 dark:from-slate-950 dark:via-slate-900 dark:to-blue-950/20">
-      <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-xl shadow-blue-500/5 dark:shadow-black/50 p-6 sm:p-10">
+    <div className="min-h-dvh w-full flex items-center justify-center p-4 bg-[#f6f6f3] dark:bg-[#11151c]">
+      <div className="w-full max-w-sm bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-6 sm:p-7 shadow-xs">
         {/* Brand Header */}
-        <div className="text-center mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-linear-to-tr from-blue-600 via-indigo-600 to-blue-700 flex items-center justify-center text-white shadow-md shadow-blue-500/25 mx-auto mb-4 text-2xl">
-            <Shield className="w-7 h-7" />
+        <div className="mb-6">
+          <div className="flex items-center gap-2.5 mb-3">
+            <div className="w-8 h-8 rounded-md bg-[#2f5bea] text-white flex items-center justify-center font-bold shrink-0">
+              <Server className="w-4 h-4" />
+            </div>
+            <div>
+              <span className="text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight block">
+                AccessOps
+              </span>
+              <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] block -mt-0.5">
+                Security Policy
+              </span>
+            </div>
           </div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            Change Password
+          <h1 className="text-base font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+            Change password
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 dark:text-slate-500 mt-1">
+          <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
             {user?.must_change_password
-              ? 'You must change your password before using the system for the first time'
-              : 'Update your password to secure your account'}
+              ? 'First-time login: please set your operational password.'
+              : 'Update your account access password.'}
           </p>
         </div>
 
@@ -118,17 +128,17 @@ export function ChangePasswordForm() {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                New Password
+            <div className="flex items-center justify-between mb-1">
+              <label className="block text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+                New password
               </label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleGeneratePassword}
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700 dark:hover:text-blue-400 flex items-center gap-1 transition cursor-pointer"
+                  className="text-[11px] font-medium text-[#2f5bea] hover:underline flex items-center gap-1 transition cursor-pointer"
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>Generate</span>
@@ -137,11 +147,11 @@ export function ChangePasswordForm() {
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 flex items-center gap-1 transition cursor-pointer"
+                    className="text-[11px] text-[#667085] hover:text-[#1d2330] dark:text-[#94a3b8] dark:hover:text-[#f3f4f6] flex items-center gap-1 transition cursor-pointer"
                     title="Copy password"
                   >
                     {copied ? (
-                      <Check className="w-3 h-3 text-emerald-500" />
+                      <Check className="w-3 h-3 text-[#1f8f5f]" />
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
@@ -163,7 +173,7 @@ export function ChangePasswordForm() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+                className="absolute right-3 top-2 text-[#667085] hover:text-[#1d2330] dark:text-[#94a3b8] dark:hover:text-[#f3f4f6] transition cursor-pointer"
                 tabIndex={-1}
               >
                 {showPassword ? (
@@ -173,21 +183,21 @@ export function ChangePasswordForm() {
                 )}
               </button>
             </div>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
-              Password must be at least 8 characters.
+            <p className="text-[11px] text-[#667085] dark:text-[#94a3b8] mt-1 font-mono">
+              Min 8 chars, uppercase, lowercase, number & symbol.
             </p>
           </div>
 
           <div>
             <div className="relative">
               <Input
-                label="Confirm New Password"
+                label="Confirm new password"
                 type={showPassword ? 'text' : 'password'}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"
                 icon={<CheckCheck className="w-3.5 h-3.5" />}
-                error={!isMatching ? 'Passwords do not match' : undefined}
+                error={!isMatching ? 'Passwords do not match.' : undefined}
                 required
               />
             </div>
@@ -196,25 +206,25 @@ export function ChangePasswordForm() {
           <div className="pt-2">
             <Button
               variant="primary"
-              size="lg"
+              size="md"
               type="submit"
               isLoading={loading}
-              className="w-full shadow-md shadow-blue-500/20"
+              className="w-full"
             >
               <KeyRound className="w-4 h-4" />
-              <span>Save Password</span>
+              <span>Save password</span>
             </Button>
           </div>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+        <div className="mt-6 pt-4 border-t border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between text-xs">
           {!user?.must_change_password ? (
             <Link
               href="/"
-              className="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 flex items-center gap-1 font-medium transition"
+              className="text-[#667085] hover:text-[#1d2330] dark:text-[#94a3b8] dark:hover:text-[#f3f4f6] flex items-center gap-1 font-medium transition"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Dashboard</span>
+              <span>Back to overview</span>
             </Link>
           ) : (
             <div />
@@ -223,14 +233,13 @@ export function ChangePasswordForm() {
           <button
             type="button"
             onClick={handleSignOut}
-            className="text-rose-600 dark:text-rose-400 hover:underline flex items-center gap-1 font-medium cursor-pointer"
+            className="text-[#dc2626] hover:underline flex items-center gap-1 font-medium cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            <span>Sign Out</span>
+            <span>Sign out</span>
           </button>
         </div>
       </div>
     </div>
   );
 }
-

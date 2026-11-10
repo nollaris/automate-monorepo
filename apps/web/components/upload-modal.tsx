@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useRef } from "react";
-import { Modal } from "./ui/modal";
-import { Button } from "./ui/button";
+import { Modal } from "./ui/Modal";
+import { Button } from "./ui/Button";
 import { requestService } from "@/lib/api";
 import { UploadCloud, AlertCircle, FileText, X } from "lucide-react";
 
@@ -53,9 +53,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       f.name.toLowerCase().endsWith(".pdf"),
     );
     if (pdfOnly.length < newFiles.length) {
-      setErrorMsg("Skipped some non-PDF files");
+      setErrorMsg("Skipped non-PDF files");
     }
-    // Avoid duplicate filenames
     setFiles((prev) => {
       const existingNames = new Set(prev.map((f) => f.name));
       const unique = pdfOnly.filter((f) => !existingNames.has(f.name));
@@ -69,7 +68,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
   const handleSubmit = async () => {
     if (files.length === 0) {
-      setErrorMsg("Please select at least 1 PDF file");
+      setErrorMsg("Please select at least 1 PDF file.");
       return;
     }
     setIsLoading(true);
@@ -81,10 +80,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         setFiles([]);
         onClose();
       } else {
-        setErrorMsg(res.message || "An error occurred while processing files");
+        setErrorMsg(res.message || "An error occurred while processing files.");
       }
     } catch (err: any) {
-      setErrorMsg(err.message || "Failed to upload file(s)");
+      setErrorMsg(err.message || "Failed to upload file(s).");
     } finally {
       setIsLoading(false);
     }
@@ -102,17 +101,17 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       }}
       title={
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-blue-100 dark:bg-blue-950/60 text-blue-600 flex items-center justify-center text-sm">
-            <UploadCloud className="w-4 h-4" />
+          <div className="w-6 h-6 rounded bg-[#2f5bea]/10 text-[#2f5bea] flex items-center justify-center text-xs">
+            <UploadCloud className="w-3.5 h-3.5" />
           </div>
-          <span>Upload Request Forms (Batch PDF)</span>
+          <span>Import Request Forms (PDF)</span>
         </div>
       }
-      maxWidth="xl"
+      maxWidth="lg"
     >
-      <div className="space-y-4">
+      <div className="space-y-3.5">
         {errorMsg && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-400 text-xs flex items-center gap-2">
+          <div className="p-3 rounded-md bg-[#fef2f2] dark:bg-[#2e1313] border border-[#dc2626]/30 text-[#dc2626] dark:text-[#f87171] text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -124,10 +123,11 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition ${isDragging
-            ? "drag-active"
-            : "border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50/50 dark:bg-slate-800/40"
-            }`}
+          className={`border-2 border-dashed rounded-md p-6 text-center cursor-pointer transition ${
+            isDragging
+              ? "drag-active"
+              : "border-[#e2e2dc] dark:border-[#283244] hover:border-[#2f5bea] bg-[#f6f6f3]/50 dark:bg-[#11151c]/50"
+          }`}
         >
           <input
             type="file"
@@ -137,48 +137,51 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             accept=".pdf"
             className="hidden"
           />
-          <div className="w-12 h-12 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-600 flex items-center justify-center mx-auto mb-3 text-xl">
-            <FileText className="w-6 h-6" />
+          <div className="w-9 h-9 rounded-md bg-[#eeeee9] dark:bg-[#202735] text-[#2f5bea] flex items-center justify-center mx-auto mb-2 text-base">
+            <FileText className="w-4.5 h-4.5" />
           </div>
-          <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
-            Drag and drop PDF files here, or click to browse
+          <p className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+            Drag PDF files here, or click to browse
+          </p>
+          <p className="text-[11px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
+            Parses hospital employee request forms and extracts AD/Mailbox boundaries
           </p>
         </div>
 
         {/* Selected files preview */}
         {files.length > 0 && (
           <div>
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+            <div className="flex items-center justify-between mb-1.5">
+              <span className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
                 Selected Files ({files.length})
               </span>
               <button
                 type="button"
                 onClick={() => setFiles([])}
-                className="text-[11px] text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 transition cursor-pointer"
+                className="text-[11px] text-[#667085] hover:text-[#dc2626] transition cursor-pointer"
               >
                 Clear all
               </button>
             </div>
-            <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+            <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
               {files.map((file, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700 text-xs"
+                  className="flex items-center justify-between p-2 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                    <span className="font-medium text-slate-700 dark:text-slate-200 truncate">
+                    <FileText className="w-3.5 h-3.5 text-[#2f5bea] shrink-0" />
+                    <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6] truncate">
                       {file.name}
                     </span>
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500 shrink-0">
+                    <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] shrink-0 font-mono">
                       ({(file.size / 1024).toFixed(1)} KB)
                     </span>
                   </div>
                   <button
                     type="button"
                     onClick={() => removeFile(idx)}
-                    className="text-slate-400 dark:text-slate-500 hover:text-rose-500 dark:hover:text-rose-400 p-1 rounded-md transition cursor-pointer"
+                    className="text-[#667085] hover:text-[#dc2626] p-0.5 rounded transition cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -189,27 +192,26 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         )}
 
         {/* Footer buttons */}
-        <div className="pt-2 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#e2e2dc] dark:border-[#283244]">
           <Button
             variant="secondary"
+            size="sm"
             onClick={onClose}
             disabled={isLoading}
-            className="justify-center"
           >
             Cancel
           </Button>
           <Button
             variant="primary"
+            size="sm"
             onClick={handleSubmit}
             isLoading={isLoading}
             disabled={files.length === 0}
-            className="justify-center"
           >
-            <span>Upload</span>
+            <span>Process & Import</span>
           </Button>
         </div>
       </div>
     </Modal>
   );
 };
-

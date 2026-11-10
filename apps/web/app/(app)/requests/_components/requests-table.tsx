@@ -2,52 +2,54 @@
 
 import React, { useState, useMemo } from "react";
 import type { RequestRecord } from "@/types";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/ui/Button";
 import {
-  Check,
   Trash2,
   Search,
   Upload,
   RefreshCw,
   FileSpreadsheet,
-  FolderOpen,
-  Eye,
+  Inbox,
   ChevronLeft,
   ChevronRight,
+  Server,
+  Mail,
+  CheckCircle2,
+  Clock,
 } from "lucide-react";
 
 interface RequestsTableProps {
   records: RequestRecord[];
+  selectedRefNo?: string;
+  onSelectRecord?: (record: RequestRecord) => void;
   onToggleStatus: (ref_no: string) => void;
   onDeleteRecord: (ref_no: string) => void;
-  onClearAll?: () => void;
   onOpenUpload: () => void;
   onOpenSync?: () => void;
   onOpenView: (record: RequestRecord) => void;
   onRowClick?: (record: RequestRecord) => void;
-  onOpenAdScript?: (record: RequestRecord) => void;
   canEdit: boolean;
   isAdmin: boolean;
   exportUrl: string;
-  // Server-side pagination
   page?: number;
   totalPages?: number;
   totalRecords?: number;
-  limit?: number;
   onPageChange?: (page: number) => void;
   onSearchChange?: (q: string) => void;
   searchValue?: string;
+  compact?: boolean;
 }
 
 export const RequestsTable: React.FC<RequestsTableProps> = ({
   records,
+  selectedRefNo,
+  onSelectRecord,
+  onToggleStatus,
   onDeleteRecord,
-  onClearAll: _onClearAll,
   onOpenUpload,
   onOpenSync,
-  onOpenView,
+  onOpenView: _onOpenView,
   onRowClick,
-  onOpenAdScript: _onOpenAdScript,
   canEdit,
   isAdmin,
   exportUrl,
@@ -57,11 +59,10 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   onPageChange,
   onSearchChange,
   searchValue = "",
+  compact = false,
 }) => {
   const [internalSearch, setInternalSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "pending" | "completed"
-  >("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "completed">("all");
 
   const search = onSearchChange !== undefined ? searchValue : internalSearch;
 
@@ -74,365 +75,302 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   };
 
   const filteredRecords = useMemo(() => {
-    // If onSearchChange is used, server already filters `search`
     return records.filter((r) => {
-      // Status filter
       if (statusFilter !== "all") {
         const itemStatus = r.status || "pending";
         if (itemStatus !== statusFilter) return false;
       }
-      // If server-side search is not wired, filter locally
       if (!onSearchChange && search.trim()) {
         const q = search.toLowerCase();
         return (
           (r["Ref No"] && r["Ref No"].toLowerCase().includes(q)) ||
-          (r["ชื่อผู้ขอ (ภาษาไทย)"] &&
-            r["ชื่อผู้ขอ (ภาษาไทย)"].toLowerCase().includes(q)) ||
-          (r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] &&
-            r["ชื่อผู้ขอ (ภาษาอังกฤษ)"].toLowerCase().includes(q)) ||
-          (r["รหัสพนักงานผู้ขอ"] &&
-            r["รหัสพนักงานผู้ขอ"].toLowerCase().includes(q)) ||
+          (r["ชื่อผู้ขอ (ภาษาไทย)"] && r["ชื่อผู้ขอ (ภาษาไทย)"].toLowerCase().includes(q)) ||
+          (r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] && r["ชื่อผู้ขอ (ภาษาอังกฤษ)"].toLowerCase().includes(q)) ||
+          (r["รหัสพนักงานผู้ขอ"] && r["รหัสพนักงานผู้ขอ"].toLowerCase().includes(q)) ||
           (r["แผนก"] && r["แผนก"].toLowerCase().includes(q)) ||
-          (r["ฝ่าย"] && r["ฝ่าย"].toLowerCase().includes(q)) ||
-          (r["สังกัด"] && r["สังกัด"].toLowerCase().includes(q)) ||
-          (r["โรงพยาบาล"] && r["โรงพยาบาล"].toLowerCase().includes(q))
+          (r["ฝ่าย"] && r["ฝ่าย"].toLowerCase().includes(q))
         );
       }
       return true;
     });
   }, [records, search, statusFilter, onSearchChange]);
 
-  const displayTotal =
-    totalRecords !== undefined ? totalRecords : filteredRecords.length;
-
-  const formatDate = (isoString?: string) => {
-    if (!isoString) return "-";
-    try {
-      const d = new Date(isoString);
-      return d.toLocaleDateString("th-TH", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return isoString;
-    }
-  };
-
-  const renderServiceBadge = (val?: string) => {
-    const isGranted = val && val.trim().toUpperCase() === "Y";
-    if (!isGranted)
-      return (
-        <span className="text-slate-300 dark:text-slate-600 font-mono text-xs">
-          -
-        </span>
-      );
-    return (
-      <span
-        className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 font-bold text-xs shadow-2xs"
-        title="Active"
-      >
-        <Check className="w-3 h-3" />
-      </span>
-    );
-  };
+  const displayTotal = totalRecords !== undefined ? totalRecords : filteredRecords.length;
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col w-full">
-      {/* Toolbar */}
-      <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col gap-4">
-        {/* Top row: Title, Counts, View Mode Switcher */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-              All Requests
-            </h2>
-            <span className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold px-2.5 py-0.5 rounded-full border border-slate-200/60 dark:border-slate-700">
-              {displayTotal} items
-            </span>
+    <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] overflow-hidden flex flex-col w-full shadow-xs">
+      {/* Search and Action Toolbar */}
+      <div className="p-3 border-b border-[#e2e2dc] dark:border-[#283244] space-y-2.5 bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
+        {/* Top actions */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Status Segmented Buttons */}
+          <div className="flex items-center gap-1 bg-[#eeeee9] dark:bg-[#202735] p-0.5 rounded text-xs">
+            <button
+              type="button"
+              onClick={() => setStatusFilter("all")}
+              className={`px-2 py-0.5 rounded text-xs font-medium transition cursor-pointer ${
+                statusFilter === "all"
+                  ? "bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] font-semibold shadow-xs"
+                  : "text-[#667085] dark:text-[#94a3b8] hover:text-[#1d2330]"
+              }`}
+            >
+              All ({displayTotal})
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("pending")}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition cursor-pointer ${
+                statusFilter === "pending"
+                  ? "bg-white dark:bg-[#181e28] text-[#d98a00] font-semibold shadow-xs"
+                  : "text-[#667085] dark:text-[#94a3b8] hover:text-[#d98a00]"
+              }`}
+            >
+              <Clock className="w-3 h-3 text-[#d98a00]" />
+              <span>Pending</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter("completed")}
+              className={`flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition cursor-pointer ${
+                statusFilter === "completed"
+                  ? "bg-white dark:bg-[#181e28] text-[#1f8f5f] font-semibold shadow-xs"
+                  : "text-[#667085] dark:text-[#94a3b8] hover:text-[#1f8f5f]"
+              }`}
+            >
+              <CheckCircle2 className="w-3 h-3 text-[#1f8f5f]" />
+              <span>Done</span>
+            </button>
+          </div>
+
+          {/* Quick buttons */}
+          <div className="flex items-center gap-1.5 ml-auto">
+            {canEdit && onOpenSync && (
+              <Button
+                variant="outline"
+                size="xs"
+                onClick={onOpenSync}
+                title="Sync from Portal"
+              >
+                <RefreshCw className="w-3 h-3 text-[#667085]" />
+                <span className="hidden sm:inline">Sync</span>
+              </Button>
+            )}
+
+            {canEdit && (
+              <Button
+                variant="secondary"
+                size="xs"
+                onClick={onOpenUpload}
+                title="Import PDF Form"
+              >
+                <Upload className="w-3 h-3" />
+                <span className="hidden sm:inline">Import</span>
+              </Button>
+            )}
+
+            <a
+              href={exportUrl}
+              download
+              title="Export CSV"
+              className="inline-flex items-center justify-center font-medium rounded px-2 py-1 text-xs gap-1 h-7 border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] hover:bg-[#f6f6f3] text-[#1d2330] dark:text-[#f3f4f6] transition cursor-pointer"
+            >
+              <FileSpreadsheet className="w-3 h-3 text-[#1f8f5f]" />
+              <span className="hidden sm:inline">CSV</span>
+            </a>
           </div>
         </div>
 
-        {/* Bottom row: Filters, Search Bar, Actions */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
-          {/* Status Quick Filter Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 bg-slate-100/70 dark:bg-slate-800/70 p-1 rounded-xl text-xs font-medium text-slate-600 dark:text-slate-300">
-              <button
-                type="button"
-                onClick={() => setStatusFilter("all")}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer text-xs min-h-8 ${statusFilter === "all"
-                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 font-semibold shadow-2xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                  }`}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("pending")}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer text-xs min-h-8 ${statusFilter === "pending"
-                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 font-semibold shadow-2xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                  }`}
-              >
-                Pending
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatusFilter("completed")}
-                className={`px-3 py-1.5 rounded-lg transition cursor-pointer text-xs min-h-[32px] ${statusFilter === "completed"
-                    ? "bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 font-semibold shadow-2xs"
-                    : "text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-                  }`}
-              >
-                Completed
-              </button>
-            </div>
-          </div>
-
-          {/* Search Bar & Actions */}
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            {/* Search Input */}
-            <div className="relative w-full sm:w-64">
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => handleSearchInputChange(e.target.value)}
-                placeholder="Search Ref No, name, department..."
-                className="w-full pl-9 pr-4 py-2 text-base sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition shadow-2xs min-h-[40px]"
-              />
-              <Search className="w-3.5 h-3.5 absolute left-3.5 top-3.5 text-slate-400 dark:text-slate-500" />
-            </div>
-
-            <div className="flex items-center gap-2">
-              {/* Sync from Paolo Portal Button */}
-              {canEdit && onOpenSync && (
-                <Button
-                  variant="outline"
-                  size="md"
-                  onClick={onOpenSync}
-                  className="flex-1 sm:flex-none justify-center border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-500 dark:text-emerald-400 dark:hover:bg-emerald-950/30 gap-1.5"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Sync ข้อมูล</span>
-                </Button>
-              )}
-
-              {/* Import PDF Button */}
-              {canEdit && (
-                <Button
-                  variant="primary"
-                  size="md"
-                  onClick={onOpenUpload}
-                  className="flex-1 sm:flex-none justify-center"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>Import PDF</span>
-                </Button>
-              )}
-
-              {/* Export CSV Button */}
-              <a
-                href={exportUrl}
-                download
-                className="flex-1 sm:flex-none inline-flex items-center justify-center font-semibold rounded-xl px-4 py-2 text-xs sm:text-sm gap-2 border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 shadow-2xs transition active:scale-[0.98] cursor-pointer"
-              >
-                <FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <span>Export CSV</span>
-              </a>
-            </div>
-          </div>
+        {/* Search Input */}
+        <div className="relative w-full">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => handleSearchInputChange(e.target.value)}
+            placeholder="Search ref no, requester, employee ID..."
+            className="w-full pl-8 pr-3 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] placeholder-[#667085]/60 focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea]"
+          />
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[#667085]" />
         </div>
       </div>
 
       {/* Empty State */}
       {filteredRecords.length === 0 ? (
-        <div className="px-6 py-12 text-center text-slate-400 dark:text-slate-500">
-          <div className="w-12 h-12 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center mx-auto mb-3 text-slate-400 dark:text-slate-500 text-lg">
-            <FolderOpen className="w-6 h-6" />
-          </div>
-          <p className="font-semibold text-slate-600 dark:text-slate-300">
-            No requests found
+        <div className="px-6 py-12 text-center text-[#667085]">
+          <Inbox className="w-5 h-5 mx-auto mb-2 text-[#667085]" />
+          <p className="text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+            No access requests found
           </p>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-            {search
-              ? `No results matching "${search}"`
-              : "No access requests in the system"}
+          <p className="text-[11px] text-[#667085] mt-0.5">
+            {search ? `No matches for "${search}"` : "Queue is clear."}
           </p>
         </div>
       ) : (
-        <>
-          {/* Responsive Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs sm:text-sm border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 text-slate-400 dark:text-slate-500 font-semibold">
-                  <th className="px-4 py-3.5 text-center w-12">#</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">Ref No</th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">
-                    Request Type
-                  </th>
-                  <th className="px-4 py-3.5 whitespace-nowrap">
-                    Requester Name
-                  </th>
-                  <th className="px-3 py-3.5 text-center whitespace-nowrap">
-                    AD
-                  </th>
-                  <th className="px-3 py-3.5 text-center whitespace-nowrap">
-                    Email
-                  </th>
-                  <th className="px-3 py-3.5 text-center whitespace-nowrap">
-                    Web App
-                  </th>
-                  <th className="px-3 py-3.5 text-center whitespace-nowrap">
-                    Internet
-                  </th>
-                  <th className="px-3 py-3.5 text-center whitespace-nowrap">
-                    VPN
-                  </th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">
-                    Status
-                  </th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">
-                    Create at
-                  </th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">
-                    Update at
-                  </th>
-                  <th className="px-4 py-3.5 text-center whitespace-nowrap">
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredRecords.map((r, idx) => {
-                  const isCompleted = r.status === "completed";
-                  const itemIndex = (page - 1) * 20 + idx + 1;
-                  return (
-                    <tr
-                      key={r["Ref No"] || idx}
-                      onClick={() => onRowClick && onRowClick(r)}
-                      className={`hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors duration-150 ${
-                        onRowClick ? "cursor-pointer" : ""
-                      }`}
-                    >
-                      <td className="px-4 py-3.5 text-center text-slate-400 dark:text-slate-500 font-mono text-xs">
-                        {itemIndex}
-                      </td>
-                      <td className="px-4 py-3.5 font-mono text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpenView(r);
-                          }}
-                          className="hover:text-blue-600 dark:hover:text-blue-400 hover:underline cursor-pointer"
-                        >
-                          {r["Ref No"]}
-                        </button>
-                      </td>
-                      <td className="px-4 py-3.5 text-slate-700 dark:text-slate-300 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-medium">
-                          {r["ประเภทการขอ"] || "-"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5 text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
-                        {r["ชื่อผู้ขอ (ภาษาไทย)"] || "-"}
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        {renderServiceBadge(r["Domain Phyathai (AD)"])}
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        {renderServiceBadge(r["E-mail (มีค่าใช้จ่าย)"])}
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        {renderServiceBadge(r["External Web App"])}
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        {renderServiceBadge(r["Internet"])}
-                      </td>
-                      <td className="px-3 py-3.5 text-center">
-                        {renderServiceBadge(r["VPN (เฉพาะรังสีแพทย์)"])}
-                      </td>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap">
-                        <span
-                          className={`text-xs font-semibold ${isCompleted
-                              ? "text-emerald-600 dark:text-emerald-400"
-                              : "text-amber-600 dark:text-amber-400"
-                            }`}
-                        >
-                          {isCompleted ? "Completed" : "Pending"}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3.5 text-center text-xs">
-                        {formatDate(r.created_at)}
-                      </td>
-                      <td className="px-3 py-3.5 text-center text-xs">
-                        {formatDate(r.updated_at)}
-                      </td>
-                      <td className="px-4 py-3.5 text-center whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => onOpenView(r)}
-                            className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium text-xs transition cursor-pointer flex items-center gap-1"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>View</span>
-                          </button>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3]/80 dark:bg-[#11151c]/80 text-[#667085] dark:text-[#94a3b8] font-medium">
+                <th className="px-3 py-2 whitespace-nowrap">Reference</th>
+                <th className="px-3 py-2 whitespace-nowrap">Requester</th>
+                <th className="px-2 py-2 whitespace-nowrap text-center">Scope</th>
+                <th className="px-2.5 py-2 whitespace-nowrap text-center">Status</th>
+                {!compact && (
+                  <th className="px-3 py-2 text-right whitespace-nowrap">Actions</th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
+              {filteredRecords.map((r, idx) => {
+                const isCompleted = r.status === "completed";
+                const isSelected = selectedRefNo === r["Ref No"];
+                const hasAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
+                const hasEmail = r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
+                const requesterName =
+                  r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || r["ชื่อผู้ขอ (ภาษาไทย)"] || "Unknown";
 
+                return (
+                  <tr
+                    key={r["Ref No"] || idx}
+                    onClick={() => {
+                      if (onSelectRecord) onSelectRecord(r);
+                      if (onRowClick) onRowClick(r);
+                    }}
+                    className={`transition-colors cursor-pointer ${
+                      isCompleted ? "status-indicator-completed" : "status-indicator-pending"
+                    } ${
+                      isSelected
+                        ? "bg-[#2f5bea]/10 dark:bg-[#2f5bea]/20 font-medium"
+                        : "hover:bg-[#f6f6f3]/80 dark:hover:bg-[#202735]/50"
+                    }`}
+                  >
+                    {/* Reference No */}
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <div className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                        {r["Ref No"]}
+                      </div>
+                      {r["รหัสพนักงานผู้ขอ"] && (
+                        <div className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8]">
+                          #{r["รหัสพนักงานผู้ขอ"]}
+                        </div>
+                      )}
+                    </td>
+
+                    {/* Requester Identity */}
+                    <td className="px-3 py-2 whitespace-nowrap">
+                      <div className="font-medium text-[#1d2330] dark:text-[#f3f4f6] truncate max-w-[140px]">
+                        {requesterName}
+                      </div>
+                      <div className="text-[10px] text-[#667085] dark:text-[#94a3b8] truncate max-w-[140px]">
+                        {r["แผนก"] || r["ฝ่าย"] || "-"}
+                      </div>
+                    </td>
+
+                    {/* Scope Icons */}
+                    <td className="px-2 py-2 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1">
+                        {hasAd && (
+                          <span
+                            className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-mono font-medium bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border border-[#2f5bea]/20"
+                            title="AD Provisioning"
+                          >
+                            <Server className="w-2.5 h-2.5" />
+                            AD
+                          </span>
+                        )}
+                        {hasEmail && (
+                          <span
+                            className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[9px] font-mono font-medium bg-[#f5f0fc] dark:bg-[#261f3d] text-[#7a4fd6] dark:text-[#aa8bf5] border border-[#7a4fd6]/20"
+                            title="Mailbox Provisioning"
+                          >
+                            <Mail className="w-2.5 h-2.5" />
+                            Mail
+                          </span>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* Status Dot */}
+                    <td className="px-2.5 py-2 text-center whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
+                          }`}
+                        />
+                        <span
+                          className={isCompleted ? "text-[#1f8f5f]" : "text-[#d98a00]"}
+                        >
+                          {isCompleted ? "Done" : "Pending"}
+                        </span>
+                      </span>
+                    </td>
+
+                    {/* Actions if not in compact mode */}
+                    {!compact && (
+                      <td
+                        className="px-3 py-2 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-center justify-end gap-1">
+                          {canEdit && (
+                            <button
+                              type="button"
+                              onClick={() => onToggleStatus(r["Ref No"])}
+                              title={isCompleted ? "Mark pending" : "Mark completed"}
+                              className={`p-1 rounded text-xs transition cursor-pointer ${
+                                isCompleted
+                                  ? "text-[#667085] hover:text-[#d98a00]"
+                                  : "text-[#1f8f5f] hover:bg-[#1f8f5f]/10"
+                              }`}
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           {isAdmin && (
                             <button
                               type="button"
                               onClick={() => onDeleteRecord(r["Ref No"])}
                               title="Delete request"
-                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-600 dark:text-rose-400 transition cursor-pointer font-medium text-xs flex items-center gap-1"
+                              className="p-1 rounded text-[#667085] hover:text-[#dc2626] hover:bg-[#dc2626]/10 transition cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
-                              <span>Delete</span>
                             </button>
                           )}
                         </div>
                       </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Pagination Toolbar */}
-          {totalPages > 1 && onPageChange && (
-            <div className="px-4 py-3 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/50 dark:bg-slate-800/20 text-xs">
-              <span className="text-slate-500 dark:text-slate-400 font-medium">
-                Page {page} of {totalPages} ({displayTotal} items)
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  disabled={page <= 1}
-                  onClick={() => onPageChange(page - 1)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700 font-medium transition cursor-pointer flex items-center gap-1"
-                >
-                  <ChevronLeft className="w-3.5 h-3.5" /> Previous
-                </button>
-                <button
-                  type="button"
-                  disabled={page >= totalPages}
-                  onClick={() => onPageChange(page + 1)}
-                  className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 dark:hover:bg-slate-700 font-medium transition cursor-pointer flex items-center gap-1"
-                >
-                  Next <ChevronRight className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          )}
-        </>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
+
+      {/* Pagination Footer */}
+      <div className="px-3 py-2 border-t border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between text-xs bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
+        <div className="text-[#667085] dark:text-[#94a3b8] text-[11px]">
+          Page {page} of {totalPages}
+        </div>
+
+        <div className="flex items-center gap-1">
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={page <= 1}
+            onClick={() => onPageChange && onPageChange(page - 1)}
+          >
+            <ChevronLeft className="w-3 h-3" />
+          </Button>
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={page >= totalPages}
+            onClick={() => onPageChange && onPageChange(page + 1)}
+          >
+            <ChevronRight className="w-3 h-3" />
+          </Button>
+        </div>
+      </div>
     </div>
   );
 };
-

@@ -42,35 +42,34 @@ export const Modal: React.FC<ModalProps> = ({
     <div className="fixed inset-0 z-50 overflow-y-auto">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-slate-900/50 dark:bg-slate-950/75 backdrop-blur-xs transition-opacity"
+        className="fixed inset-0 bg-[#1d2330]/60 backdrop-blur-xs transition-opacity"
         onClick={onClose}
       />
 
       <div className="flex min-h-dvh sm:min-h-full items-end sm:items-center justify-center p-0 sm:p-4 text-center">
         <div
-          className={`relative transform overflow-hidden rounded-t-3xl sm:rounded-2xl bg-white dark:bg-slate-900 text-left shadow-2xl transition-all w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col ${maxWidthClass} border border-slate-100 dark:border-slate-800 animate-fadeIn`}
+          className={`relative transform overflow-hidden rounded-t-xl sm:rounded-lg bg-white dark:bg-[#181e28] text-left shadow-xl transition-all w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col ${maxWidthClass} border border-[#e2e2dc] dark:border-[#283244] animate-fadeIn`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
           {title && (
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 px-4 sm:px-6 py-3.5 sm:py-4 shrink-0">
-              <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">{title}</div>
+            <div className="flex items-center justify-between border-b border-[#e2e2dc] dark:border-[#283244] px-4 sm:px-5 py-3 shrink-0">
+              <div className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">{title}</div>
               <button
                 type="button"
                 onClick={onClose}
-                className="w-9 h-9 sm:w-8 sm:h-8 rounded-xl text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center transition cursor-pointer"
+                className="w-7 h-7 rounded text-[#667085] hover:text-[#1d2330] dark:text-[#94a3b8] dark:hover:text-[#f3f4f6] hover:bg-[#eeeee9] dark:hover:bg-[#202735] flex items-center justify-center transition cursor-pointer"
                 aria-label="Close modal"
               >
-                <X className="w-4 h-4" />
+                <X className="w-3.5 h-3.5" />
               </button>
             </div>
           )}
 
           {/* Body */}
-          <div className="px-4 sm:px-6 py-4 sm:py-5 overflow-y-auto flex-1">{children}</div>
+          <div className="px-4 sm:px-5 py-4 overflow-y-auto flex-1">{children}</div>
         </div>
       </div>
     </div>
   );
 };
-

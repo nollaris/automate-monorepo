@@ -1,16 +1,32 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Geist, JetBrains_Mono, Noto_Sans_Thai } from "next/font/google";
 import { Providers } from "@/components/provider";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"] });
+const geistSans = Geist({
+  subsets: ["latin"],
+  variable: "--font-geist",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-mono",
+  display: "swap",
+});
+
+const notoSansThai = Noto_Sans_Thai({
+  subsets: ["thai", "latin"],
+  variable: "--font-thai",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: {
-    template: '%s | Automate Evolved',
-    default: "Automate Evolved"
+    template: "%s | AccessOps",
+    default: "AccessOps — Directory & Mailbox Provisioning",
   },
-  description: "Access Management Evolution",
+  description: "IT Provisioning Desk for Active Directory and Exchange Mailbox Management",
 };
 
 export default function RootLayout({
@@ -19,8 +35,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" suppressHydrationWarning className={inter.className}>
-      <body className="min-h-screen text-slate-800 dark:text-slate-100 flex selection:bg-blue-100 selection:text-blue-900 antialiased bg-[#f8fafc] dark:bg-[#0b0f19]">
+    <html
+      lang="th"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${jetbrainsMono.variable} ${notoSansThai.variable}`}
+    >
+      <body className="min-h-screen text-[#1d2330] dark:text-[#f3f4f6] flex selection:bg-[#2f5bea]/15 selection:text-[#2f5bea] antialiased bg-[#f6f6f3] dark:bg-[#11151c]">
         <Providers>{children}</Providers>
       </body>
     </html>

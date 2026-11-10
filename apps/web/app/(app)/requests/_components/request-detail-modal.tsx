@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { Modal } from "@/components/ui/modal";
-import { Button } from "@/components/ui/button";
+import { Modal } from "@/components/ui/Modal";
+import { Button } from "@/components/ui/Button";
 import type { RequestRecord } from "@/types";
 import { ExternalLink, Check, Minus, User, Building, Calendar, Shield } from "lucide-react";
 import Link from "next/link";

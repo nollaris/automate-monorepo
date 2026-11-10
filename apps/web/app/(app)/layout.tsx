@@ -3,8 +3,8 @@
 import React, { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SidebarProvider } from "@/context/SidebarContext";
-import { Sidebar } from "@/components/sidebar";
-import { Header } from "@/components/header";
+import { Sidebar } from "@/components/Sidebar";
+import { Header } from "@/components/Header";
 import { useAuth } from "@/context/AuthContext";
 import { Loader2 } from "lucide-react";
 
@@ -27,10 +27,10 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   if (isLoading || !user) {
     return (
-      <div className="w-screen h-screen flex items-center justify-center bg-[#f8fafc] dark:bg-slate-950">
-        <div className="text-center text-slate-400">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-3" />
-          <p className="text-xs font-semibold">Verifying authentication...</p>
+      <div className="w-screen h-screen flex items-center justify-center bg-[#f6f6f3] dark:bg-[#11151c]">
+        <div className="text-center text-[#667085]">
+          <Loader2 className="w-6 h-6 text-[#2f5bea] animate-spin mx-auto mb-2" />
+          <p className="text-xs font-medium">Verifying session...</p>
         </div>
       </div>
     );
@@ -38,11 +38,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-[#f8fafc] dark:bg-[#0b0f19]">
+      <div className="flex min-h-screen w-full bg-[#f6f6f3] dark:bg-[#11151c]">
         <Sidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <Header />
-          <main className="flex flex-1 w-full p-4">
+          <main className="flex flex-1 w-full p-4 sm:p-5">
             {children}
           </main>
         </div>

@@ -3,23 +3,34 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { useSidebar } from "@/context/SidebarContext";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ThemeToggle } from "./theme-toggle";
-import { Menu, Shield, KeyRound, LogOut } from "lucide-react";
+import { Menu, KeyRound, LogOut, ChevronRight } from "lucide-react";
 
 export const Header: React.FC = () => {
   const { user, logout } = useAuth();
   const { toggleSidebar } = useSidebar();
   const router = useRouter();
+  const pathname = usePathname();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const initials = user?.username
     ? user.username.substring(0, 2).toUpperCase()
-    : "US";
+    : "OP";
 
-  // Close dropdown when clicking outside or pressing Escape
+  // Section Name mapping
+  const getSectionName = () => {
+    if (pathname === "/") return "Dashboard Overview";
+    if (pathname.startsWith("/requests")) return "Requests Queue";
+    if (pathname.startsWith("/sync")) return "Portal Sync";
+    if (pathname.startsWith("/users")) return "IAM Directory";
+    if (pathname.startsWith("/logs")) return "Audit Logs";
+    if (pathname.startsWith("/settings")) return "Settings";
+    return "Desk";
+  };
+
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -50,111 +61,93 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 transition-colors duration-200">
-      {/* Mobile Hamburger Button & Brand Pill */}
+    <header className="bg-white dark:bg-[#181e28] border-b border-[#e2e2dc] dark:border-[#283244] h-14 px-4 sm:px-6 flex items-center justify-between sticky top-0 z-20 transition-colors">
+      {/* Mobile Hamburger Button & Path Indicator */}
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={toggleSidebar}
-          className="lg:hidden w-10 h-10 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700/60 flex items-center justify-center transition cursor-pointer shadow-2xs active:scale-95"
-          aria-label="Open sidebar menu"
+          className="lg:hidden w-8 h-8 rounded-md border border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] flex items-center justify-center transition cursor-pointer"
+          aria-label="Open navigation menu"
         >
           <Menu className="w-4 h-4" />
         </button>
 
-        <div className="hidden md:flex items-center gap-2 lg:hidden">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-xs shadow-2xs">
-            <Shield className="w-4 h-4" />
-          </div>
-          <span className="font-bold text-sm text-slate-900 dark:text-slate-100 tracking-tight">
+        {/* Breadcrumb */}
+        <div className="flex items-center gap-1.5 text-xs">
+          <span className="text-[#667085] dark:text-[#94a3b8] font-medium hidden sm:inline">
             AccessOps
+          </span>
+          <ChevronRight className="w-3.5 h-3.5 text-[#e2e2dc] dark:text-[#283244] hidden sm:inline" />
+          <span className="text-[#1d2330] dark:text-[#f3f4f6] font-semibold tracking-tight">
+            {getSectionName()}
           </span>
         </div>
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
+        {/* Context indicators for AD & Mailbox */}
+        <div className="hidden md:flex items-center gap-1.5 text-[11px] font-mono font-medium text-[#667085] dark:text-[#94a3b8] bg-[#eeeee9] dark:bg-[#202735] px-2 py-0.5 rounded">
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#2f5bea]" />
+          <span>AD</span>
+          <span className="text-[#e2e2dc] dark:text-[#283244]">/</span>
+          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#7a4fd6]" />
+          <span>Mailbox</span>
+        </div>
+
         {/* Theme Toggle Button */}
         <ThemeToggle />
 
-        {/* User Dropdown */}
+        {/* User Profile Trigger */}
         <div className="relative" ref={dropdownRef}>
           <button
             type="button"
             onClick={() => setIsOpen((prev) => !prev)}
             aria-expanded={isOpen}
-            aria-label="User menu"
-            className="w-10 h-10 rounded-full flex items-center justify-center cursor-pointer hover:ring-2 hover:ring-blue-500/20 transition active:scale-95"
+            aria-label="User account menu"
+            className="flex items-center gap-2 py-1 px-1.5 rounded-md border border-[#e2e2dc] dark:border-[#283244] hover:bg-[#eeeee9] dark:hover:bg-[#202735] transition cursor-pointer"
           >
-            {/* Avatar / Profile Image */}
-            <div className="w-8 h-8 rounded-full overflow-hidden bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 font-bold text-xs flex items-center justify-center shrink-0">
-              {user?.avatar_url ? (
-                <img
-                  src={user.avatar_url}
-                  alt={user?.full_name || user?.username || "Avatar"}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span>{initials}</span>
-              )}
+            <div className="w-6 h-6 rounded bg-[#2f5bea] text-white font-mono text-[10px] font-bold flex items-center justify-center shrink-0">
+              {initials}
             </div>
+            <span className="text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6] hidden sm:inline max-w-[120px] truncate">
+              {user?.username || "Account"}
+            </span>
           </button>
 
-          {/* Dropdown Menu */}
+          {/* User Dropdown */}
           {isOpen && (
-            <div className="absolute right-0 mt-2 w-64 max-w-[90vw] bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 shadow-xl shadow-slate-200/50 dark:shadow-black/40 p-2 z-30 animate-fadeIn text-xs">
-              {/* Profile Overview Card */}
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 mb-1 border border-slate-100/80 dark:border-slate-800">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl overflow-hidden bg-gradient-to-tr from-blue-600 to-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
-                    {user?.avatar_url ? (
-                      <img
-                        src={user.avatar_url}
-                        alt="Profile"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span>{initials}</span>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-slate-900 dark:text-slate-100 truncate text-xs">
-                      {user?.full_name || user?.username}
-                    </p>
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate">
-                      @{user?.username}
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-2 pt-2 border-t border-slate-200/50 dark:border-slate-700/50 flex items-center justify-between">
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium">
-                    Role
-                  </span>
-                  <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300">
+            <div className="absolute right-0 mt-1.5 w-56 bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-lg p-1.5 z-30 text-xs">
+              <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#202735] mb-1">
+                <p className="font-semibold text-[#1d2330] dark:text-[#f3f4f6] truncate">
+                  {user?.full_name || user?.username}
+                </p>
+                <div className="flex items-center justify-between mt-1 text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                  <span>Role:</span>
+                  <span className="font-mono font-semibold uppercase text-[#2f5bea] dark:text-[#7ba1ff]">
                     {user?.role}
                   </span>
                 </div>
               </div>
 
-              {/* Navigation Links */}
               <div className="space-y-0.5 py-1">
                 <Link
                   href="/change-password"
                   onClick={() => setIsOpen(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-100 transition min-h-[40px]"
+                  className="flex items-center gap-2 px-2 py-1.5 rounded text-[#1d2330] dark:text-[#f3f4f6] hover:bg-[#eeeee9] dark:hover:bg-[#202735] transition"
                 >
-                  <KeyRound className="w-4 h-4 text-slate-400" />
+                  <KeyRound className="w-3.5 h-3.5 text-[#667085] dark:text-[#94a3b8]" />
                   <span>Change Password</span>
                 </Link>
               </div>
 
-              {/* Logout Button */}
-              <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+              <div className="pt-1 border-t border-[#e2e2dc] dark:border-[#283244]">
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition cursor-pointer min-h-[40px]"
+                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-[#dc2626] hover:bg-[#dc2626]/10 transition cursor-pointer"
                 >
-                  <LogOut className="w-4 h-4 text-rose-500 dark:text-rose-400" />
+                  <LogOut className="w-3.5 h-3.5" />
                   <span>Sign Out</span>
                 </button>
               </div>
@@ -165,4 +158,3 @@ export const Header: React.FC = () => {
     </header>
   );
 };
-
