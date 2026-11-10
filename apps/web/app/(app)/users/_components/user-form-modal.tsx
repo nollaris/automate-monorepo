@@ -1,9 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Modal } from './ui/modal';
-import { Input } from './ui/input';
-import { Button } from './ui/button';
+import { Modal } from '@/components/ui/modal';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import type { User } from '@/types';
 import { generateRandomPassword, validatePasswordPolicy } from '@/lib/password';
 import {

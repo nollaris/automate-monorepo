@@ -3,8 +3,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { requestService } from '@/lib/api';
 import type { RequestRecord, KpiStats } from '@/types';
-import { KpiCards } from '@/components/kpi-cards';
-import { RecentRequestsTable } from '@/components/recent-requests-table';
+import { KpiCards } from './kpi-cards';
+import { RecentRequestsTable } from './recent-requests-table';
 import { Alert } from '@/components/ui/alert';
 
 export function Dashboard() {

@@ -2,7 +2,7 @@
 
 import React, { useState, useMemo } from "react";
 import type { RequestRecord } from "@/types";
-import { Button } from "./ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Check,
   Trash2,

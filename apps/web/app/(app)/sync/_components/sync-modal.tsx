@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { Modal } from "./ui/modal";
-import { Button } from "./ui/button";
+import { Modal } from "@/components/ui/modal";
+import { Button } from "@/components/ui/button";
 import { syncService, type SyncScope, type SyncJob } from "@/lib/api";
 import {
   RefreshCw,
