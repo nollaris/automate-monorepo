@@ -34,7 +34,8 @@ Color carries meaning: blue means AD, violet means mailbox. Use it consistently.
 **Layout:**
 
 - Slim icon rail with labels, replacing the 256px sidebar (mobile: drawer).
-- **Requests:** two-pane workspace. A dense list is on the left. The detail pane is on the right, with identity and entitlements, username candidate chips, password, then a terminal-style **script panel** with "AD account" and "Mailbox" tabs and a prominent **Copy script** button. The script panel is the memorable element.
+- **Requests:** full-width high-density table workspace. Replaces the cramped 2-column split-pane layout to give the requests queue full horizontal screen space with comprehensive columns (Reference, Requester, Department & Hospital, Scope, Status, Created At, and Actions). Clicking any row navigates directly to `/requests/[ref_no]/view`.
+- **Request Detail View (`/requests/[ref_no]/view`):** dedicated full-page provisioning desk with identity, entitlement indicators, username candidate chips, password generator, and the terminal-style **script panel** with "AD account", "Mailbox", and "Exchange Hybrid" tabs and prominent **Copy script** button.
 - **Dashboard:** a "Needs action" queue plus a quiet one-line count strip. No row of four identical KPI cards.
 - **Status:** a colored left edge and a small dot on rows, not heavy pills.
 - **Login:** plain, centered, left-aligned form. No gradients.
@@ -55,9 +56,10 @@ Color carries meaning: blue means AD, violet means mailbox. Use it consistently.
 3. `components/ui/*` (Button, Card, Badge, Input, Modal, Alert, toggle-switch)
 4. Login (`app/(auth)/login`)
 5. Dashboard (`app/(app)/(root)`)
-6. Requests two-pane list and detail (`app/(app)/requests`)
+6. Requests full-width table workspace (`app/(app)/requests`) and dedicated view (`app/(app)/requests/[ref_no]/view`)
 7. Remaining pages (sync, users, logs, settings) through shared components, then tidy as needed
 8. Full redesign of Sync, Audit Logs and Settings (see detail below)
+9. Transition Requests page from 2-column display to dedicated full-width table with row click navigation to `/requests/[ref_no]/view`
 
 ### Step 8 detail: Sync, Audit Logs, Settings
 
@@ -110,9 +112,11 @@ Step 7 only restyled headers and a few cards. Step 8 redesigns the full page bod
   - [x] 8a. Sync
   - [x] 8b. Audit Logs
   - [x] 8c. Settings
+- [x] 9. Requests full-width table & navigation to `/requests/[ref_no]/view`
 
 _Log notes below as you go (what changed, what's left, gotchas):_
 
+- **Step 9 completed**: Removed the 2-column split-pane layout from `/requests` (`requests-view.tsx`), converting it into a full-width, high-density requests workbench table. Clicking any row navigates directly to `/requests/[ref_no]/view`. Added Next.js redirects in `next.config.ts` mapping `/request` and `/request/:path*` to `/requests/:path*`, and `/requests/[ref_no]` to `/requests/[ref_no]/view`. Enhanced `requests-table.tsx` with comprehensive columns: JetBrains Mono Reference & Employee ID tags, Requester name & title, Department & Hospital badges, Provisioning Scope (AD, Mailbox, Net, Web, VPN), semantic Status dot, and stopPropagation-protected quick actions (Status toggle, View link, Delete). Vitest (17 passed), TypeScript typecheck, ESLint (0 errors, 0 warnings), and Next.js production build (`next build`) all pass cleanly.
 - **Step 8a completed**: Redesigned `sync-modal.tsx` and `sync-view.tsx` to completely remove all generic slate, emerald, rose, and rounded-xl styles. Implemented compact radio rows for hospital scope selection, slim progress bar with state indicator, terminal live-log monitor with auto-scroll and one-click copy, and high-density execution history table with status edges (`status-indicator-completed`, `status-indicator-pending`, red border for errors). Type check and Vitest passed.
 - **Step 8b completed**: Redesigned Audit Logs (`logs-data-table.tsx`): built compact 12-column filter bar, high-density table with semantic dot indicators for actions, mono actor/target details, unified pagination matching the requests desk, and copyable JSON payload viewer in terminal styling. Type check and Vitest passed.
 - **Step 8c completed**: Redesigned Settings (`settings-view.tsx`): danger-zone operations converted to structured list of rows with red left edge (`border-l-[3px] border-l-[#dc2626]`), exact record counts in confirmation dialogs, compact segmented control for log retention, and factory reset modal requiring typed `RESET` confirmation. Zero `slate-*`, `rose-*`, `emerald-*`, or `rounded-2xl` legacy classes remain in any of these views. Type check, ESLint (0 errors, 0 warnings), and Vitest (17 passed) all clean.

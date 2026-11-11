@@ -1,18 +1,10 @@
-import { Metadata } from "next";
-import { RequestDetailView } from "./_components/request-detail-view";
+import { redirect } from "next/navigation";
 
 type Props = {
   params: Promise<{ ref_no: string }>;
 };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export default async function RequestDetailPage({ params }: Props) {
   const { ref_no } = await params;
-  const decoded = decodeURIComponent(ref_no);
-  return {
-    title: `Request ${decoded}`,
-  };
-}
-
-export default function RequestDetailPage() {
-  return <RequestDetailView />;
+  redirect(`/requests/${encodeURIComponent(ref_no)}/view`);
 }

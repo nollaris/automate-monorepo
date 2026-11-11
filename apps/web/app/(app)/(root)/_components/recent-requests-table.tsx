@@ -100,7 +100,7 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
                   >
                     <td className="px-3.5 py-2.5 font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
                       <Link
-                        href={`/requests/${encodeURIComponent(r["Ref No"])}`}
+                        href={`/requests/${encodeURIComponent(r["Ref No"])}/view`}
                         className="hover:text-[#2f5bea] hover:underline"
                       >
                         {r["Ref No"]}
@@ -163,7 +163,7 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
                     </td>
                     <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
                       <Link
-                        href={`/requests/${encodeURIComponent(r["Ref No"])}`}
+                        href={`/requests/${encodeURIComponent(r["Ref No"])}/view`}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-[#eeeee9] hover:bg-[#e4e4dd] dark:bg-[#202735] dark:hover:bg-[#283244] text-[#1d2330] dark:text-[#f3f4f6] transition"
                       >
                         <span>{isCompleted ? "View" : "Provision"}</span>

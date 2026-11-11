@@ -4,7 +4,7 @@ import React, { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SidebarProvider } from "@/context/SidebarContext";
 import { Sidebar } from "@/components/Sidebar";
-import { Header } from "@/components/Header";
+import { SiteHeader } from "@/components/site-header";
 import { useAuth } from "@/context/AuthContext";
 import { Loader2 } from "lucide-react";
 
@@ -43,7 +43,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen w-full bg-[#f6f6f3] dark:bg-[#11151c]">
         <Sidebar />
         <div className="flex-1 flex flex-col min-w-0">
-          <Header />
+          <SiteHeader />
           <main className="flex flex-1 w-full p-4 sm:p-5">{children}</main>
         </div>
       </div>

@@ -346,7 +346,7 @@ export function RequestDetailView({
             )}
             {isInline && (
               <Link
-                href={`/requests/${encodeURIComponent(record["Ref No"])}`}
+                href={`/requests/${encodeURIComponent(record["Ref No"])}/view`}
                 className="p-1 rounded text-[#667085] hover:text-[#2f5bea] transition"
                 title="Open full page"
               >
