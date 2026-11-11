@@ -52,7 +52,9 @@ export function RequestDetailView({
   const ref_no = rawRefNo ? decodeURIComponent(rawRefNo) : "";
 
   const { user } = useAuth();
-  const [record, setRecord] = useState<RequestRecord | null>(initialRecord || null);
+  const [record, setRecord] = useState<RequestRecord | null>(
+    initialRecord || null,
+  );
   const [loading, setLoading] = useState(!initialRecord && !!ref_no);
   const [notification, setNotification] = useState<{
     type: "success" | "error" | "info";
@@ -63,7 +65,9 @@ export function RequestDetailView({
   const [candidates, setCandidates] = useState<string[]>([]);
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
-  const [activeScriptTab, setActiveScriptTab] = useState<"ad" | "email" | "exchange">("ad");
+  const [activeScriptTab, setActiveScriptTab] = useState<
+    "ad" | "email" | "exchange"
+  >("ad");
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
 
@@ -125,7 +129,9 @@ export function RequestDetailView({
         <h2 className="text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
           Request record not found
         </h2>
-        <p className="text-xs text-[#667085] mt-1 font-mono">Ref No: {ref_no}</p>
+        <p className="text-xs text-[#667085] mt-1 font-mono">
+          Ref No: {ref_no}
+        </p>
         {!isInline && (
           <Link href="/requests" className="mt-4 inline-block">
             <Button variant="primary" size="sm">
@@ -172,7 +178,8 @@ export function RequestDetailView({
   let standardScript = "";
   if (adRequested) {
     if (!username) {
-      standardScript = "# Select or enter a username above to generate the AD script.";
+      standardScript =
+        "# Select or enter a username above to generate the AD script.";
     } else {
       try {
         standardScript = generateAdScript({
@@ -193,8 +200,10 @@ export function RequestDetailView({
   let exchangeHybridScript = "";
   if (emailRequested) {
     if (!username) {
-      emailScript = "# Select or enter a username above to generate the Email script.";
-      exchangeHybridScript = "# Select or enter a username above to generate the Exchange Hybrid command.";
+      emailScript =
+        "# Select or enter a username above to generate the Email script.";
+      exchangeHybridScript =
+        "# Select or enter a username above to generate the Exchange Hybrid command.";
     } else {
       try {
         emailScript = generateEmailScript({
@@ -228,7 +237,10 @@ export function RequestDetailView({
   };
 
   const _hospitals = record["โรงพยาบาล"]
-    ? record["โรงพยาบาล"].split(",").map((h) => h.trim()).filter(Boolean)
+    ? record["โรงพยาบาล"]
+        .split(",")
+        .map((h) => h.trim())
+        .filter(Boolean)
     : [];
 
   const services = [
@@ -299,7 +311,9 @@ export function RequestDetailView({
       {/* Profile & Status Header */}
       <div
         className={`bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs ${
-          isCompleted ? "status-indicator-completed" : "status-indicator-pending"
+          isCompleted
+            ? "status-indicator-completed"
+            : "status-indicator-pending"
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
@@ -416,8 +430,8 @@ export function RequestDetailView({
                   svc.color === "blue"
                     ? "bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border-[#2f5bea]/30"
                     : svc.color === "violet"
-                    ? "bg-[#f5f0fc] dark:bg-[#261f3d] text-[#7a4fd6] dark:text-[#aa8bf5] border-[#7a4fd6]/30"
-                    : "bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] border-[#e2e2dc] dark:border-[#283244]"
+                      ? "bg-[#f5f0fc] dark:bg-[#261f3d] text-[#7a4fd6] dark:text-[#aa8bf5] border-[#7a4fd6]/30"
+                      : "bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] border-[#e2e2dc] dark:border-[#283244]"
                 }`}
               >
                 <svc.icon className="w-3 h-3" />
@@ -586,8 +600,8 @@ export function RequestDetailView({
                 activeScriptTab === "ad"
                   ? standardScript
                   : activeScriptTab === "email"
-                  ? emailScript
-                  : exchangeHybridScript;
+                    ? emailScript
+                    : exchangeHybridScript;
               copyToClipboard(targetScript, activeScriptTab);
             }}
             className="text-[11px] gap-1 font-mono"
@@ -597,7 +611,9 @@ export function RequestDetailView({
             ) : (
               <Copy className="w-3 h-3" />
             )}
-            <span>{copiedField === activeScriptTab ? "Copied" : "Copy script"}</span>
+            <span>
+              {copiedField === activeScriptTab ? "Copied" : "Copy script"}
+            </span>
           </Button>
         </div>
 
@@ -609,7 +625,8 @@ export function RequestDetailView({
             {activeScriptTab === "email" &&
               (emailScript || "# No Exchange email assignment requested.")}
             {activeScriptTab === "exchange" &&
-              (exchangeHybridScript || "# No Exchange Hybrid command requested.")}
+              (exchangeHybridScript ||
+                "# No Exchange Hybrid command requested.")}
           </pre>
         </div>
       </div>

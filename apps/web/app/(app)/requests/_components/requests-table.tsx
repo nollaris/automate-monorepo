@@ -62,7 +62,9 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   compact = false,
 }) => {
   const [internalSearch, setInternalSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "completed">("all");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending" | "completed"
+  >("all");
 
   const search = onSearchChange !== undefined ? searchValue : internalSearch;
 
@@ -84,9 +86,12 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
         const q = search.toLowerCase();
         return (
           (r["Ref No"] && r["Ref No"].toLowerCase().includes(q)) ||
-          (r["ชื่อผู้ขอ (ภาษาไทย)"] && r["ชื่อผู้ขอ (ภาษาไทย)"].toLowerCase().includes(q)) ||
-          (r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] && r["ชื่อผู้ขอ (ภาษาอังกฤษ)"].toLowerCase().includes(q)) ||
-          (r["รหัสพนักงานผู้ขอ"] && r["รหัสพนักงานผู้ขอ"].toLowerCase().includes(q)) ||
+          (r["ชื่อผู้ขอ (ภาษาไทย)"] &&
+            r["ชื่อผู้ขอ (ภาษาไทย)"].toLowerCase().includes(q)) ||
+          (r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] &&
+            r["ชื่อผู้ขอ (ภาษาอังกฤษ)"].toLowerCase().includes(q)) ||
+          (r["รหัสพนักงานผู้ขอ"] &&
+            r["รหัสพนักงานผู้ขอ"].toLowerCase().includes(q)) ||
           (r["แผนก"] && r["แผนก"].toLowerCase().includes(q)) ||
           (r["ฝ่าย"] && r["ฝ่าย"].toLowerCase().includes(q))
         );
@@ -95,7 +100,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     });
   }, [records, search, statusFilter, onSearchChange]);
 
-  const displayTotal = totalRecords !== undefined ? totalRecords : filteredRecords.length;
+  const displayTotal =
+    totalRecords !== undefined ? totalRecords : filteredRecords.length;
 
   return (
     <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] overflow-hidden flex flex-col w-full shadow-xs">
@@ -211,10 +217,16 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               <tr className="border-b border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3]/80 dark:bg-[#11151c]/80 text-[#667085] dark:text-[#94a3b8] font-medium">
                 <th className="px-3 py-2 whitespace-nowrap">Reference</th>
                 <th className="px-3 py-2 whitespace-nowrap">Requester</th>
-                <th className="px-2 py-2 whitespace-nowrap text-center">Scope</th>
-                <th className="px-2.5 py-2 whitespace-nowrap text-center">Status</th>
+                <th className="px-2 py-2 whitespace-nowrap text-center">
+                  Scope
+                </th>
+                <th className="px-2.5 py-2 whitespace-nowrap text-center">
+                  Status
+                </th>
                 {!compact && (
-                  <th className="px-3 py-2 text-right whitespace-nowrap">Actions</th>
+                  <th className="px-3 py-2 text-right whitespace-nowrap">
+                    Actions
+                  </th>
                 )}
               </tr>
             </thead>
@@ -222,10 +234,14 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               {filteredRecords.map((r, idx) => {
                 const isCompleted = r.status === "completed";
                 const isSelected = selectedRefNo === r["Ref No"];
-                const hasAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
-                const hasEmail = r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
+                const hasAd =
+                  r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
+                const hasEmail =
+                  r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
                 const requesterName =
-                  r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || r["ชื่อผู้ขอ (ภาษาไทย)"] || "Unknown";
+                  r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] ||
+                  r["ชื่อผู้ขอ (ภาษาไทย)"] ||
+                  "Unknown";
 
                 return (
                   <tr
@@ -235,7 +251,9 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                       if (onRowClick) onRowClick(r);
                     }}
                     className={`transition-colors cursor-pointer ${
-                      isCompleted ? "status-indicator-completed" : "status-indicator-pending"
+                      isCompleted
+                        ? "status-indicator-completed"
+                        : "status-indicator-pending"
                     } ${
                       isSelected
                         ? "bg-[#2f5bea]/10 dark:bg-[#2f5bea]/20 font-medium"
@@ -297,7 +315,9 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                           }`}
                         />
                         <span
-                          className={isCompleted ? "text-[#1f8f5f]" : "text-[#d98a00]"}
+                          className={
+                            isCompleted ? "text-[#1f8f5f]" : "text-[#d98a00]"
+                          }
                         >
                           {isCompleted ? "Done" : "Pending"}
                         </span>
@@ -315,7 +335,9 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                             <button
                               type="button"
                               onClick={() => onToggleStatus(r["Ref No"])}
-                              title={isCompleted ? "Mark pending" : "Mark completed"}
+                              title={
+                                isCompleted ? "Mark pending" : "Mark completed"
+                              }
                               className={`p-1 rounded text-xs transition cursor-pointer ${
                                 isCompleted
                                   ? "text-[#667085] hover:text-[#d98a00]"

@@ -5,7 +5,12 @@ export function isMissingOrNoData(val: string | undefined | null): boolean {
   const s = val.trim();
   if (!s || /^[-—_]+$/.test(s) || /^0+$/.test(s)) return true;
   const lower = s.toLowerCase();
-  return lower === "no data" || lower === "n/a" || lower === "none" || lower === "null";
+  return (
+    lower === "no data" ||
+    lower === "n/a" ||
+    lower === "none" ||
+    lower === "null"
+  );
 }
 
 /**
@@ -40,7 +45,10 @@ export function generateUsernameCandidates(
     return [fallback];
   }
 
-  const firstName = parts[0].replace(/[^a-zA-Z]/g, "").toLowerCase().slice(0, 9);
+  const firstName = parts[0]
+    .replace(/[^a-zA-Z]/g, "")
+    .toLowerCase()
+    .slice(0, 9);
   if (!firstName) {
     return [fallback];
   }
@@ -50,7 +58,9 @@ export function generateUsernameCandidates(
   }
 
   // Use the last token as the family surname
-  let lastName = parts[parts.length - 1].replace(/[^a-zA-Z]/g, "").toLowerCase();
+  let lastName = parts[parts.length - 1]
+    .replace(/[^a-zA-Z]/g, "")
+    .toLowerCase();
   if (!lastName && parts.length > 2) {
     lastName = parts[1].replace(/[^a-zA-Z]/g, "").toLowerCase();
   }
@@ -87,4 +97,3 @@ export function generateUsernameCandidates(
 
   return candidates.length > 0 ? candidates : [fallback];
 }
-

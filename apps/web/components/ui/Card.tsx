@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 
 export interface CardProps {
   children: React.ReactNode;
@@ -10,7 +10,7 @@ export interface CardProps {
 
 export const Card: React.FC<CardProps> = ({
   children,
-  className = '',
+  className = "",
   title,
   subtitle,
   action,
@@ -22,7 +22,7 @@ export const Card: React.FC<CardProps> = ({
       {(title || action) && (
         <div className="px-4 py-3 border-b border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center justify-between gap-2.5">
           <div>
-            {typeof title === 'string' ? (
+            {typeof title === "string" ? (
               <h3 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
                 {title}
               </h3>
@@ -30,7 +30,7 @@ export const Card: React.FC<CardProps> = ({
               title
             )}
             {subtitle &&
-              (typeof subtitle === 'string' ? (
+              (typeof subtitle === "string" ? (
                 <p className="text-[11px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
                   {subtitle}
                 </p>

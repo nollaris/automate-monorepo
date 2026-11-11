@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { useAuth } from '@/context/AuthContext';
-import { authService } from '@/lib/api';
-import { generateRandomPassword, validatePasswordPolicy } from '@/lib/password';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
-import { Alert } from '@/components/ui/Alert';
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useAuth } from "@/context/AuthContext";
+import { authService } from "@/lib/api";
+import { generateRandomPassword, validatePasswordPolicy } from "@/lib/password";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import { Alert } from "@/components/ui/Alert";
 import {
   Server,
   Sparkles,
@@ -20,17 +20,17 @@ import {
   CheckCheck,
   KeyRound,
   LogOut,
-  ArrowLeft
-} from 'lucide-react';
+  ArrowLeft,
+} from "lucide-react";
 
 export function ChangePasswordForm() {
   const { user, refreshUser, logout } = useAuth();
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [copied, setCopied] = useState(false);
   const router = useRouter();
 
@@ -39,7 +39,7 @@ export function ChangePasswordForm() {
     setNewPassword(generated);
     setConfirmPassword(generated);
     setShowPassword(true);
-    setError('');
+    setError("");
   };
 
   const handleCopy = () => {
@@ -51,30 +51,35 @@ export function ChangePasswordForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
-    setSuccess('');
+    setError("");
+    setSuccess("");
 
     const validation = validatePasswordPolicy(newPassword, 8);
     if (!validation.valid) {
-      setError(validation.errors[0] || 'Password must be at least 8 characters.');
+      setError(
+        validation.errors[0] || "Password must be at least 8 characters.",
+      );
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      setError('New password and confirmation password do not match.');
+      setError("New password and confirmation password do not match.");
       return;
     }
 
     setLoading(true);
     try {
-      const res = await authService.changePassword(newPassword, confirmPassword);
-      setSuccess(res.message || 'Password updated successfully.');
+      const res = await authService.changePassword(
+        newPassword,
+        confirmPassword,
+      );
+      setSuccess(res.message || "Password updated successfully.");
       await refreshUser();
       setTimeout(() => {
-        router.push('/');
+        router.push("/");
       }, 1000);
     } catch (err: any) {
-      setError(err.message || 'Failed to update password.');
+      setError(err.message || "Failed to update password.");
     } finally {
       setLoading(false);
     }
@@ -82,7 +87,7 @@ export function ChangePasswordForm() {
 
   const handleSignOut = async () => {
     await logout();
-    router.replace('/login');
+    router.replace("/login");
     router.refresh();
   };
 
@@ -111,15 +116,15 @@ export function ChangePasswordForm() {
           </h1>
           <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
             {user?.must_change_password
-              ? 'First-time login: please set your operational password.'
-              : 'Update your account access password.'}
+              ? "First-time login: please set your operational password."
+              : "Update your account access password."}
           </p>
         </div>
 
         {/* Alerts */}
         {error && (
           <div className="mb-4">
-            <Alert type="error" message={error} onClose={() => setError('')} />
+            <Alert type="error" message={error} onClose={() => setError("")} />
           </div>
         )}
         {success && (
@@ -155,7 +160,7 @@ export function ChangePasswordForm() {
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                    <span>{copied ? "Copied" : "Copy"}</span>
                   </button>
                 )}
               </div>
@@ -163,7 +168,7 @@ export function ChangePasswordForm() {
 
             <div className="relative">
               <Input
-                type={showPassword ? 'text' : 'password'}
+                type={showPassword ? "text" : "password"}
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 placeholder="••••••••"
@@ -192,12 +197,12 @@ export function ChangePasswordForm() {
             <div className="relative">
               <Input
                 label="Confirm new password"
-                type={showPassword ? 'text' : 'password'}
+                type={showPassword ? "text" : "password"}
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 placeholder="••••••••"
                 icon={<CheckCheck className="w-3.5 h-3.5" />}
-                error={!isMatching ? 'Passwords do not match.' : undefined}
+                error={!isMatching ? "Passwords do not match." : undefined}
                 required
               />
             </div>

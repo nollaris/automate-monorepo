@@ -17,7 +17,8 @@ export function LogsHeader({ totalLogs }: LogsHeaderProps) {
           </span>
         </div>
         <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-          Immutable audit trails of authentication events, user updates, sync operations, and database activity
+          Immutable audit trails of authentication events, user updates, sync
+          operations, and database activity
         </p>
       </div>
     </div>

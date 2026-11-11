@@ -11,4 +11,3 @@ export function createApiClient(options?: ClientOptions) {
 }
 
 export type ApiClient = ReturnType<typeof createApiClient>;
-

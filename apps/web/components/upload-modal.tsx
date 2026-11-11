@@ -144,7 +144,8 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             Drag PDF files here, or click to browse
           </p>
           <p className="text-[11px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
-            Parses hospital employee request forms and extracts AD/Mailbox boundaries
+            Parses hospital employee request forms and extracts AD/Mailbox
+            boundaries
           </p>
         </div>
 

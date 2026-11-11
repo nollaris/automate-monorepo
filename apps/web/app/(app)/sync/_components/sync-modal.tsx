@@ -71,11 +71,15 @@ export const SyncModal: React.FC<SyncModalProps> = ({
       setErrorMsg("");
       if (notifiedRef.current !== job.id) {
         notifiedRef.current = job.id;
-        onSuccessRef.current(job.message || "Portal synchronization completed.");
+        onSuccessRef.current(
+          job.message || "Portal synchronization completed.",
+        );
       }
     } else if (job.status === "error") {
       setIsSyncing(false);
-      setErrorMsg(job.error || job.message || "Synchronization error encountered.");
+      setErrorMsg(
+        job.error || job.message || "Synchronization error encountered.",
+      );
     } else {
       setIsSyncing(true);
     }
@@ -196,7 +200,9 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                   <div className="flex items-center gap-2">
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        isSelected ? "bg-[#2f5bea]" : "bg-[#e2e2dc] dark:bg-[#283244]"
+                        isSelected
+                          ? "bg-[#2f5bea]"
+                          : "bg-[#e2e2dc] dark:bg-[#283244]"
                       }`}
                     />
                     <span>{scope.name}</span>
@@ -289,8 +295,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                   errorMsg
                     ? "bg-[#dc2626]"
                     : isDone
-                    ? "bg-[#1f8f5f]"
-                    : "bg-[#2f5bea]"
+                      ? "bg-[#1f8f5f]"
+                      : "bg-[#2f5bea]"
                 }`}
                 style={{ width: `${progress}%` }}
               />
@@ -314,7 +320,9 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                 className="h-28 overflow-y-auto p-2 bg-[#11151c] text-[#f3f4f6] font-mono text-[11px] rounded-md border border-[#283244] space-y-0.5 leading-relaxed"
               >
                 {logs.length === 0 ? (
-                  <span className="text-[#667085]">Awaiting crawler events...</span>
+                  <span className="text-[#667085]">
+                    Awaiting crawler events...
+                  </span>
                 ) : (
                   logs.map((log, index) => (
                     <div
@@ -323,8 +331,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                         log.includes("ERROR")
                           ? "text-[#dc2626]"
                           : log.includes("100%") || log.includes("completed")
-                          ? "text-[#1f8f5f]"
-                          : "text-[#d4d4ce]"
+                            ? "text-[#1f8f5f]"
+                            : "text-[#d4d4ce]"
                       }
                     >
                       {log}
@@ -347,8 +355,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             {isSyncing
               ? "Close (keeps running in background)"
               : isDone
-              ? "Done"
-              : "Cancel"}
+                ? "Done"
+                : "Cancel"}
           </Button>
 
           <Button

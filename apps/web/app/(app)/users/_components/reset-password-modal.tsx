@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { Modal } from '@/components/ui/Modal';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
-import type { User } from '@/types';
-import { generateRandomPassword, validatePasswordPolicy } from '@/lib/password';
+import React, { useState, useEffect } from "react";
+import { Modal } from "@/components/ui/Modal";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import type { User } from "@/types";
+import { generateRandomPassword, validatePasswordPolicy } from "@/lib/password";
 import {
   KeyRound,
   Sparkles,
@@ -13,35 +13,38 @@ import {
   Check,
   Lock,
   Eye,
-  EyeOff
-} from 'lucide-react';
+  EyeOff,
+} from "lucide-react";
 
 interface ResetPasswordModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: User | null;
-  onSubmit: (userId: number, payload: { new_password: string; must_change_password?: boolean }) => Promise<void>;
+  onSubmit: (
+    userId: number,
+    payload: { new_password: string; must_change_password?: boolean },
+  ) => Promise<void>;
 }
 
 export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
   isOpen,
   onClose,
   user,
-  onSubmit
+  onSubmit,
 }) => {
-  const [newPassword, setNewPassword] = useState('');
+  const [newPassword, setNewPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [mustChangePassword, setMustChangePassword] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
-      setNewPassword('');
+      setNewPassword("");
       setShowPassword(false);
       setMustChangePassword(true);
-      setError('');
+      setError("");
       setCopied(false);
     }
   }, [isOpen, user]);
@@ -52,7 +55,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
     const generated = generateRandomPassword(8);
     setNewPassword(generated);
     setShowPassword(true);
-    setError('');
+    setError("");
   };
 
   const handleCopy = () => {
@@ -67,21 +70,23 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
 
     const validation = validatePasswordPolicy(newPassword, 8);
     if (!validation.valid) {
-      setError(validation.errors[0] || 'Password must be at least 8 characters');
+      setError(
+        validation.errors[0] || "Password must be at least 8 characters",
+      );
       return;
     }
 
     setIsLoading(true);
-    setError('');
+    setError("");
     try {
       await onSubmit(user.id, {
         new_password: newPassword,
-        must_change_password: mustChangePassword
+        must_change_password: mustChangePassword,
       });
-      setNewPassword('');
+      setNewPassword("");
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Failed to reset password');
+      setError(err.message || "Failed to reset password");
     } finally {
       setIsLoading(false);
     }
@@ -131,7 +136,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                 ) : (
                   <Copy className="w-3 h-3" />
                 )}
-                <span>{copied ? 'Copied' : 'Copy'}</span>
+                <span>{copied ? "Copied" : "Copy"}</span>
               </button>
             )}
           </div>
@@ -139,7 +144,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
 
         <div className="relative">
           <Input
-            type={showPassword ? 'text' : 'password'}
+            type={showPassword ? "text" : "password"}
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
             placeholder="••••••••"
@@ -172,16 +177,30 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
             onChange={(e) => setMustChangePassword(e.target.checked)}
             className="rounded text-blue-600 focus:ring-blue-500"
           />
-          <label htmlFor="resetMustChangeCheck" className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+          <label
+            htmlFor="resetMustChangeCheck"
+            className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
+          >
             Require password change on next sign in
           </label>
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-          <Button variant="secondary" onClick={onClose} disabled={isLoading} type="button" className="justify-center">
+          <Button
+            variant="secondary"
+            onClick={onClose}
+            disabled={isLoading}
+            type="button"
+            className="justify-center"
+          >
             Cancel
           </Button>
-          <Button variant="primary" type="submit" isLoading={isLoading} className="justify-center">
+          <Button
+            variant="primary"
+            type="submit"
+            isLoading={isLoading}
+            className="justify-center"
+          >
             Reset Password
           </Button>
         </div>
@@ -189,4 +208,3 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
     </Modal>
   );
 };
-

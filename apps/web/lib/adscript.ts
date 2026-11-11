@@ -26,21 +26,21 @@ export interface BranchMetadata {
 export type AdUserRecord =
   | RequestRecord
   | {
-    /** Request tracking number (e.g., "ITUPYT1/2026/001"). */
-    "Ref No"?: string;
-    /** Thai full name. */
-    "ชื่อผู้ขอ (ภาษาไทย)"?: string;
-    /** Job title in Thai or English. */
-    "ตำแหน่ง"?: string;
-    /** Corporate employee identifier. */
-    "รหัสพนักงานผู้ขอ"?: string;
-    /** Thai national citizen ID. */
-    "เลขที่บัตรประชาชน"?: string;
-    /** Office / branch text, used only when the Ref No prefix is not recognised. */
-    "สังกัด"?: string;
-    /** Catch-all for additional dynamic HR attributes (e.g., proxy flags). */
-    [key: string]: unknown;
-  };
+      /** Request tracking number (e.g., "ITUPYT1/2026/001"). */
+      "Ref No"?: string;
+      /** Thai full name. */
+      "ชื่อผู้ขอ (ภาษาไทย)"?: string;
+      /** Job title in Thai or English. */
+      ตำแหน่ง?: string;
+      /** Corporate employee identifier. */
+      รหัสพนักงานผู้ขอ?: string;
+      /** Thai national citizen ID. */
+      เลขที่บัตรประชาชน?: string;
+      /** Office / branch text, used only when the Ref No prefix is not recognised. */
+      สังกัด?: string;
+      /** Catch-all for additional dynamic HR attributes (e.g., proxy flags). */
+      [key: string]: unknown;
+    };
 
 export interface AdScriptParams {
   /** Source request record. */
@@ -187,7 +187,12 @@ const BRANCHES: readonly BranchMetadata[] = [
   createBranch("PTN", PHYATHAI_NETWORK, PHYATHAI_FOREST, "DG-PhyathaiNawamin"),
   createBranch("PTW", PHYATHAI_NETWORK, PHYATHAI_FOREST, "DG-PhyathaiBowin"),
   // PTP: Phyathai mailbox/brand, but the AD account lives in the Paolo forest.
-  createBranch("PTP", PHYATHAI_NETWORK, PAOLO_FOREST, "DG-PhyathaiPhaholyothin"),
+  createBranch(
+    "PTP",
+    PHYATHAI_NETWORK,
+    PAOLO_FOREST,
+    "DG-PhyathaiPhaholyothin",
+  ),
   createBranch("PLC", PAOLO_NETWORK, PAOLO_FOREST, "DG-PaoloChokchai4"),
   createBranch("PLS", PAOLO_NETWORK, PAOLO_FOREST, "DG-PaoloSamutprakarn"),
   createBranch("PLR", PAOLO_NETWORK, PAOLO_FOREST, "DG-PaoloRangsit"),
@@ -195,9 +200,10 @@ const BRANCHES: readonly BranchMetadata[] = [
 ];
 
 /** Office code -> branch metadata for every supported facility. */
-export const BRANCH_REGISTRY: Readonly<Record<string, BranchMetadata>> = Object.freeze(
-  Object.fromEntries(BRANCHES.map((branch) => [branch.officeCode, branch])),
-);
+export const BRANCH_REGISTRY: Readonly<Record<string, BranchMetadata>> =
+  Object.freeze(
+    Object.fromEntries(BRANCHES.map((branch) => [branch.officeCode, branch])),
+  );
 
 /**
  * Ref No prefix -> office code.
@@ -221,9 +227,9 @@ const PREFIX_TO_OFFICE_MAP: Readonly<Record<string, string>> = {
 };
 
 /** Longest prefix first, so that a shorter prefix can never shadow a longer one. */
-const SORTED_PREFIXES: readonly string[] = Object.keys(PREFIX_TO_OFFICE_MAP).sort(
-  (a, b) => b.length - a.length,
-);
+const SORTED_PREFIXES: readonly string[] = Object.keys(
+  PREFIX_TO_OFFICE_MAP,
+).sort((a, b) => b.length - a.length);
 
 // ============================================================================
 // Escaping & Quoting Helpers
@@ -241,7 +247,10 @@ const SORTED_PREFIXES: readonly string[] = Object.keys(PREFIX_TO_OFFICE_MAP).sor
 export function toPowerShellLiteral(value: unknown): string {
   const text = value == null ? "" : String(value);
   const singleLine = text.replace(/[\u0000-\u001F\u007F]+/g, " ");
-  const escaped = singleLine.replace(/['\u2018\u2019\u201A\u201B]/g, (quote) => quote + quote);
+  const escaped = singleLine.replace(
+    /['\u2018\u2019\u201A\u201B]/g,
+    (quote) => quote + quote,
+  );
   return `'${escaped}'`;
 }
 
@@ -271,7 +280,6 @@ function dnToDnsDomain(dn: string): string {
     .join(".");
 }
 
-
 // ============================================================================
 // Name & Input Helpers
 // ============================================================================
@@ -281,8 +289,7 @@ function dnToDnsDomain(dn: string): string {
  * readability: the terminator below forces a backtrack when needed
  * (e.g. "Mr" fails on "Mrs.Ann" and the engine retries with "Mrs").
  */
-const TITLE_WORDS =
-  String.raw`(?:Adjunct|Clinical|Acting|Visiting|Honorary|Assoc(?:iate)?\.?\s*Prof(?:essor)?|Asst(?:istant)?\.?\s*Prof(?:essor)?|Prof(?:essor)?|Doctor|Dr|Mr|Mrs|Ms|Miss|Khun|Pol\.?\s*(?:Gen|Lt|Col|Maj)?|Gen|Col|Capt|Lt)`;
+const TITLE_WORDS = String.raw`(?:Adjunct|Clinical|Acting|Visiting|Honorary|Assoc(?:iate)?\.?\s*Prof(?:essor)?|Asst(?:istant)?\.?\s*Prof(?:essor)?|Prof(?:essor)?|Doctor|Dr|Mr|Mrs|Ms|Miss|Khun|Pol\.?\s*(?:Gen|Lt|Col|Maj)?|Gen|Col|Capt|Lt)`;
 
 /**
  * A title must be followed by a dot (with or without trailing spaces) or by
@@ -308,7 +315,10 @@ export function cleanDoctorName(rawName: string): string {
 
   do {
     previous = name;
-    name = name.replace(/^[\s,.]+/, "").replace(NAME_PREFIX_PATTERN, "").trim();
+    name = name
+      .replace(/^[\s,.]+/, "")
+      .replace(NAME_PREFIX_PATTERN, "")
+      .trim();
   } while (name !== previous);
 
   // Remove consecutive professional suffixes
@@ -330,9 +340,12 @@ export function toTitleCase(str: string): string {
   return trimmed
     .toLowerCase()
     .replace(/\s+/g, " ")
-    .replace(/(^|[\s'\u2019-])(\p{L})/gu, (_match, separator: string, letter: string) => {
-      return separator + letter.toUpperCase();
-    });
+    .replace(
+      /(^|[\s'\u2019-])(\p{L})/gu,
+      (_match, separator: string, letter: string) => {
+        return separator + letter.toUpperCase();
+      },
+    );
 }
 
 /**
@@ -364,7 +377,10 @@ export function assertValidSamAccountName(username: string): void {
   const value = (username ?? "").trim();
 
   if (!value) {
-    throw new ProvisioningError("INVALID_USERNAME", "Username must not be empty.");
+    throw new ProvisioningError(
+      "INVALID_USERNAME",
+      "Username must not be empty.",
+    );
   }
 
   if (value.length > SAM_ACCOUNT_NAME_MAX_LENGTH) {
@@ -384,7 +400,11 @@ export function assertValidSamAccountName(username: string): void {
 
 /** Trims a request value to a single line; returns "" when empty. */
 function normalizeText(value: unknown): string {
-  return value == null ? "" : String(value).replace(/[\u0000-\u001F\u007F]+/g, " ").trim();
+  return value == null
+    ? ""
+    : String(value)
+        .replace(/[\u0000-\u001F\u007F]+/g, " ")
+        .trim();
 }
 
 /** Reads a record field, applying the optional missing-value placeholder. */
@@ -425,7 +445,9 @@ export function resolveBranchMetadata(
   officeFallback?: string | null,
 ): BranchMetadata {
   const normalizedRef = (refNo ?? "").trim().toUpperCase();
-  const matchedPrefix = SORTED_PREFIXES.find((prefix) => normalizedRef.startsWith(prefix));
+  const matchedPrefix = SORTED_PREFIXES.find((prefix) =>
+    normalizedRef.startsWith(prefix),
+  );
   const officeCode = matchedPrefix
     ? PREFIX_TO_OFFICE_MAP[matchedPrefix]
     : (officeFallback ?? "").trim().toUpperCase();
@@ -467,17 +489,26 @@ interface UserAttributes {
   company: string;
 }
 
-function buildUserAttributes(params: AdScriptParams, branch: BranchMetadata): UserAttributes {
+function buildUserAttributes(
+  params: AdScriptParams,
+  branch: BranchMetadata,
+): UserAttributes {
   const { record, username, displayName, department, password } = params;
 
   assertValidSamAccountName(username);
   if (!password) {
-    throw new ProvisioningError("INVALID_PASSWORD", "Initial password must not be empty.");
+    throw new ProvisioningError(
+      "INVALID_PASSWORD",
+      "Initial password must not be empty.",
+    );
   }
 
   const fullName = toTitleCase(cleanDoctorName(normalizeText(displayName)));
   if (!fullName) {
-    throw new ProvisioningError("INVALID_DISPLAY_NAME", "Display name is empty after cleaning.");
+    throw new ProvisioningError(
+      "INVALID_DISPLAY_NAME",
+      "Display name is empty after cleaning.",
+    );
   }
   const { firstName, lastName } = splitFirstLastName(fullName);
 
@@ -508,9 +539,14 @@ function optionalEntry(key: string, value: string): PsEntry[] {
   return value ? [[key, toPowerShellLiteral(value)]] : [];
 }
 
-function renderHashtable(variableName: string, entries: readonly PsEntry[]): string {
+function renderHashtable(
+  variableName: string,
+  entries: readonly PsEntry[],
+): string {
   const width = Math.max(...entries.map(([key]) => key.length));
-  const rows = entries.map(([key, expression]) => `    ${key.padEnd(width)} = ${expression}`);
+  const rows = entries.map(
+    ([key, expression]) => `    ${key.padEnd(width)} = ${expression}`,
+  );
   return [`$${variableName} = @{`, ...rows, "}"].join("\n");
 }
 
@@ -526,16 +562,30 @@ function renderHashtable(variableName: string, entries: readonly PsEntry[]): str
  * @throws {ProvisioningError} when the branch, username, name or password is invalid.
  */
 export function generateAdScript(params: AdScriptParams): string {
-  const { record, password, memberOf = [], forcePasswordChange = false } = params;
+  const {
+    record,
+    password,
+    memberOf = [],
+    forcePasswordChange = false,
+  } = params;
 
-  const branch = resolveBranchMetadata(record[RECORD_FIELD.REF_NO], record[RECORD_FIELD.OFFICE]);
+  const branch = resolveBranchMetadata(
+    record[RECORD_FIELD.REF_NO],
+    record[RECORD_FIELD.OFFICE],
+  );
   const user = buildUserAttributes(params, branch);
-  const groups = collectGroups(shouldAssignProxyGroup(record) ? [PROXY_GROUP_NAME] : [], memberOf);
+  const groups = collectGroups(
+    shouldAssignProxyGroup(record) ? [PROXY_GROUP_NAME] : [],
+    memberOf,
+  );
 
   const entries: PsEntry[] = [
     ["Name", toPowerShellLiteral(user.displayName)],
     ["SamAccountName", toPowerShellLiteral(user.samAccountName)],
-    ["UserPrincipalName", toPowerShellLiteral(`${user.samAccountName}@${branch.adDomain}`)],
+    [
+      "UserPrincipalName",
+      toPowerShellLiteral(`${user.samAccountName}@${branch.adDomain}`),
+    ],
     ["DisplayName", toPowerShellLiteral(user.displayName)],
     ...optionalEntry("GivenName", user.givenName),
     ...optionalEntry("Surname", user.surname),
@@ -588,7 +638,10 @@ export function generateEmailScript(params: EmailScriptParams): string {
     rootDn = EXCHANGE_ROOT_DN,
   } = params;
 
-  const branch = resolveBranchMetadata(record[RECORD_FIELD.REF_NO], record[RECORD_FIELD.OFFICE]);
+  const branch = resolveBranchMetadata(
+    record[RECORD_FIELD.REF_NO],
+    record[RECORD_FIELD.OFFICE],
+  );
   const user = buildUserAttributes(params, branch);
   const groups = collectGroups(branch.defaultGroups, memberOf);
   const lit = toPowerShellLiteral;

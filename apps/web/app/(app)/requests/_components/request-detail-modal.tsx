@@ -4,7 +4,15 @@ import React from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import type { RequestRecord } from "@/types";
-import { ExternalLink, Check, Minus, User, Building, Calendar, Shield } from "lucide-react";
+import {
+  ExternalLink,
+  Check,
+  Minus,
+  User,
+  Building,
+  Calendar,
+  Shield,
+} from "lucide-react";
 import Link from "next/link";
 
 interface RequestDetailModalProps {
@@ -24,10 +32,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
 
   const renderServiceItem = (label: string, value?: string) => {
     const isYes =
-      value === "Yes" ||
-      value === "ขอ" ||
-      value === "✓" ||
-      value === "true";
+      value === "Yes" || value === "ขอ" || value === "✓" || value === "true";
     return (
       <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
         <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">
@@ -79,25 +84,33 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">Name (Thai):</span>
+              <span className="text-slate-400 dark:text-slate-500 block">
+                Name (Thai):
+              </span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
                 {record["ชื่อผู้ขอ (ภาษาไทย)"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">Name (English):</span>
+              <span className="text-slate-400 dark:text-slate-500 block">
+                Name (English):
+              </span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
                 {record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">Employee ID:</span>
+              <span className="text-slate-400 dark:text-slate-500 block">
+                Employee ID:
+              </span>
               <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
                 {record["รหัสพนักงานผู้ขอ"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">Position:</span>
+              <span className="text-slate-400 dark:text-slate-500 block">
+                Position:
+              </span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
                 {record["ตำแหน่ง"] || "-"}
               </span>
@@ -113,25 +126,33 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">Company / Hospital:</span>
+              <span className="text-slate-400 dark:text-slate-500 block">
+                Company / Hospital:
+              </span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
                 {record["โรงพยาบาล"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">Department:</span>
+              <span className="text-slate-400 dark:text-slate-500 block">
+                Department:
+              </span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
                 {record["แผนก"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">Request Type:</span>
+              <span className="text-slate-400 dark:text-slate-500 block">
+                Request Type:
+              </span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
                 {record["ประเภทการขอ"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">Staff Type:</span>
+              <span className="text-slate-400 dark:text-slate-500 block">
+                Staff Type:
+              </span>
               <span className="font-medium text-slate-800 dark:text-slate-200">
                 {record["สังกัด"] || "-"}
               </span>
@@ -146,8 +167,14 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
             <span>Requested Access Rights</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            {renderServiceItem("Active Directory (Domain)", record["Domain Phyathai (AD)"])}
-            {renderServiceItem("Corporate E-mail", record["E-mail (มีค่าใช้จ่าย)"])}
+            {renderServiceItem(
+              "Active Directory (Domain)",
+              record["Domain Phyathai (AD)"],
+            )}
+            {renderServiceItem(
+              "Corporate E-mail",
+              record["E-mail (มีค่าใช้จ่าย)"],
+            )}
             {renderServiceItem("External Web App", record["External Web App"])}
             {renderServiceItem("Internet Access", record["Internet"])}
             {renderServiceItem("VPN Access", record["VPN (เฉพาะรังสีแพทย์)"])}
@@ -160,9 +187,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
             <Calendar className="w-3 h-3" />
             <span>Created: {record.created_at || "-"}</span>
           </div>
-          {record.updated_at && (
-            <div>Updated: {record.updated_at}</div>
-          )}
+          {record.updated_at && <div>Updated: {record.updated_at}</div>}
         </div>
 
         {/* Action footer */}
@@ -185,4 +210,3 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
     </Modal>
   );
 };
-

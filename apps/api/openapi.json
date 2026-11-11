@@ -8,9 +8,7 @@
   "paths": {
     "/health": {
       "get": {
-        "tags": [
-          "system"
-        ],
+        "tags": ["system"],
         "summary": "Root Health",
         "operationId": "root_health_health_get",
         "responses": {
@@ -29,9 +27,7 @@
     },
     "/api/v1/health": {
       "get": {
-        "tags": [
-          "system"
-        ],
+        "tags": ["system"],
         "summary": "Health Check",
         "operationId": "health_check_api_v1_health_get",
         "responses": {
@@ -50,9 +46,7 @@
     },
     "/api/health": {
       "get": {
-        "tags": [
-          "system"
-        ],
+        "tags": ["system"],
         "summary": "Health Check",
         "operationId": "health_check_api_health_get",
         "responses": {
@@ -71,9 +65,7 @@
     },
     "/api/v1/auth/login": {
       "post": {
-        "tags": [
-          "auth"
-        ],
+        "tags": ["auth"],
         "summary": "Login",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
@@ -112,9 +104,7 @@
     },
     "/api/v1/auth/refresh": {
       "post": {
-        "tags": [
-          "auth"
-        ],
+        "tags": ["auth"],
         "summary": "Refresh",
         "operationId": "refresh_api_v1_auth_refresh_post",
         "requestBody": {
@@ -160,9 +150,7 @@
     },
     "/api/v1/auth/logout": {
       "post": {
-        "tags": [
-          "auth"
-        ],
+        "tags": ["auth"],
         "summary": "Logout",
         "operationId": "logout_api_v1_auth_logout_post",
         "requestBody": {
@@ -208,9 +196,7 @@
     },
     "/api/v1/auth/me": {
       "get": {
-        "tags": [
-          "auth"
-        ],
+        "tags": ["auth"],
         "summary": "Me",
         "operationId": "me_api_v1_auth_me_get",
         "responses": {
@@ -234,9 +220,7 @@
     },
     "/api/v1/auth/change-password": {
       "post": {
-        "tags": [
-          "auth"
-        ],
+        "tags": ["auth"],
         "summary": "Change Password",
         "operationId": "change_password_api_v1_auth_change_password_post",
         "requestBody": {
@@ -280,9 +264,7 @@
     },
     "/api/v1/users/": {
       "get": {
-        "tags": [
-          "users"
-        ],
+        "tags": ["users"],
         "summary": "List Users",
         "operationId": "list_users_api_v1_users__get",
         "responses": {
@@ -304,9 +286,7 @@
         ]
       },
       "post": {
-        "tags": [
-          "users"
-        ],
+        "tags": ["users"],
         "summary": "Create User",
         "operationId": "create_user_api_v1_users__post",
         "requestBody": {
@@ -350,9 +330,7 @@
     },
     "/api/v1/users": {
       "get": {
-        "tags": [
-          "users"
-        ],
+        "tags": ["users"],
         "summary": "List Users",
         "operationId": "list_users_api_v1_users_get",
         "responses": {
@@ -374,9 +352,7 @@
         ]
       },
       "post": {
-        "tags": [
-          "users"
-        ],
+        "tags": ["users"],
         "summary": "Create User",
         "operationId": "create_user_api_v1_users_post",
         "requestBody": {
@@ -420,9 +396,7 @@
     },
     "/api/v1/users/{user_id}": {
       "put": {
-        "tags": [
-          "users"
-        ],
+        "tags": ["users"],
         "summary": "Update User",
         "operationId": "update_user_api_v1_users__user_id__put",
         "security": [
@@ -475,9 +449,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "users"
-        ],
+        "tags": ["users"],
         "summary": "Delete User",
         "operationId": "delete_user_api_v1_users__user_id__delete",
         "security": [
@@ -522,9 +494,7 @@
     },
     "/api/v1/users/{user_id}/reset-password": {
       "post": {
-        "tags": [
-          "users"
-        ],
+        "tags": ["users"],
         "summary": "Reset Password",
         "operationId": "reset_password_api_v1_users__user_id__reset_password_post",
         "security": [
@@ -579,9 +549,7 @@
     },
     "/api/v1/requests/": {
       "get": {
-        "tags": [
-          "requests"
-        ],
+        "tags": ["requests"],
         "summary": "Get Requests",
         "description": "List user requests with server-side pagination, search filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests__get",
@@ -676,9 +644,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "requests"
-        ],
+        "tags": ["requests"],
         "summary": "Clear All Requests",
         "description": "Deletes all user request records in bulk. (Admin only)",
         "operationId": "clear_all_requests_api_v1_requests__delete",
@@ -703,9 +669,7 @@
     },
     "/api/v1/requests": {
       "get": {
-        "tags": [
-          "requests"
-        ],
+        "tags": ["requests"],
         "summary": "Get Requests",
         "description": "List user requests with server-side pagination, search filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests_get",
@@ -800,9 +764,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "requests"
-        ],
+        "tags": ["requests"],
         "summary": "Clear All Requests",
         "description": "Deletes all user request records in bulk. (Admin only)",
         "operationId": "clear_all_requests_api_v1_requests_delete",
@@ -827,9 +789,7 @@
     },
     "/api/v1/requests/{ref_no}/candidates": {
       "get": {
-        "tags": [
-          "requests"
-        ],
+        "tags": ["requests"],
         "summary": "Get Candidates",
         "operationId": "get_candidates_api_v1_requests__ref_no__candidates_get",
         "security": [
@@ -874,9 +834,7 @@
     },
     "/api/v1/requests/{ref_no}/status": {
       "patch": {
-        "tags": [
-          "requests"
-        ],
+        "tags": ["requests"],
         "summary": "Patch Status",
         "description": "Toggles the request status between pending and completed.",
         "operationId": "patch_status_api_v1_requests__ref_no__status_patch",
@@ -922,9 +880,7 @@
     },
     "/api/v1/requests/{ref_no}": {
       "get": {
-        "tags": [
-          "requests"
-        ],
+        "tags": ["requests"],
         "summary": "Get Request Detail",
         "operationId": "get_request_detail_api_v1_requests__ref_no__get",
         "security": [
@@ -967,9 +923,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "requests"
-        ],
+        "tags": ["requests"],
         "summary": "Delete Request",
         "description": "Deletes a specific user request by Ref No. (Admin only)",
         "operationId": "delete_request_api_v1_requests__ref_no__delete",
@@ -1015,9 +969,7 @@
     },
     "/api/v1/sync/scopes": {
       "get": {
-        "tags": [
-          "sync"
-        ],
+        "tags": ["sync"],
         "summary": "Get Sync Scopes",
         "description": "Returns available hospital scopes for synchronization.",
         "operationId": "get_sync_scopes_api_v1_sync_scopes_get",
@@ -1042,9 +994,7 @@
     },
     "/api/v1/sync/jobs": {
       "post": {
-        "tags": [
-          "sync"
-        ],
+        "tags": ["sync"],
         "summary": "Start Sync Job",
         "description": "Starts a background sync job and returns immediately. Poll\nGET /api/v1/sync/jobs/{id}. Only one job may run at a time.",
         "operationId": "start_sync_job_api_v1_sync_jobs_post",
@@ -1087,9 +1037,7 @@
     },
     "/api/v1/sync/cancel": {
       "post": {
-        "tags": [
-          "sync"
-        ],
+        "tags": ["sync"],
         "summary": "Cancel Sync Job",
         "description": "Cancels a running sync job.",
         "operationId": "cancel_sync_job_api_v1_sync_cancel_post",
@@ -1140,9 +1088,7 @@
     },
     "/api/v1/sync/jobs/{job_id}/cancel": {
       "post": {
-        "tags": [
-          "sync"
-        ],
+        "tags": ["sync"],
         "summary": "Cancel Sync Job",
         "description": "Cancels a running sync job.",
         "operationId": "cancel_sync_job_api_v1_sync_jobs__job_id__cancel_post",
@@ -1193,9 +1139,7 @@
     },
     "/api/v1/sync/history": {
       "get": {
-        "tags": [
-          "sync"
-        ],
+        "tags": ["sync"],
         "summary": "Get Sync History List",
         "description": "Returns past sync history records from SQLite.",
         "operationId": "get_sync_history_list_api_v1_sync_history_get",
@@ -1242,9 +1186,7 @@
     },
     "/api/v1/sync/jobs/current": {
       "get": {
-        "tags": [
-          "sync"
-        ],
+        "tags": ["sync"],
         "summary": "Get Current Sync Job",
         "description": "Running job (or the latest finished one); null when nothing has run.",
         "operationId": "get_current_sync_job_api_v1_sync_jobs_current_get",
@@ -1267,9 +1209,7 @@
     },
     "/api/v1/sync/jobs/{job_id}": {
       "get": {
-        "tags": [
-          "sync"
-        ],
+        "tags": ["sync"],
         "summary": "Get Sync Job",
         "operationId": "get_sync_job_api_v1_sync_jobs__job_id__get",
         "security": [
@@ -1312,9 +1252,7 @@
     },
     "/api/v1/sync/paolo": {
       "post": {
-        "tags": [
-          "sync"
-        ],
+        "tags": ["sync"],
         "summary": "Start Paolo Sync",
         "description": "Initiates synchronization from https://automate.paolohospital.com/\nStreams progress updates via Server-Sent Events (SSE).",
         "operationId": "start_paolo_sync_api_v1_sync_paolo_post",
@@ -1357,9 +1295,7 @@
     },
     "/api/v1/uploads/": {
       "post": {
-        "tags": [
-          "uploads"
-        ],
+        "tags": ["uploads"],
         "summary": "Upload Pdf",
         "operationId": "upload_pdf_api_v1_uploads__post",
         "requestBody": {
@@ -1403,9 +1339,7 @@
     },
     "/api/v1/uploads": {
       "post": {
-        "tags": [
-          "uploads"
-        ],
+        "tags": ["uploads"],
         "summary": "Upload Pdf",
         "operationId": "upload_pdf_api_v1_uploads_post",
         "requestBody": {
@@ -1449,9 +1383,7 @@
     },
     "/api/v1/exports/": {
       "get": {
-        "tags": [
-          "exports"
-        ],
+        "tags": ["exports"],
         "summary": "Export Csv",
         "description": "Exports user request records to CSV with UTF-8 BOM encoding.",
         "operationId": "export_csv_api_v1_exports__get",
@@ -1474,9 +1406,7 @@
     },
     "/api/v1/exports": {
       "get": {
-        "tags": [
-          "exports"
-        ],
+        "tags": ["exports"],
         "summary": "Export Csv",
         "description": "Exports user request records to CSV with UTF-8 BOM encoding.",
         "operationId": "export_csv_api_v1_exports_get",
@@ -1499,9 +1429,7 @@
     },
     "/api/v1/logs/": {
       "get": {
-        "tags": [
-          "Audit Logs"
-        ],
+        "tags": ["Audit Logs"],
         "summary": "List Audit Logs",
         "description": "Returns paginated audit log events.\nAccessible to users with role 'admin' or 'audit'.",
         "operationId": "list_audit_logs_api_v1_logs__get",
@@ -1639,9 +1567,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "Audit Logs"
-        ],
+        "tags": ["Audit Logs"],
         "summary": "Clear Logs",
         "description": "Clears audit logs (admin only).",
         "operationId": "clear_logs_api_v1_logs__delete",
@@ -1695,9 +1621,7 @@
     },
     "/api/v1/logs": {
       "get": {
-        "tags": [
-          "Audit Logs"
-        ],
+        "tags": ["Audit Logs"],
         "summary": "List Audit Logs",
         "description": "Returns paginated audit log events.\nAccessible to users with role 'admin' or 'audit'.",
         "operationId": "list_audit_logs_api_v1_logs_get",
@@ -1835,9 +1759,7 @@
         }
       },
       "delete": {
-        "tags": [
-          "Audit Logs"
-        ],
+        "tags": ["Audit Logs"],
         "summary": "Clear Logs",
         "description": "Clears audit logs (admin only).",
         "operationId": "clear_logs_api_v1_logs_delete",
@@ -1891,9 +1813,7 @@
     },
     "/api/v1/settings/database/stats": {
       "get": {
-        "tags": [
-          "System Settings"
-        ],
+        "tags": ["System Settings"],
         "summary": "Get Db Stats",
         "description": "Returns database counts and disk storage footprint (Admin only).",
         "operationId": "get_db_stats_api_v1_settings_database_stats_get",
@@ -1918,9 +1838,7 @@
     },
     "/api/v1/settings/database/clear-requests": {
       "post": {
-        "tags": [
-          "System Settings"
-        ],
+        "tags": ["System Settings"],
         "summary": "Clear All Requests Setting",
         "description": "Clears all records in the user_requests table.\nAdmin only, audited.",
         "operationId": "clear_all_requests_setting_api_v1_settings_database_clear_requests_post",
@@ -1945,9 +1863,7 @@
     },
     "/api/v1/settings/database/clear-logs": {
       "post": {
-        "tags": [
-          "System Settings"
-        ],
+        "tags": ["System Settings"],
         "summary": "Clear Audit Logs Setting",
         "description": "Clears audit logs, optionally filtered by age.\nAdmin only, audited.",
         "operationId": "clear_audit_logs_setting_api_v1_settings_database_clear_logs_post",
@@ -1992,9 +1908,7 @@
     },
     "/api/v1/settings/database/clear-sync-history": {
       "post": {
-        "tags": [
-          "System Settings"
-        ],
+        "tags": ["System Settings"],
         "summary": "Clear Sync History Setting",
         "description": "Clears all sync job records from sync_history.\nAdmin only, audited.",
         "operationId": "clear_sync_history_setting_api_v1_settings_database_clear_sync_history_post",
@@ -2019,9 +1933,7 @@
     },
     "/api/v1/settings/database/reset": {
       "post": {
-        "tags": [
-          "System Settings"
-        ],
+        "tags": ["System Settings"],
         "summary": "Reset Database Setting",
         "description": "Resets application data (user_requests, sync_history).\nAdmin only, audited.",
         "operationId": "reset_database_setting_api_v1_settings_database_reset_post",
@@ -2622,11 +2534,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "id",
-          "timestamp",
-          "action"
-        ],
+        "required": ["id", "timestamp", "action"],
         "title": "AuditLogItem"
       },
       "AuditLogListData": {
@@ -2640,9 +2548,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "logs"
-        ],
+        "required": ["logs"],
         "title": "AuditLogListData"
       },
       "Body_upload_pdf_api_v1_uploads__post": {
@@ -2657,9 +2563,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "pdf_files"
-        ],
+        "required": ["pdf_files"],
         "title": "Body_upload_pdf_api_v1_uploads__post"
       },
       "Body_upload_pdf_api_v1_uploads_post": {
@@ -2674,9 +2578,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "pdf_files"
-        ],
+        "required": ["pdf_files"],
         "title": "Body_upload_pdf_api_v1_uploads_post"
       },
       "CandidatesData": {
@@ -2694,10 +2596,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "ref_no",
-          "candidates"
-        ],
+        "required": ["ref_no", "candidates"],
         "title": "CandidatesData"
       },
       "ChangePasswordRequest": {
@@ -2712,10 +2611,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "new_password",
-          "confirm_password"
-        ],
+        "required": ["new_password", "confirm_password"],
         "title": "ChangePasswordRequest"
       },
       "ClearLogsRequest": {
@@ -2813,11 +2709,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "status",
-          "app",
-          "version"
-        ],
+        "required": ["status", "app", "version"],
         "title": "HealthData"
       },
       "LoginRequest": {
@@ -2832,10 +2724,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
+        "required": ["username", "password"],
         "title": "LoginRequest"
       },
       "MessageData": {
@@ -2846,9 +2735,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "message"
-        ],
+        "required": ["message"],
         "title": "MessageData"
       },
       "RefreshTokenRequest": {
@@ -2880,10 +2767,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "status",
-          "service"
-        ],
+        "required": ["status", "service"],
         "title": "RootHealthResponse"
       },
       "StatusUpdateData": {
@@ -2898,10 +2782,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "ref_no",
-          "status"
-        ],
+        "required": ["ref_no", "status"],
         "title": "StatusUpdateData"
       },
       "SyncRequest": {
@@ -2952,10 +2833,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "key",
-          "name"
-        ],
+        "required": ["key", "name"],
         "title": "SyncScopeItem"
       },
       "TokenData": {
@@ -2978,11 +2856,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "access_token",
-          "refresh_token",
-          "user"
-        ],
+        "required": ["access_token", "refresh_token", "user"],
         "title": "TokenData"
       },
       "UploadResultData": {
@@ -3089,10 +2963,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "username",
-          "password"
-        ],
+        "required": ["username", "password"],
         "title": "UserCreateRequest"
       },
       "UserCreatedData": {
@@ -3111,11 +2982,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "user_id",
-          "username",
-          "role"
-        ],
+        "required": ["user_id", "username", "role"],
         "title": "UserCreatedData"
       },
       "UserInfo": {
@@ -3193,9 +3060,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "new_password"
-        ],
+        "required": ["new_password"],
         "title": "UserResetPasswordRequest"
       },
       "UserResponse": {
@@ -3325,11 +3190,7 @@
           }
         },
         "type": "object",
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
+        "required": ["loc", "msg", "type"],
         "title": "ValidationError"
       }
     },

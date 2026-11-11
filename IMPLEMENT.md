@@ -17,20 +17,22 @@ Primary user loop: open a request, verify the identity, pick a username candidat
 ## 3. Design plan
 
 **Color tokens** (define in `apps/web/app/globals.css`, with light and dark variants):
-| Name | Hex | Use |
-|---|---|---|
-| Paper | `#F6F6F3` | Light background |
-| Graphite | `#1D2330` | Text and dark background |
+
+| Name           | Hex       | Use                                      |
+| -------------- | --------- | ---------------------------------------- |
+| Paper          | `#F6F6F3` | Light background                         |
+| Graphite       | `#1D2330` | Text and dark background                 |
 | Directory blue | `#2F5BEA` | Primary actions, selection, **AD items** |
-| Mailbox violet | `#7A4FD6` | **Email / Exchange items** |
-| Done green | `#1F8F5F` | Completed |
-| Pending amber | `#D98A00` | Pending |
+| Mailbox violet | `#7A4FD6` | **Email / Exchange items**               |
+| Done green     | `#1F8F5F` | Completed                                |
+| Pending amber  | `#D98A00` | Pending                                  |
 
 Color carries meaning: blue means AD, violet means mailbox. Use it consistently.
 
 **Type:** Geist Sans for UI and headings. JetBrains Mono for usernames, ref numbers, passwords and scripts. Noto Sans Thai as the Thai fallback. Load via `next/font` in `app/layout.tsx`. Use a clear type scale and keep line lengths under 80 characters.
 
 **Layout:**
+
 - Slim icon rail with labels, replacing the 256px sidebar (mobile: drawer).
 - **Requests:** two-pane workspace. A dense list is on the left. The detail pane is on the right, with identity and entitlements, username candidate chips, password, then a terminal-style **script panel** with "AD account" and "Mailbox" tabs and a prominent **Copy script** button. The script panel is the memorable element.
 - **Dashboard:** a "Needs action" queue plus a quiet one-line count strip. No row of four identical KPI cards.
@@ -62,6 +64,7 @@ Color carries meaning: blue means AD, violet means mailbox. Use it consistently.
 Step 7 only restyled headers and a few cards. Step 8 redesigns the full page bodies. Same tokens, fonts and rules as above. No API or behavior changes.
 
 **8a. Sync** (`app/(app)/sync/_components/sync-view.tsx`, `sync-modal.tsx`)
+
 - Replace remaining `slate/emerald/rounded-xl` styling with Provisioning Desk tokens (blue = primary, green = done, amber = running or pending, red = failed).
 - Scope selector as compact radio rows. Optional credentials stay in a collapsed section.
 - Job progress: slim progress bar with a status dot. The live log is a terminal panel (same look as the script panel on the requests page: `#11151c` ground, JetBrains Mono).
@@ -70,11 +73,13 @@ Step 7 only restyled headers and a few cards. Step 8 redesigns the full page bod
 - Empty and error states say what happened and what to do next.
 
 **8b. Audit Logs** (`app/(app)/logs/_components/logs-data-table.tsx`)
+
 - Restyle filter bar (search, action, user, date range, page size) with the new `Input` and `Button` styles. One compact row on desktop, stacked on mobile.
 - Table: dense rows, mono timestamps and actor names, action shown as a small dot plus label (not heavy pills), detail opens in the restyled `Modal` with a mono, copyable JSON block.
 - Pagination footer matches the requests table.
 
 **8c. Settings** (`app/(app)/settings/_components/settings-view.tsx`)
+
 - Finish the body: danger-zone actions (clear requests, clear logs, clear sync history, reset database) become a list of rows with a red left edge, not large colorful cards.
 - Confirmation modals say exactly what will be deleted and how many records. The reset confirmation keeps its typed-confirmation input.
 - Log retention options as a compact segmented control.
@@ -119,4 +124,3 @@ _Log notes below as you go (what changed, what's left, gotchas):_
 - **Step 5 completed**: Redesigned Dashboard (`app/(app)/(root)`): replaced bulky 4-card pastel KPI grid with a quiet 1-line count strip (`kpi-cards.tsx`) and an actionable priority provisioning queue table with left-edge status indicators (`status-indicator-pending`, `status-indicator-completed`), AD/Mailbox badges, and quick provision action triggers. Type check and Vitest passed.
 - **Step 6 completed**: Built the two-pane interactive Provisioning Desk (`app/(app)/requests` and `app/(app)/requests/[ref_no]`): left pane displays the compact requests queue with immediate selection highlighting; right pane embeds the selected request with entitlement indicators, selectable username candidate chips, temporary password generator, and the terminal-style PowerShell Script panel (with AD User in Blue, Mailbox Script & Exchange Hybrid in Violet, and prominent one-click Copy feedback). Type check and Vitest passed.
 - **Step 7 completed**: Aligned and polished remaining pages and modals (`UploadModal`, `IAM Directory UsersView`, `LogsHeader`, `SettingsView`) to use consistent Provisioning Desk design tokens, borders, and typography. Zero ESLint warnings, type checking clean, all unit and integration tests passing.
-

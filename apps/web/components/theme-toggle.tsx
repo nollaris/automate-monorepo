@@ -1,6 +1,11 @@
 "use client";
 
-import React, { useState, useRef, useEffect, useSyncExternalStore } from "react";
+import React, {
+  useState,
+  useRef,
+  useEffect,
+  useSyncExternalStore,
+} from "react";
 import { useTheme } from "next-themes";
 import { Sun, Moon, Monitor, Check } from "lucide-react";
 
@@ -15,7 +20,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = "" }) => {
   const mounted = useSyncExternalStore(
     emptySubscribe,
     () => true,
-    () => false
+    () => false,
   );
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -131,4 +136,3 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = "" }) => {
 };
 
 export default ThemeToggle;
-

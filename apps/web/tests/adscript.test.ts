@@ -22,7 +22,9 @@ describe("cleanDoctorName", () => {
     expect(cleanDoctorName("John Doe, M.D.")).toBe("John Doe");
     expect(cleanDoctorName("Jane Smith Ph.D.")).toBe("Jane Smith");
     expect(cleanDoctorName("Dr. Jane Smith M.D., Ph.D.")).toBe("Jane Smith");
-    expect(cleanDoctorName("Adjunct Assoc.Prof.Dr.John Doe, M.D.")).toBe("John Doe");
+    expect(cleanDoctorName("Adjunct Assoc.Prof.Dr.John Doe, M.D.")).toBe(
+      "John Doe",
+    );
   });
 
   it("preserves names that start with title characters but are not titles", () => {
@@ -30,4 +32,3 @@ describe("cleanDoctorName", () => {
     expect(cleanDoctorName("Missy Elliott")).toBe("Missy Elliott");
   });
 });
-

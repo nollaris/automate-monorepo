@@ -1,16 +1,19 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { requestService } from '@/lib/api';
-import type { RequestRecord, KpiStats } from '@/types';
-import { KpiCards } from './kpi-cards';
-import { RecentRequestsTable } from './recent-requests-table';
-import { Alert } from '@/components/ui/Alert';
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { requestService } from "@/lib/api";
+import type { RequestRecord, KpiStats } from "@/types";
+import { KpiCards } from "./kpi-cards";
+import { RecentRequestsTable } from "./recent-requests-table";
+import { Alert } from "@/components/ui/Alert";
 
 export function Dashboard() {
   const [allRecords, setAllRecords] = useState<RequestRecord[]>([]);
   const [_loading, setLoading] = useState(true);
-  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [notification, setNotification] = useState<{
+    type: "success" | "error";
+    message: string;
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -18,7 +21,10 @@ export function Dashboard() {
       const res = await requestService.getData();
       setAllRecords(res.records || []);
     } catch (err: any) {
-      setNotification({ type: 'error', message: err.message || 'Failed to fetch queue data.' });
+      setNotification({
+        type: "error",
+        message: err.message || "Failed to fetch queue data.",
+      });
     } finally {
       setLoading(false);
     }
@@ -35,11 +41,11 @@ export function Dashboard() {
     let adCount = 0;
 
     for (const r of allRecords) {
-      if (r.status === 'completed') completed++;
+      if (r.status === "completed") completed++;
       else pending++;
 
-      const isAd = r['Domain Phyathai (AD)']?.trim().toUpperCase() === 'Y';
-      const isInternet = r['Internet']?.trim().toUpperCase() === 'Y';
+      const isAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
+      const isInternet = r["Internet"]?.trim().toUpperCase() === "Y";
       if (isAd || isInternet) adCount++;
     }
 
@@ -56,7 +62,7 @@ export function Dashboard() {
     const sorted = [...allRecords].sort((a, b) => {
       // Pending first
       if (a.status !== b.status) {
-        return a.status === 'pending' ? -1 : 1;
+        return a.status === "pending" ? -1 : 1;
       }
       const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
       const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
@@ -67,7 +73,7 @@ export function Dashboard() {
   }, [allRecords]);
 
   return (
-    <div className="space-y-4 w-full max-w-7xl">
+    <div className="space-y-4 w-full">
       {/* Page Header */}
       <div>
         <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">

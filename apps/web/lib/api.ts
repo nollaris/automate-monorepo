@@ -1,32 +1,33 @@
-import type { RequestRecord, User } from '@/types';
+import type { RequestRecord, User } from "@/types";
 
-const API_BASE = '';
+const API_BASE = "";
 
 function extractErrorMessage(data: any, fallback: string): string {
   if (data?.error?.message) return data.error.message;
-  if (typeof data?.detail === 'string') return data.detail;
+  if (typeof data?.detail === "string") return data.detail;
   if (Array.isArray(data?.detail) && data.detail.length > 0) {
-    return data.detail.map((d: any) => d.msg || JSON.stringify(d)).join(', ');
+    return data.detail.map((d: any) => d.msg || JSON.stringify(d)).join(", ");
   }
   if (data?.message) return data.message;
   return fallback;
 }
 
 function clearAuthCookies() {
-  if (typeof document !== 'undefined') {
+  if (typeof document !== "undefined") {
     document.cookie = `access_token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
     document.cookie = `refresh_token=; path=/; max-age=0; expires=Thu, 01 Jan 1970 00:00:00 GMT; SameSite=Lax`;
   }
 }
 
 function getAuthHeaders(): HeadersInit {
-  if (typeof window === 'undefined') return { 'Content-Type': 'application/json' };
-  const token = localStorage.getItem('token');
+  if (typeof window === "undefined")
+    return { "Content-Type": "application/json" };
+  const token = localStorage.getItem("token");
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json'
+    "Content-Type": "application/json",
   };
   if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+    headers["Authorization"] = `Bearer ${token}`;
   }
   return headers;
 }
@@ -42,45 +43,53 @@ export async function requestRefreshToken(): Promise<string | null> {
   refreshPromise = (async () => {
     try {
       const storedRefreshToken =
-        typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null;
+        typeof window !== "undefined"
+          ? localStorage.getItem("refreshToken")
+          : null;
 
       const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ refresh_token: storedRefreshToken || undefined })
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          refresh_token: storedRefreshToken || undefined,
+        }),
       });
 
       if (!res.ok) {
-        throw new Error('Refresh token invalid or expired');
+        throw new Error("Refresh token invalid or expired");
       }
 
       const data = await res.json();
       const accessToken =
-        data.data?.access_token || data.data?.token || data.access_token || data.token;
+        data.data?.access_token ||
+        data.data?.token ||
+        data.access_token ||
+        data.token;
       const newRefreshToken = data.data?.refresh_token || data.refresh_token;
-      const user = data.data?.user || (data.data?.id ? data.data : null) || data.user;
+      const user =
+        data.data?.user || (data.data?.id ? data.data : null) || data.user;
 
       if (accessToken) {
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('token', accessToken);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("token", accessToken);
           if (newRefreshToken) {
-            localStorage.setItem('refreshToken', newRefreshToken);
+            localStorage.setItem("refreshToken", newRefreshToken);
           }
           if (user) {
-            localStorage.setItem('user', JSON.stringify(user));
+            localStorage.setItem("user", JSON.stringify(user));
           }
         }
         return accessToken as string;
       }
       return null;
     } catch {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("token");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
         clearAuthCookies();
-        window.dispatchEvent(new CustomEvent('auth:expired'));
+        window.dispatchEvent(new CustomEvent("auth:expired"));
       }
       return null;
     } finally {
@@ -91,40 +100,47 @@ export async function requestRefreshToken(): Promise<string | null> {
   return refreshPromise;
 }
 
-export async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+export async function authFetch(
+  url: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("token") : null;
   const headers = new Headers(init.headers || {});
 
-  if (!headers.has('Content-Type') && !(init.body instanceof FormData)) {
-    headers.set('Content-Type', 'application/json');
+  if (!headers.has("Content-Type") && !(init.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
   }
-  if (token && !headers.has('Authorization')) {
-    headers.set('Authorization', `Bearer ${token}`);
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
   let res = await fetch(url, {
     ...init,
     headers,
-    credentials: 'include'
+    credentials: "include",
   });
 
   // If 401 Unauthorized, try refreshing token (skip if already calling auth endpoints)
   if (
     res.status === 401 &&
-    !url.includes('/auth/login') &&
-    !url.includes('/auth/refresh')
+    !url.includes("/auth/login") &&
+    !url.includes("/auth/refresh")
   ) {
     const newToken = await requestRefreshToken();
     if (newToken) {
       const retryHeaders = new Headers(init.headers || {});
-      if (!retryHeaders.has('Content-Type') && !(init.body instanceof FormData)) {
-        retryHeaders.set('Content-Type', 'application/json');
+      if (
+        !retryHeaders.has("Content-Type") &&
+        !(init.body instanceof FormData)
+      ) {
+        retryHeaders.set("Content-Type", "application/json");
       }
-      retryHeaders.set('Authorization', `Bearer ${newToken}`);
+      retryHeaders.set("Authorization", `Bearer ${newToken}`);
       res = await fetch(url, {
         ...init,
         headers: retryHeaders,
-        credentials: 'include'
+        credentials: "include",
       });
     }
   }
@@ -135,82 +151,102 @@ export async function authFetch(url: string, init: RequestInit = {}): Promise<Re
 export const authService = {
   async login(username: string, password: string) {
     const res = await fetch(`${API_BASE}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({ username, password })
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ username, password }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to sign in'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to sign in"));
 
     const token =
-      data.data?.access_token || data.data?.token || data.access_token || data.token;
+      data.data?.access_token ||
+      data.data?.token ||
+      data.access_token ||
+      data.token;
     const refreshToken = data.data?.refresh_token || data.refresh_token;
-    const user = data.data?.user || (data.data?.id ? data.data : null) || data.user;
+    const user =
+      data.data?.user || (data.data?.id ? data.data : null) || data.user;
 
-    if (typeof window !== 'undefined') {
+    if (typeof window !== "undefined") {
       if (token) {
-        localStorage.setItem('token', token);
+        localStorage.setItem("token", token);
       }
       if (refreshToken) {
-        localStorage.setItem('refreshToken', refreshToken);
+        localStorage.setItem("refreshToken", refreshToken);
       }
       if (user) {
-        localStorage.setItem('user', JSON.stringify(user));
+        localStorage.setItem("user", JSON.stringify(user));
       }
     }
     return { token, refresh_token: refreshToken, user, ...data };
   },
 
-  async refreshToken(): Promise<{ token: string; refresh_token?: string; user: User }> {
+  async refreshToken(): Promise<{
+    token: string;
+    refresh_token?: string;
+    user: User;
+  }> {
     const token = await requestRefreshToken();
     if (!token) {
-      throw new Error('Failed to refresh session');
+      throw new Error("Failed to refresh session");
     }
-    const userStr = typeof window !== 'undefined' ? localStorage.getItem('user') : null;
+    const userStr =
+      typeof window !== "undefined" ? localStorage.getItem("user") : null;
     const user = userStr ? JSON.parse(userStr) : null;
-    const refreshToken = typeof window !== 'undefined' ? localStorage.getItem('refreshToken') || undefined : undefined;
+    const refreshToken =
+      typeof window !== "undefined"
+        ? localStorage.getItem("refreshToken") || undefined
+        : undefined;
     return { token, refresh_token: refreshToken, user };
   },
 
   async me(): Promise<{ user: User }> {
     const res = await authFetch(`${API_BASE}/api/v1/auth/me`);
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Not authenticated'));
-    const user = data.data?.user || (data.data?.id ? data.data : null) || data.user;
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Not authenticated"));
+    const user =
+      data.data?.user || (data.data?.id ? data.data : null) || data.user;
     return { user };
   },
 
   async logout() {
     try {
       const storedRefreshToken =
-        typeof window !== 'undefined' ? localStorage.getItem('refreshToken') : null;
+        typeof window !== "undefined"
+          ? localStorage.getItem("refreshToken")
+          : null;
       await fetch(`${API_BASE}/api/v1/auth/logout`, {
-        method: 'POST',
+        method: "POST",
         headers: getAuthHeaders(),
-        credentials: 'include',
-        body: JSON.stringify({ refresh_token: storedRefreshToken || undefined })
+        credentials: "include",
+        body: JSON.stringify({
+          refresh_token: storedRefreshToken || undefined,
+        }),
       });
     } catch {
       // ignore
     }
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('token');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("token");
+      localStorage.removeItem("refreshToken");
+      localStorage.removeItem("user");
       clearAuthCookies();
     }
   },
 
   async changePassword(new_password: string, confirm_password: string) {
     const res = await authFetch(`${API_BASE}/api/v1/auth/change-password`, {
-      method: 'POST',
-      body: JSON.stringify({ new_password, confirm_password })
+      method: "POST",
+      body: JSON.stringify({ new_password, confirm_password }),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to change password'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to change password"));
     return data;
-  }
+  },
 };
 
 export interface GetRequestsQueryOptions {
@@ -218,13 +254,11 @@ export interface GetRequestsQueryOptions {
   limit?: number;
   q?: string;
   sortBy?: string;
-  order?: 'asc' | 'desc';
+  order?: "asc" | "desc";
 }
 
 export const requestService = {
-  async getData(
-    optionsOrQ?: string | GetRequestsQueryOptions
-  ): Promise<{
+  async getData(optionsOrQ?: string | GetRequestsQueryOptions): Promise<{
     records: RequestRecord[];
     columns: string[];
     total: number;
@@ -237,133 +271,178 @@ export const requestService = {
     };
   }> {
     const params = new URLSearchParams();
-    if (typeof optionsOrQ === 'string') {
-      if (optionsOrQ) params.set('q', optionsOrQ);
-    } else if (optionsOrQ && typeof optionsOrQ === 'object') {
-      if (optionsOrQ.page) params.set('page', String(optionsOrQ.page));
-      if (optionsOrQ.limit) params.set('limit', String(optionsOrQ.limit));
-      if (optionsOrQ.q) params.set('q', optionsOrQ.q);
-      if (optionsOrQ.sortBy) params.set('sort_by', optionsOrQ.sortBy);
-      if (optionsOrQ.order) params.set('order', optionsOrQ.order);
+    if (typeof optionsOrQ === "string") {
+      if (optionsOrQ) params.set("q", optionsOrQ);
+    } else if (optionsOrQ && typeof optionsOrQ === "object") {
+      if (optionsOrQ.page) params.set("page", String(optionsOrQ.page));
+      if (optionsOrQ.limit) params.set("limit", String(optionsOrQ.limit));
+      if (optionsOrQ.q) params.set("q", optionsOrQ.q);
+      if (optionsOrQ.sortBy) params.set("sort_by", optionsOrQ.sortBy);
+      if (optionsOrQ.order) params.set("order", optionsOrQ.order);
     }
 
     const qs = params.toString();
-    const url = qs ? `${API_BASE}/api/v1/requests?${qs}` : `${API_BASE}/api/v1/requests`;
+    const url = qs
+      ? `${API_BASE}/api/v1/requests?${qs}`
+      : `${API_BASE}/api/v1/requests`;
     const res = await authFetch(url);
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch data'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to fetch data"));
 
     const records = data.data || data.records || [];
     const meta = data.meta;
     const columns = meta?.columns || data.columns || [];
-    const total = meta?.total !== undefined ? meta.total : (data.total || records.length);
+    const total =
+      meta?.total !== undefined ? meta.total : data.total || records.length;
 
     return { records, columns, total, meta };
   },
 
-  async getRequest(ref_no: string): Promise<{ record: RequestRecord; columns: string[] }> {
-    const res = await authFetch(`${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}`);
+  async getRequest(
+    ref_no: string,
+  ): Promise<{ record: RequestRecord; columns: string[] }> {
+    const res = await authFetch(
+      `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}`,
+    );
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Request record not found'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Request record not found"));
     const record = data.data?.record || data.record;
     const columns = data.data?.columns || data.columns || [];
     return { record, columns };
   },
 
-  async toggleStatus(ref_no: string): Promise<{ status: string; message: string }> {
-    const res = await authFetch(`${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}/status`, {
-      method: 'PATCH'
-    });
+  async toggleStatus(
+    ref_no: string,
+  ): Promise<{ status: string; message: string }> {
+    const res = await authFetch(
+      `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}/status`,
+      {
+        method: "PATCH",
+      },
+    );
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to update request status'));
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to update request status"),
+      );
     const statusVal = data.data?.status || data.status;
     const messageVal = data.data?.message || data.message;
     return { status: statusVal, message: messageVal };
   },
 
   async deleteRecord(ref_no: string) {
-    const res = await authFetch(`${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}`, {
-      method: 'DELETE'
-    });
+    const res = await authFetch(
+      `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}`,
+      {
+        method: "DELETE",
+      },
+    );
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to delete request'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to delete request"));
     return data;
   },
 
   async clearAll() {
     const res = await authFetch(`${API_BASE}/api/v1/requests`, {
-      method: 'DELETE'
+      method: "DELETE",
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to clear database'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to clear database"));
     return data;
   },
 
   async uploadPdfs(files: File[]) {
     const formData = new FormData();
-    files.forEach(f => formData.append('pdf_files', f));
+    files.forEach((f) => formData.append("pdf_files", f));
 
     const res = await authFetch(`${API_BASE}/api/v1/uploads`, {
-      method: 'POST',
-      body: formData
+      method: "POST",
+      body: formData,
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to upload files'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to upload files"));
     return data;
   },
 
   getExportUrl() {
     return `${API_BASE}/api/v1/exports`;
-  }
+  },
 };
 
 export const userService = {
   async listUsers(): Promise<{ users: User[] }> {
     const res = await authFetch(`${API_BASE}/api/v1/users`);
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to retrieve user list'));
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to retrieve user list"),
+      );
     const users = data.data || data.users || [];
     return { users };
   },
 
-  async createUser(payload: { username: string; password: string; full_name?: string; role: string; must_change_password?: boolean }) {
+  async createUser(payload: {
+    username: string;
+    password: string;
+    full_name?: string;
+    role: string;
+    must_change_password?: boolean;
+  }) {
     const res = await authFetch(`${API_BASE}/api/v1/users`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
+      method: "POST",
+      body: JSON.stringify(payload),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to create user'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to create user"));
     return data;
   },
 
-  async updateUser(userId: number, payload: { full_name?: string; role: string; is_active: boolean }) {
+  async updateUser(
+    userId: number,
+    payload: { full_name?: string; role: string; is_active: boolean },
+  ) {
     const res = await authFetch(`${API_BASE}/api/v1/users/${userId}`, {
-      method: 'PUT',
-      body: JSON.stringify(payload)
+      method: "PUT",
+      body: JSON.stringify(payload),
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to update user'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to update user"));
     return data;
   },
 
-  async resetPassword(userId: number, payload: { new_password: string; must_change_password?: boolean }) {
-    const res = await authFetch(`${API_BASE}/api/v1/users/${userId}/reset-password`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    });
+  async resetPassword(
+    userId: number,
+    payload: { new_password: string; must_change_password?: boolean },
+  ) {
+    const res = await authFetch(
+      `${API_BASE}/api/v1/users/${userId}/reset-password`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      },
+    );
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to reset password'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to reset password"));
     return data;
   },
 
   async deleteUser(userId: number) {
     const res = await authFetch(`${API_BASE}/api/v1/users/${userId}`, {
-      method: 'DELETE'
+      method: "DELETE",
     });
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to delete user'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to delete user"));
     return data;
-  }
+  },
 };
 
 export interface SyncScope {
@@ -382,8 +461,8 @@ export interface SyncEvent {
 export interface SyncJob {
   id: string;
   scope: string;
-  source: 'manual' | 'auto';
-  status: 'running' | 'completed' | 'error' | 'cancelled';
+  source: "manual" | "auto";
+  status: "running" | "completed" | "error" | "cancelled";
   step: string;
   progress: number;
   message: string;
@@ -412,25 +491,32 @@ export const syncService = {
   async getScopes(): Promise<SyncScope[]> {
     const res = await authFetch(`${API_BASE}/api/v1/sync/scopes`);
     const data = await res.json();
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch sync scopes'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to fetch sync scopes"));
     return data.data || [];
   },
 
   /** Starts a background job; returns immediately (no long-lived connection). */
-  async startJob(payload: { hospital: string; username?: string; password?: string }): Promise<SyncJob> {
+  async startJob(payload: {
+    hospital: string;
+    username?: string;
+    password?: string;
+  }): Promise<SyncJob> {
     const res = await authFetch(`${API_BASE}/api/v1/sync/jobs`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
+      method: "POST",
+      body: JSON.stringify(payload),
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to start sync job'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to start sync job"));
     return data.data as SyncJob;
   },
 
   async getJob(id: string): Promise<SyncJob> {
     const res = await authFetch(`${API_BASE}/api/v1/sync/jobs/${id}`);
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to read sync job'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to read sync job"));
     return data.data as SyncJob;
   },
 
@@ -438,73 +524,87 @@ export const syncService = {
   async getCurrentJob(): Promise<SyncJob | null> {
     const res = await authFetch(`${API_BASE}/api/v1/sync/jobs/current`);
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to read sync job'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to read sync job"));
     return (data.data as SyncJob) || null;
   },
 
   /** Cancels a running sync job. */
   async cancelJob(id?: string): Promise<SyncJob> {
-    const url = id ? `${API_BASE}/api/v1/sync/jobs/${id}/cancel` : `${API_BASE}/api/v1/sync/cancel`;
-    const res = await authFetch(url, { method: 'POST' });
+    const url = id
+      ? `${API_BASE}/api/v1/sync/jobs/${id}/cancel`
+      : `${API_BASE}/api/v1/sync/cancel`;
+    const res = await authFetch(url, { method: "POST" });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to cancel sync job'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to cancel sync job"));
     return data.data as SyncJob;
   },
 
   /** Fetches sync history records. */
   async getHistory(limit: number = 30): Promise<SyncHistoryItem[]> {
-    const res = await authFetch(`${API_BASE}/api/v1/sync/history?limit=${limit}`);
+    const res = await authFetch(
+      `${API_BASE}/api/v1/sync/history?limit=${limit}`,
+    );
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch sync history'));
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to fetch sync history"),
+      );
     return (data.data as SyncHistoryItem[]) || [];
   },
 
   async startSync(
     payload: { hospital: string; username?: string; password?: string },
-    onEvent: (event: SyncEvent) => void
+    onEvent: (event: SyncEvent) => void,
   ): Promise<void> {
     const res = await authFetch(`${API_BASE}/api/v1/sync/paolo`, {
-      method: 'POST',
-      body: JSON.stringify(payload)
+      method: "POST",
+      body: JSON.stringify(payload),
     });
 
     if (!res.ok) {
       const data = await res.json().catch(() => null);
-      throw new Error(extractErrorMessage(data, 'Failed to initiate sync with Paolo Automate'));
+      throw new Error(
+        extractErrorMessage(
+          data,
+          "Failed to initiate sync with Paolo Automate",
+        ),
+      );
     }
 
     if (!res.body) {
-      throw new Error('ReadableStream not supported on this response');
+      throw new Error("ReadableStream not supported on this response");
     }
 
     const reader = res.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let buffer = '';
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
 
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      buffer = buffer.replace(/\r\n/g, '\n');
+      buffer = buffer.replace(/\r\n/g, "\n");
 
-      const chunks = buffer.split('\n\n');
-      buffer = chunks.pop() || '';
+      const chunks = buffer.split("\n\n");
+      buffer = chunks.pop() || "";
 
       for (const chunk of chunks) {
         const trimmed = chunk.trim();
-        if (trimmed.startsWith('data: ')) {
+        if (trimmed.startsWith("data: ")) {
           const jsonStr = trimmed.slice(6);
           try {
             const parsed = JSON.parse(jsonStr);
             onEvent(parsed);
           } catch (e) {
-            console.error('Failed to parse SSE JSON payload', e, jsonStr);
+            console.error("Failed to parse SSE JSON payload", e, jsonStr);
           }
         }
       }
     }
 
-    if (buffer.trim().startsWith('data: ')) {
+    if (buffer.trim().startsWith("data: ")) {
       try {
         const parsed = JSON.parse(buffer.trim().slice(6));
         onEvent(parsed);
@@ -512,7 +612,7 @@ export const syncService = {
         // ignore incomplete trailing buffer
       }
     }
-  }
+  },
 };
 
 export interface AuditLog {
@@ -540,30 +640,33 @@ export interface AuditLogResponse {
 }
 
 export const auditService = {
-  async getLogs(params: {
-    page?: number;
-    limit?: number;
-    action?: string;
-    username?: string;
-    search?: string;
-    start_date?: string;
-    end_date?: string;
-  } = {}): Promise<AuditLogResponse> {
+  async getLogs(
+    params: {
+      page?: number;
+      limit?: number;
+      action?: string;
+      username?: string;
+      search?: string;
+      start_date?: string;
+      end_date?: string;
+    } = {},
+  ): Promise<AuditLogResponse> {
     const query = new URLSearchParams();
-    if (params.page) query.set('page', String(params.page));
-    if (params.limit) query.set('limit', String(params.limit));
-    if (params.action) query.set('action', params.action);
-    if (params.username) query.set('username', params.username);
-    if (params.search) query.set('search', params.search);
-    if (params.start_date) query.set('start_date', params.start_date);
-    if (params.end_date) query.set('end_date', params.end_date);
+    if (params.page) query.set("page", String(params.page));
+    if (params.limit) query.set("limit", String(params.limit));
+    if (params.action) query.set("action", params.action);
+    if (params.username) query.set("username", params.username);
+    if (params.search) query.set("search", params.search);
+    if (params.start_date) query.set("start_date", params.start_date);
+    if (params.end_date) query.set("end_date", params.end_date);
 
     const res = await authFetch(`${API_BASE}/api/v1/logs?${query.toString()}`);
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch audit logs'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to fetch audit logs"));
     return {
       logs: data.data?.logs || [],
-      meta: data.meta
+      meta: data.meta,
     };
   },
 
@@ -571,11 +674,12 @@ export const auditService = {
     const url = olderThanDays
       ? `${API_BASE}/api/v1/logs?older_than_days=${olderThanDays}`
       : `${API_BASE}/api/v1/logs`;
-    const res = await authFetch(url, { method: 'DELETE' });
+    const res = await authFetch(url, { method: "DELETE" });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to clear audit logs'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to clear audit logs"));
     return data.data;
-  }
+  },
 };
 
 export interface DatabaseStats {
@@ -591,44 +695,64 @@ export const settingsService = {
   async getDbStats(): Promise<DatabaseStats> {
     const res = await authFetch(`${API_BASE}/api/v1/settings/database/stats`);
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to fetch database statistics'));
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to fetch database statistics"),
+      );
     return data.data as DatabaseStats;
   },
 
   async clearRequests(): Promise<{ message: string }> {
-    const res = await authFetch(`${API_BASE}/api/v1/settings/database/clear-requests`, {
-      method: 'POST'
-    });
+    const res = await authFetch(
+      `${API_BASE}/api/v1/settings/database/clear-requests`,
+      {
+        method: "POST",
+      },
+    );
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to clear requests from database'));
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to clear requests from database"),
+      );
     return data.data;
   },
 
   async clearLogs(olderThanDays?: number): Promise<{ message: string }> {
-    const res = await authFetch(`${API_BASE}/api/v1/settings/database/clear-logs`, {
-      method: 'POST',
-      body: JSON.stringify({ older_than_days: olderThanDays ?? null })
-    });
+    const res = await authFetch(
+      `${API_BASE}/api/v1/settings/database/clear-logs`,
+      {
+        method: "POST",
+        body: JSON.stringify({ older_than_days: olderThanDays ?? null }),
+      },
+    );
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to clear audit logs'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to clear audit logs"));
     return data.data;
   },
 
   async clearSyncHistory(): Promise<{ message: string }> {
-    const res = await authFetch(`${API_BASE}/api/v1/settings/database/clear-sync-history`, {
-      method: 'POST'
-    });
+    const res = await authFetch(
+      `${API_BASE}/api/v1/settings/database/clear-sync-history`,
+      {
+        method: "POST",
+      },
+    );
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to clear sync history'));
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to clear sync history"),
+      );
     return data.data;
   },
 
   async resetDatabase(): Promise<{ message: string }> {
     const res = await authFetch(`${API_BASE}/api/v1/settings/database/reset`, {
-      method: 'POST'
+      method: "POST",
     });
     const data = await res.json().catch(() => null);
-    if (!res.ok) throw new Error(extractErrorMessage(data, 'Failed to reset database'));
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to reset database"));
     return data.data;
-  }
+  },
 };

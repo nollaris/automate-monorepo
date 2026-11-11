@@ -2,11 +2,7 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
-import {
-  syncService,
-  type SyncJob,
-  type SyncHistoryItem,
-} from "@/lib/api";
+import { syncService, type SyncJob, type SyncHistoryItem } from "@/lib/api";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -47,7 +43,9 @@ export function SyncView() {
   // Terminal & Log Viewer state
   const [autoScroll, setAutoScroll] = useState(true);
   const [copiedLogs, setCopiedLogs] = useState(false);
-  const [viewHistoryJob, setViewHistoryJob] = useState<SyncHistoryItem | null>(null);
+  const [viewHistoryJob, setViewHistoryJob] = useState<SyncHistoryItem | null>(
+    null,
+  );
   const terminalContainerRef = useRef<HTMLDivElement>(null);
   const isFirstMount = useRef(true);
 
@@ -116,7 +114,8 @@ export function SyncView() {
       return;
     }
     if (autoScroll && terminalContainerRef.current) {
-      terminalContainerRef.current.scrollTop = terminalContainerRef.current.scrollHeight;
+      terminalContainerRef.current.scrollTop =
+        terminalContainerRef.current.scrollHeight;
     }
   }, [currentJob?.logs, autoScroll]);
 
@@ -176,7 +175,7 @@ export function SyncView() {
   const isRunning = currentJob?.status === "running";
 
   return (
-    <div className="space-y-4 w-full max-w-7xl">
+    <div className="space-y-4 w-full">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
         <div>
@@ -191,7 +190,8 @@ export function SyncView() {
             )}
           </div>
           <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-            Synchronize employee IT access requests from Paolo, Phyathai, and Prasit Pattana portals
+            Synchronize employee IT access requests from Paolo, Phyathai, and
+            Prasit Pattana portals
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -236,10 +236,26 @@ export function SyncView() {
             {/* Scope Selection as Compact Radio Rows */}
             <div className="space-y-1.5">
               {[
-                { key: "all", name: "All Networks", desc: "Paolo + Phyathai + Prasit" },
-                { key: "paolo", name: "Paolo Hospital Group", desc: "Paolo affiliates only" },
-                { key: "phyathai", name: "Phyathai Hospital Group", desc: "Phyathai branches" },
-                { key: "prasit", name: "Prasit Pattana Network", desc: "Prasit affiliates" },
+                {
+                  key: "all",
+                  name: "All Networks",
+                  desc: "Paolo + Phyathai + Prasit",
+                },
+                {
+                  key: "paolo",
+                  name: "Paolo Hospital Group",
+                  desc: "Paolo affiliates only",
+                },
+                {
+                  key: "phyathai",
+                  name: "Phyathai Hospital Group",
+                  desc: "Phyathai branches",
+                },
+                {
+                  key: "prasit",
+                  name: "Prasit Pattana Network",
+                  desc: "Prasit affiliates",
+                },
               ].map((item) => {
                 const isSelected = selectedScope === item.key;
                 return (
@@ -284,7 +300,11 @@ export function SyncView() {
                 className="text-xs text-[#2f5bea] hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5" />
-                <span>{showCredentials ? "Hide credential overrides" : "Custom credentials override (optional)"}</span>
+                <span>
+                  {showCredentials
+                    ? "Hide credential overrides"
+                    : "Custom credentials override (optional)"}
+                </span>
                 {showCredentials ? (
                   <ChevronUp className="w-3.5 h-3.5" />
                 ) : (
@@ -354,7 +374,9 @@ export function SyncView() {
           <div className="mt-4 p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-[11px] text-[#667085] leading-relaxed flex items-start gap-2">
             <ShieldCheck className="w-4 h-4 text-[#1f8f5f] shrink-0 mt-0.5" />
             <span>
-              Polite crawling active: automated jitter delays and batch cooldowns avoid Cloudflare rate-limits. Closing this tab will not interrupt active background jobs.
+              Polite crawling active: automated jitter delays and batch
+              cooldowns avoid Cloudflare rate-limits. Closing this tab will not
+              interrupt active background jobs.
             </span>
           </div>
         </div>
@@ -386,10 +408,10 @@ export function SyncView() {
                     isRunning
                       ? "bg-[#2f5bea]/10 text-[#2f5bea] border border-[#2f5bea]/30"
                       : currentJob.status === "completed"
-                      ? "bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] border border-[#1f8f5f]/30"
-                      : currentJob.status === "cancelled"
-                      ? "bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30"
-                      : "bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] border border-[#dc2626]/30"
+                        ? "bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] border border-[#1f8f5f]/30"
+                        : currentJob.status === "cancelled"
+                          ? "bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30"
+                          : "bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] border border-[#dc2626]/30"
                   }`}
                 >
                   <span
@@ -397,10 +419,10 @@ export function SyncView() {
                       isRunning
                         ? "bg-[#2f5bea]"
                         : currentJob.status === "completed"
-                        ? "bg-[#1f8f5f]"
-                        : currentJob.status === "cancelled"
-                        ? "bg-[#d98a00]"
-                        : "bg-[#dc2626]"
+                          ? "bg-[#1f8f5f]"
+                          : currentJob.status === "cancelled"
+                            ? "bg-[#d98a00]"
+                            : "bg-[#dc2626]"
                     }`}
                   />
                   <span>{currentJob.status.toUpperCase()}</span>
@@ -423,7 +445,9 @@ export function SyncView() {
           {/* Progress Bar */}
           <div className="space-y-1.5">
             <div className="flex justify-between text-xs text-[#667085]">
-              <span className="truncate max-w-md">{currentJob?.message || "Ready"}</span>
+              <span className="truncate max-w-md">
+                {currentJob?.message || "Ready"}
+              </span>
               <span className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
                 {currentJob?.progress ?? 0}%
               </span>
@@ -435,10 +459,10 @@ export function SyncView() {
                   isRunning
                     ? "bg-[#2f5bea]"
                     : currentJob?.status === "completed"
-                    ? "bg-[#1f8f5f]"
-                    : currentJob?.status === "cancelled"
-                    ? "bg-[#d98a00]"
-                    : "bg-[#dc2626]"
+                      ? "bg-[#1f8f5f]"
+                      : currentJob?.status === "cancelled"
+                        ? "bg-[#d98a00]"
+                        : "bg-[#dc2626]"
                 }`}
                 style={{ width: `${currentJob?.progress ?? 0}%` }}
               />
@@ -485,15 +509,18 @@ export function SyncView() {
             >
               {currentJob?.logs && currentJob.logs.length > 0 ? (
                 currentJob.logs.map((line, idx) => (
-                  <div key={idx} className="hover:bg-[#181e28]/60 px-1 py-0.2 rounded">
+                  <div
+                    key={idx}
+                    className="hover:bg-[#181e28]/60 px-1 py-0.2 rounded"
+                  >
                     <span className="text-[#667085] select-none mr-2">›</span>
                     <span
                       className={
                         line.includes("ERROR")
                           ? "text-[#dc2626]"
                           : line.includes("completed") || line.includes("100%")
-                          ? "text-[#1f8f5f]"
-                          : ""
+                            ? "text-[#1f8f5f]"
+                            : ""
                       }
                     >
                       {line}
@@ -502,7 +529,8 @@ export function SyncView() {
                 ))
               ) : (
                 <div className="text-[#667085] italic py-8 text-center">
-                  Awaiting crawler events. Run portal synchronization to stream logs.
+                  Awaiting crawler events. Run portal synchronization to stream
+                  logs.
                 </div>
               )}
             </div>
@@ -555,7 +583,8 @@ export function SyncView() {
               ) : (
                 history.map((h) => {
                   const isCompleted = h.status === "completed";
-                  const isFailed = h.status === "error" || h.status === "failed";
+                  const isFailed =
+                    h.status === "error" || h.status === "failed";
                   return (
                     <tr
                       key={h.id}
@@ -563,8 +592,8 @@ export function SyncView() {
                         isCompleted
                           ? "status-indicator-completed"
                           : isFailed
-                          ? "border-l-[3px] border-l-[#dc2626]"
-                          : "status-indicator-pending"
+                            ? "border-l-[3px] border-l-[#dc2626]"
+                            : "status-indicator-pending"
                       }`}
                     >
                       <td className="py-2 px-3 font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
@@ -582,10 +611,10 @@ export function SyncView() {
                               h.status === "completed"
                                 ? "bg-[#1f8f5f]"
                                 : h.status === "cancelled"
-                                ? "bg-[#d98a00]"
-                                : h.status === "running"
-                                ? "bg-[#2f5bea] animate-ping"
-                                : "bg-[#dc2626]"
+                                  ? "bg-[#d98a00]"
+                                  : h.status === "running"
+                                    ? "bg-[#2f5bea] animate-ping"
+                                    : "bg-[#dc2626]"
                             }`}
                           />
                           <span
@@ -593,10 +622,10 @@ export function SyncView() {
                               h.status === "completed"
                                 ? "text-[#1f8f5f]"
                                 : h.status === "cancelled"
-                                ? "text-[#d98a00]"
-                                : h.status === "running"
-                                ? "text-[#2f5bea]"
-                                : "text-[#dc2626]"
+                                  ? "text-[#d98a00]"
+                                  : h.status === "running"
+                                    ? "text-[#2f5bea]"
+                                    : "text-[#dc2626]"
                             }
                           >
                             {h.status}
@@ -612,7 +641,10 @@ export function SyncView() {
                       <td className="py-2 px-3 text-[#667085] font-mono text-[11px] whitespace-nowrap">
                         {h.started_at}
                       </td>
-                      <td className="py-2 px-3 text-[#667085] truncate max-w-xs" title={h.message}>
+                      <td
+                        className="py-2 px-3 text-[#667085] truncate max-w-xs"
+                        title={h.message}
+                      >
                         {h.message || "—"}
                       </td>
                       <td className="py-2 px-3 text-right">
@@ -648,7 +680,9 @@ export function SyncView() {
                 Stop active synchronization run?
               </p>
               <p className="mt-1 leading-relaxed">
-                The crawler will immediately halt fetching remaining records and safely disconnect. Records imported so far remain saved in the database.
+                The crawler will immediately halt fetching remaining records and
+                safely disconnect. Records imported so far remain saved in the
+                database.
               </p>
             </div>
           </div>
@@ -685,8 +719,18 @@ export function SyncView() {
         {viewHistoryJob && (
           <div className="space-y-3 text-xs">
             <div className="flex items-center justify-between text-[11px] text-[#667085] border-b border-[#e2e2dc] dark:border-[#283244] pb-2 font-mono">
-              <span>Scope: <strong className="uppercase text-[#1d2330] dark:text-[#f3f4f6]">{viewHistoryJob.scope}</strong></span>
-              <span>Status: <strong className="uppercase text-[#1d2330] dark:text-[#f3f4f6]">{viewHistoryJob.status}</strong></span>
+              <span>
+                Scope:{" "}
+                <strong className="uppercase text-[#1d2330] dark:text-[#f3f4f6]">
+                  {viewHistoryJob.scope}
+                </strong>
+              </span>
+              <span>
+                Status:{" "}
+                <strong className="uppercase text-[#1d2330] dark:text-[#f3f4f6]">
+                  {viewHistoryJob.status}
+                </strong>
+              </span>
               <span>Started: {viewHistoryJob.started_at}</span>
             </div>
 

@@ -53,4 +53,3 @@ if (command === "setup") {
   console.error("Usage: venv.mjs setup | run <command> [args...]");
   process.exit(1);
 }
-

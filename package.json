@@ -5,16 +5,16 @@
   "scripts": {
     "setup": "pnpm install && pnpm setup:api && pnpm generate:client",
     "setup:api": "pnpm --filter @repo/api run setup",
-    "dev": "turbo run dev",
-    "build": "turbo run build",
-    "lint": "turbo run lint",
-    "test": "turbo run test",
-    "check-types": "turbo run check-types",
-    "format": "prettier --write \"**/*.{ts,tsx,md,json}\"",
-    "format:check": "prettier --check \"**/*.{ts,tsx,md,json}\"",
-    "generate:client": "turbo run generate:client",
-    "clean:workspaces": "turbo run clean",
-    "clean:root": "node -e \"const fs = require('fs'); ['node_modules', '.turbo'].forEach(p => fs.rmSync(p, { recursive: true, force: true, maxRetries: 3 }));\"",
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "check-types": "turbo check-types",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "generate:client": "turbo generate:client",
+    "clean:workspaces": "turbo clean",
+    "clean:root": "rimraf node_modules .turbo",
     "clean": "pnpm clean:workspaces && pnpm clean:root"
   },
   "devDependencies": {
@@ -24,6 +24,6 @@
   },
   "engines": {
     "node": ">=20.0.0",
-    "pnpm": ">=9.0.0"
+    "pnpm": ">=11.0.0"
   }
 }

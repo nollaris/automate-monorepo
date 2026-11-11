@@ -153,16 +153,19 @@ export function SettingsView() {
     return (
       <div className="p-8 text-center bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs">
         <ShieldAlert className="w-10 h-10 text-[#dc2626] mx-auto mb-2" />
-        <h2 className="text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">Access restricted</h2>
+        <h2 className="text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+          Access restricted
+        </h2>
         <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-1">
-          System settings and database management are only available to administrators.
+          System settings and database management are only available to
+          administrators.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4 w-full max-w-7xl">
+    <div className="space-y-4 w-full">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
         <div>
@@ -181,7 +184,9 @@ export function SettingsView() {
           disabled={loading}
           className="gap-1.5 self-start sm:self-auto"
         >
-          <RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+          <RotateCcw
+            className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+          />
           <span>Refresh stats</span>
         </Button>
       </div>
@@ -203,7 +208,9 @@ export function SettingsView() {
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">Access Requests</p>
+              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+                Access Requests
+              </p>
               <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
                 {stats?.requests_count.toLocaleString() ?? "—"}
               </h3>
@@ -217,7 +224,9 @@ export function SettingsView() {
               <Database className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">Audit Logs</p>
+              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+                Audit Logs
+              </p>
               <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
                 {stats?.logs_count.toLocaleString() ?? "—"}
               </h3>
@@ -231,7 +240,9 @@ export function SettingsView() {
               <RefreshCw className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">Sync History</p>
+              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+                Sync History
+              </p>
               <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
                 {stats?.sync_history_count.toLocaleString() ?? "—"}
               </h3>
@@ -245,7 +256,9 @@ export function SettingsView() {
               <Users className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">System Users</p>
+              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+                System Users
+              </p>
               <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
                 {stats?.users_count.toLocaleString() ?? "—"}
               </h3>
@@ -259,7 +272,9 @@ export function SettingsView() {
               <HardDrive className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">DB Size</p>
+              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+                DB Size
+              </p>
               <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5 truncate">
                 {stats ? formatBytes(stats.db_size_bytes) : "—"}
               </h3>
@@ -295,7 +310,8 @@ export function SettingsView() {
                 </span>
               </div>
               <p className="text-xs text-[#667085] dark:text-[#94a3b8] leading-relaxed">
-                Permanently removes all imported and synchronized access request entries from the database. Recorded in audit log.
+                Permanently removes all imported and synchronized access request
+                entries from the database. Recorded in audit log.
               </p>
             </div>
             <Button
@@ -322,7 +338,8 @@ export function SettingsView() {
                 </span>
               </div>
               <p className="text-xs text-[#667085] dark:text-[#94a3b8] leading-relaxed">
-                Prune old audit records by retention window (30 days, 90 days, or complete wipe) to optimize database storage.
+                Prune old audit records by retention window (30 days, 90 days,
+                or complete wipe) to optimize database storage.
               </p>
             </div>
             <Button
@@ -349,7 +366,8 @@ export function SettingsView() {
                 </span>
               </div>
               <p className="text-xs text-[#667085] dark:text-[#94a3b8] leading-relaxed">
-                Clears crawler execution history runs and logged status messages without removing ingested access requests.
+                Clears crawler execution history runs and logged status messages
+                without removing ingested access requests.
               </p>
             </div>
             <Button
@@ -360,7 +378,10 @@ export function SettingsView() {
               className="text-[#7a4fd6] hover:bg-[#7a4fd6]/10 border-[#7a4fd6]/30 self-start sm:self-auto shrink-0 gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>Clear history ({stats?.sync_history_count.toLocaleString() ?? 0})</span>
+              <span>
+                Clear history ({stats?.sync_history_count.toLocaleString() ?? 0}
+                )
+              </span>
             </Button>
           </div>
 
@@ -376,7 +397,9 @@ export function SettingsView() {
                 </span>
               </div>
               <p className="text-xs text-[#667085] dark:text-[#94a3b8] leading-relaxed">
-                Resets requests and sync histories to zero. Administrator accounts and security audit logs are preserved. Requires typed confirmation.
+                Resets requests and sync histories to zero. Administrator
+                accounts and security audit logs are preserved. Requires typed
+                confirmation.
               </p>
             </div>
             <Button
@@ -403,18 +426,31 @@ export function SettingsView() {
         </h3>
         <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-            <dt className="text-[11px] text-[#667085] font-medium">Database Engine</dt>
-            <dd className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">SQLite 3 (WAL Mode)</dd>
+            <dt className="text-[11px] text-[#667085] font-medium">
+              Database Engine
+            </dt>
+            <dd className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
+              SQLite 3 (WAL Mode)
+            </dd>
           </div>
           <div className="p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-            <dt className="text-[11px] text-[#667085] font-medium">Database Path</dt>
-            <dd className="font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5 truncate" title={stats?.db_path || "data/automate.db"}>
+            <dt className="text-[11px] text-[#667085] font-medium">
+              Database Path
+            </dt>
+            <dd
+              className="font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5 truncate"
+              title={stats?.db_path || "data/automate.db"}
+            >
               {stats?.db_path || "data/automate.db"}
             </dd>
           </div>
           <div className="p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-            <dt className="text-[11px] text-[#667085] font-medium">Architecture Contract</dt>
-            <dd className="font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">FastAPI OpenAPI 3.1 Envelope</dd>
+            <dt className="text-[11px] text-[#667085] font-medium">
+              Architecture Contract
+            </dt>
+            <dd className="font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
+              FastAPI OpenAPI 3.1 Envelope
+            </dd>
           </div>
         </dl>
       </div>
@@ -431,10 +467,12 @@ export function SettingsView() {
             <AlertTriangle className="w-4 h-4 shrink-0 text-[#dc2626] mt-0.5" />
             <div>
               <p className="font-semibold text-xs text-[#1d2330] dark:text-[#f3f4f6]">
-                Delete all {stats?.requests_count.toLocaleString() ?? 0} request records?
+                Delete all {stats?.requests_count.toLocaleString() ?? 0} request
+                records?
               </p>
               <p className="mt-1 leading-relaxed">
-                This will delete all employee access requests from the database. This action cannot be reversed.
+                This will delete all employee access requests from the database.
+                This action cannot be reversed.
               </p>
             </div>
           </div>
@@ -476,9 +514,21 @@ export function SettingsView() {
           {/* Compact segmented control */}
           <div className="space-y-1.5">
             {[
-              { days: 30, label: "Keep recent 30 days", desc: "Prune records older than 1 month" },
-              { days: 90, label: "Keep recent 90 days", desc: "Prune records older than 1 quarter" },
-              { days: null, label: `Delete ALL logs (${stats?.logs_count.toLocaleString() ?? 0} records)`, desc: "Complete audit wipe" },
+              {
+                days: 30,
+                label: "Keep recent 30 days",
+                desc: "Prune records older than 1 month",
+              },
+              {
+                days: 90,
+                label: "Keep recent 90 days",
+                desc: "Prune records older than 1 quarter",
+              },
+              {
+                days: null,
+                label: `Delete ALL logs (${stats?.logs_count.toLocaleString() ?? 0} records)`,
+                desc: "Complete audit wipe",
+              },
             ].map((opt, idx) => {
               const isSelected = logsRetention === opt.days;
               return (
@@ -498,11 +548,15 @@ export function SettingsView() {
                       name="log_retention"
                       checked={isSelected}
                       onChange={() => setLogsRetention(opt.days)}
-                      className={opt.days === null ? "text-[#dc2626]" : "text-[#2f5bea]"}
+                      className={
+                        opt.days === null ? "text-[#dc2626]" : "text-[#2f5bea]"
+                      }
                     />
                     <div>
                       <span className="block font-medium">{opt.label}</span>
-                      <span className="text-[10px] text-[#667085] block">{opt.desc}</span>
+                      <span className="text-[10px] text-[#667085] block">
+                        {opt.desc}
+                      </span>
                     </div>
                   </div>
                 </label>
@@ -542,8 +596,10 @@ export function SettingsView() {
       >
         <div className="space-y-3.5 text-xs">
           <p className="text-xs text-[#667085] leading-relaxed">
-            Are you sure you want to clear all {stats?.sync_history_count.toLocaleString() ?? 0} sync execution logs?
-            This will wipe past crawler run entries from the history table. Active requests will remain untouched.
+            Are you sure you want to clear all{" "}
+            {stats?.sync_history_count.toLocaleString() ?? 0} sync execution
+            logs? This will wipe past crawler run entries from the history
+            table. Active requests will remain untouched.
           </p>
           <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
             <Button
@@ -582,10 +638,16 @@ export function SettingsView() {
               <span>Extreme Impact Operation</span>
             </div>
             <p className="text-xs leading-relaxed">
-              This will wipe all <strong>user requests</strong> and <strong>sync job records</strong>. User accounts and audit logs will be kept.
+              This will wipe all <strong>user requests</strong> and{" "}
+              <strong>sync job records</strong>. User accounts and audit logs
+              will be kept.
             </p>
             <p className="text-[11px] font-medium">
-              To proceed, please type <span className="font-mono font-bold bg-[#dc2626]/20 px-1 py-0.2 rounded">RESET</span> below:
+              To proceed, please type{" "}
+              <span className="font-mono font-bold bg-[#dc2626]/20 px-1 py-0.2 rounded">
+                RESET
+              </span>{" "}
+              below:
             </p>
           </div>
 
@@ -613,7 +675,10 @@ export function SettingsView() {
               type="button"
               variant="danger"
               size="sm"
-              disabled={actionLoading || resetConfirmInput.trim().toUpperCase() !== "RESET"}
+              disabled={
+                actionLoading ||
+                resetConfirmInput.trim().toUpperCase() !== "RESET"
+              }
               onClick={handleResetDatabase}
             >
               {actionLoading ? "Resetting..." : "Confirm & reset database"}

@@ -175,9 +175,14 @@ export const Sidebar: React.FC = () => {
         {/* Bottom Metadata */}
         <div className="p-2 border-t border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
           <div className="flex lg:flex-col items-center justify-between lg:justify-center gap-1.5 text-[10px] text-[#667085] dark:text-[#94a3b8]">
-            <div className="flex items-center gap-1" title="Directory connected">
+            <div
+              className="flex items-center gap-1"
+              title="Directory connected"
+            >
               <span className="w-1.5 h-1.5 rounded-full bg-[#1f8f5f]" />
-              <span className="lg:hidden text-[11px] font-medium">AD Ready</span>
+              <span className="lg:hidden text-[11px] font-medium">
+                AD Ready
+              </span>
             </div>
             <span className="font-mono text-[9px] px-1 py-0.5 rounded bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] uppercase tracking-wider">
               {user?.role || "Operator"}

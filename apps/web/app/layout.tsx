@@ -26,7 +26,8 @@ export const metadata: Metadata = {
     template: "%s | AccessOps",
     default: "AccessOps — Directory & Mailbox Provisioning",
   },
-  description: "IT Provisioning Desk for Active Directory and Exchange Mailbox Management",
+  description:
+    "IT Provisioning Desk for Active Directory and Exchange Mailbox Management",
 };
 
 export default function RootLayout({

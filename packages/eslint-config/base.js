@@ -9,7 +9,13 @@ import tseslint from "typescript-eslint";
  */
 export const config = [
   {
-    ignores: ["dist/**", "build/**", "node_modules/**", "*.config.js", "*.config.mjs"],
+    ignores: [
+      "dist/**",
+      "build/**",
+      "node_modules/**",
+      "*.config.js",
+      "*.config.mjs",
+    ],
   },
   js.configs.recommended,
   eslintConfigPrettier,

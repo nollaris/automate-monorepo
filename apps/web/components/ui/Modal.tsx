@@ -1,14 +1,14 @@
 "use client";
 
-import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect } from "react";
+import { X } from "lucide-react";
 
 export interface ModalProps {
   isOpen: boolean;
   onClose: () => void;
   title?: React.ReactNode;
   children: React.ReactNode;
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl';
+  maxWidth?: "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
 }
 
 export const Modal: React.FC<ModalProps> = ({
@@ -16,26 +16,26 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   title,
   children,
-  maxWidth = '2xl'
+  maxWidth = "2xl",
 }) => {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) onClose();
+      if (e.key === "Escape" && isOpen) onClose();
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
   const maxWidthClass = {
-    sm: 'max-w-sm',
-    md: 'max-w-md',
-    lg: 'max-w-lg',
-    xl: 'max-w-xl',
-    '2xl': 'max-w-2xl',
-    '3xl': 'max-w-3xl',
-    '4xl': 'max-w-4xl'
+    sm: "max-w-sm",
+    md: "max-w-md",
+    lg: "max-w-lg",
+    xl: "max-w-xl",
+    "2xl": "max-w-2xl",
+    "3xl": "max-w-3xl",
+    "4xl": "max-w-4xl",
   }[maxWidth];
 
   return (
@@ -54,7 +54,9 @@ export const Modal: React.FC<ModalProps> = ({
           {/* Header */}
           {title && (
             <div className="flex items-center justify-between border-b border-[#e2e2dc] dark:border-[#283244] px-4 sm:px-5 py-3 shrink-0">
-              <div className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">{title}</div>
+              <div className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                {title}
+              </div>
               <button
                 type="button"
                 onClick={onClose}
@@ -67,7 +69,9 @@ export const Modal: React.FC<ModalProps> = ({
           )}
 
           {/* Body */}
-          <div className="px-4 sm:px-5 py-4 overflow-y-auto flex-1">{children}</div>
+          <div className="px-4 sm:px-5 py-4 overflow-y-auto flex-1">
+            {children}
+          </div>
         </div>
       </div>
     </div>

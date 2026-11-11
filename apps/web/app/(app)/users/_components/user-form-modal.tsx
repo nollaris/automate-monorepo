@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from 'react';
-import { Modal } from '@/components/ui/Modal';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
-import type { User } from '@/types';
-import { generateRandomPassword, validatePasswordPolicy } from '@/lib/password';
+import React, { useState, useEffect } from "react";
+import { Modal } from "@/components/ui/Modal";
+import { Input } from "@/components/ui/Input";
+import { Button } from "@/components/ui/Button";
+import type { User } from "@/types";
+import { generateRandomPassword, validatePasswordPolicy } from "@/lib/password";
 import {
   User as UserIcon,
   Lock,
@@ -14,10 +14,10 @@ import {
   Check,
   Eye,
   EyeOff,
-  Contact
-} from 'lucide-react';
+  Contact,
+} from "lucide-react";
 
-type UserRole = User['role'];
+type UserRole = User["role"];
 
 interface UserFormModalProps {
   isOpen: boolean;
@@ -30,40 +30,40 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   isOpen,
   onClose,
   user,
-  onSubmit
+  onSubmit,
 }) => {
   const isEdit = Boolean(user);
 
-  const [username, setUsername] = useState('');
-  const [password, setPassword] = useState('');
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [fullName, setFullName] = useState('');
-  const [role, setRole] = useState<UserRole>('operator');
+  const [fullName, setFullName] = useState("");
+  const [role, setRole] = useState<UserRole>("operator");
   const [mustChangePassword, setMustChangePassword] = useState(true);
   const [isActive, setIsActive] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       if (user) {
         setUsername(user.username);
-        setFullName(user.full_name || '');
+        setFullName(user.full_name || "");
         setRole(user.role);
         setIsActive(Boolean(user.is_active));
-        setPassword('');
+        setPassword("");
         setShowPassword(false);
       } else {
-        setUsername('');
-        setPassword('');
+        setUsername("");
+        setPassword("");
         setShowPassword(false);
-        setFullName('');
-        setRole('operator');
+        setFullName("");
+        setRole("operator");
         setMustChangePassword(true);
         setIsActive(true);
       }
-      setError('');
+      setError("");
       setCopied(false);
     }
   }, [isOpen, user]);
@@ -72,7 +72,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
     const generated = generateRandomPassword(8);
     setPassword(generated);
     setShowPassword(true);
-    setError('');
+    setError("");
   };
 
   const handleCopy = () => {
@@ -84,17 +84,20 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    setError("");
 
     if (!isEdit && !username.trim()) {
-      setError('Please provide a username');
+      setError("Please provide a username");
       return;
     }
 
     if (!isEdit) {
       const validation = validatePasswordPolicy(password, 8);
       if (!validation.valid) {
-        setError(validation.errors[0] || 'Default password does not meet security policy requirements');
+        setError(
+          validation.errors[0] ||
+            "Default password does not meet security policy requirements",
+        );
         return;
       }
     }
@@ -105,7 +108,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
         await onSubmit({
           full_name: fullName.trim(),
           role,
-          is_active: isActive
+          is_active: isActive,
         });
       } else {
         await onSubmit({
@@ -113,12 +116,12 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           password,
           full_name: fullName.trim(),
           role,
-          must_change_password: mustChangePassword
+          must_change_password: mustChangePassword,
         });
       }
       onClose();
     } catch (err: any) {
-      setError(err.message || 'Failed to save user');
+      setError(err.message || "Failed to save user");
     } finally {
       setIsLoading(false);
     }
@@ -128,7 +131,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title={isEdit ? 'Edit User' : 'Add New User'}
+      title={isEdit ? "Edit User" : "Add New User"}
       maxWidth="md"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -176,7 +179,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
+                    <span>{copied ? "Copied" : "Copy"}</span>
                   </button>
                 )}
               </div>
@@ -184,7 +187,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
             <div className="relative">
               <Input
-                type={showPassword ? 'text' : 'password'}
+                type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
@@ -228,8 +231,12 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             onChange={(e) => setRole(e.target.value as any)}
             className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition"
           >
-            <option value="operator">Operator (Upload, view, toggle status)</option>
-            <option value="admin">Administrator (Manage users, full privileges)</option>
+            <option value="operator">
+              Operator (Upload, view, toggle status)
+            </option>
+            <option value="admin">
+              Administrator (Manage users, full privileges)
+            </option>
             <option value="audit">Auditor (Read-only access)</option>
           </select>
         </div>
@@ -243,7 +250,10 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               onChange={(e) => setIsActive(e.target.checked)}
               className="rounded text-blue-600 focus:ring-blue-500"
             />
-            <label htmlFor="isActiveCheck" className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+            <label
+              htmlFor="isActiveCheck"
+              className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
+            >
               Active Account
             </label>
           </div>
@@ -256,22 +266,35 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               onChange={(e) => setMustChangePassword(e.target.checked)}
               className="rounded text-blue-600 focus:ring-blue-500"
             />
-            <label htmlFor="mustChangeCheck" className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+            <label
+              htmlFor="mustChangeCheck"
+              className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
+            >
               Require password change on first sign in
             </label>
           </div>
         )}
 
         <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-          <Button variant="secondary" onClick={onClose} disabled={isLoading} type="button" className="justify-center">
+          <Button
+            variant="secondary"
+            onClick={onClose}
+            disabled={isLoading}
+            type="button"
+            className="justify-center"
+          >
             Cancel
           </Button>
-          <Button variant="primary" type="submit" isLoading={isLoading} className="justify-center">
-            {isEdit ? 'Save Changes' : 'Create User'}
+          <Button
+            variant="primary"
+            type="submit"
+            isLoading={isLoading}
+            className="justify-center"
+          >
+            {isEdit ? "Save Changes" : "Create User"}
           </Button>
         </div>
       </form>
     </Modal>
   );
 };
-

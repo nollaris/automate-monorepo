@@ -17,7 +17,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     if (!isLoading) {
       if (!user) {
         const fromParam =
-          pathname && pathname !== "/" ? `?from=${encodeURIComponent(pathname)}` : "";
+          pathname && pathname !== "/"
+            ? `?from=${encodeURIComponent(pathname)}`
+            : "";
         router.replace(`/login${fromParam}`);
       } else if (user.must_change_password && pathname !== "/change-password") {
         router.push("/change-password");
@@ -42,9 +44,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <Sidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <Header />
-          <main className="flex flex-1 w-full p-4 sm:p-5">
-            {children}
-          </main>
+          <main className="flex flex-1 w-full p-4 sm:p-5">{children}</main>
         </div>
       </div>
     </SidebarProvider>

@@ -30,7 +30,9 @@ describe("generateUsernameCandidates", () => {
   });
 
   it("handles single-word names and missing names", () => {
-    expect(generateUsernameCandidates("Madonna", "EMP004")).toEqual(["madonna"]);
+    expect(generateUsernameCandidates("Madonna", "EMP004")).toEqual([
+      "madonna",
+    ]);
     expect(generateUsernameCandidates("", "EMP005")).toEqual(["emp005"]);
     expect(generateUsernameCandidates(null, "")).toEqual(["user.gen"]);
   });
@@ -39,8 +41,9 @@ describe("generateUsernameCandidates", () => {
     expect(generateUsernameCandidates("No Data", "EMP123")).toEqual(["emp123"]);
     expect(generateUsernameCandidates("-", "EMP123")).toEqual(["emp123"]);
     expect(generateUsernameCandidates("0000", "EMP123")).toEqual(["emp123"]);
-    expect(generateUsernameCandidates("No Data", "No Data")).toEqual(["user.gen"]);
+    expect(generateUsernameCandidates("No Data", "No Data")).toEqual([
+      "user.gen",
+    ]);
     expect(generateUsernameCandidates("No Data", "0000")).toEqual(["user.gen"]);
   });
 });
-

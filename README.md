@@ -65,15 +65,15 @@ docker compose down
 
 ## 🛠️ Monorepo Commands
 
-| Command | Description |
-| :--- | :--- |
-| `pnpm dev` | Start all apps in watch/development mode via Turborepo |
-| `pnpm build` | Build all apps and packages |
-| `pnpm test` | Run tests concurrently (`pytest` for API, `vitest` for Web) |
-| `pnpm lint` | Run linters (`ruff` for Python, `eslint` for TypeScript) |
-| `pnpm check-types` | Typecheck all TypeScript workspaces |
-| `pnpm generate:client` | Export OpenAPI from FastAPI & regenerate TypeScript types |
-| `pnpm format` | Format repository code using Prettier & Ruff |
+| Command                | Description                                                 |
+| :--------------------- | :---------------------------------------------------------- |
+| `pnpm dev`             | Start all apps in watch/development mode via Turborepo      |
+| `pnpm build`           | Build all apps and packages                                 |
+| `pnpm test`            | Run tests concurrently (`pytest` for API, `vitest` for Web) |
+| `pnpm lint`            | Run linters (`ruff` for Python, `eslint` for TypeScript)    |
+| `pnpm check-types`     | Typecheck all TypeScript workspaces                         |
+| `pnpm generate:client` | Export OpenAPI from FastAPI & regenerate TypeScript types   |
+| `pnpm format`          | Format repository code using Prettier & Ruff                |
 
 ---
 
@@ -87,4 +87,3 @@ When you add or update an endpoint in FastAPI:
    pnpm generate:client
    ```
 3. Your frontend in `apps/web` will immediately receive full autocomplete and type checks for routes, parameters, request bodies, and response types through `@repo/api-client`.
-

@@ -11,11 +11,11 @@
  * - Default length: 8
  */
 
-export const UPPERCASE = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-export const LOWERCASE = 'abcdefghjkmnpqrstuvwxyz';
-export const NUMBERS = '23456789';
-export const SYMBOLS = '@#';
-export const AMBIGUOUS_GLYPHS = new Set(['i', 'I', '1', 'o', 'O', '0', 'l']);
+export const UPPERCASE = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+export const LOWERCASE = "abcdefghjkmnpqrstuvwxyz";
+export const NUMBERS = "23456789";
+export const SYMBOLS = "@#";
+export const AMBIGUOUS_GLYPHS = new Set(["i", "I", "1", "o", "O", "0", "l"]);
 
 export interface PasswordRuleItem {
   id: string;
@@ -33,7 +33,10 @@ export interface PasswordValidationResult {
 /**
  * Validates whether a password strictly complies with the policy constraints (at least minLength characters).
  */
-export function validatePasswordPolicy(password: string, minLength: number = 8): PasswordValidationResult {
+export function validatePasswordPolicy(
+  password: string,
+  minLength: number = 8,
+): PasswordValidationResult {
   const errors: string[] = [];
   const isMinLength = !!password && password.length >= minLength;
 
@@ -43,17 +46,17 @@ export function validatePasswordPolicy(password: string, minLength: number = 8):
 
   const rules: PasswordRuleItem[] = [
     {
-      id: 'minLength',
+      id: "minLength",
       label: `At least ${minLength} characters`,
       labelTh: `At least ${minLength} characters`,
-      valid: isMinLength
-    }
+      valid: isMinLength,
+    },
   ];
 
   return {
     valid: errors.length === 0,
     errors,
-    rules
+    rules,
   };
 }
 
@@ -82,7 +85,7 @@ export function generateRandomPassword(length: number = 8): string {
   const selectedSet = new Set<string>([upper, lower, number, symbol]);
 
   // 2. Build remaining pool excluding already selected characters
-  const allPool = (UPPERCASE + LOWERCASE + NUMBERS + SYMBOLS).split('');
+  const allPool = (UPPERCASE + LOWERCASE + NUMBERS + SYMBOLS).split("");
   const remainingPool = allPool.filter((c) => !selectedSet.has(c));
 
   // Fisher-Yates shuffle the remaining pool
@@ -97,10 +100,13 @@ export function generateRandomPassword(length: number = 8): string {
 
   // 4. Must begin with a letter (uppercase or lowercase)
   const letterIndices = chosenChars
-    .map((c, idx) => ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ? idx : -1))
+    .map((c, idx) =>
+      (c >= "a" && c <= "z") || (c >= "A" && c <= "Z") ? idx : -1,
+    )
     .filter((idx) => idx !== -1);
 
-  const chosenLetterIdx = letterIndices[Math.floor(Math.random() * letterIndices.length)];
+  const chosenLetterIdx =
+    letterIndices[Math.floor(Math.random() * letterIndices.length)];
   const firstLetter = chosenChars[chosenLetterIdx];
 
   // 5. Shuffle the remaining characters
@@ -110,7 +116,7 @@ export function generateRandomPassword(length: number = 8): string {
     [restChars[i], restChars[j]] = [restChars[j], restChars[i]];
   }
 
-  return firstLetter + restChars.join('');
+  return firstLetter + restChars.join("");
 }
 
 /**

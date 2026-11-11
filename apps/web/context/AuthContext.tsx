@@ -1,8 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
-import type { User } from '@/types';
-import { authService } from '@/lib/api';
+import React, { createContext, useContext, useState, useEffect } from "react";
+import type { User } from "@/types";
+import { authService } from "@/lib/api";
 
 interface AuthContextType {
   user: User | null;
@@ -15,16 +15,18 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
   // Initialize from localStorage on mount
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedUser = localStorage.getItem('user');
-      const savedToken = localStorage.getItem('token');
+    if (typeof window !== "undefined") {
+      const savedUser = localStorage.getItem("user");
+      const savedToken = localStorage.getItem("token");
       if (savedUser) {
         try {
           setUser(JSON.parse(savedUser));
@@ -39,15 +41,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const refreshUser = async () => {
-    const storedToken = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    const storedToken =
+      typeof window !== "undefined" ? localStorage.getItem("token") : null;
     try {
       if (storedToken) {
         try {
           const res = await authService.me();
           if (res.user) {
             setUser(res.user);
-            if (typeof window !== 'undefined') {
-              localStorage.setItem('user', JSON.stringify(res.user));
+            if (typeof window !== "undefined") {
+              localStorage.setItem("user", JSON.stringify(res.user));
             }
             return;
           }
@@ -60,20 +63,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (refreshRes.user) {
         setUser(refreshRes.user);
         setToken(refreshRes.token);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('user', JSON.stringify(refreshRes.user));
-          localStorage.setItem('token', refreshRes.token);
+        if (typeof window !== "undefined") {
+          localStorage.setItem("user", JSON.stringify(refreshRes.user));
+          localStorage.setItem("token", refreshRes.token);
         }
       }
     } catch {
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("token");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
         const currentPath = window.location.pathname;
-        if (!currentPath.startsWith('/login')) {
+        if (!currentPath.startsWith("/login")) {
           const fromParam =
-            currentPath !== '/' ? `?from=${encodeURIComponent(currentPath)}` : '';
+            currentPath !== "/"
+              ? `?from=${encodeURIComponent(currentPath)}`
+              : "";
           window.location.href = `/login${fromParam}`;
         }
       }
@@ -91,22 +96,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const handleAuthExpired = () => {
       setUser(null);
       setToken(null);
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("token");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
         const currentPath = window.location.pathname;
-        if (!currentPath.startsWith('/login')) {
+        if (!currentPath.startsWith("/login")) {
           const fromParam =
-            currentPath !== '/' ? `?from=${encodeURIComponent(currentPath)}` : '';
+            currentPath !== "/"
+              ? `?from=${encodeURIComponent(currentPath)}`
+              : "";
           window.location.href = `/login${fromParam}`;
         }
       }
     };
 
-    window.addEventListener('auth:expired', handleAuthExpired);
+    window.addEventListener("auth:expired", handleAuthExpired);
     return () => {
-      window.removeEventListener('auth:expired', handleAuthExpired);
+      window.removeEventListener("auth:expired", handleAuthExpired);
     };
   }, []);
 
@@ -114,15 +121,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (!token) return;
 
-    const interval = setInterval(async () => {
-      try {
-        const res = await authService.refreshToken();
-        setToken(res.token);
-        setUser(res.user);
-      } catch {
-        // If background silent refresh fails, reactive 401 interceptor in authFetch will handle subsequent calls
-      }
-    }, 4 * 60 * 1000);
+    const interval = setInterval(
+      async () => {
+        try {
+          const res = await authService.refreshToken();
+          setToken(res.token);
+          setUser(res.user);
+        } catch {
+          // If background silent refresh fails, reactive 401 interceptor in authFetch will handle subsequent calls
+        }
+      },
+      4 * 60 * 1000,
+    );
 
     return () => clearInterval(interval);
   }, [token]);
@@ -131,9 +141,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const res = await authService.login(username, password);
     setToken(res.token);
     setUser(res.user);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('token', res.token);
-      localStorage.setItem('user', JSON.stringify(res.user));
+    if (typeof window !== "undefined") {
+      localStorage.setItem("token", res.token);
+      localStorage.setItem("user", JSON.stringify(res.user));
     }
     return res.user;
   };
@@ -144,16 +154,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setToken(null);
       setUser(null);
-      if (typeof window !== 'undefined') {
-        localStorage.removeItem('token');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("token");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("user");
       }
     }
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, isLoading, login, logout, refreshUser }}>
+    <AuthContext.Provider
+      value={{ user, token, isLoading, login, logout, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );
@@ -162,8 +174,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 };
-

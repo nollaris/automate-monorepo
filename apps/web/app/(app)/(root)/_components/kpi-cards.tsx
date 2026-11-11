@@ -1,6 +1,6 @@
-import React from 'react';
-import type { KpiStats } from '@/types';
-import { Layers, CheckCircle2, Clock, Server } from 'lucide-react';
+import React from "react";
+import type { KpiStats } from "@/types";
+import { Layers, CheckCircle2, Clock, Server } from "lucide-react";
 
 interface KpiCardsProps {
   stats: KpiStats;

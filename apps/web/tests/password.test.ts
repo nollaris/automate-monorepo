@@ -51,4 +51,3 @@ describe("generateRandomPassword", () => {
     expect(validatePasswordPolicy(pwd).valid).toBe(true);
   });
 });
-

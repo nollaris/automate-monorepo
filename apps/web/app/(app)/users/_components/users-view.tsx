@@ -112,7 +112,10 @@ export function UsersView() {
         );
       case "audit":
         return (
-          <Badge variant="neutral" icon={<ClipboardCheck className="w-3 h-3" />}>
+          <Badge
+            variant="neutral"
+            icon={<ClipboardCheck className="w-3 h-3" />}
+          >
             Audit
           </Badge>
         );
@@ -122,7 +125,7 @@ export function UsersView() {
   };
 
   return (
-    <div className="space-y-4 w-full max-w-7xl">
+    <div className="space-y-4 w-full">
       {/* Header toolbar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
         <div>
@@ -248,7 +251,9 @@ export function UsersView() {
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
                   <tr className="bg-[#f6f6f3]/80 dark:bg-[#11151c]/80 border-b border-[#e2e2dc] dark:border-[#283244] text-[#667085] dark:text-[#94a3b8] font-medium">
-                    <th className="px-4 py-2.5 text-center w-12 font-mono">#</th>
+                    <th className="px-4 py-2.5 text-center w-12 font-mono">
+                      #
+                    </th>
                     <th className="px-4 py-2.5">Username</th>
                     <th className="px-4 py-2.5">Full Name</th>
                     <th className="px-4 py-2.5 text-center">Role</th>

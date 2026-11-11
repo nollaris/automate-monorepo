@@ -82,7 +82,15 @@ export function LogsDataTable() {
         setLoading(false);
       }
     },
-    [canViewLogs, limit, search, selectedAction, selectedUser, startDate, endDate],
+    [
+      canViewLogs,
+      limit,
+      search,
+      selectedAction,
+      selectedUser,
+      startDate,
+      endDate,
+    ],
   );
 
   useEffect(() => {
@@ -90,11 +98,15 @@ export function LogsDataTable() {
   }, [fetchLogs, limit]);
 
   const handlePageChange = (newPage: number) => {
-    if (newPage < 1 || newPage > totalPages || newPage === page || loading) return;
+    if (newPage < 1 || newPage > totalPages || newPage === page || loading)
+      return;
     setPage(newPage);
     fetchLogs(newPage, limit);
     if (tableContainerRef.current) {
-      tableContainerRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      tableContainerRef.current.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     }
   };
 
@@ -136,7 +148,11 @@ export function LogsDataTable() {
 
   const getActionDotColor = (action: string) => {
     if (action.startsWith("AUTH_")) return "bg-[#2f5bea]";
-    if (action.startsWith("DB_") || action.includes("DELETE") || action.includes("CLEAR")) {
+    if (
+      action.startsWith("DB_") ||
+      action.includes("DELETE") ||
+      action.includes("CLEAR")
+    ) {
       return "bg-[#dc2626]";
     }
     if (action.startsWith("USER_")) return "bg-[#1f8f5f]";
@@ -162,7 +178,7 @@ export function LogsDataTable() {
   const endRecord = Math.min(page * limit, totalLogs);
 
   return (
-    <div className="space-y-4 w-full max-w-7xl">
+    <div className="space-y-4 w-full">
       <LogsHeader totalLogs={totalLogs} />
 
       {/* Alert Notification */}
@@ -176,7 +192,10 @@ export function LogsDataTable() {
 
       {/* Filter Toolbar */}
       <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-3 shadow-xs space-y-2.5">
-        <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 text-xs">
+        <form
+          onSubmit={handleSearchSubmit}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 text-xs"
+        >
           {/* Free-text Search (4 cols) */}
           <div className="lg:col-span-4 relative">
             <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[#667085] pointer-events-none" />
@@ -202,7 +221,9 @@ export function LogsDataTable() {
               <option value="USER_CREATE">USER_CREATE</option>
               <option value="USER_UPDATE">USER_UPDATE</option>
               <option value="USER_DELETE">USER_DELETE</option>
-              <option value="REQUEST_STATUS_TOGGLE">REQUEST_STATUS_TOGGLE</option>
+              <option value="REQUEST_STATUS_TOGGLE">
+                REQUEST_STATUS_TOGGLE
+              </option>
               <option value="REQUEST_DELETE">REQUEST_DELETE</option>
               <option value="REQUEST_CLEAR_ALL">REQUEST_CLEAR_ALL</option>
               <option value="SYNC_TRIGGERED">SYNC_TRIGGERED</option>
@@ -261,7 +282,11 @@ export function LogsDataTable() {
             </span>
           </div>
 
-          {(search || selectedAction || selectedUser || startDate || endDate) && (
+          {(search ||
+            selectedAction ||
+            selectedUser ||
+            startDate ||
+            endDate) && (
             <button
               type="button"
               onClick={handleResetFilters}
@@ -318,7 +343,9 @@ export function LogsDataTable() {
                     </td>
                     <td className="py-2 px-3 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
-                        <span className={`w-1.5 h-1.5 rounded-full ${getActionDotColor(log.action)}`} />
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${getActionDotColor(log.action)}`}
+                        />
                         <span>{log.action}</span>
                       </span>
                     </td>
@@ -335,7 +362,9 @@ export function LogsDataTable() {
                       </div>
                     </td>
                     <td className="py-2 px-3 font-mono text-[11px] text-[#667085]">
-                      {log.target_type ? `${log.target_type}:${log.target_id || ""}` : "-"}
+                      {log.target_type
+                        ? `${log.target_type}:${log.target_id || ""}`
+                        : "-"}
                     </td>
                     <td className="py-2 px-3 font-mono text-[11px] text-[#667085] whitespace-nowrap">
                       {log.ip_address || "internal"}
@@ -344,11 +373,17 @@ export function LogsDataTable() {
                       <span className="inline-flex items-center gap-1 text-[11px] font-medium">
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            log.status === "success" ? "bg-[#1f8f5f]" : "bg-[#dc2626]"
+                            log.status === "success"
+                              ? "bg-[#1f8f5f]"
+                              : "bg-[#dc2626]"
                           }`}
                         />
                         <span
-                          className={log.status === "success" ? "text-[#1f8f5f]" : "text-[#dc2626]"}
+                          className={
+                            log.status === "success"
+                              ? "text-[#1f8f5f]"
+                              : "text-[#dc2626]"
+                          }
                         >
                           {log.status}
                         </span>
@@ -410,13 +445,17 @@ export function LogsDataTable() {
             {/* Metadata strip */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-                <span className="text-[10px] text-[#667085] block">Event ID</span>
+                <span className="text-[10px] text-[#667085] block">
+                  Event ID
+                </span>
                 <span className="font-mono font-bold text-[#1d2330] dark:text-[#f3f4f6]">
                   #{selectedLog.id}
                 </span>
               </div>
               <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-                <span className="text-[10px] text-[#667085] block">Timestamp</span>
+                <span className="text-[10px] text-[#667085] block">
+                  Timestamp
+                </span>
                 <span className="font-mono text-[11px] text-[#1d2330] dark:text-[#f3f4f6]">
                   {selectedLog.timestamp}
                 </span>
@@ -424,14 +463,17 @@ export function LogsDataTable() {
               <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
                 <span className="text-[10px] text-[#667085] block">Actor</span>
                 <span className="font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
-                  {selectedLog.username || "System"} ({selectedLog.role || "n/a"})
+                  {selectedLog.username || "System"} (
+                  {selectedLog.role || "n/a"})
                 </span>
               </div>
               <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
                 <span className="text-[10px] text-[#667085] block">Status</span>
                 <span
                   className={`font-semibold ${
-                    selectedLog.status === "success" ? "text-[#1f8f5f]" : "text-[#dc2626]"
+                    selectedLog.status === "success"
+                      ? "text-[#1f8f5f]"
+                      : "text-[#dc2626]"
                   }`}
                 >
                   {selectedLog.status.toUpperCase()}
@@ -441,7 +483,9 @@ export function LogsDataTable() {
 
             <div className="p-2.5 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between text-xs">
               <div>
-                <span className="text-[10px] text-[#667085] block">Action Event</span>
+                <span className="text-[10px] text-[#667085] block">
+                  Action Event
+                </span>
                 <span className="font-mono font-bold text-[#1d2330] dark:text-[#f3f4f6]">
                   {selectedLog.action}
                 </span>
@@ -479,7 +523,9 @@ export function LogsDataTable() {
                 </button>
               </div>
               <pre className="p-3 rounded-md bg-[#11151c] text-[#f3f4f6] font-mono text-[11px] overflow-x-auto max-h-72 border border-[#283244] leading-relaxed whitespace-pre-wrap break-all">
-                {selectedLog.details ? formatJson(selectedLog.details) : "(No additional payload recorded)"}
+                {selectedLog.details
+                  ? formatJson(selectedLog.details)
+                  : "(No additional payload recorded)"}
               </pre>
             </div>
 

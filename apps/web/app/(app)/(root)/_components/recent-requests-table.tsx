@@ -1,25 +1,27 @@
 "use client";
 
-import React from 'react';
-import Link from 'next/link';
-import type { RequestRecord } from '@/types';
-import { ArrowRight, Inbox, Mail, Server, Globe } from 'lucide-react';
+import React from "react";
+import Link from "next/link";
+import type { RequestRecord } from "@/types";
+import { ArrowRight, Inbox, Mail, Server, Globe } from "lucide-react";
 
 interface RecentRequestsTableProps {
   records: RequestRecord[];
 }
 
-export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({ records }) => {
+export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
+  records,
+}) => {
   const formatDate = (isoString?: string) => {
-    if (!isoString) return '-';
+    if (!isoString) return "-";
     try {
       const d = new Date(isoString);
-      return d.toLocaleDateString('th-TH', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
+      return d.toLocaleDateString("th-TH", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
       });
     } catch {
       return isoString;
@@ -69,35 +71,45 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({ record
                 <th className="px-3.5 py-2.5 whitespace-nowrap">Reference</th>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">Requester</th>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">Scope</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">Status</th>
+                <th className="px-3 py-2.5 text-center whitespace-nowrap">
+                  Status
+                </th>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">Logged At</th>
-                <th className="px-3.5 py-2.5 text-right whitespace-nowrap">Action</th>
+                <th className="px-3.5 py-2.5 text-right whitespace-nowrap">
+                  Action
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
               {records.map((r, idx) => {
-                const isCompleted = r.status === 'completed';
-                const hasAd = r['Domain Phyathai (AD)']?.trim().toUpperCase() === 'Y';
-                const hasEmail = r['E-mail (มีค่าใช้จ่าย)']?.trim().toUpperCase() === 'Y';
-                const hasInternet = r['Internet']?.trim().toUpperCase() === 'Y';
+                const isCompleted = r.status === "completed";
+                const hasAd =
+                  r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
+                const hasEmail =
+                  r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
+                const hasInternet = r["Internet"]?.trim().toUpperCase() === "Y";
 
                 return (
                   <tr
-                    key={r['Ref No'] || idx}
+                    key={r["Ref No"] || idx}
                     className={`hover:bg-[#f6f6f3]/60 dark:hover:bg-[#202735]/40 transition-colors ${
-                      isCompleted ? 'status-indicator-completed' : 'status-indicator-pending'
+                      isCompleted
+                        ? "status-indicator-completed"
+                        : "status-indicator-pending"
                     }`}
                   >
                     <td className="px-3.5 py-2.5 font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
                       <Link
-                        href={`/requests/${encodeURIComponent(r['Ref No'])}`}
+                        href={`/requests/${encodeURIComponent(r["Ref No"])}`}
                         className="hover:text-[#2f5bea] hover:underline"
                       >
-                        {r['Ref No']}
+                        {r["Ref No"]}
                       </Link>
                     </td>
                     <td className="px-3.5 py-2.5 text-[#1d2330] dark:text-[#f3f4f6] font-medium whitespace-nowrap">
-                      {r['ชื่อผู้ขอ (ภาษาไทย)'] || r['ชื่อผู้ขอ (ภาษาอังกฤษ)'] || '-'}
+                      {r["ชื่อผู้ขอ (ภาษาไทย)"] ||
+                        r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] ||
+                        "-"}
                     </td>
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
@@ -134,11 +146,15 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({ record
                       <span className="inline-flex items-center gap-1.5 text-xs font-medium">
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            isCompleted ? 'bg-[#1f8f5f]' : 'bg-[#d98a00]'
+                            isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
                           }`}
                         />
-                        <span className={isCompleted ? 'text-[#1f8f5f]' : 'text-[#d98a00]'}>
-                          {isCompleted ? 'Provisioned' : 'Pending'}
+                        <span
+                          className={
+                            isCompleted ? "text-[#1f8f5f]" : "text-[#d98a00]"
+                          }
+                        >
+                          {isCompleted ? "Provisioned" : "Pending"}
                         </span>
                       </span>
                     </td>
@@ -147,10 +163,10 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({ record
                     </td>
                     <td className="px-3.5 py-2.5 text-right whitespace-nowrap">
                       <Link
-                        href={`/requests/${encodeURIComponent(r['Ref No'])}`}
+                        href={`/requests/${encodeURIComponent(r["Ref No"])}`}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-[#eeeee9] hover:bg-[#e4e4dd] dark:bg-[#202735] dark:hover:bg-[#283244] text-[#1d2330] dark:text-[#f3f4f6] transition"
                       >
-                        <span>{isCompleted ? 'View' : 'Provision'}</span>
+                        <span>{isCompleted ? "View" : "Provision"}</span>
                       </Link>
                     </td>
                   </tr>

@@ -6,11 +6,11 @@
   /* Provisioning Desk Tokens */
   --color-paper: #f6f6f3;
   --color-graphite: #1d2330;
-  
+
   --color-ad-blue: #2f5bea;
   --color-ad-blue-hover: #2449bf;
   --color-ad-blue-surface: #eff3fe;
-  
+
   --color-mail-violet: #7a4fd6;
   --color-mail-violet-hover: #653bbd;
   --color-mail-violet-surface: #f5f0fc;
@@ -29,7 +29,7 @@
   --color-muted: #eeeee9;
   --color-muted-foreground: #667085;
   --color-border: #e2e2dc;
-  
+
   /* Primary mapped to AD blue */
   --color-primary: #2f5bea;
   --color-primary-hover: #2449bf;
@@ -64,7 +64,14 @@
   body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-family: var(--font-geist), var(--font-thai), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family:
+      var(--font-geist),
+      var(--font-thai),
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      sans-serif;
     background-color: var(--color-background);
     color: var(--color-foreground);
     letter-spacing: -0.011em;
@@ -79,8 +86,12 @@
 /* Precision Code, Terminal & Telemetry Typography */
 .font-mono-num,
 .font-mono {
-  font-family: var(--font-mono), ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  font-feature-settings: "tnum" on, "zero" on;
+  font-family:
+    var(--font-mono), ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas,
+    monospace;
+  font-feature-settings:
+    "tnum" on,
+    "zero" on;
 }
 
 /* Drag & Drop Highlight */
@@ -127,7 +138,9 @@
 }
 
 .toggle-track {
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease;
 }
 
 /* Reduce motion when user prefers */

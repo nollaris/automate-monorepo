@@ -21,7 +21,9 @@ export function RequestsView() {
   const [totalPages, setTotalPages] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [search, setSearch] = useState("");
-  const [selectedRecord, setSelectedRecord] = useState<RequestRecord | null>(null);
+  const [selectedRecord, setSelectedRecord] = useState<RequestRecord | null>(
+    null,
+  );
   const [notification, setNotification] = useState<{
     type: "success" | "error";
     message: string;
@@ -48,7 +50,9 @@ export function RequestsView() {
       // Auto-select first item if none selected or current selection not in new list
       setSelectedRecord((prev) => {
         if (prev) {
-          const match = fetchedRecords.find((r) => r["Ref No"] === prev["Ref No"]);
+          const match = fetchedRecords.find(
+            (r) => r["Ref No"] === prev["Ref No"],
+          );
           if (match) return match;
         }
         return fetchedRecords[0] || null;
@@ -101,7 +105,9 @@ export function RequestsView() {
         }),
       );
       if (selectedRecord && selectedRecord["Ref No"] === ref_no) {
-        setSelectedRecord((prev) => (prev ? { ...prev, status: nextStatus } : null));
+        setSelectedRecord((prev) =>
+          prev ? { ...prev, status: nextStatus } : null,
+        );
       }
     } catch (err: any) {
       setNotification({
@@ -112,8 +118,7 @@ export function RequestsView() {
   };
 
   const handleDeleteRecord = async (ref_no: string) => {
-    if (!window.confirm(`Permanently remove request Ref: ${ref_no}?`))
-      return;
+    if (!window.confirm(`Permanently remove request Ref: ${ref_no}?`)) return;
     try {
       const res = await requestService.deleteRecord(ref_no);
       setNotification({
@@ -146,8 +151,12 @@ export function RequestsView() {
 
   // Quick tally
   const pageStats = useMemo(() => {
-    const pendingOnPage = records.filter((r) => r.status !== "completed").length;
-    const completedOnPage = records.filter((r) => r.status === "completed").length;
+    const pendingOnPage = records.filter(
+      (r) => r.status !== "completed",
+    ).length;
+    const completedOnPage = records.filter(
+      (r) => r.status === "completed",
+    ).length;
     return { pendingOnPage, completedOnPage };
   }, [records]);
 
@@ -165,7 +174,8 @@ export function RequestsView() {
             </span>
           </div>
           <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-            Active Directory & Exchange mailbox requests queue and PowerShell generator
+            Active Directory & Exchange mailbox requests queue and PowerShell
+            generator
           </p>
         </div>
 
@@ -244,7 +254,8 @@ export function RequestsView() {
                 No request selected
               </h3>
               <p className="text-xs text-[#667085] mt-1 max-w-xs mx-auto">
-                Select an item from the queue on the left to configure username, generate credentials, and copy PowerShell provisioning scripts.
+                Select an item from the queue on the left to configure username,
+                generate credentials, and copy PowerShell provisioning scripts.
               </p>
             </div>
           )}
