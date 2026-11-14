@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { SidebarProvider } from "@/context/SidebarContext";
 import { Sidebar } from "@/components/Sidebar";
 import { SiteHeader } from "@/components/site-header";
+import { ForceChangePasswordModal } from "@/components/force-change-password-modal";
 import { useAuth } from "@/context/AuthContext";
 import { Loader2 } from "lucide-react";
 
@@ -14,16 +15,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading) {
-      if (!user) {
-        const fromParam =
-          pathname && pathname !== "/"
-            ? `?from=${encodeURIComponent(pathname)}`
-            : "";
-        router.replace(`/login${fromParam}`);
-      } else if (user.must_change_password && pathname !== "/change-password") {
-        router.push("/change-password");
-      }
+    if (!isLoading && !user) {
+      const fromParam =
+        pathname && pathname !== "/"
+          ? `?from=${encodeURIComponent(pathname)}`
+          : "";
+      router.replace(`/login${fromParam}`);
     }
   }, [user, isLoading, pathname, router]);
 
@@ -38,15 +35,23 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     );
   }
 
+  const mustChangePassword = Boolean(user.must_change_password);
+
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-[#f6f6f3] dark:bg-[#11151c]">
+      <div
+        className={`flex min-h-screen w-full bg-[#f6f6f3] dark:bg-[#11151c]${
+          mustChangePassword ? " pointer-events-none select-none" : ""
+        }`}
+        aria-hidden={mustChangePassword || undefined}
+      >
         <Sidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <SiteHeader />
           <main className="flex flex-1 w-full p-4 sm:p-5">{children}</main>
         </div>
       </div>
+      <ForceChangePasswordModal isOpen={mustChangePassword} />
     </SidebarProvider>
   );
 }
