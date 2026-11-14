@@ -9,6 +9,7 @@
     },
     "build": {
       "dependsOn": ["^build"],
+      "env": ["BUILD_STANDALONE", "API_URL"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": [".next/**", "!.next/cache/**", "dist/**"]
     },

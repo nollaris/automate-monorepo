@@ -1,7 +1,7 @@
 # Multi-stage Dockerfile for Next.js app in pnpm monorepo
 FROM node:22-alpine AS base
 ENV PNPM_HOME="/pnpm"
-ENV PATH="$PNPM_HOME:$PATH"
+ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
 RUN corepack enable
 
 FROM base AS builder
@@ -29,7 +29,9 @@ RUN pnpm install --frozen-lockfile
 COPY --from=builder /app/out/full/ .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV BUILD_STANDALONE=true
-RUN pnpm turbo run build --filter=@repo/web...
+ARG API_URL=http://api:8000
+ENV API_URL=${API_URL}
+RUN mkdir -p /app/apps/web/public && pnpm turbo run build --filter=@repo/web...
 
 FROM base AS runner
 WORKDIR /app
@@ -40,7 +42,7 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
 
-COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/standalone ./apps/web/
+COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/public ./apps/web/public
 
