@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "generate:client": "turbo generate:client",
+    "db:migrate": "pnpm --filter @repo/api run migrate",
     "clean:workspaces": "turbo clean",
     "clean:root": "rimraf node_modules .turbo",
     "clean": "pnpm clean:workspaces && pnpm clean:root"

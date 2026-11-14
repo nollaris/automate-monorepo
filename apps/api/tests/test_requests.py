@@ -60,28 +60,27 @@ def test_generate_username_candidates():
     assert generate_username_candidates("No Data", "0000") == ["user.gen"]
 
 
-def test_candidates_endpoint(tmp_path):
+def test_candidates_endpoint():
     # Verify candidate generation works directly from request record without accounts table
-    db_file = str(tmp_path / "test_candidates.db")
-    db.init_db(db_file)
+    db.init_db()
 
     ref_no = "REQ-TEST-002"
     emp_id = "EMP789"
     name_en = "John Doeasdas"
 
-    conn = db.get_db_connection(db_file)
+    conn = db.get_db_connection()
     cursor = conn.cursor()
     cursor.execute(
         """
         INSERT INTO user_requests (ref_no, name_en, employee_id)
-        VALUES (?, ?, ?)
+        VALUES (%s, %s, %s)
         """,
         (ref_no, name_en, emp_id),
     )
     conn.commit()
     conn.close()
 
-    record = db.get_record_by_ref_no(ref_no, db_path=db_file)
+    record = db.get_record_by_ref_no(ref_no)
     assert record is not None
     candidates = generate_username_candidates(
         record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)", ""), record.get("รหัสพนักงานผู้ขอ", "")

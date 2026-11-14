@@ -1,4 +1,5 @@
 import asyncio
+import os
 import sys
 from contextlib import asynccontextmanager
 
@@ -53,6 +54,25 @@ async def _auto_sync_loop(minutes: int, scope: str) -> None:
 async def lifespan(app: FastAPI):
     # Startup: ensure db tables exist
     db.init_db()
+
+    from app.config import AUTO_MIGRATE_SQLITE, LEGACY_SQLITE_PATH
+    from app.migrate import migrate_sqlite_to_postgres
+
+    if (
+        AUTO_MIGRATE_SQLITE
+        and LEGACY_SQLITE_PATH
+        and os.path.exists(LEGACY_SQLITE_PATH)
+        and not os.path.exists(f"{LEGACY_SQLITE_PATH}.migrated")
+    ):
+        try:
+            migrate_sqlite_to_postgres(
+                sqlite_path=LEGACY_SQLITE_PATH,
+                archive_marker=True,
+                quiet=False,
+            )
+        except Exception as exc:
+            print(f"[MIGRATE] Automatic SQLite migration warning: {exc}")
+
     from app.config import PAOLO_AUTO_SYNC_MINUTES, PAOLO_AUTO_SYNC_SCOPE
 
     task = None

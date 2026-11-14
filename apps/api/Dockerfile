@@ -21,7 +21,9 @@ WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    AUTOMATE_DB_PATH=/app/data/automate.db
+    POSTGRES_HOST=postgres \
+    AUTOMATE_DB_PATH=/app/data/automate.db \
+    AUTO_MIGRATE_SQLITE=true
 
 # Create non-root system user and persistent data directory
 RUN groupadd --system --gid 10001 appgroup && \

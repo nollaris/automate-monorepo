@@ -12,6 +12,7 @@
     "format": "node scripts/venv.mjs run ruff format .",
     "test": "node scripts/venv.mjs run pytest",
     "seed": "node scripts/venv.mjs run python -m app.seed",
+    "migrate": "node scripts/venv.mjs run python -m app.migrate",
     "clean": "rimraf --glob \".venv\" \"**/__pycache__\" \"**/*.pyc\" \".pytest_cache\" \".ruff_cache\" \"test-results\" \"playwright-report\" \"*.log\""
   }
 }

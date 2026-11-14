@@ -6,19 +6,14 @@ from app.main import app
 
 
 @pytest.fixture(autouse=True)
-def setup_test_db(tmp_path, monkeypatch):
-    test_db = str(tmp_path / "test_settings.db")
-    monkeypatch.setattr("app.database.DB_PATH", test_db)
-    monkeypatch.setattr("app.config.DB_PATH", test_db)
-    init_db(test_db)
+def setup_test_db():
+    init_db()
     create_user(
         username="testadmin",
         password="TestAdmin123!",
         full_name="Test Admin",
         role="admin",
-        db_path=test_db,
     )
-    return test_db
 
 
 @pytest.fixture

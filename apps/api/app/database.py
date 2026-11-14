@@ -1,6 +1,6 @@
 """
 Database Module for User Request Forms.
-Uses SQLite (automate.db) for reliable, zero-dependency local storage.
+Uses PostgreSQL (psycopg v3) for persistent storage.
 Stores only the 16 standard Thai columns with natural Ref No sorting.
 """
 
@@ -9,13 +9,22 @@ import io
 import json
 import os
 import re
-import sqlite3
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
+import psycopg
+from psycopg.rows import dict_row
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .config import DB_PATH, load_env
+from .config import (  # noqa: F401
+    ADMIN_PASSWORD,
+    ADMIN_USERNAME,
+    DATABASE_URL,
+    DB_PATH,
+    load_env,
+)
 from .form_parser import normalize_thai_text
 
 COLUMNS = [
@@ -59,161 +68,207 @@ DB_TO_DICT_MAPPING = {
 DICT_TO_DB_MAPPING = {v: k for k, v in DB_TO_DICT_MAPPING.items()}
 
 
-def get_db_connection(db_path: str | None = None) -> sqlite3.Connection:
-    target_path = db_path or DB_PATH
-    conn = sqlite3.connect(target_path, timeout=30.0)
-    conn.execute("PRAGMA foreign_keys = ON")
-    conn.row_factory = sqlite3.Row
-    return conn
+def _pg_dict_row(cursor: psycopg.Cursor[Any]):
+    """Row factory that normalizes datetime columns to '%Y-%m-%d %H:%M:%S' strings."""
+    base_maker = dict_row(cursor)
+
+    def make_row(values: Sequence[Any]) -> dict[str, Any]:
+        row = base_maker(values)
+        for key, value in row.items():
+            if isinstance(value, datetime):
+                row[key] = value.strftime("%Y-%m-%d %H:%M:%S")
+        return row
+
+    return make_row
+
+
+def _resolve_dsn(db_path: str | None = None) -> str:
+    if db_path and db_path.startswith(("postgresql://", "postgres://")):
+        return db_path
+    return DB_PATH or DATABASE_URL
+
+
+def _mask_dsn(dsn: str) -> str:
+    """Masks password in a PostgreSQL connection URI for safe diagnostics output."""
+    try:
+        parsed = urlsplit(dsn)
+        if parsed.password is None:
+            return dsn
+        netloc = parsed.hostname or ""
+        if parsed.port:
+            netloc = f"{netloc}:{parsed.port}"
+        if parsed.username:
+            netloc = f"{parsed.username}:***@{netloc}"
+        return urlunsplit(
+            (parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment)
+        )
+    except Exception:
+        return "postgresql://***"
+
+
+def get_db_connection(db_path: str | None = None) -> psycopg.Connection[Any]:
+    target_dsn = _resolve_dsn(db_path)
+    return psycopg.connect(target_dsn, row_factory=_pg_dict_row, connect_timeout=30)
 
 
 def init_db(db_path: str | None = None) -> None:
-    """Initializes SQLite tables and indexes."""
+    """Initializes PostgreSQL tables and indexes."""
     conn = get_db_connection(db_path)
-    conn.execute("PRAGMA journal_mode = WAL")
-    cursor = conn.cursor()
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS user_requests (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            ref_no TEXT UNIQUE,
-            req_type TEXT DEFAULT '',
-            name_th TEXT DEFAULT '',
-            name_en TEXT DEFAULT '',
-            employee_id TEXT DEFAULT '',
-            citizen_id TEXT DEFAULT '',
-            position TEXT DEFAULT '',
-            department_affil TEXT DEFAULT '',
-            division TEXT DEFAULT '',
-            department TEXT DEFAULT '',
-            ad_account TEXT DEFAULT '',
-            email_account TEXT DEFAULT '',
-            ext_web_app TEXT DEFAULT '',
-            internet_account TEXT DEFAULT '',
-            vpn_account TEXT DEFAULT '',
-            additional_info TEXT DEFAULT '',
-            hospital TEXT DEFAULT '',
-            status TEXT DEFAULT 'pending',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_ref_no ON user_requests(ref_no)")
-
-    # Ensure status and hospital columns exist if migrated from earlier schema
-    cursor.execute("PRAGMA table_info(user_requests)")
-    cols = [r["name"] for r in cursor.fetchall()]
-    if "status" not in cols:
+    try:
+        cursor = conn.cursor()
         cursor.execute(
-            "ALTER TABLE user_requests ADD COLUMN status TEXT DEFAULT 'pending'"
+            """
+            CREATE TABLE IF NOT EXISTS user_requests (
+                id SERIAL PRIMARY KEY,
+                ref_no TEXT UNIQUE,
+                req_type TEXT DEFAULT '',
+                name_th TEXT DEFAULT '',
+                name_en TEXT DEFAULT '',
+                employee_id TEXT DEFAULT '',
+                citizen_id TEXT DEFAULT '',
+                position TEXT DEFAULT '',
+                department_affil TEXT DEFAULT '',
+                division TEXT DEFAULT '',
+                department TEXT DEFAULT '',
+                ad_account TEXT DEFAULT '',
+                email_account TEXT DEFAULT '',
+                ext_web_app TEXT DEFAULT '',
+                internet_account TEXT DEFAULT '',
+                vpn_account TEXT DEFAULT '',
+                additional_info TEXT DEFAULT '',
+                hospital TEXT DEFAULT '',
+                status TEXT DEFAULT 'pending',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
         )
-    if "hospital" not in cols:
-        cursor.execute("ALTER TABLE user_requests ADD COLUMN hospital TEXT DEFAULT ''")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_ref_no ON user_requests(ref_no)")
 
-    # Cleanup obsolete request_accounts table if present
-    cursor.execute("DROP TABLE IF EXISTS request_accounts")
-
-    # System Users Table (RBAC: admin, operator, audit)
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS system_users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            username TEXT UNIQUE NOT NULL,
-            password_hash TEXT NOT NULL,
-            full_name TEXT DEFAULT '',
-            role TEXT NOT NULL CHECK(role IN ('admin', 'operator', 'audit')),
-            must_change_password INTEGER DEFAULT 1,
-            is_active INTEGER DEFAULT 1,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        # Ensure status and hospital columns exist if migrated from earlier schema
+        cursor.execute(
+            "ALTER TABLE user_requests ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending'"
         )
-    """)
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_users_username ON system_users(username)"
-    )
-
-    # User Sessions Table
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS user_sessions (
-            id TEXT PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES system_users(id),
-            device_info TEXT DEFAULT '',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            expires_at TIMESTAMP NOT NULL,
-            revoked_at TIMESTAMP,
-            status TEXT NOT NULL DEFAULT 'active'
+        cursor.execute(
+            "ALTER TABLE user_requests ADD COLUMN IF NOT EXISTS hospital TEXT DEFAULT ''"
         )
-    """)
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions(user_id)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_user_sessions_status ON user_sessions(status)"
-    )
 
-    # Refresh Tokens Table (Token Rotation & Revocation)
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS refresh_tokens (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            session_id TEXT NOT NULL REFERENCES user_sessions(id),
-            token_hash TEXT NOT NULL UNIQUE,
-            expires_at TIMESTAMP NOT NULL,
-            revoked_at TIMESTAMP,
-            replaced_by_token_id INTEGER REFERENCES refresh_tokens(id)
+        # Cleanup obsolete request_accounts table if present
+        cursor.execute("DROP TABLE IF EXISTS request_accounts CASCADE")
+
+        # System Users Table (RBAC: admin, operator, audit)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS system_users (
+                id SERIAL PRIMARY KEY,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                full_name TEXT DEFAULT '',
+                role TEXT NOT NULL CHECK(role IN ('admin', 'operator', 'audit')),
+                must_change_password INTEGER DEFAULT 1,
+                is_active INTEGER DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+            """
         )
-    """)
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_refresh_tokens_hash ON refresh_tokens(token_hash)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_refresh_tokens_session_id ON refresh_tokens(session_id)"
-    )
-
-    # Audit Logs Table
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS audit_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            user_id INTEGER,
-            username TEXT DEFAULT '',
-            role TEXT DEFAULT '',
-            action TEXT NOT NULL,
-            target_type TEXT DEFAULT '',
-            target_id TEXT DEFAULT '',
-            details TEXT DEFAULT '',
-            ip_address TEXT DEFAULT '',
-            status TEXT NOT NULL DEFAULT 'success'
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_users_username ON system_users(username)"
         )
-    """)
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp DESC)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action)"
-    )
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_audit_logs_username ON audit_logs(username)"
-    )
 
-    # Sync History Table
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS sync_history (
-            id TEXT PRIMARY KEY,
-            scope TEXT NOT NULL,
-            source TEXT DEFAULT 'manual',
-            status TEXT NOT NULL,
-            records_count INTEGER DEFAULT 0,
-            message TEXT DEFAULT '',
-            triggered_by TEXT DEFAULT '',
-            started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            finished_at TIMESTAMP,
-            logs TEXT DEFAULT ''
+        # User Sessions Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_sessions (
+                id TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES system_users(id),
+                device_info TEXT DEFAULT '',
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                expires_at TIMESTAMP NOT NULL,
+                revoked_at TIMESTAMP,
+                status TEXT NOT NULL DEFAULT 'active'
+            )
+            """
         )
-    """)
-    cursor.execute(
-        "CREATE INDEX IF NOT EXISTS idx_sync_history_started_at ON sync_history(started_at DESC)"
-    )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_user_sessions_user_id ON user_sessions(user_id)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_user_sessions_status ON user_sessions(status)"
+        )
 
-    conn.commit()
-    conn.close()
+        # Refresh Tokens Table (Token Rotation & Revocation)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS refresh_tokens (
+                id SERIAL PRIMARY KEY,
+                session_id TEXT NOT NULL REFERENCES user_sessions(id),
+                token_hash TEXT NOT NULL UNIQUE,
+                expires_at TIMESTAMP NOT NULL,
+                revoked_at TIMESTAMP,
+                replaced_by_token_id INTEGER REFERENCES refresh_tokens(id)
+            )
+            """
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_refresh_tokens_hash ON refresh_tokens(token_hash)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_refresh_tokens_session_id ON refresh_tokens(session_id)"
+        )
+
+        # Audit Logs Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS audit_logs (
+                id SERIAL PRIMARY KEY,
+                timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                user_id INTEGER,
+                username TEXT DEFAULT '',
+                role TEXT DEFAULT '',
+                action TEXT NOT NULL,
+                target_type TEXT DEFAULT '',
+                target_id TEXT DEFAULT '',
+                details TEXT DEFAULT '',
+                ip_address TEXT DEFAULT '',
+                status TEXT NOT NULL DEFAULT 'success'
+            )
+            """
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp ON audit_logs(timestamp DESC)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs(action)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_audit_logs_username ON audit_logs(username)"
+        )
+
+        # Sync History Table
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sync_history (
+                id TEXT PRIMARY KEY,
+                scope TEXT NOT NULL,
+                source TEXT DEFAULT 'manual',
+                status TEXT NOT NULL,
+                records_count INTEGER DEFAULT 0,
+                message TEXT DEFAULT '',
+                triggered_by TEXT DEFAULT '',
+                started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                finished_at TIMESTAMP,
+                logs TEXT DEFAULT ''
+            )
+            """
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_sync_history_started_at ON sync_history(started_at DESC)"
+        )
+
+        conn.commit()
+    finally:
+        conn.close()
 
     # Seed initial Admin from .env if needed
     seed_initial_admin(db_path=db_path)
@@ -229,7 +284,7 @@ def natural_sort_key(ref_no: str):
 
 def save_or_update_record(record: dict[str, Any], db_path: str | None = None) -> bool:
     """
-    Inserts or updates a single record in SQLite.
+    Inserts or updates a single record in PostgreSQL.
     Keyed by Ref No. Cleans Thai text 100%.
     """
     ref_no = (record.get("Ref No") or "").strip()
@@ -257,7 +312,7 @@ def save_or_update_record(record: dict[str, Any], db_path: str | None = None) ->
 
     try:
         if ref_no:
-            cursor.execute("SELECT id FROM user_requests WHERE ref_no = ?", (ref_no,))
+            cursor.execute("SELECT id FROM user_requests WHERE ref_no = %s", (ref_no,))
             existing = cursor.fetchone()
         else:
             existing = None
@@ -266,25 +321,25 @@ def save_or_update_record(record: dict[str, Any], db_path: str | None = None) ->
             cursor.execute(
                 """
                 UPDATE user_requests SET
-                    req_type = ?,
-                    name_th = ?,
-                    name_en = ?,
-                    employee_id = ?,
-                    citizen_id = ?,
-                    position = ?,
-                    department_affil = ?,
-                    division = ?,
-                    department = ?,
-                    ad_account = ?,
-                    email_account = ?,
-                    ext_web_app = ?,
-                    internet_account = ?,
-                    vpn_account = ?,
-                    additional_info = ?,
-                    hospital = ?,
-                    updated_at = ?
-                WHERE id = ?
-            """,
+                    req_type = %s,
+                    name_th = %s,
+                    name_en = %s,
+                    employee_id = %s,
+                    citizen_id = %s,
+                    position = %s,
+                    department_affil = %s,
+                    division = %s,
+                    department = %s,
+                    ad_account = %s,
+                    email_account = %s,
+                    ext_web_app = %s,
+                    internet_account = %s,
+                    vpn_account = %s,
+                    additional_info = %s,
+                    hospital = %s,
+                    updated_at = %s
+                WHERE id = %s
+                """,
                 (
                     req_type,
                     name_th,
@@ -314,8 +369,8 @@ def save_or_update_record(record: dict[str, Any], db_path: str | None = None) ->
                     position, department_affil, division, department,
                     ad_account, email_account, ext_web_app, internet_account,
                     vpn_account, additional_info, hospital, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
+                ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
                 (
                     ref_no if ref_no else None,
                     req_type,
@@ -347,7 +402,7 @@ def save_or_update_record(record: dict[str, Any], db_path: str | None = None) ->
 def save_or_update_batch(
     records: list[dict[str, Any]], db_path: str | None = None
 ) -> int:
-    """Saves multiple records in a single transaction."""
+    """Saves multiple records in a single batch."""
     init_db(db_path)
     count = 0
     for r in records:
@@ -365,47 +420,43 @@ def get_all_records(
     """
     init_db(db_path)
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
 
-    sql = "SELECT * FROM user_requests WHERE 1=1"
-    params = []
+        sql = "SELECT * FROM user_requests WHERE 1=1"
+        params: list[Any] = []
 
-    if search_query:
-        sq = f"%{search_query.strip()}%"
-        sql += """ AND (
-            ref_no LIKE ? OR
-            name_th LIKE ? OR
-            name_en LIKE ? OR
-            employee_id LIKE ? OR
-            department LIKE ? OR
-            division LIKE ? OR
-            req_type LIKE ? OR
-            additional_info LIKE ?
-        )"""
-        params.extend([sq] * 8)
+        if search_query:
+            sq = f"%{search_query.strip()}%"
+            sql += """ AND (
+                ref_no LIKE %s OR
+                name_th LIKE %s OR
+                name_en LIKE %s OR
+                employee_id LIKE %s OR
+                department LIKE %s OR
+                division LIKE %s OR
+                req_type LIKE %s OR
+                additional_info LIKE %s
+            )"""
+            params.extend([sq] * 8)
 
-    cursor.execute(sql, params)
-    rows = cursor.fetchall()
-    conn.close()
+        cursor.execute(sql, params)
+        rows = cursor.fetchall()
+    finally:
+        conn.close()
 
     results = []
     for row in rows:
-        record = {}
+        record: dict[str, Any] = {}
         for db_col, col_name in DB_TO_DICT_MAPPING.items():
             record[col_name] = row[db_col] or ""
         record["_id"] = row["id"]
         record["_created_at"] = row["created_at"]
         record["created_at"] = row["created_at"]
         record["updated_at"] = row["updated_at"]
-        record["_status"] = (
-            row["status"] if "status" in row.keys() and row["status"] else "pending"
-        )
-        record["status"] = (
-            row["status"] if "status" in row.keys() and row["status"] else "pending"
-        )
-        record["โรงพยาบาล"] = (
-            row["hospital"] if "hospital" in row.keys() and row["hospital"] else ""
-        )
+        record["_status"] = row.get("status") or "pending"
+        record["status"] = row.get("status") or "pending"
+        record["โรงพยาบาล"] = row.get("hospital") or ""
         results.append(record)
 
     # Sort by Ref No using natural sort
@@ -461,46 +512,50 @@ def delete_record_by_ref_no(ref_no: str, db_path: str | None = None) -> bool:
     """Deletes a single request record by Ref No."""
     init_db(db_path)
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM user_requests WHERE ref_no = ?", (ref_no,))
-    affected = cursor.rowcount
-    conn.commit()
-    conn.close()
-    return affected > 0
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM user_requests WHERE ref_no = %s", (ref_no,))
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
 
 
 def toggle_request_status(ref_no: str, db_path: str | None = None) -> str:
     """Toggles request status between 'pending' and 'completed'."""
     init_db(db_path)
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute("SELECT status FROM user_requests WHERE ref_no = ?", (ref_no,))
-    row = cursor.fetchone()
-    if not row:
-        conn.close()
-        return "pending"
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT status FROM user_requests WHERE ref_no = %s", (ref_no,))
+        row = cursor.fetchone()
+        if not row:
+            return "pending"
 
-    current_status = row["status"] or "pending"
-    new_status = "completed" if current_status == "pending" else "pending"
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    cursor.execute(
-        "UPDATE user_requests SET status = ?, updated_at = ? WHERE ref_no = ?",
-        (new_status, now_str, ref_no),
-    )
-    conn.commit()
-    conn.close()
-    return new_status
+        current_status = row["status"] or "pending"
+        new_status = "completed" if current_status == "pending" else "pending"
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        cursor.execute(
+            "UPDATE user_requests SET status = %s, updated_at = %s WHERE ref_no = %s",
+            (new_status, now_str, ref_no),
+        )
+        conn.commit()
+        return new_status
+    finally:
+        conn.close()
 
 
 def clear_all_records(db_path: str | None = None) -> None:
     """Clears all records in the user_requests table."""
     init_db(db_path)
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM user_requests")
-    cursor.execute("DELETE FROM sqlite_sequence WHERE name='user_requests'")
-    conn.commit()
-    conn.close()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("TRUNCATE TABLE user_requests RESTART IDENTITY CASCADE")
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def export_records_to_csv_string(records: list[dict[str, Any]]) -> str:
@@ -520,29 +575,26 @@ def get_record_by_ref_no(
     """Retrieves a single request record by Ref No."""
     init_db(db_path)
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM user_requests WHERE ref_no = ?", (ref_no,))
-    row = cursor.fetchone()
-    conn.close()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM user_requests WHERE ref_no = %s", (ref_no,))
+        row = cursor.fetchone()
+    finally:
+        conn.close()
+
     if not row:
         return None
 
-    record = {}
+    record: dict[str, Any] = {}
     for db_col, col_name in DB_TO_DICT_MAPPING.items():
         record[col_name] = row[db_col] or ""
     record["_id"] = row["id"]
     record["_created_at"] = row["created_at"]
     record["created_at"] = row["created_at"]
     record["updated_at"] = row["updated_at"]
-    record["_status"] = (
-        row["status"] if "status" in row.keys() and row["status"] else "pending"
-    )
-    record["status"] = (
-        row["status"] if "status" in row.keys() and row["status"] else "pending"
-    )
-    record["โรงพยาบาล"] = (
-        row["hospital"] if "hospital" in row.keys() and row["hospital"] else ""
-    )
+    record["_status"] = row.get("status") or "pending"
+    record["status"] = row.get("status") or "pending"
+    record["โรงพยาบาล"] = row.get("hospital") or ""
     return record
 
 
@@ -559,31 +611,43 @@ def seed_initial_admin(
     """Seeds default Admin from .env if system_users table has no admin."""
     load_env()
     uname = (
-        (admin_username or os.environ.get("ADMIN_USERNAME", "admin")).strip().lower()
+        (admin_username or os.environ.get("ADMIN_USERNAME") or ADMIN_USERNAME)
+        .strip()
+        .lower()
     )
-    pword = admin_password or os.environ.get("ADMIN_PASSWORD", "Admin@Automate2026")
+    pword = (
+        admin_password
+        if admin_password is not None
+        else (os.environ.get("ADMIN_PASSWORD") or ADMIN_PASSWORD)
+    )
 
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute("SELECT id FROM system_users WHERE username = ?", (uname,))
-    existing = cursor.fetchone()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM system_users WHERE username = %s", (uname,))
+        existing = cursor.fetchone()
 
-    if not existing:
-        # Check if any admin exists
-        cursor.execute("SELECT id FROM system_users WHERE role = 'admin'")
-        any_admin = cursor.fetchone()
-        if not any_admin:
-            pwd_hash = generate_password_hash(pword)
-            now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            cursor.execute(
-                """
-                INSERT INTO system_users (username, password_hash, full_name, role, must_change_password, is_active, created_at, updated_at)
-                VALUES (?, ?, ?, 'admin', 1, 1, ?, ?)
-            """,
-                (uname, pwd_hash, "Administrator (Default)", now_str, now_str),
-            )
-            conn.commit()
-    conn.close()
+        if not existing:
+            # Check if any admin exists
+            cursor.execute("SELECT id FROM system_users WHERE role = 'admin'")
+            any_admin = cursor.fetchone()
+            if not any_admin:
+                if not pword or not pword.strip():
+                    raise RuntimeError(
+                        "ADMIN_PASSWORD environment variable is required to seed the initial administrator account."
+                    )
+                pwd_hash = generate_password_hash(pword)
+                now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                cursor.execute(
+                    """
+                    INSERT INTO system_users (username, password_hash, full_name, role, must_change_password, is_active, created_at, updated_at)
+                    VALUES (%s, %s, %s, 'admin', 1, 1, %s, %s)
+                    """,
+                    (uname, pwd_hash, "Administrator (Default)", now_str, now_str),
+                )
+                conn.commit()
+    finally:
+        conn.close()
 
 
 def authenticate_user(
@@ -596,16 +660,18 @@ def authenticate_user(
         return None
 
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        SELECT id, username, password_hash, full_name, role, must_change_password, is_active, created_at
-        FROM system_users WHERE username = ?
-    """,
-        (uname,),
-    )
-    row = cursor.fetchone()
-    conn.close()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, username, password_hash, full_name, role, must_change_password, is_active, created_at
+            FROM system_users WHERE username = %s
+            """,
+            (uname,),
+        )
+        row = cursor.fetchone()
+    finally:
+        conn.close()
 
     if not row:
         return None
@@ -648,55 +714,58 @@ def create_user(
         raise ValueError("Password must be at least 8 characters long")
 
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
 
-    cursor.execute("SELECT id FROM system_users WHERE username = ?", (uname,))
-    if cursor.fetchone():
+        cursor.execute("SELECT id FROM system_users WHERE username = %s", (uname,))
+        if cursor.fetchone():
+            raise ValueError(f"Username '{uname}' already exists")
+
+        pwd_hash = generate_password_hash(password)
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+
+        cursor.execute(
+            """
+            INSERT INTO system_users (username, password_hash, full_name, role, must_change_password, is_active, created_at, updated_at)
+            VALUES (%s, %s, %s, %s, %s, 1, %s, %s)
+            RETURNING id
+            """,
+            (
+                uname,
+                pwd_hash,
+                full_name.strip(),
+                role,
+                1 if must_change_password else 0,
+                now_str,
+                now_str,
+            ),
+        )
+
+        row = cursor.fetchone()
+        user_id = row["id"] if row else 0
+        conn.commit()
+        return user_id
+    finally:
         conn.close()
-        raise ValueError(f"Username '{uname}' already exists")
-
-    pwd_hash = generate_password_hash(password)
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-
-    cursor.execute(
-        """
-        INSERT INTO system_users (username, password_hash, full_name, role, must_change_password, is_active, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, 1, ?, ?)
-    """,
-        (
-            uname,
-            pwd_hash,
-            full_name.strip(),
-            role,
-            1 if must_change_password else 0,
-            now_str,
-            now_str,
-        ),
-    )
-
-    user_id = cursor.lastrowid
-    conn.commit()
-    conn.close()
-    return user_id
 
 
 def get_user_by_id(user_id: int, db_path: str | None = None) -> dict[str, Any] | None:
     """Fetches user details by user ID."""
     init_db(db_path)
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        SELECT id, username, full_name, role, must_change_password, is_active, created_at, updated_at
-        FROM system_users WHERE id = ?
-    """,
-        (user_id,),
-    )
-    row = cursor.fetchone()
-    conn.close()
-    if not row:
-        return None
-    return dict(row)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, username, full_name, role, must_change_password, is_active, created_at, updated_at
+            FROM system_users WHERE id = %s
+            """,
+            (user_id,),
+        )
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
 
 
 def get_user_by_username(
@@ -705,33 +774,37 @@ def get_user_by_username(
     """Fetches user details by username."""
     init_db(db_path)
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        SELECT id, username, full_name, role, must_change_password, is_active, created_at, updated_at
-        FROM system_users WHERE username = ?
-    """,
-        (username.strip().lower(),),
-    )
-    row = cursor.fetchone()
-    conn.close()
-    if not row:
-        return None
-    return dict(row)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, username, full_name, role, must_change_password, is_active, created_at, updated_at
+            FROM system_users WHERE username = %s
+            """,
+            (username.strip().lower(),),
+        )
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
 
 
 def get_all_users(db_path: str | None = None) -> list[dict[str, Any]]:
     """Returns list of all registered users."""
     init_db(db_path)
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute("""
-        SELECT id, username, full_name, role, must_change_password, is_active, created_at, updated_at
-        FROM system_users ORDER BY id ASC
-    """)
-    rows = cursor.fetchall()
-    conn.close()
-    return [dict(r) for r in rows]
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, username, full_name, role, must_change_password, is_active, created_at, updated_at
+            FROM system_users ORDER BY id ASC
+            """
+        )
+        rows = cursor.fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
 
 
 def update_user_password(
@@ -749,20 +822,22 @@ def update_user_password(
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    must_change = 0 if clear_must_change else 1
-    cursor.execute(
-        """
-        UPDATE system_users
-        SET password_hash = ?, must_change_password = ?, updated_at = ?
-        WHERE id = ?
-    """,
-        (pwd_hash, must_change, now_str, user_id),
-    )
-    affected = cursor.rowcount
-    conn.commit()
-    conn.close()
-    return affected > 0
+    try:
+        cursor = conn.cursor()
+        must_change = 0 if clear_must_change else 1
+        cursor.execute(
+            """
+            UPDATE system_users
+            SET password_hash = %s, must_change_password = %s, updated_at = %s
+            WHERE id = %s
+            """,
+            (pwd_hash, must_change, now_str, user_id),
+        )
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
 
 
 def update_user(
@@ -775,34 +850,35 @@ def update_user(
         raise ValueError("Role must be admin, operator, or audit")
 
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
 
-    # Safety: Ensure at least one active admin remains
-    if role != "admin" or not is_active:
+        # Safety: Ensure at least one active admin remains
+        if role != "admin" or not is_active:
+            cursor.execute(
+                "SELECT id FROM system_users WHERE role = 'admin' AND is_active = 1 AND id != %s",
+                (user_id,),
+            )
+            other_admins = cursor.fetchall()
+            cursor.execute("SELECT role FROM system_users WHERE id = %s", (user_id,))
+            cur = cursor.fetchone()
+            if cur and cur["role"] == "admin" and len(other_admins) == 0:
+                raise ValueError("Cannot demote or deactivate the last Administrator")
+
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         cursor.execute(
-            "SELECT id FROM system_users WHERE role = 'admin' AND is_active = 1 AND id != ?",
-            (user_id,),
+            """
+            UPDATE system_users
+            SET full_name = %s, role = %s, is_active = %s, updated_at = %s
+            WHERE id = %s
+            """,
+            (full_name.strip(), role, 1 if is_active else 0, now_str, user_id),
         )
-        other_admins = cursor.fetchall()
-        cursor.execute("SELECT role FROM system_users WHERE id = ?", (user_id,))
-        cur = cursor.fetchone()
-        if cur and cur["role"] == "admin" and len(other_admins) == 0:
-            conn.close()
-            raise ValueError("Cannot demote or deactivate the last Administrator")
-
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    cursor.execute(
-        """
-        UPDATE system_users
-        SET full_name = ?, role = ?, is_active = ?, updated_at = ?
-        WHERE id = ?
-    """,
-        (full_name.strip(), role, 1 if is_active else 0, now_str, user_id),
-    )
-    affected = cursor.rowcount
-    conn.commit()
-    conn.close()
-    return affected > 0
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
 
 
 def reset_user_password(
@@ -820,48 +896,50 @@ def reset_user_password(
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        UPDATE system_users
-        SET password_hash = ?, must_change_password = ?, updated_at = ?
-        WHERE id = ?
-    """,
-        (pwd_hash, 1 if must_change_password else 0, now_str, user_id),
-    )
-    affected = cursor.rowcount
-    conn.commit()
-    conn.close()
-    return affected > 0
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            UPDATE system_users
+            SET password_hash = %s, must_change_password = %s, updated_at = %s
+            WHERE id = %s
+            """,
+            (pwd_hash, 1 if must_change_password else 0, now_str, user_id),
+        )
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
 
 
 def delete_user(user_id: int, db_path: str | None = None) -> bool:
     """Deletes a user account, preventing deletion of the last admin."""
     init_db(db_path)
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
 
-    cursor.execute("SELECT role FROM system_users WHERE id = ?", (user_id,))
-    target = cursor.fetchone()
-    if not target:
+        cursor.execute("SELECT role FROM system_users WHERE id = %s", (user_id,))
+        target = cursor.fetchone()
+        if not target:
+            return False
+
+        if target["role"] == "admin":
+            cursor.execute(
+                "SELECT id FROM system_users WHERE role = 'admin' AND is_active = 1 AND id != %s",
+                (user_id,),
+            )
+            other_admins = cursor.fetchall()
+            if len(other_admins) == 0:
+                raise ValueError("Cannot delete the last Administrator account")
+
+        cursor.execute("DELETE FROM system_users WHERE id = %s", (user_id,))
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
         conn.close()
-        return False
-
-    if target["role"] == "admin":
-        cursor.execute(
-            "SELECT id FROM system_users WHERE role = 'admin' AND is_active = 1 AND id != ?",
-            (user_id,),
-        )
-        other_admins = cursor.fetchall()
-        if len(other_admins) == 0:
-            conn.close()
-            raise ValueError("Cannot delete the last Administrator account")
-
-    cursor.execute("DELETE FROM system_users WHERE id = ?", (user_id,))
-    affected = cursor.rowcount
-    conn.commit()
-    conn.close()
-    return affected > 0
 
 
 # ==============================================================================
@@ -878,54 +956,60 @@ def create_session(
 ) -> None:
     """Inserts a new session into user_sessions."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    cursor.execute(
-        """
-        INSERT INTO user_sessions (id, user_id, device_info, created_at, expires_at, status)
-        VALUES (?, ?, ?, ?, ?, 'active')
-        """,
-        (session_id, user_id, device_info, now_str, expires_at),
-    )
-    conn.commit()
-    conn.close()
+    try:
+        cursor = conn.cursor()
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        cursor.execute(
+            """
+            INSERT INTO user_sessions (id, user_id, device_info, created_at, expires_at, status)
+            VALUES (%s, %s, %s, %s, %s, 'active')
+            """,
+            (session_id, user_id, device_info, now_str, expires_at),
+        )
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def get_session(session_id: str, db_path: str | None = None) -> dict[str, Any] | None:
     """Fetches a session by session ID."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM user_sessions WHERE id = ?", (session_id,))
-    row = cursor.fetchone()
-    conn.close()
-    return dict(row) if row else None
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM user_sessions WHERE id = %s", (session_id,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
 
 
 def revoke_session(session_id: str, db_path: str | None = None) -> bool:
     """Revokes a session and all its active refresh tokens."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    cursor.execute(
-        """
-        UPDATE user_sessions
-        SET status = 'revoked', revoked_at = ?
-        WHERE id = ? AND status = 'active'
-        """,
-        (now_str, session_id),
-    )
-    affected = cursor.rowcount
-    cursor.execute(
-        """
-        UPDATE refresh_tokens
-        SET revoked_at = ?
-        WHERE session_id = ? AND revoked_at IS NULL
-        """,
-        (now_str, session_id),
-    )
-    conn.commit()
-    conn.close()
-    return affected > 0
+    try:
+        cursor = conn.cursor()
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        cursor.execute(
+            """
+            UPDATE user_sessions
+            SET status = 'revoked', revoked_at = %s
+            WHERE id = %s AND status = 'active'
+            """,
+            (now_str, session_id),
+        )
+        affected = cursor.rowcount
+        cursor.execute(
+            """
+            UPDATE refresh_tokens
+            SET revoked_at = %s
+            WHERE session_id = %s AND revoked_at IS NULL
+            """,
+            (now_str, session_id),
+        )
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
 
 
 def save_refresh_token(
@@ -936,18 +1020,22 @@ def save_refresh_token(
 ) -> int:
     """Inserts a new refresh token record."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO refresh_tokens (session_id, token_hash, expires_at)
-        VALUES (?, ?, ?)
-        """,
-        (session_id, token_hash, expires_at),
-    )
-    new_id = cursor.lastrowid
-    conn.commit()
-    conn.close()
-    return new_id or 0
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO refresh_tokens (session_id, token_hash, expires_at)
+            VALUES (%s, %s, %s)
+            RETURNING id
+            """,
+            (session_id, token_hash, expires_at),
+        )
+        row = cursor.fetchone()
+        new_id = row["id"] if row else 0
+        conn.commit()
+        return new_id
+    finally:
+        conn.close()
 
 
 def get_refresh_token(
@@ -955,11 +1043,15 @@ def get_refresh_token(
 ) -> dict[str, Any] | None:
     """Fetches a refresh token by its SHA-256 hash."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM refresh_tokens WHERE token_hash = ?", (token_hash,))
-    row = cursor.fetchone()
-    conn.close()
-    return dict(row) if row else None
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT * FROM refresh_tokens WHERE token_hash = %s", (token_hash,)
+        )
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
 
 
 def revoke_refresh_token(
@@ -969,20 +1061,22 @@ def revoke_refresh_token(
 ) -> bool:
     """Marks a refresh token as revoked, optionally linking to its replacement token."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    cursor.execute(
-        """
-        UPDATE refresh_tokens
-        SET revoked_at = ?, replaced_by_token_id = ?
-        WHERE id = ?
-        """,
-        (now_str, replaced_by_token_id, token_id),
-    )
-    affected = cursor.rowcount
-    conn.commit()
-    conn.close()
-    return affected > 0
+    try:
+        cursor = conn.cursor()
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        cursor.execute(
+            """
+            UPDATE refresh_tokens
+            SET revoked_at = %s, replaced_by_token_id = %s
+            WHERE id = %s
+            """,
+            (now_str, replaced_by_token_id, token_id),
+        )
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
 
 
 # ----------------------------------------------------------------------
@@ -1002,42 +1096,46 @@ def record_audit_log(
     status: str = "success",
     db_path: str | None = None,
 ) -> int:
-    """Records an audit log entry in SQLite."""
+    """Records an audit log entry in PostgreSQL."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        cursor = conn.cursor()
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    details_str = (
-        json.dumps(details, ensure_ascii=False)
-        if isinstance(details, (dict, list))
-        else str(details)
-    )
-
-    cursor.execute(
-        """
-        INSERT INTO audit_logs (
-            timestamp, user_id, username, role, action,
-            target_type, target_id, details, ip_address, status
+        details_str = (
+            json.dumps(details, ensure_ascii=False)
+            if isinstance(details, (dict, list))
+            else str(details)
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            now_str,
-            user_id,
-            username,
-            role,
-            action,
-            target_type,
-            target_id,
-            details_str,
-            ip_address,
-            status,
-        ),
-    )
-    new_id = cursor.lastrowid
-    conn.commit()
-    conn.close()
-    return new_id or 0
+
+        cursor.execute(
+            """
+            INSERT INTO audit_logs (
+                timestamp, user_id, username, role, action,
+                target_type, target_id, details, ip_address, status
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id
+            """,
+            (
+                now_str,
+                user_id,
+                username,
+                role,
+                action,
+                target_type,
+                target_id,
+                details_str,
+                ip_address,
+                status,
+            ),
+        )
+        row = cursor.fetchone()
+        new_id = row["id"] if row else 0
+        conn.commit()
+        return new_id
+    finally:
+        conn.close()
 
 
 def get_audit_logs(
@@ -1055,57 +1153,61 @@ def get_audit_logs(
     Returns (logs, total_count).
     """
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
+    try:
+        cursor = conn.cursor()
 
-    conditions = []
-    params: list[Any] = []
+        conditions = []
+        params: list[Any] = []
 
-    if action:
-        conditions.append("action = ?")
-        params.append(action)
+        if action:
+            conditions.append("action = %s")
+            params.append(action)
 
-    if username:
-        conditions.append("username = ?")
-        params.append(username)
+        if username:
+            conditions.append("username = %s")
+            params.append(username)
 
-    if start_date:
-        conditions.append("timestamp >= ?")
-        params.append(f"{start_date} 00:00:00")
+        if start_date:
+            conditions.append("timestamp >= %s")
+            params.append(f"{start_date} 00:00:00")
 
-    if end_date:
-        conditions.append("timestamp <= ?")
-        params.append(f"{end_date} 23:59:59")
+        if end_date:
+            conditions.append("timestamp <= %s")
+            params.append(f"{end_date} 23:59:59")
 
-    if search:
-        search_term = f"%{search.strip()}%"
-        conditions.append(
-            "(action LIKE ? OR username LIKE ? OR target_type LIKE ? OR target_id LIKE ? OR details LIKE ?)"
-        )
-        params.extend([search_term, search_term, search_term, search_term, search_term])
+        if search:
+            search_term = f"%{search.strip()}%"
+            conditions.append(
+                "(action LIKE %s OR username LIKE %s OR target_type LIKE %s OR target_id LIKE %s OR details LIKE %s)"
+            )
+            params.extend(
+                [search_term, search_term, search_term, search_term, search_term]
+            )
 
-    where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 
-    # Count total
-    count_query = f"SELECT COUNT(*) FROM audit_logs {where_clause}"
-    cursor.execute(count_query, params)
-    total = cursor.fetchone()[0]
+        # Count total
+        count_query = f"SELECT COUNT(*) AS total FROM audit_logs {where_clause}"
+        cursor.execute(count_query, params)
+        total_row = cursor.fetchone()
+        total = total_row["total"] if total_row else 0
 
-    # Paginated select
-    offset = max(0, (page - 1) * limit)
-    select_query = f"""
-        SELECT id, timestamp, user_id, username, role, action,
-               target_type, target_id, details, ip_address, status
-        FROM audit_logs
-        {where_clause}
-        ORDER BY id DESC
-        LIMIT ? OFFSET ?
-    """
-    cursor.execute(select_query, params + [limit, offset])
-    rows = cursor.fetchall()
-    conn.close()
-
-    logs = [dict(row) for row in rows]
-    return logs, total
+        # Paginated select
+        offset = max(0, (page - 1) * limit)
+        select_query = f"""
+            SELECT id, timestamp, user_id, username, role, action,
+                   target_type, target_id, details, ip_address, status
+            FROM audit_logs
+            {where_clause}
+            ORDER BY id DESC
+            LIMIT %s OFFSET %s
+        """
+        cursor.execute(select_query, params + [limit, offset])
+        rows = cursor.fetchall()
+        logs = [dict(row) for row in rows]
+        return logs, total
+    finally:
+        conn.close()
 
 
 def clear_audit_logs(
@@ -1114,21 +1216,23 @@ def clear_audit_logs(
 ) -> int:
     """Clears audit logs, optionally older than a given number of days."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    if older_than_days is not None and older_than_days > 0:
-        cursor.execute(
-            """
-            DELETE FROM audit_logs
-            WHERE timestamp < datetime('now', '-' || ? || ' days')
-            """,
-            (older_than_days,),
-        )
-    else:
-        cursor.execute("DELETE FROM audit_logs")
-    deleted = cursor.rowcount
-    conn.commit()
-    conn.close()
-    return deleted
+    try:
+        cursor = conn.cursor()
+        if older_than_days is not None and older_than_days > 0:
+            cursor.execute(
+                """
+                DELETE FROM audit_logs
+                WHERE timestamp < NOW() - (%s * INTERVAL '1 day')
+                """,
+                (older_than_days,),
+            )
+        else:
+            cursor.execute("DELETE FROM audit_logs")
+        deleted = cursor.rowcount
+        conn.commit()
+        return deleted
+    finally:
+        conn.close()
 
 
 # ----------------------------------------------------------------------
@@ -1149,42 +1253,44 @@ def record_sync_history(
     logs: list[str] | str | None = None,
     db_path: str | None = None,
 ) -> None:
-    """Inserts or updates a sync job in SQLite sync_history table."""
+    """Inserts or updates a sync job in PostgreSQL sync_history table."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    try:
+        cursor = conn.cursor()
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    logs_str = "\n".join(logs) if isinstance(logs, list) else (logs or "")
+        logs_str = "\n".join(logs) if isinstance(logs, list) else (logs or "")
 
-    cursor.execute(
-        """
-        INSERT INTO sync_history (
-            id, scope, source, status, records_count, message,
-            triggered_by, started_at, finished_at, logs
+        cursor.execute(
+            """
+            INSERT INTO sync_history (
+                id, scope, source, status, records_count, message,
+                triggered_by, started_at, finished_at, logs
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT(id) DO UPDATE SET
+                status = EXCLUDED.status,
+                records_count = EXCLUDED.records_count,
+                message = EXCLUDED.message,
+                finished_at = EXCLUDED.finished_at,
+                logs = EXCLUDED.logs
+            """,
+            (
+                job_id,
+                scope,
+                source,
+                status,
+                records_count,
+                message,
+                triggered_by,
+                started_at or now_str,
+                finished_at,
+                logs_str,
+            ),
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        ON CONFLICT(id) DO UPDATE SET
-            status = excluded.status,
-            records_count = excluded.records_count,
-            message = excluded.message,
-            finished_at = excluded.finished_at,
-            logs = excluded.logs
-        """,
-        (
-            job_id,
-            scope,
-            source,
-            status,
-            records_count,
-            message,
-            triggered_by,
-            started_at or now_str,
-            finished_at,
-            logs_str,
-        ),
-    )
-    conn.commit()
-    conn.close()
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def get_sync_history(
@@ -1193,31 +1299,35 @@ def get_sync_history(
 ) -> list[dict[str, Any]]:
     """Fetches recent sync history ordered by started_at DESC."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        SELECT id, scope, source, status, records_count, message,
-               triggered_by, started_at, finished_at, logs
-        FROM sync_history
-        ORDER BY started_at DESC, id DESC
-        LIMIT ?
-        """,
-        (limit,),
-    )
-    rows = cursor.fetchall()
-    conn.close()
-    return [dict(row) for row in rows]
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, scope, source, status, records_count, message,
+                   triggered_by, started_at, finished_at, logs
+            FROM sync_history
+            ORDER BY started_at DESC, id DESC
+            LIMIT %s
+            """,
+            (limit,),
+        )
+        rows = cursor.fetchall()
+        return [dict(row) for row in rows]
+    finally:
+        conn.close()
 
 
 def clear_sync_history(db_path: str | None = None) -> int:
     """Clears all records in sync_history."""
     conn = get_db_connection(db_path)
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM sync_history")
-    deleted = cursor.rowcount
-    conn.commit()
-    conn.close()
-    return deleted
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM sync_history")
+        deleted = cursor.rowcount
+        conn.commit()
+        return deleted
+    finally:
+        conn.close()
 
 
 # ----------------------------------------------------------------------
@@ -1226,28 +1336,33 @@ def clear_sync_history(db_path: str | None = None) -> int:
 
 
 def get_database_stats(db_path: str | None = None) -> dict[str, Any]:
-    """Returns database record counts and file size."""
-    effective_path = db_path or DB_PATH
-    conn = get_db_connection(effective_path)
-    cursor = conn.cursor()
+    """Returns database record counts and PostgreSQL storage size."""
+    effective_dsn = _resolve_dsn(db_path)
+    conn = get_db_connection(effective_dsn)
+    try:
+        cursor = conn.cursor()
 
-    cursor.execute("SELECT COUNT(*) FROM user_requests")
-    requests_count = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) AS cnt FROM user_requests")
+        requests_count = cursor.fetchone()["cnt"]
 
-    cursor.execute("SELECT COUNT(*) FROM audit_logs")
-    logs_count = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) AS cnt FROM audit_logs")
+        logs_count = cursor.fetchone()["cnt"]
 
-    cursor.execute("SELECT COUNT(*) FROM sync_history")
-    sync_count = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) AS cnt FROM sync_history")
+        sync_count = cursor.fetchone()["cnt"]
 
-    cursor.execute("SELECT COUNT(*) FROM system_users")
-    users_count = cursor.fetchone()[0]
+        cursor.execute("SELECT COUNT(*) AS cnt FROM system_users")
+        users_count = cursor.fetchone()["cnt"]
 
-    conn.close()
-
-    size_bytes = 0
-    if os.path.exists(effective_path):
-        size_bytes = os.path.getsize(effective_path)
+        cursor.execute("SELECT pg_database_size(current_database()) AS size_bytes")
+        size_row = cursor.fetchone()
+        size_bytes = (
+            int(size_row["size_bytes"])
+            if size_row and size_row.get("size_bytes") is not None
+            else 0
+        )
+    finally:
+        conn.close()
 
     return {
         "requests_count": requests_count,
@@ -1255,5 +1370,5 @@ def get_database_stats(db_path: str | None = None) -> dict[str, Any]:
         "sync_history_count": sync_count,
         "users_count": users_count,
         "db_size_bytes": size_bytes,
-        "db_path": os.path.abspath(effective_path),
+        "db_path": _mask_dsn(effective_dsn),
     }

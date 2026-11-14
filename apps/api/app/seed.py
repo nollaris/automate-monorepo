@@ -1,18 +1,18 @@
 """
 Database Seeding Script for Automate.
-Initializes SQLite database schema, seeds default RBAC users, and optionally creates sample mock data.
+Initializes PostgreSQL database schema, seeds default RBAC users, and optionally creates sample mock data.
 
 Usage:
-  python -m backend.seed [--db PATH] [--sample-data] [--reset] [-y] [--admin-only]
+  python -m app.seed [--db DSN] [--sample-data] [--reset] [-y] [--admin-only]
 """
 
 import argparse
-import os
 import sys
 from typing import Any
 
-from .config import DB_PATH
+from .config import DATABASE_URL
 from .database import (
+    _mask_dsn,
     create_user,
     get_db_connection,
     get_user_by_username,
@@ -184,22 +184,20 @@ SAMPLE_REQUESTS: list[dict[str, Any]] = [
 
 def reset_database(db_path: str | None = None) -> None:
     """Drops all tables and re-initializes an empty schema."""
-    target_path = db_path or DB_PATH
-    os.makedirs(os.path.dirname(os.path.abspath(target_path)), exist_ok=True)
-    conn = get_db_connection(target_path)
-    cursor = conn.cursor()
-    cursor.execute("PRAGMA foreign_keys = OFF")
-    cursor.execute("DROP TABLE IF EXISTS request_accounts")
-    cursor.execute("DROP TABLE IF EXISTS user_requests")
-    cursor.execute("DROP TABLE IF EXISTS system_users")
-    cursor.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
-    )
-    if cursor.fetchone():
-        cursor.execute("DELETE FROM sqlite_sequence")
-    cursor.execute("PRAGMA foreign_keys = ON")
-    conn.commit()
-    conn.close()
+    target_dsn = db_path or DATABASE_URL
+    conn = get_db_connection(target_dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DROP TABLE IF EXISTS request_accounts CASCADE")
+        cursor.execute("DROP TABLE IF EXISTS refresh_tokens CASCADE")
+        cursor.execute("DROP TABLE IF EXISTS user_sessions CASCADE")
+        cursor.execute("DROP TABLE IF EXISTS audit_logs CASCADE")
+        cursor.execute("DROP TABLE IF EXISTS sync_history CASCADE")
+        cursor.execute("DROP TABLE IF EXISTS user_requests CASCADE")
+        cursor.execute("DROP TABLE IF EXISTS system_users CASCADE")
+        conn.commit()
+    finally:
+        conn.close()
 
 
 def seed_default_users(
@@ -257,7 +255,7 @@ def seed_sample_requests(
             status = item.get("status")
             if status and status != "pending":
                 cursor.execute(
-                    "UPDATE user_requests SET status = ? WHERE ref_no = ?",
+                    "UPDATE user_requests SET status = %s WHERE ref_no = %s",
                     (status, item["Ref No"]),
                 )
         conn.commit()
@@ -281,23 +279,23 @@ def seed_database(
     """
     Main orchestration function to initialize schema and seed data.
     """
-    target_path = db_path or DB_PATH
+    target_dsn = db_path or DATABASE_URL
 
     if not quiet:
-        print(f"[SEED] Target SQLite database: {target_path}")
+        print(f"[SEED] Target PostgreSQL database: {_mask_dsn(target_dsn)}")
 
     if reset:
         if not quiet:
             print("[SEED] Resetting existing tables...")
-        reset_database(target_path)
+        reset_database(target_dsn)
 
     # Initialize schema and default admin
     if not quiet:
         print("[SEED] Initializing schema and admin account...")
-    init_db(target_path)
+    init_db(target_dsn)
 
     results = {
-        "db_path": target_path,
+        "db_path": _mask_dsn(target_dsn),
         "reset": reset,
         "users": {"created": 0, "skipped": 0},
         "samples": {"requests": 0, "accounts": 0},
@@ -307,13 +305,13 @@ def seed_database(
     if not admin_only:
         if not quiet:
             print("[SEED] Seeding default RBAC users...")
-        results["users"] = seed_default_users(target_path, quiet=quiet)
+        results["users"] = seed_default_users(target_dsn, quiet=quiet)
 
     # Seed sample requests if requested
     if sample_data:
         if not quiet:
             print("[SEED] Seeding sample request forms and accounts...")
-        results["samples"] = seed_sample_requests(target_path, quiet=quiet)
+        results["samples"] = seed_sample_requests(target_dsn, quiet=quiet)
 
     if not quiet:
         print("[SEED] Database seeding completed successfully!")
@@ -323,12 +321,12 @@ def seed_database(
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Initialize and seed the SQLite database for Automate."
+        description="Initialize and seed the PostgreSQL database for Automate."
     )
     parser.add_argument(
         "--db",
         default=None,
-        help="Custom SQLite database file path (default: data/automate.db or AUTOMATE_DB_PATH)",
+        help="Custom PostgreSQL connection DSN (default: DATABASE_URL)",
     )
     parser.add_argument(
         "--reset",
@@ -359,16 +357,15 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    target_db = args.db or DB_PATH
+    target_db = args.db or DATABASE_URL
 
     if args.reset and not args.yes:
-        if os.path.exists(target_db):
-            prompt = input(
-                f"Are you sure you want to completely RESET '{target_db}'? [y/N]: "
-            )
-            if prompt.strip().lower() not in ("y", "yes"):
-                print("[ABORTED] Database reset cancelled by user.")
-                sys.exit(0)
+        prompt = input(
+            f"Are you sure you want to completely RESET '{_mask_dsn(target_db)}'? [y/N]: "
+        )
+        if prompt.strip().lower() not in ("y", "yes"):
+            print("[ABORTED] Database reset cancelled by user.")
+            sys.exit(0)
 
     try:
         seed_database(
