@@ -135,7 +135,7 @@ def reset_database_setting(
         username=admin.get("username", ""),
         role=admin.get("role", "admin"),
         target_type="database",
-        target_id="automate.db",
+        target_id="postgresql",
         details="Full database reset executed via Settings",
         ip_address=client_ip,
         status="success",

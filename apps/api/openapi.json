@@ -1197,7 +1197,7 @@
           "sync"
         ],
         "summary": "Get Sync History List",
-        "description": "Returns past sync history records from SQLite.",
+        "description": "Returns past sync history records from PostgreSQL.",
         "operationId": "get_sync_history_list_api_v1_sync_history_get",
         "security": [
           {
@@ -2757,9 +2757,9 @@
             "type": "integer",
             "title": "Db Size Bytes"
           },
-          "db_path": {
+          "db_dsn": {
             "type": "string",
-            "title": "Db Path"
+            "title": "Db Dsn"
           }
         },
         "type": "object",
@@ -2769,7 +2769,7 @@
           "sync_history_count",
           "users_count",
           "db_size_bytes",
-          "db_path"
+          "db_dsn"
         ],
         "title": "DatabaseStatsData"
       },

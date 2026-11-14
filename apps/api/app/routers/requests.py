@@ -150,12 +150,12 @@ def clear_all_requests(admin: dict[str, Any] = Depends(require_role("admin"))):
             role=admin.get("role", "admin"),
             target_type="database",
             target_id="user_requests",
-            details="All records in SQLite database cleared",
+            details="All records in PostgreSQL database cleared",
             status="success",
         )
         return api_success(
             data=MessageData(
-                message="All records in SQLite database cleared successfully"
+                message="All records in PostgreSQL database cleared successfully"
             )
         )
     except Exception as e:

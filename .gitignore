@@ -46,11 +46,6 @@ wheels/
 .env*.local
 !.env.example
 
-# SQLite & Data
-*.db
-*.sqlite*
-data/*.db
-
 # IDE
 .vscode/
 .idea/

@@ -688,7 +688,7 @@ export interface DatabaseStats {
   sync_history_count: number;
   users_count: number;
   db_size_bytes: number;
-  db_path: string;
+  db_dsn: string;
 }
 
 export const settingsService = {

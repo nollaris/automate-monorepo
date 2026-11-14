@@ -430,18 +430,18 @@ export function SettingsView() {
               Database Engine
             </dt>
             <dd className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
-              SQLite 3 (WAL Mode)
+              PostgreSQL (psycopg v3)
             </dd>
           </div>
           <div className="p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
             <dt className="text-[11px] text-[#667085] font-medium">
-              Database Path
+              Database DSN
             </dt>
             <dd
               className="font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5 truncate"
-              title={stats?.db_path || "data/automate.db"}
+              title={stats?.db_dsn || "postgresql://***"}
             >
-              {stats?.db_path || "data/automate.db"}
+              {stats?.db_dsn || "postgresql://***"}
             </dd>
           </div>
           <div className="p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">

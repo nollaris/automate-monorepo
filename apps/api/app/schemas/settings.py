@@ -7,7 +7,7 @@ class DatabaseStatsData(BaseModel):
     sync_history_count: int
     users_count: int
     db_size_bytes: int
-    db_path: str
+    db_dsn: str
 
 
 class ClearRequestsRequest(BaseModel):

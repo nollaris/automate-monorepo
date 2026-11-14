@@ -31,7 +31,18 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "setup": {
+      "cache": false
+    },
+    "seed": {
+      "cache": false
+    },
     "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "start": {
+      "dependsOn": ["^build"],
       "cache": false,
       "persistent": true
     },

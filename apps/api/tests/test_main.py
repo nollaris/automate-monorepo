@@ -74,7 +74,6 @@ def test_settings_encodes_postgres_password_and_fails_fast(monkeypatch):
     )
     assert s.DATABASE_URL == "postgresql://automate:P%40ssw0rd%231@db:5432/automate"
     assert s.PAOLO_MIN_DELAY == 2.0
-    assert s.AUTO_MIGRATE_SQLITE is True
 
     with pytest.raises(RuntimeError, match="SECRET_KEY"):
         Settings(_env_file=None, SECRET_KEY="", POSTGRES_PASSWORD="pw")

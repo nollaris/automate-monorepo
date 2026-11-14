@@ -89,7 +89,7 @@ async def get_sync_history_list(
     limit: int = 30,
     user: dict[str, Any] = Depends(require_role("admin", "operator")),
 ):
-    """Returns past sync history records from SQLite."""
+    """Returns past sync history records from PostgreSQL."""
     history = db.get_sync_history(limit=limit)
     return api_success(data=history)
 

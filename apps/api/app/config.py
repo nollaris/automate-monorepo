@@ -57,9 +57,6 @@ class Settings(BaseSettings):
     POSTGRES_DB: str = "automate"
     DATABASE_URL: str | None = None
 
-    AUTOMATE_DB_PATH: str = str(MONOREPO_ROOT / "data" / "automate.db")
-    AUTO_MIGRATE_SQLITE: bool = True
-
     PAOLO_BASE_URL: str = "https://automate.paolohospital.com"
     PAOLO_AUTH_URL: str = "https://automate-auth.phyathai.com"
     PAOLO_USERNAME: str = ""
@@ -126,10 +123,6 @@ POSTGRES_USER = settings.POSTGRES_USER
 POSTGRES_PASSWORD = settings.POSTGRES_PASSWORD
 POSTGRES_DB = settings.POSTGRES_DB
 DATABASE_URL: str = settings.DATABASE_URL or ""
-
-LEGACY_SQLITE_PATH = settings.AUTOMATE_DB_PATH
-AUTO_MIGRATE_SQLITE = settings.AUTO_MIGRATE_SQLITE
-DB_PATH = DATABASE_URL
 
 PAOLO_BASE_URL = settings.PAOLO_BASE_URL
 PAOLO_AUTH_URL = settings.PAOLO_AUTH_URL

@@ -35,10 +35,6 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - POSTGRES_HOST=postgres
-      - AUTOMATE_DB_PATH=/app/data/automate.db
-      - AUTO_MIGRATE_SQLITE=true
-    volumes:
-      - api-data:/app/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -84,8 +80,6 @@ services:
       start_period: 15s
 
 volumes:
-  api-data:
-    name: automate-api-data
   postgres-data:
     name: automate-postgres-data
 

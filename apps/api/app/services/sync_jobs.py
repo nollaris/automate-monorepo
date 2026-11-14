@@ -112,7 +112,7 @@ class SyncJobManager:
         with self._lock:
             self._active_service = service
 
-        # Persist initial record in SQLite sync_history
+        # Persist initial record in PostgreSQL sync_history
         try:
             db.record_sync_history(
                 job_id=job.id,
@@ -157,7 +157,7 @@ class SyncJobManager:
                 self._active_service.cancel()
                 self._active_service = None
 
-        # Update SQLite sync_history
+        # Update PostgreSQL sync_history
         try:
             db.record_sync_history(
                 job_id=job.id,
@@ -226,7 +226,7 @@ class SyncJobManager:
                 self._active_id = None
                 self._active_service = None
 
-            # Persist finished state into SQLite sync_history
+            # Persist finished state into PostgreSQL sync_history
             try:
                 db.record_sync_history(
                     job_id=job.id,

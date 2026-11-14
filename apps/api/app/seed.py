@@ -182,9 +182,9 @@ SAMPLE_REQUESTS: list[dict[str, Any]] = [
 ]
 
 
-def reset_database(db_path: str | None = None) -> None:
+def reset_database(dsn: str | None = None) -> None:
     """Drops all tables and re-initializes an empty schema."""
-    target_dsn = db_path or DATABASE_URL
+    target_dsn = dsn or DATABASE_URL
     conn = get_db_connection(target_dsn)
     try:
         cursor = conn.cursor()
@@ -200,9 +200,7 @@ def reset_database(db_path: str | None = None) -> None:
         conn.close()
 
 
-def seed_default_users(
-    db_path: str | None = None, quiet: bool = False
-) -> dict[str, int]:
+def seed_default_users(dsn: str | None = None, quiet: bool = False) -> dict[str, int]:
     """
     Seeds default system users (operator and audit).
     Admin is seeded automatically by database.init_db().
@@ -212,7 +210,7 @@ def seed_default_users(
     skipped = 0
 
     for u in DEFAULT_USERS:
-        existing = get_user_by_username(u["username"], db_path=db_path)
+        existing = get_user_by_username(u["username"], dsn=dsn)
         if existing:
             skipped += 1
             if not quiet:
@@ -224,7 +222,7 @@ def seed_default_users(
                 full_name=u["full_name"],
                 role=u["role"],
                 must_change_password=u["must_change_password"],
-                db_path=db_path,
+                dsn=dsn,
             )
             created += 1
             if not quiet:
@@ -233,9 +231,7 @@ def seed_default_users(
     return {"created": created, "skipped": skipped}
 
 
-def seed_sample_requests(
-    db_path: str | None = None, quiet: bool = False
-) -> dict[str, int]:
+def seed_sample_requests(dsn: str | None = None, quiet: bool = False) -> dict[str, int]:
     """
     Seeds sample hospital requests and associated credentials accounts.
     Returns counts of saved requests and accounts.
@@ -244,11 +240,11 @@ def seed_sample_requests(
     accounts_count = 0
 
     for item in SAMPLE_REQUESTS:
-        save_or_update_record(item, db_path=db_path)
+        save_or_update_record(item, dsn=dsn)
         requests_count += 1
 
     # Update status in a separate transaction after all records are saved
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         for item in SAMPLE_REQUESTS:
@@ -270,7 +266,7 @@ def seed_sample_requests(
 
 
 def seed_database(
-    db_path: str | None = None,
+    dsn: str | None = None,
     reset: bool = False,
     sample_data: bool = False,
     admin_only: bool = False,
@@ -279,7 +275,7 @@ def seed_database(
     """
     Main orchestration function to initialize schema and seed data.
     """
-    target_dsn = db_path or DATABASE_URL
+    target_dsn = dsn or DATABASE_URL
 
     if not quiet:
         print(f"[SEED] Target PostgreSQL database: {_mask_dsn(target_dsn)}")
@@ -295,7 +291,7 @@ def seed_database(
     init_db(target_dsn)
 
     results = {
-        "db_path": _mask_dsn(target_dsn),
+        "db_dsn": _mask_dsn(target_dsn),
         "reset": reset,
         "users": {"created": 0, "skipped": 0},
         "samples": {"requests": 0, "accounts": 0},
@@ -369,7 +365,7 @@ def main() -> None:
 
     try:
         seed_database(
-            db_path=args.db,
+            dsn=args.db,
             reset=args.reset,
             sample_data=args.sample_data,
             admin_only=args.admin_only,

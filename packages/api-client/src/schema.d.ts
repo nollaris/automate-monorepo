@@ -407,7 +407,7 @@ export interface paths {
         };
         /**
          * Get Sync History List
-         * @description Returns past sync history records from SQLite.
+         * @description Returns past sync history records from PostgreSQL.
          */
         get: operations["get_sync_history_list_api_v1_sync_history_get"];
         put?: never;
@@ -961,8 +961,8 @@ export interface components {
             users_count: number;
             /** Db Size Bytes */
             db_size_bytes: number;
-            /** Db Path */
-            db_path: string;
+            /** Db Dsn */
+            db_dsn: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {

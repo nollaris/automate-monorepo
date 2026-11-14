@@ -21,14 +21,11 @@ WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    POSTGRES_HOST=postgres \
-    AUTOMATE_DB_PATH=/app/data/automate.db \
-    AUTO_MIGRATE_SQLITE=true
+    POSTGRES_HOST=postgres
 
-# Create non-root system user and persistent data directory
+# Create non-root system user
 RUN groupadd --system --gid 10001 appgroup && \
     useradd --system --uid 10001 --gid appgroup --no-create-home appuser && \
-    mkdir -p /app/data && \
     chown -R appuser:appgroup /app
 
 # Copy virtual environment from builder

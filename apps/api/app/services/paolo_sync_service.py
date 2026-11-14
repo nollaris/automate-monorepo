@@ -2,7 +2,7 @@
 Paolo Automate Sync Service: Connects to https://automate.paolohospital.com/ and
 https://automate.phyathai.com/ via OIDC SSO, navigates to /th/Task/MyTask,
 clicks rows to open task modals, triggers the Print action (a.btn-print-small),
-renders PDFs, and saves records into SQLite.
+renders PDFs, and saves records into PostgreSQL.
 
 Executes Playwright in a dedicated background worker thread with WindowsProactorEventLoopPolicy
 to completely eliminate Windows SelectorEventLoop NotImplementedError.
@@ -474,7 +474,7 @@ def parse_printable_html(html_text: str, hospital_hint: str = "") -> dict[str, s
 
 class PaoloSyncService:
     """
-    Orchestrates syncing requests from /th/Task/MyTask into SQLite.
+    Orchestrates syncing requests from /th/Task/MyTask into PostgreSQL.
     Executes in a dedicated background worker thread with WindowsProactorEventLoopPolicy.
     """
 

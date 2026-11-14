@@ -22,7 +22,28 @@ function run(cmd, args) {
   if (r.status !== 0) process.exit(r.status ?? 1);
 }
 
+function hasUv() {
+  const r = spawnSync("uv", ["--version"], {
+    cwd: root,
+    stdio: "ignore",
+    shell: false,
+  });
+  return !r.error && r.status === 0;
+}
+
 function setup() {
+  if (hasUv()) {
+    const r = spawnSync("uv", ["sync"], {
+      cwd: root,
+      stdio: "inherit",
+      shell: false,
+    });
+    if (!r.error && r.status === 0) return;
+    console.warn(
+      "`uv sync` failed, falling back to `python -m venv .venv` + `pip`...",
+    );
+  }
+
   if (!existsSync(venvPython)) {
     // Windows: `python -m venv .venv`; Linux/macOS: `python3 -m venv .venv`
     run(isWin ? "python" : "python3", ["-m", "venv", ".venv"]);

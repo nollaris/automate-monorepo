@@ -22,7 +22,6 @@ from .config import (  # noqa: F401
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
     DATABASE_URL,
-    DB_PATH,
     load_env,
 )
 from .form_parser import normalize_thai_text
@@ -82,10 +81,14 @@ def _pg_dict_row(cursor: psycopg.Cursor[Any]):
     return make_row
 
 
-def _resolve_dsn(db_path: str | None = None) -> str:
-    if db_path and db_path.startswith(("postgresql://", "postgres://")):
-        return db_path
-    return DB_PATH or DATABASE_URL
+def _resolve_dsn(dsn: str | None = None) -> str:
+    if dsn:
+        if not dsn.startswith(("postgresql://", "postgres://")):
+            raise ValueError(
+                "Only PostgreSQL DSNs (postgresql:// or postgres://) are supported."
+            )
+        return dsn
+    return DATABASE_URL
 
 
 def _mask_dsn(dsn: str) -> str:
@@ -106,14 +109,14 @@ def _mask_dsn(dsn: str) -> str:
         return "postgresql://***"
 
 
-def get_db_connection(db_path: str | None = None) -> psycopg.Connection[Any]:
-    target_dsn = _resolve_dsn(db_path)
+def get_db_connection(dsn: str | None = None) -> psycopg.Connection[Any]:
+    target_dsn = _resolve_dsn(dsn)
     return psycopg.connect(target_dsn, row_factory=_pg_dict_row, connect_timeout=30)
 
 
-def init_db(db_path: str | None = None) -> None:
+def init_db(dsn: str | None = None) -> None:
     """Initializes PostgreSQL tables and indexes."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -271,7 +274,7 @@ def init_db(db_path: str | None = None) -> None:
         conn.close()
 
     # Seed initial Admin from .env if needed
-    seed_initial_admin(db_path=db_path)
+    seed_initial_admin(dsn=dsn)
 
 
 def natural_sort_key(ref_no: str):
@@ -282,7 +285,7 @@ def natural_sort_key(ref_no: str):
     return (ref_no, nums)
 
 
-def save_or_update_record(record: dict[str, Any], db_path: str | None = None) -> bool:
+def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> bool:
     """
     Inserts or updates a single record in PostgreSQL.
     Keyed by Ref No. Cleans Thai text 100%.
@@ -290,7 +293,7 @@ def save_or_update_record(record: dict[str, Any], db_path: str | None = None) ->
     ref_no = (record.get("Ref No") or "").strip()
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     cursor = conn.cursor()
 
     name_th = normalize_thai_text(record.get("ชื่อผู้ขอ (ภาษาไทย)", ""))
@@ -399,27 +402,25 @@ def save_or_update_record(record: dict[str, Any], db_path: str | None = None) ->
         conn.close()
 
 
-def save_or_update_batch(
-    records: list[dict[str, Any]], db_path: str | None = None
-) -> int:
+def save_or_update_batch(records: list[dict[str, Any]], dsn: str | None = None) -> int:
     """Saves multiple records in a single batch."""
-    init_db(db_path)
+    init_db(dsn)
     count = 0
     for r in records:
-        if save_or_update_record(r, db_path=db_path):
+        if save_or_update_record(r, dsn=dsn):
             count += 1
     return count
 
 
 def get_all_records(
-    search_query: str | None = None, db_path: str | None = None
+    search_query: str | None = None, dsn: str | None = None
 ) -> list[dict[str, Any]]:
     """
     Retrieves records matching search query, formatted as dicts matching standard COLUMNS.
     Always naturally sorted by Ref No.
     """
-    init_db(db_path)
-    conn = get_db_connection(db_path)
+    init_db(dsn)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
 
@@ -470,13 +471,13 @@ def get_paginated_records(
     limit: int = 20,
     sort_by: str = "ref_no",
     order: str = "asc",
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> dict[str, Any]:
     """
     Retrieves a paginated subset of records matching search query.
     Returns dictionary with records, total count, page, limit, and total_pages.
     """
-    all_records = get_all_records(search_query=search_query, db_path=db_path)
+    all_records = get_all_records(search_query=search_query, dsn=dsn)
     reverse = order.lower() == "desc"
 
     # If sorted by Ref No, use natural_sort_key
@@ -508,10 +509,10 @@ def get_paginated_records(
     }
 
 
-def delete_record_by_ref_no(ref_no: str, db_path: str | None = None) -> bool:
+def delete_record_by_ref_no(ref_no: str, dsn: str | None = None) -> bool:
     """Deletes a single request record by Ref No."""
-    init_db(db_path)
-    conn = get_db_connection(db_path)
+    init_db(dsn)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute("DELETE FROM user_requests WHERE ref_no = %s", (ref_no,))
@@ -522,10 +523,10 @@ def delete_record_by_ref_no(ref_no: str, db_path: str | None = None) -> bool:
         conn.close()
 
 
-def toggle_request_status(ref_no: str, db_path: str | None = None) -> str:
+def toggle_request_status(ref_no: str, dsn: str | None = None) -> str:
     """Toggles request status between 'pending' and 'completed'."""
-    init_db(db_path)
-    conn = get_db_connection(db_path)
+    init_db(dsn)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT status FROM user_requests WHERE ref_no = %s", (ref_no,))
@@ -546,10 +547,10 @@ def toggle_request_status(ref_no: str, db_path: str | None = None) -> str:
         conn.close()
 
 
-def clear_all_records(db_path: str | None = None) -> None:
+def clear_all_records(dsn: str | None = None) -> None:
     """Clears all records in the user_requests table."""
-    init_db(db_path)
-    conn = get_db_connection(db_path)
+    init_db(dsn)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute("TRUNCATE TABLE user_requests RESTART IDENTITY CASCADE")
@@ -569,12 +570,10 @@ def export_records_to_csv_string(records: list[dict[str, Any]]) -> str:
     return output.getvalue()
 
 
-def get_record_by_ref_no(
-    ref_no: str, db_path: str | None = None
-) -> dict[str, Any] | None:
+def get_record_by_ref_no(ref_no: str, dsn: str | None = None) -> dict[str, Any] | None:
     """Retrieves a single request record by Ref No."""
-    init_db(db_path)
-    conn = get_db_connection(db_path)
+    init_db(dsn)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM user_requests WHERE ref_no = %s", (ref_no,))
@@ -606,7 +605,7 @@ def get_record_by_ref_no(
 def seed_initial_admin(
     admin_username: str | None = None,
     admin_password: str | None = None,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> None:
     """Seeds default Admin from .env if system_users table has no admin."""
     load_env()
@@ -621,7 +620,7 @@ def seed_initial_admin(
         else (os.environ.get("ADMIN_PASSWORD") or ADMIN_PASSWORD)
     )
 
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT id FROM system_users WHERE username = %s", (uname,))
@@ -651,15 +650,15 @@ def seed_initial_admin(
 
 
 def authenticate_user(
-    username: str, password: str, db_path: str | None = None
+    username: str, password: str, dsn: str | None = None
 ) -> dict[str, Any] | None:
     """Verifies username and password. Returns user dict or None."""
-    init_db(db_path)
+    init_db(dsn)
     uname = (username or "").strip().lower()
     if not uname or not password:
         return None
 
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -699,10 +698,10 @@ def create_user(
     full_name: str,
     role: str,
     must_change_password: int = 1,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> int:
     """Creates a new system user with hashed password."""
-    init_db(db_path)
+    init_db(dsn)
     uname = (username or "").strip().lower()
     role = (role or "operator").strip().lower()
 
@@ -713,7 +712,7 @@ def create_user(
     if len(password) < 8:
         raise ValueError("Password must be at least 8 characters long")
 
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
 
@@ -749,10 +748,10 @@ def create_user(
         conn.close()
 
 
-def get_user_by_id(user_id: int, db_path: str | None = None) -> dict[str, Any] | None:
+def get_user_by_id(user_id: int, dsn: str | None = None) -> dict[str, Any] | None:
     """Fetches user details by user ID."""
-    init_db(db_path)
-    conn = get_db_connection(db_path)
+    init_db(dsn)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -769,11 +768,11 @@ def get_user_by_id(user_id: int, db_path: str | None = None) -> dict[str, Any] |
 
 
 def get_user_by_username(
-    username: str, db_path: str | None = None
+    username: str, dsn: str | None = None
 ) -> dict[str, Any] | None:
     """Fetches user details by username."""
-    init_db(db_path)
-    conn = get_db_connection(db_path)
+    init_db(dsn)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -789,10 +788,10 @@ def get_user_by_username(
         conn.close()
 
 
-def get_all_users(db_path: str | None = None) -> list[dict[str, Any]]:
+def get_all_users(dsn: str | None = None) -> list[dict[str, Any]]:
     """Returns list of all registered users."""
-    init_db(db_path)
-    conn = get_db_connection(db_path)
+    init_db(dsn)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -811,17 +810,17 @@ def update_user_password(
     user_id: int,
     new_password: str,
     clear_must_change: bool = True,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> bool:
     """Updates password for a user and optionally clears must_change_password flag."""
-    init_db(db_path)
+    init_db(dsn)
     if len(new_password) < 8:
         raise ValueError("New password must be at least 8 characters long")
 
     pwd_hash = generate_password_hash(new_password)
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         must_change = 0 if clear_must_change else 1
@@ -841,15 +840,15 @@ def update_user_password(
 
 
 def update_user(
-    user_id: int, full_name: str, role: str, is_active: int, db_path: str | None = None
+    user_id: int, full_name: str, role: str, is_active: int, dsn: str | None = None
 ) -> bool:
     """Updates user full name, role, and active status."""
-    init_db(db_path)
+    init_db(dsn)
     role = (role or "operator").strip().lower()
     if role not in ("admin", "operator", "audit"):
         raise ValueError("Role must be admin, operator, or audit")
 
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
 
@@ -885,17 +884,17 @@ def reset_user_password(
     user_id: int,
     temp_password: str,
     must_change_password: int = 1,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> bool:
     """Resets user password and sets must_change_password flag."""
-    init_db(db_path)
+    init_db(dsn)
     if len(temp_password) < 8:
         raise ValueError("Temporary password must be at least 8 characters long")
 
     pwd_hash = generate_password_hash(temp_password)
     now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -913,10 +912,10 @@ def reset_user_password(
         conn.close()
 
 
-def delete_user(user_id: int, db_path: str | None = None) -> bool:
+def delete_user(user_id: int, dsn: str | None = None) -> bool:
     """Deletes a user account, preventing deletion of the last admin."""
-    init_db(db_path)
-    conn = get_db_connection(db_path)
+    init_db(dsn)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
 
@@ -952,10 +951,10 @@ def create_session(
     user_id: int,
     device_info: str,
     expires_at: str,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> None:
     """Inserts a new session into user_sessions."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -971,9 +970,9 @@ def create_session(
         conn.close()
 
 
-def get_session(session_id: str, db_path: str | None = None) -> dict[str, Any] | None:
+def get_session(session_id: str, dsn: str | None = None) -> dict[str, Any] | None:
     """Fetches a session by session ID."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute("SELECT * FROM user_sessions WHERE id = %s", (session_id,))
@@ -983,9 +982,9 @@ def get_session(session_id: str, db_path: str | None = None) -> dict[str, Any] |
         conn.close()
 
 
-def revoke_session(session_id: str, db_path: str | None = None) -> bool:
+def revoke_session(session_id: str, dsn: str | None = None) -> bool:
     """Revokes a session and all its active refresh tokens."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -1016,10 +1015,10 @@ def save_refresh_token(
     session_id: str,
     token_hash: str,
     expires_at: str,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> int:
     """Inserts a new refresh token record."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -1038,11 +1037,9 @@ def save_refresh_token(
         conn.close()
 
 
-def get_refresh_token(
-    token_hash: str, db_path: str | None = None
-) -> dict[str, Any] | None:
+def get_refresh_token(token_hash: str, dsn: str | None = None) -> dict[str, Any] | None:
     """Fetches a refresh token by its SHA-256 hash."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -1057,10 +1054,10 @@ def get_refresh_token(
 def revoke_refresh_token(
     token_id: int,
     replaced_by_token_id: int | None = None,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> bool:
     """Marks a refresh token as revoked, optionally linking to its replacement token."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -1094,10 +1091,10 @@ def record_audit_log(
     details: str | dict[str, Any] = "",
     ip_address: str = "",
     status: str = "success",
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> int:
     """Records an audit log entry in PostgreSQL."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -1146,13 +1143,13 @@ def get_audit_logs(
     search: str | None = None,
     start_date: str | None = None,
     end_date: str | None = None,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     """
     Returns paginated audit logs filtered by action, username, search query, or date range.
     Returns (logs, total_count).
     """
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
 
@@ -1212,10 +1209,10 @@ def get_audit_logs(
 
 def clear_audit_logs(
     older_than_days: int | None = None,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> int:
     """Clears audit logs, optionally older than a given number of days."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         if older_than_days is not None and older_than_days > 0:
@@ -1251,10 +1248,10 @@ def record_sync_history(
     started_at: str | None = None,
     finished_at: str | None = None,
     logs: list[str] | str | None = None,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> None:
     """Inserts or updates a sync job in PostgreSQL sync_history table."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -1295,10 +1292,10 @@ def record_sync_history(
 
 def get_sync_history(
     limit: int = 30,
-    db_path: str | None = None,
+    dsn: str | None = None,
 ) -> list[dict[str, Any]]:
     """Fetches recent sync history ordered by started_at DESC."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
@@ -1317,9 +1314,9 @@ def get_sync_history(
         conn.close()
 
 
-def clear_sync_history(db_path: str | None = None) -> int:
+def clear_sync_history(dsn: str | None = None) -> int:
     """Clears all records in sync_history."""
-    conn = get_db_connection(db_path)
+    conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute("DELETE FROM sync_history")
@@ -1335,9 +1332,9 @@ def clear_sync_history(db_path: str | None = None) -> int:
 # ----------------------------------------------------------------------
 
 
-def get_database_stats(db_path: str | None = None) -> dict[str, Any]:
+def get_database_stats(dsn: str | None = None) -> dict[str, Any]:
     """Returns database record counts and PostgreSQL storage size."""
-    effective_dsn = _resolve_dsn(db_path)
+    effective_dsn = _resolve_dsn(dsn)
     conn = get_db_connection(effective_dsn)
     try:
         cursor = conn.cursor()
@@ -1370,5 +1367,5 @@ def get_database_stats(db_path: str | None = None) -> dict[str, Any]:
         "sync_history_count": sync_count,
         "users_count": users_count,
         "db_size_bytes": size_bytes,
-        "db_path": _mask_dsn(effective_dsn),
+        "db_dsn": _mask_dsn(effective_dsn),
     }
