@@ -315,7 +315,13 @@ export const requestService = {
 
   async toggleStatus(
     ref_no: string,
-  ): Promise<{ status: string; message: string }> {
+  ): Promise<{
+    status: string;
+    message: string;
+    completed_by?: number | null;
+    completed_by_username?: string | null;
+    completed_at?: string | null;
+  }> {
     const res = await authFetch(
       `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}/status`,
       {
@@ -329,7 +335,13 @@ export const requestService = {
       );
     const statusVal = data.data?.status || data.status;
     const messageVal = data.data?.message || data.message;
-    return { status: statusVal, message: messageVal };
+    return {
+      status: statusVal,
+      message: messageVal,
+      completed_by: data.data?.completed_by ?? null,
+      completed_by_username: data.data?.completed_by_username ?? null,
+      completed_at: data.data?.completed_at ?? null,
+    };
   },
 
   async deleteRecord(ref_no: string) {
@@ -619,13 +631,13 @@ export interface AuditLog {
   id: number;
   timestamp: string;
   user_id: number | null;
-  username: string;
-  role: string;
+  username: string | null;
+  role: string | null;
   action: string;
-  target_type: string;
-  target_id: string;
-  details: string;
-  ip_address: string;
+  target_type: string | null;
+  target_id: string | null;
+  details: string | Record<string, unknown> | null;
+  ip_address: string | null;
   status: string;
 }
 

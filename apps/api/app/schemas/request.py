@@ -31,6 +31,9 @@ class CheckUsernameData(BaseModel):
 class StatusUpdateData(BaseModel):
     ref_no: str
     status: str
+    completed_by: int | None = None
+    completed_by_username: str | None = None
+    completed_at: str | None = None
 
 
 class RequestRecord(BaseModel):

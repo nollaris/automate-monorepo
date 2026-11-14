@@ -10,6 +10,28 @@ export interface User {
   updated_at?: string;
 }
 
+export interface RequestHospitalItem {
+  code: string;
+  name_th: string;
+  hospital_group?: string;
+}
+
+export interface RequestAccountItem {
+  code: string;
+  display_name: string;
+  is_requested: boolean;
+  notes?: string | null;
+}
+
+export interface RequestStatusHistoryItem {
+  from_status: string | null;
+  to_status: string;
+  changed_by?: number | null;
+  changed_by_username?: string | null;
+  changed_at: string;
+  note?: string | null;
+}
+
 export interface RequestRecord {
   id?: number;
   "Ref No": string;
@@ -18,6 +40,7 @@ export interface RequestRecord {
   "ชื่อผู้ขอ (ภาษาอังกฤษ)"?: string;
   รหัสพนักงานผู้ขอ?: string;
   เลขที่บัตรประชาชน?: string;
+  citizen_id_last4?: string | null;
   ตำแหน่ง?: string;
   สังกัด?: string;
   ฝ่าย?: string;
@@ -29,7 +52,13 @@ export interface RequestRecord {
   "VPN (เฉพาะรังสีแพทย์)"?: string;
   ข้อมูลเพิ่มเติม?: string;
   โรงพยาบาล?: string;
+  hospitals?: RequestHospitalItem[];
+  accounts?: RequestAccountItem[];
   status?: "pending" | "completed";
+  completed_by?: number | null;
+  completed_by_username?: string | null;
+  completed_at?: string | null;
+  status_history?: RequestStatusHistoryItem[];
   created_at?: string;
   updated_at?: string;
 }

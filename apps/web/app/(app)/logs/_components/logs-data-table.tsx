@@ -131,13 +131,30 @@ export function LogsDataTable() {
     fetchLogs(1, newLimit);
   };
 
-  const handleCopyDetails = (text: string) => {
+  const serializeDetails = (
+    val: string | Record<string, unknown> | null,
+  ): string => {
+    if (!val) return "";
+    if (typeof val === "object") {
+      return JSON.stringify(val, null, 2);
+    }
+    return val;
+  };
+
+  const handleCopyDetails = (
+    val: string | Record<string, unknown> | null,
+  ) => {
+    const text = serializeDetails(val);
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const formatJson = (val: string) => {
+  const formatJson = (val: string | Record<string, unknown> | null) => {
+    if (!val) return "";
+    if (typeof val === "object") {
+      return JSON.stringify(val, null, 2);
+    }
     try {
       const parsed = JSON.parse(val);
       return JSON.stringify(parsed, null, 2);
@@ -217,17 +234,25 @@ export function LogsDataTable() {
             >
               <option value="">All Actions</option>
               <option value="AUTH_LOGIN">AUTH_LOGIN</option>
+              <option value="AUTH_LOGIN_FAILED">AUTH_LOGIN_FAILED</option>
               <option value="AUTH_LOGOUT">AUTH_LOGOUT</option>
+              <option value="AUTH_CHANGE_PASSWORD">AUTH_CHANGE_PASSWORD</option>
               <option value="USER_CREATE">USER_CREATE</option>
               <option value="USER_UPDATE">USER_UPDATE</option>
+              <option value="USER_RESET_PASSWORD">USER_RESET_PASSWORD</option>
               <option value="USER_DELETE">USER_DELETE</option>
-              <option value="REQUEST_STATUS_TOGGLE">
-                REQUEST_STATUS_TOGGLE
+              <option value="REQUEST_STATUS_UPDATE">
+                REQUEST_STATUS_UPDATE
               </option>
               <option value="REQUEST_DELETE">REQUEST_DELETE</option>
-              <option value="REQUEST_CLEAR_ALL">REQUEST_CLEAR_ALL</option>
-              <option value="SYNC_TRIGGERED">SYNC_TRIGGERED</option>
-              <option value="CONFIG_UPDATE">CONFIG_UPDATE</option>
+              <option value="DB_CLEAR_REQUESTS">DB_CLEAR_REQUESTS</option>
+              <option value="DB_CLEAR_LOGS">DB_CLEAR_LOGS</option>
+              <option value="DB_CLEAR_SYNC_HISTORY">
+                DB_CLEAR_SYNC_HISTORY
+              </option>
+              <option value="DB_RESET">DB_RESET</option>
+              <option value="SYNC_STARTED">SYNC_STARTED</option>
+              <option value="SYNC_CANCELLED">SYNC_CANCELLED</option>
             </select>
           </div>
 

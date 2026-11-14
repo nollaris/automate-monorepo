@@ -105,7 +105,13 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             r["รหัสพนักงานผู้ขอ"].toLowerCase().includes(q)) ||
           (r["แผนก"] && r["แผนก"].toLowerCase().includes(q)) ||
           (r["ฝ่าย"] && r["ฝ่าย"].toLowerCase().includes(q)) ||
-          (r["โรงพยาบาล"] && r["โรงพยาบาล"].toLowerCase().includes(q))
+          (r["โรงพยาบาล"] && r["โรงพยาบาล"].toLowerCase().includes(q)) ||
+          (r.hospitals &&
+            r.hospitals.some(
+              (h) =>
+                h.name_th?.toLowerCase().includes(q) ||
+                h.code?.toLowerCase().includes(q),
+            ))
         );
       }
       return true;
@@ -298,7 +304,17 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                     : null;
 
                 const deptInfo = r["แผนก"] || r["ฝ่าย"] || r["สังกัด"] || "-";
-                const hospital = r["โรงพยาบาล"];
+                const hospitalsList =
+                  r.hospitals && r.hospitals.length > 0
+                    ? r.hospitals
+                        .map((h) => h.name_th || h.code)
+                        .filter(Boolean)
+                    : r["โรงพยาบาล"]
+                      ? r["โรงพยาบาล"]
+                          .split(",")
+                          .map((h) => h.trim())
+                          .filter(Boolean)
+                      : [];
 
                 return (
                   <tr
@@ -342,13 +358,20 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                     </td>
 
                     {/* Department & Hospital */}
-                    <td className="px-3 py-2.5 whitespace-nowrap">
-                      <div className="text-[#1d2330] dark:text-[#f3f4f6] font-medium truncate max-w-[200px]">
+                    <td className="px-3 py-2.5">
+                      <div className="text-[#1d2330] dark:text-[#f3f4f6] font-medium truncate max-w-[220px]">
                         {deptInfo}
                       </div>
-                      {hospital && (
-                        <div className="inline-flex items-center mt-0.5 px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]">
-                          {hospital}
+                      {hospitalsList.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1 mt-0.5 max-w-[240px]">
+                          {hospitalsList.map((hosp, hIdx) => (
+                            <span
+                              key={`${hosp}-${hIdx}`}
+                              className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244] whitespace-nowrap"
+                            >
+                              {hosp}
+                            </span>
+                          ))}
                         </div>
                       )}
                     </td>
@@ -429,6 +452,11 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                           {isCompleted ? "Provisioned" : "Pending"}
                         </span>
                       </span>
+                      {isCompleted && r.completed_by_username && (
+                        <div className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
+                          by {r.completed_by_username}
+                        </div>
+                      )}
                     </td>
 
                     {/* Created Date */}

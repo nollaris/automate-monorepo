@@ -1,7 +1,7 @@
 import re
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from .. import database as db
 from ..dependencies import get_current_user, require_role
@@ -137,11 +137,15 @@ def get_requests(
 
 @router.delete("", response_model=ApiResponse[MessageData])
 @router.delete("/", response_model=ApiResponse[MessageData])
-def clear_all_requests(admin: dict[str, Any] = Depends(require_role("admin"))):
+def clear_all_requests(
+    request: Request,
+    admin: dict[str, Any] = Depends(require_role("admin")),
+):
     """
     Deletes all user request records in bulk. (Admin only)
     """
     try:
+        client_ip = request.client.host if request.client else ""
         db.clear_all_records()
         db.record_audit_log(
             action="DB_CLEAR_REQUESTS",
@@ -151,6 +155,7 @@ def clear_all_requests(admin: dict[str, Any] = Depends(require_role("admin"))):
             target_type="database",
             target_id="user_requests",
             details="All records in PostgreSQL database cleared",
+            ip_address=client_ip,
             status="success",
         )
         return api_success(
@@ -184,10 +189,12 @@ def get_candidates(
 
 @router.patch("/{ref_no:path}/status", response_model=ApiResponse[StatusUpdateData])
 def patch_status(
-    ref_no: str, user: dict[str, Any] = Depends(require_role("admin", "operator"))
+    ref_no: str,
+    request: Request,
+    user: dict[str, Any] = Depends(require_role("admin", "operator")),
 ):
     """
-    Toggles the request status between pending and completed.
+    Toggles the request status between pending and completed and tracks who closed the case.
     """
     try:
         record = db.get_record_by_ref_no(ref_no)
@@ -197,7 +204,12 @@ def patch_status(
                 detail=f"Request record not found for Ref No: {ref_no}",
             )
 
-        new_status = db.toggle_request_status(ref_no)
+        client_ip = request.client.host if request.client else ""
+        result = db.toggle_request_status_detail(
+            ref_no=ref_no,
+            actor_user_id=user.get("id"),
+            actor_username=user.get("username", ""),
+        )
         db.record_audit_log(
             action="REQUEST_STATUS_UPDATE",
             user_id=user.get("id"),
@@ -205,13 +217,21 @@ def patch_status(
             role=user.get("role", ""),
             target_type="request",
             target_id=ref_no,
-            details={"status": new_status},
+            details={
+                "status": result["status"],
+                "completed_by": result["completed_by"],
+                "completed_by_username": result["completed_by_username"],
+            },
+            ip_address=client_ip,
             status="success",
         )
         return api_success(
             data=StatusUpdateData(
                 ref_no=ref_no,
-                status=new_status,
+                status=result["status"],
+                completed_by=result["completed_by"],
+                completed_by_username=result["completed_by_username"],
+                completed_at=result["completed_at"],
             )
         )
     except HTTPException:
@@ -237,11 +257,16 @@ def get_request_detail(
 
 
 @router.delete("/{ref_no:path}", response_model=ApiResponse[MessageData])
-def delete_request(ref_no: str, admin: dict[str, Any] = Depends(require_role("admin"))):
+def delete_request(
+    ref_no: str,
+    request: Request,
+    admin: dict[str, Any] = Depends(require_role("admin")),
+):
     """
     Deletes a specific user request by Ref No. (Admin only)
     """
     try:
+        client_ip = request.client.host if request.client else ""
         deleted = db.delete_record_by_ref_no(ref_no)
         if not deleted:
             raise HTTPException(
@@ -257,6 +282,7 @@ def delete_request(ref_no: str, admin: dict[str, Any] = Depends(require_role("ad
             target_type="request",
             target_id=ref_no,
             details=f"Admin deleted request Ref No: {ref_no}",
+            ip_address=client_ip,
             status="success",
         )
 

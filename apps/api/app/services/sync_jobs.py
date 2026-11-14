@@ -95,7 +95,7 @@ class SyncJobManager:
             if self._active_id:
                 raise JobBusyError("มีงาน Sync กำลังทำงานอยู่ กรุณารอให้เสร็จก่อน")
             job = SyncJob(
-                id=uuid.uuid4().hex[:12],
+                id=str(uuid.uuid4()),
                 scope=scope,
                 source=source,
                 triggered_by=triggered_by,
@@ -130,7 +130,7 @@ class SyncJobManager:
             pass
 
         threading.Thread(
-            target=self._run, args=(job, service), daemon=True, name=f"sync-{job.id}"
+            target=self._run, args=(job, service), daemon=True, name=f"sync-{job.id[:8]}"
         ).start()
         return job
 

@@ -149,9 +149,31 @@ export function RequestDetailView({
     if (!record["Ref No"]) return;
     try {
       const res = await requestService.toggleStatus(record["Ref No"]);
-      setNotification({ type: "success", message: res.message });
       const nextStatus = res.status as "pending" | "completed";
-      setRecord((prev) => (prev ? { ...prev, status: nextStatus } : null));
+      setNotification({
+        type: "success",
+        message: res.message || `Status updated to ${nextStatus}`,
+      });
+      setRecord((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: nextStatus,
+              completed_by:
+                nextStatus === "completed"
+                  ? (res.completed_by ?? user?.id ?? null)
+                  : null,
+              completed_by_username:
+                nextStatus === "completed"
+                  ? (res.completed_by_username ?? user?.username ?? null)
+                  : null,
+              completed_at:
+                nextStatus === "completed"
+                  ? (res.completed_at ?? new Date().toISOString())
+                  : null,
+            }
+          : null,
+      );
       if (onStatusUpdated) {
         onStatusUpdated(record["Ref No"], nextStatus);
       }
@@ -236,12 +258,24 @@ export function RequestDetailView({
     });
   };
 
-  const _hospitals = record["โรงพยาบาล"]
-    ? record["โรงพยาบาล"]
-        .split(",")
-        .map((h) => h.trim())
-        .filter(Boolean)
-    : [];
+  const hospitalsList =
+    record.hospitals && record.hospitals.length > 0
+      ? record.hospitals.map((h) => h.name_th || h.code).filter(Boolean)
+      : record["โรงพยาบาล"]
+        ? record["โรงพยาบาล"]
+            .split(",")
+            .map((h) => h.trim())
+            .filter(Boolean)
+        : [];
+
+  const citizenDigits = (record["เลขที่บัตรประชาชน"] || "").replace(/\D/g, "");
+  const citizenLast4 =
+    record.citizen_id_last4 && /^\d{4}$/.test(record.citizen_id_last4.trim())
+      ? record.citizen_id_last4.trim()
+      : citizenDigits.length >= 4
+        ? citizenDigits.slice(-4)
+        : null;
+  const maskedCitizenId = citizenLast4 ? `••••-•••••-${citizenLast4}` : "-";
 
   const services = [
     {
@@ -317,7 +351,7 @@ export function RequestDetailView({
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-mono text-base font-bold text-[#1d2330] dark:text-[#f3f4f6]">
               {record["Ref No"]}
             </span>
@@ -327,6 +361,13 @@ export function RequestDetailView({
             {record["ประเภทการขอ"] && (
               <Badge variant="neutral">{record["ประเภทการขอ"]}</Badge>
             )}
+            {isCompleted &&
+              (record.completed_by_username || record.completed_at) && (
+                <span className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
+                  Closed by {record.completed_by_username || "system"}
+                  {record.completed_at ? ` · ${record.completed_at}` : ""}
+                </span>
+              )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -357,7 +398,7 @@ export function RequestDetailView({
         </div>
 
         {/* Identity Details */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-3 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-3 text-xs">
           <div>
             <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
               Requester (EN)
@@ -387,6 +428,22 @@ export function RequestDetailView({
 
           <div>
             <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+              Citizen ID (PDPA)
+            </span>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+                {maskedCitizenId}
+              </span>
+              {citizenLast4 && (
+                <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-mono bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border border-[#2f5bea]/20">
+                  HMAC-SHA256
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
               Department / Role
             </span>
             <span className="text-[#1d2330] dark:text-[#f3f4f6]">
@@ -395,21 +452,54 @@ export function RequestDetailView({
           </div>
 
           <div>
-            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
-              Hospital Branch
+            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block mb-0.5">
+              Hospital branches
             </span>
-            <span className="text-[#1d2330] dark:text-[#f3f4f6]">
-              {record["โรงพยาบาล"] || record["สังกัด"] || "-"}
+            {hospitalsList.length > 0 ? (
+              <div className="flex flex-wrap gap-1">
+                {hospitalsList.map((hosp, idx) => (
+                  <span
+                    key={`${hosp}-${idx}`}
+                    className="px-1.5 py-0.5 rounded bg-[#eeeee9] dark:bg-[#202735] border border-[#e2e2dc] dark:border-[#283244] text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6]"
+                  >
+                    {hosp}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <span className="text-[#1d2330] dark:text-[#f3f4f6]">
+                {record["สังกัด"] || "-"}
+              </span>
+            )}
+          </div>
+
+          <div>
+            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+              Created timestamp
+            </span>
+            <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
+              {record.created_at || "-"}
             </span>
           </div>
 
           <div>
             <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
-              Created Timestamp
+              Closed / Audit trail
             </span>
-            <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
-              {record.created_at || "-"}
-            </span>
+            {isCompleted ? (
+              <div className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
+                <span>{record.completed_by_username || "Completed"}</span>
+                {record.completed_at && (
+                  <span className="block text-[10px] text-[#667085] dark:text-[#94a3b8]">
+                    {record.completed_at}
+                  </span>
+                )}
+              </div>
+            ) : (
+              <span className="text-[11px] text-[#d98a00]">
+                Pending completion
+              </span>
+            )}
           </div>
         </div>
 
@@ -440,6 +530,52 @@ export function RequestDetailView({
             );
           })}
         </div>
+
+        {/* Status Transition History */}
+        {record.status_history && record.status_history.length > 0 && (
+          <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244]">
+            <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] block mb-1.5">
+              Status history
+            </span>
+            <div className="space-y-1">
+              {record.status_history.map((item, idx) => (
+                <div
+                  key={`${item.changed_at}-${idx}`}
+                  className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-2 py-1 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc]/80 dark:border-[#283244]/80"
+                >
+                  <div className="flex items-center gap-1.5 font-mono">
+                    <span className="text-[#667085] dark:text-[#94a3b8]">
+                      {item.from_status || "new"}
+                    </span>
+                    <span className="text-[#667085]">→</span>
+                    <span
+                      className={
+                        item.to_status === "completed"
+                          ? "font-semibold text-[#1f8f5f]"
+                          : "font-semibold text-[#d98a00]"
+                      }
+                    >
+                      {item.to_status}
+                    </span>
+                    {item.changed_by_username && (
+                      <span className="text-[#1d2330] dark:text-[#f3f4f6]">
+                        by {item.changed_by_username}
+                      </span>
+                    )}
+                    {item.note && (
+                      <span className="font-sans text-[#667085] dark:text-[#94a3b8]">
+                        ({item.note})
+                      </span>
+                    )}
+                  </div>
+                  <span className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8]">
+                    {item.changed_at}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Username Selection Chips & Password Generator */}
