@@ -31,9 +31,9 @@ RUN groupadd --system --gid 10001 appgroup && \
 # Copy virtual environment from builder
 COPY --from=builder --chown=appuser:appgroup /app/.venv /app/.venv
 
-# Install Playwright Chromium browser and OS dependencies for portal sync
-RUN /app/.venv/bin/playwright install chromium && \
-    /app/.venv/bin/playwright install-deps chromium && \
+# Install Playwright Chromium headless shell and minimal OS dependencies for portal sync
+RUN /app/.venv/bin/playwright install chromium --only-shell && \
+    /app/.venv/bin/playwright install-deps chromium-headless-shell && \
     chmod -R a+rX /ms-playwright && \
     rm -rf /var/lib/apt/lists/*
 

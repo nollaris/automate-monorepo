@@ -1,15 +1,22 @@
-node_modules
-.next
-.turbo
-.venv
-__pycache__
-*.pyc
-.git
-.gitignore
-.env
-.env*.local
-.pytest_cache
-.ruff_cache
-dist
-build
+# Dependencies & build outputs
+node_modules/
+**/node_modules/
+**/.next/
+**/dist/
+**/out/
 
+# Python environments & caches
+**/.venv/
+**/__pycache__/
+*.py[cod]
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
+**/.turbo/
+
+# Local secrets & VCS
+.env
+.env.*
+!.env.example
+.git/
+*.log
