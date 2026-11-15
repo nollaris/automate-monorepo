@@ -1,4 +1,4 @@
-import type { RequestRecord, User } from "@/types";
+import type { RequestAuditTrailItem, RequestRecord, User } from "@/types";
 
 const API_BASE = "";
 
@@ -311,6 +311,18 @@ export const requestService = {
     const record = data.data?.record || data.record;
     const columns = data.data?.columns || data.columns || [];
     return { record, columns };
+  },
+
+  async getAuditTrails(ref_no: string): Promise<RequestAuditTrailItem[]> {
+    const res = await authFetch(
+      `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}/audit-trails`,
+    );
+    const data = await res.json();
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to fetch audit trails"),
+      );
+    return data.data?.audit_trails || data.audit_trails || [];
   },
 
   async toggleStatus(

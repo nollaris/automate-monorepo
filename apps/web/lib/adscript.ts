@@ -105,13 +105,16 @@ const MISSING_VALUE_PLACEHOLDER: string | null = null;
 
 const PROXY_GROUP_NAME = "Proxy-General";
 
-/** Record columns that, when truthy, grant proxy access. */
-const PROXY_TRIGGER_FIELDS = [
+/** Record columns that require provisioning an AD account. */
+const AD_TRIGGER_FIELDS = [
   "Domain Phyathai (AD)",
   "Domain Paolo (AD)",
   "External Web App",
   "Internet",
 ] as const;
+
+/** Record columns that, when truthy, grant Proxy-General group membership. */
+const PROXY_TRIGGER_FIELDS = ["External Web App", "Internet"] as const;
 
 const TRUTHY_FLAGS: ReadonlySet<string> = new Set(["Y", "YES", "TRUE"]);
 
@@ -197,6 +200,7 @@ const BRANCHES: readonly BranchMetadata[] = [
   createBranch("PLS", PAOLO_NETWORK, PAOLO_FOREST, "DG-PaoloSamutprakarn"),
   createBranch("PLR", PAOLO_NETWORK, PAOLO_FOREST, "DG-PaoloRangsit"),
   createBranch("PLK", PAOLO_NETWORK, PAOLO_FOREST, "DG-PaoloKaset"),
+  createBranch("PLD", PAOLO_NETWORK, PAOLO_FOREST, "DG-PaoloPhrapradaeng"),
 ];
 
 /** Office code -> branch metadata for every supported facility. */
@@ -462,6 +466,14 @@ export function resolveBranchMetadata(
   return branch;
 }
 
+/** Whether the request requires creating an Active Directory account. */
+export function shouldCreateAdAccount(record: AdUserRecord): boolean {
+  const rec = record as Record<string, unknown>;
+  return AD_TRIGGER_FIELDS.some((field) =>
+    TRUTHY_FLAGS.has(normalizeText(rec[field]).toUpperCase()),
+  );
+}
+
 /** Whether the user should be enrolled in the proxy access group. */
 export function shouldAssignProxyGroup(record: AdUserRecord): boolean {
   const rec = record as Record<string, unknown>;
@@ -633,7 +645,6 @@ export function generateEmailScript(params: EmailScriptParams): string {
     record,
     password,
     memberOf = [],
-    forcePasswordChange = false,
     domainController = EXCHANGE_DOMAIN_CONTROLLER,
     rootDn = EXCHANGE_ROOT_DN,
   } = params;
@@ -680,7 +691,7 @@ export function generateEmailScript(params: EmailScriptParams): string {
     "# Set the initial password, enable the account and apply the password-change policy.",
     `$user.SetPassword(${lit(password)})`,
     "$user.Put('userAccountControl', 512)   # NORMAL_ACCOUNT (enabled)",
-    `$user.Put('pwdLastSet', ${forcePasswordChange ? 0 : -1})   # 0 = must change at next logon, -1 = no forced change`,
+    "$user.Put('pwdLastSet', -1)   # -1 = do not force password change at next logon",
     "$user.SetInfo()",
   ].join("\n");
 

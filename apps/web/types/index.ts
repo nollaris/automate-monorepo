@@ -32,6 +32,20 @@ export interface RequestStatusHistoryItem {
   note?: string | null;
 }
 
+export interface RequestAuditTrailItem {
+  id?: number;
+  request_id?: number;
+  ref_no: string;
+  seq: number;
+  action_by: string;
+  action: string;
+  status: string;
+  comment: string;
+  action_at: string;
+  raw_data?: Record<string, unknown> | null;
+  synced_at?: string | null;
+}
+
 export interface RequestRecord {
   id?: number;
   "Ref No": string;

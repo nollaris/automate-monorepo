@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { cleanDoctorName } from "@/lib/adscript";
+import {
+  cleanDoctorName,
+  generateAdScript,
+  generateEmailScript,
+  shouldAssignProxyGroup,
+  shouldCreateAdAccount,
+} from "@/lib/adscript";
 
 describe("cleanDoctorName", () => {
   it("strips chained academic and honorific titles cleanly", () => {
@@ -30,5 +36,67 @@ describe("cleanDoctorName", () => {
   it("preserves names that start with title characters but are not titles", () => {
     expect(cleanDoctorName("Drew Barrymore")).toBe("Drew Barrymore");
     expect(cleanDoctorName("Missy Elliott")).toBe("Missy Elliott");
+  });
+});
+
+describe("AD & Email provisioning scripts", () => {
+  const baseRecord = {
+    "Ref No": "ITUPYT2-26-0001",
+    "ชื่อผู้ขอ (ภาษาไทย)": "สมชาย ใจดี",
+    ตำแหน่ง: "IT Officer",
+    รหัสพนักงานผู้ขอ: "100234",
+    เลขที่บัตรประชาชน: "1100100200300",
+    สังกัด: "PT2",
+  };
+
+  it("treats Internet and External Web App as AD creation with Proxy-General", () => {
+    const internetOnly = { ...baseRecord, Internet: "Y" };
+    expect(shouldCreateAdAccount(internetOnly)).toBe(true);
+    expect(shouldAssignProxyGroup(internetOnly)).toBe(true);
+
+    const webAppOnly = { ...baseRecord, "External Web App": "Y" };
+    expect(shouldCreateAdAccount(webAppOnly)).toBe(true);
+    expect(shouldAssignProxyGroup(webAppOnly)).toBe(true);
+
+    const adOnly = { ...baseRecord, "Domain Phyathai (AD)": "Y" };
+    expect(shouldCreateAdAccount(adOnly)).toBe(true);
+    expect(shouldAssignProxyGroup(adOnly)).toBe(false);
+
+    const internetScript = generateAdScript({
+      record: internetOnly,
+      username: "somchai.j",
+      displayName: "Somchai Jaidee",
+      department: "IT",
+      password: "Password#1",
+    });
+    expect(internetScript).toContain("New-ADUser @userParams");
+    expect(internetScript).toContain(
+      "Add-ADGroupMember -Identity 'Proxy-General' -Members 'somchai.j'",
+    );
+    expect(internetScript).toContain("1100100200300");
+
+    const adOnlyScript = generateAdScript({
+      record: adOnly,
+      username: "somchai.j",
+      displayName: "Somchai Jaidee",
+      department: "IT",
+      password: "Password#1",
+    });
+    expect(adOnlyScript).toContain("New-ADUser @userParams");
+    expect(adOnlyScript).not.toContain("Proxy-General");
+  });
+
+  it("never forces password change at next logon in Mailbox script and includes full citizen ID", () => {
+    const script = generateEmailScript({
+      record: { ...baseRecord, "E-mail (มีค่าใช้จ่าย)": "Y" },
+      username: "somchai.j",
+      displayName: "Somchai Jaidee",
+      department: "IT",
+      password: "Password#1",
+      forcePasswordChange: true,
+    });
+    expect(script).toContain("$user.Put('pwdLastSet', -1)");
+    expect(script).not.toContain("$user.Put('pwdLastSet', 0)");
+    expect(script).toContain("$user.Put('employeeNumber', '1100100200300')");
   });
 });

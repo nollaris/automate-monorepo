@@ -6,7 +6,7 @@ import Link from "next/link";
 import { requestService } from "@/lib/api";
 import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
-import type { RequestRecord } from "@/types";
+import type { RequestAuditTrailItem, RequestRecord } from "@/types";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -17,6 +17,7 @@ import {
   generateEmailScript,
   generateExchangeHybridScript,
   shouldAssignProxyGroup,
+  shouldCreateAdAccount,
 } from "@/lib/adscript";
 import {
   Loader2,
@@ -32,6 +33,8 @@ import {
   Wifi,
   Shield,
   ExternalLink,
+  FileText,
+  History,
 } from "lucide-react";
 
 export interface RequestDetailViewProps {
@@ -62,9 +65,10 @@ export function RequestDetailView({
   } | null>(null);
 
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [candidates, setCandidates] = useState<string[]>([]);
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
+  const [auditTrails, setAuditTrails] = useState<RequestAuditTrailItem[]>([]);
+  const [auditTrailsLoading, setAuditTrailsLoading] = useState(false);
   const [activeScriptTab, setActiveScriptTab] = useState<
     "ad" | "email" | "exchange"
   >("ad");
@@ -73,17 +77,45 @@ export function RequestDetailView({
 
   // When initialRecord changes or ref_no changes
   useEffect(() => {
-    if (initialRecord) {
-      setRecord(initialRecord);
+    let active = true;
+
+    const initRecordState = (rec: RequestRecord) => {
       const cands = generateUsernameCandidates(
-        initialRecord["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
-        initialRecord["รหัสพนักงานผู้ขอ"],
+        rec["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
+        rec["รหัสพนักงานผู้ขอ"],
       );
-      setCandidates(cands);
       setUsername(cands[0] || "");
       setPassword((prev) => prev || generateRandomPassword(8));
+      const needsAd = shouldCreateAdAccount(rec);
+      const needsEmail =
+        (rec["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y";
+      setActiveScriptTab(needsAd ? "ad" : needsEmail ? "email" : "ad");
+    };
+
+    const loadAuditTrails = (targetRef: string) => {
+      if (!targetRef) return;
+      setAuditTrailsLoading(true);
+      requestService
+        .getAuditTrails(targetRef)
+        .then((trails) => {
+          if (active) setAuditTrails(trails);
+        })
+        .catch(() => {
+          if (active) setAuditTrails([]);
+        })
+        .finally(() => {
+          if (active) setAuditTrailsLoading(false);
+        });
+    };
+
+    if (initialRecord) {
+      setRecord(initialRecord);
+      initRecordState(initialRecord);
       setLoading(false);
-      return;
+      loadAuditTrails(initialRecord["Ref No"] || ref_no);
+      return () => {
+        active = false;
+      };
     }
 
     if (!ref_no) return;
@@ -91,22 +123,26 @@ export function RequestDetailView({
     requestService
       .getRequest(ref_no)
       .then((res) => {
+        if (!active) return;
         setRecord(res.record);
-        const cands = generateUsernameCandidates(
-          res.record["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
-          res.record["รหัสพนักงานผู้ขอ"],
-        );
-        setCandidates(cands);
-        setUsername(cands[0] || "");
-        setPassword(generateRandomPassword(8));
+        initRecordState(res.record);
+        loadAuditTrails(res.record["Ref No"] || ref_no);
       })
-      .catch((err) =>
-        setNotification({
-          type: "error",
-          message: err.message || "Request record not found.",
-        }),
-      )
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (active) {
+          setNotification({
+            type: "error",
+            message: err.message || "Request record not found.",
+          });
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [ref_no, initialRecord]);
 
   if (loading) {
@@ -193,9 +229,14 @@ export function RequestDetailView({
 
   const department = record["แผนก"] || record["ฝ่าย"];
   const displayName = record["ชื่อผู้ขอ (ภาษาอังกฤษ)"];
-  const adRequested = shouldAssignProxyGroup(record);
+  const adRequested = shouldCreateAdAccount(record);
+  const proxyRequested = shouldAssignProxyGroup(record);
   const emailRequested =
     (record["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y";
+  const additionalNotes = (record["ข้อมูลเพิ่มเติม"] || "").trim();
+  const hasAdditionalNotes = Boolean(
+    additionalNotes && additionalNotes !== "-" && additionalNotes !== "No Data",
+  );
 
   let standardScript = "";
   if (adRequested) {
@@ -529,7 +570,26 @@ export function RequestDetailView({
               </span>
             );
           })}
+          {proxyRequested && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium border bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border-[#2f5bea]/30">
+              <Server className="w-3 h-3" />
+              <span>AD + Proxy-General</span>
+            </span>
+          )}
         </div>
+
+        {/* Additional Notes (if present) */}
+        {hasAdditionalNotes && (
+          <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244]">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#667085] dark:text-[#94a3b8] mb-1">
+              <FileText className="w-3.5 h-3.5 text-[#2f5bea]" />
+              <span>Notes / Remarks</span>
+            </div>
+            <div className="p-2.5 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-xs text-[#1d2330] dark:text-[#f3f4f6] whitespace-pre-wrap leading-relaxed">
+              {additionalNotes}
+            </div>
+          </div>
+        )}
 
         {/* Status Transition History */}
         {record.status_history && record.status_history.length > 0 && (
@@ -578,46 +638,20 @@ export function RequestDetailView({
         )}
       </div>
 
-      {/* Username Selection Chips & Password Generator */}
+      {/* SAMAccountName & Password Generator */}
       <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs space-y-3">
-        {/* Username candidate chips */}
+        {/* Default SAMAccountName with editable input */}
         <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-              AD SAMAccountName Candidate
-            </label>
-            <span className="text-[10px] text-[#667085] font-mono">
-              Click candidate chip to select
-            </span>
-          </div>
+          <label className="block text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6] mb-1.5">
+            AD SAMAccountName
+          </label>
 
-          <div className="flex flex-wrap items-center gap-1.5 mb-2">
-            {candidates.map((cand, idx) => {
-              const isSelected = username === cand;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setUsername(cand)}
-                  className={`font-mono text-xs px-2.5 py-1 rounded border transition cursor-pointer ${
-                    isSelected
-                      ? "bg-[#2f5bea] text-white border-[#2f5bea] font-semibold shadow-xs"
-                      : "bg-[#f6f6f3] dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] border-[#e2e2dc] dark:border-[#283244] hover:border-[#2f5bea]"
-                  }`}
-                >
-                  {cand}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Manual input override */}
           <div className="flex items-center gap-2">
             <input
               type="text"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
-              placeholder="Custom username..."
+              placeholder="Enter username..."
               className="w-full max-w-xs px-3 py-1 text-xs font-mono rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
             />
             <button
@@ -638,21 +672,11 @@ export function RequestDetailView({
 
         {/* Temporary Password */}
         <div className="pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
-          <div className="flex items-center justify-between mb-1">
-            <label className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-              Initial Provisioning Password
-            </label>
-            <button
-              type="button"
-              onClick={handleRegeneratePassword}
-              className="text-[11px] text-[#2f5bea] hover:underline flex items-center gap-1 cursor-pointer"
-            >
-              <RotateCw className="w-3 h-3" />
-              <span>Regenerate</span>
-            </button>
-          </div>
+          <label className="block text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6] mb-1.5">
+            Initial Provisioning Password
+          </label>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-xs px-3 py-1 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-[#d98a00] font-bold tracking-wider select-all">
               {password}
             </span>
@@ -668,6 +692,15 @@ export function RequestDetailView({
                 <Copy className="w-3 h-3" />
               )}
               <span>{copiedField === "pass" ? "Copied" : "Copy"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleRegeneratePassword}
+              className="px-2 py-1 rounded text-xs border border-[#e2e2dc] dark:border-[#283244] hover:bg-[#eeeee9] dark:hover:bg-[#202735] text-[#2f5bea] dark:text-[#7ba1ff] flex items-center gap-1 transition cursor-pointer"
+              title="Regenerate password"
+            >
+              <RotateCw className="w-3 h-3" />
+              <span>Regenerate</span>
             </button>
           </div>
         </div>
@@ -765,6 +798,80 @@ export function RequestDetailView({
                 "# No Exchange Hybrid command requested.")}
           </pre>
         </div>
+      </div>
+
+      {/* Automate Audit Trails */}
+      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs">
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#e2e2dc] dark:border-[#283244]">
+          <div className="flex items-center gap-2">
+            <History className="w-4 h-4 text-[#2f5bea]" />
+            <h3 className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+              Automate Audit Trails
+            </h3>
+          </div>
+          <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
+            {auditTrails.length} {auditTrails.length === 1 ? "entry" : "entries"}
+          </span>
+        </div>
+
+        {auditTrailsLoading ? (
+          <div className="py-6 flex items-center justify-center gap-2 text-xs text-[#667085] dark:text-[#94a3b8]">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2f5bea]" />
+            <span>Loading audit trails...</span>
+          </div>
+        ) : auditTrails.length === 0 ? (
+          <p className="py-4 text-xs text-[#667085] dark:text-[#94a3b8]">
+            No audit trails synced from Automate for this request.
+          </p>
+        ) : (
+          <div className="mt-2.5 overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr className="border-b border-[#e2e2dc] dark:border-[#283244] text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
+                    Date / Time
+                  </th>
+                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
+                    Actor
+                  </th>
+                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
+                    Status
+                  </th>
+                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
+                    Action
+                  </th>
+                  <th className="py-1.5 font-medium whitespace-nowrap">
+                    Details
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
+                {auditTrails.map((trail, idx) => (
+                  <tr
+                    key={trail.id ?? `${trail.seq}-${idx}`}
+                    className="hover:bg-[#f6f6f3] dark:hover:bg-[#11151c]/70"
+                  >
+                    <td className="py-2 pr-3 font-mono text-[11px] text-[#667085] dark:text-[#94a3b8] whitespace-nowrap">
+                      {trail.action_at || "-"}
+                    </td>
+                    <td className="py-2 pr-3 text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
+                      {trail.action_by || "-"}
+                    </td>
+                    <td className="py-2 pr-3 text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
+                      {trail.status || "-"}
+                    </td>
+                    <td className="py-2 pr-3 text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
+                      {trail.action || "-"}
+                    </td>
+                    <td className="py-2 text-[#667085] dark:text-[#94a3b8]">
+                      {trail.comment || "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );
