@@ -26,8 +26,6 @@ services:
       dockerfile: Dockerfile
     container_name: automate-api
     restart: unless-stopped
-    ports:
-      - "${API_PORT:-8000}:8000"
     env_file:
       - .env
     shm_size: "1gb"
@@ -38,7 +36,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          'python -c ''import urllib.request; urllib.request.urlopen("http://localhost:8000/health")''',
+          'python -c ''import os, urllib.parse, urllib.request; p = urllib.parse.urlparse(os.environ.get("API_URL", "")).port or 8000; urllib.request.urlopen(f"http://localhost:{p}/health")''',
         ]
       interval: 10s
       timeout: 5s
