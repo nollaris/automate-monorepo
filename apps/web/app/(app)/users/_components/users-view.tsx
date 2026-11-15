@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/auth-context";
 import { userService } from "@/lib/api";
 import type { User } from "@/types";
 import { Button } from "@/components/ui/Button";

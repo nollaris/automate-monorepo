@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useSidebar } from "@/context/SidebarContext";
+import { useSidebar } from "@/context/sidebar-context";
 import { usePathname } from "next/navigation";
 import { UserNav } from "./user-nav";
 import { Menu, ChevronRight } from "lucide-react";

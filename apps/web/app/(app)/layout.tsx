@@ -2,11 +2,11 @@
 
 import React, { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { SidebarProvider } from "@/context/SidebarContext";
-import { Sidebar } from "@/components/sidebar";
+import { SidebarProvider } from "@/context/sidebar-context";
+import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { ForceChangePasswordModal } from "@/components/force-change-password-modal";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/auth-context";
 import { Loader2 } from "lucide-react";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
@@ -45,7 +45,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         }`}
         aria-hidden={mustChangePassword || undefined}
       >
-        <Sidebar />
+        <AppSidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <SiteHeader />
           <main className="flex flex-1 w-full p-4 sm:p-5">{children}</main>

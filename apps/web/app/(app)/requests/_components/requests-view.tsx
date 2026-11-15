@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/auth-context";
 import { requestService } from "@/lib/api";
 import type { RequestRecord } from "@/types";
 import { RequestsTable } from "./requests-table";

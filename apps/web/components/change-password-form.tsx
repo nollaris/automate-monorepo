@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/auth-context";
 import { authService } from "@/lib/api";
 import { generateRandomPassword, validatePasswordPolicy } from "@/lib/password";
 import { Input } from "@/components/ui/Input";

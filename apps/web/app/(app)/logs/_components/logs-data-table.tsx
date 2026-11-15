@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/auth-context";
 import { auditService, type AuditLog } from "@/lib/api";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
@@ -141,9 +141,7 @@ export function LogsDataTable() {
     return val;
   };
 
-  const handleCopyDetails = (
-    val: string | Record<string, unknown> | null,
-  ) => {
+  const handleCopyDetails = (val: string | Record<string, unknown> | null) => {
     const text = serializeDetails(val);
     navigator.clipboard.writeText(text);
     setCopied(true);

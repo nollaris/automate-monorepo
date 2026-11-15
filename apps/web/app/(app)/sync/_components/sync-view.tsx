@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/auth-context";
 import { syncService, type SyncJob, type SyncHistoryItem } from "@/lib/api";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
@@ -336,7 +336,9 @@ export function SyncView() {
             <Button
               type="submit"
               variant="primary"
-              disabled={isRunning || submitting || !username.trim() || !password}
+              disabled={
+                isRunning || submitting || !username.trim() || !password
+              }
               className="gap-2"
             >
               {submitting ? (
@@ -362,158 +364,158 @@ export function SyncView() {
 
       {/* Live Execution Monitor (Full Width directly above Sync History) */}
       <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4 space-y-3.5">
-          <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e2dc] dark:border-[#283244]">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-md bg-[#11151c] text-[#1f8f5f] flex items-center justify-center">
-                <Terminal className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-                  Live Execution Monitor
-                </h3>
-                <p className="text-[11px] text-[#667085] font-mono">
-                  {currentJob
-                    ? `Job #${currentJob.id} · Scope: ${currentJob.scope.toUpperCase()}`
-                    : "No active job running"}
-                </p>
-              </div>
+        <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e2dc] dark:border-[#283244]">
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-md bg-[#11151c] text-[#1f8f5f] flex items-center justify-center">
+              <Terminal className="w-4 h-4" />
             </div>
+            <div>
+              <h3 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                Live Execution Monitor
+              </h3>
+              <p className="text-[11px] text-[#667085] font-mono">
+                {currentJob
+                  ? `Job #${currentJob.id} · Scope: ${currentJob.scope.toUpperCase()}`
+                  : "No active job running"}
+              </p>
+            </div>
+          </div>
 
-            {/* Status & Cancel Action */}
-            <div className="flex items-center gap-2">
-              {currentJob && (
+          {/* Status & Cancel Action */}
+          <div className="flex items-center gap-2">
+            {currentJob && (
+              <span
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-medium ${
+                  isRunning
+                    ? "bg-[#2f5bea]/10 text-[#2f5bea] border border-[#2f5bea]/30"
+                    : currentJob.status === "completed"
+                      ? "bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] border border-[#1f8f5f]/30"
+                      : currentJob.status === "cancelled"
+                        ? "bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30"
+                        : "bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] border border-[#dc2626]/30"
+                }`}
+              >
                 <span
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-medium ${
+                  className={`w-1.5 h-1.5 rounded-full ${
                     isRunning
-                      ? "bg-[#2f5bea]/10 text-[#2f5bea] border border-[#2f5bea]/30"
+                      ? "bg-[#2f5bea]"
                       : currentJob.status === "completed"
-                        ? "bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] border border-[#1f8f5f]/30"
+                        ? "bg-[#1f8f5f]"
                         : currentJob.status === "cancelled"
-                          ? "bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30"
-                          : "bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] border border-[#dc2626]/30"
+                          ? "bg-[#d98a00]"
+                          : "bg-[#dc2626]"
                   }`}
-                >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full ${
-                      isRunning
-                        ? "bg-[#2f5bea]"
-                        : currentJob.status === "completed"
-                          ? "bg-[#1f8f5f]"
-                          : currentJob.status === "cancelled"
-                            ? "bg-[#d98a00]"
-                            : "bg-[#dc2626]"
-                    }`}
-                  />
-                  <span>{currentJob.status.toUpperCase()}</span>
-                </span>
-              )}
+                />
+                <span>{currentJob.status.toUpperCase()}</span>
+              </span>
+            )}
 
-              {isRunning && (
+            {isRunning && (
+              <button
+                type="button"
+                onClick={() => setIsCancelConfirmOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-[#dc2626] hover:bg-[#b91c1c] text-white transition cursor-pointer"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Cancel sync</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="space-y-1.5">
+          <div className="flex justify-between text-xs text-[#667085]">
+            <span className="truncate max-w-md">
+              {currentJob?.message || "Ready"}
+            </span>
+            <span className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+              {currentJob?.progress ?? 0}%
+            </span>
+          </div>
+          {/* Slim progress bar with status color */}
+          <div className="w-full h-1.5 bg-[#e2e2dc] dark:bg-[#283244] rounded-full overflow-hidden">
+            <div
+              className={`h-full transition-all duration-200 ${
+                isRunning
+                  ? "bg-[#2f5bea]"
+                  : currentJob?.status === "completed"
+                    ? "bg-[#1f8f5f]"
+                    : currentJob?.status === "cancelled"
+                      ? "bg-[#d98a00]"
+                      : "bg-[#dc2626]"
+              }`}
+              style={{ width: `${currentJob?.progress ?? 0}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Terminal Console */}
+        <div className="rounded-md bg-[#11151c] border border-[#283244] overflow-hidden text-xs font-mono shadow-xs">
+          <div className="px-3 py-1.5 bg-[#181e28] border-b border-[#283244] flex items-center justify-between text-[#94a3b8] text-[11px]">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-[#1f8f5f]" />
+              <span>crawler.stdout</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <label className="flex items-center gap-1 text-[11px] cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={autoScroll}
+                  onChange={(e) => setAutoScroll(e.target.checked)}
+                  className="rounded text-[#2f5bea]"
+                />
+                <span>Auto-scroll</span>
+              </label>
+              {currentJob?.logs && currentJob.logs.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setIsCancelConfirmOpen(true)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-[#dc2626] hover:bg-[#b91c1c] text-white transition cursor-pointer"
+                  onClick={() => handleCopyLogs(currentJob.logs)}
+                  className="hover:text-white inline-flex items-center gap-1 text-[11px] cursor-pointer"
                 >
-                  <XCircle className="w-3.5 h-3.5" />
-                  <span>Cancel sync</span>
+                  {copiedLogs ? (
+                    <Check className="w-3 h-3 text-[#1f8f5f]" />
+                  ) : (
+                    <Copy className="w-3 h-3" />
+                  )}
+                  <span>{copiedLogs ? "Copied" : "Copy"}</span>
                 </button>
               )}
             </div>
           </div>
 
-          {/* Progress Bar */}
-          <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-[#667085]">
-              <span className="truncate max-w-md">
-                {currentJob?.message || "Ready"}
-              </span>
-              <span className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-                {currentJob?.progress ?? 0}%
-              </span>
-            </div>
-            {/* Slim progress bar with status color */}
-            <div className="w-full h-1.5 bg-[#e2e2dc] dark:bg-[#283244] rounded-full overflow-hidden">
-              <div
-                className={`h-full transition-all duration-200 ${
-                  isRunning
-                    ? "bg-[#2f5bea]"
-                    : currentJob?.status === "completed"
-                      ? "bg-[#1f8f5f]"
-                      : currentJob?.status === "cancelled"
-                        ? "bg-[#d98a00]"
-                        : "bg-[#dc2626]"
-                }`}
-                style={{ width: `${currentJob?.progress ?? 0}%` }}
-              />
-            </div>
-          </div>
-
-          {/* Terminal Console */}
-          <div className="rounded-md bg-[#11151c] border border-[#283244] overflow-hidden text-xs font-mono shadow-xs">
-            <div className="px-3 py-1.5 bg-[#181e28] border-b border-[#283244] flex items-center justify-between text-[#94a3b8] text-[11px]">
-              <div className="flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#1f8f5f]" />
-                <span>crawler.stdout</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-1 text-[11px] cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={autoScroll}
-                    onChange={(e) => setAutoScroll(e.target.checked)}
-                    className="rounded text-[#2f5bea]"
-                  />
-                  <span>Auto-scroll</span>
-                </label>
-                {currentJob?.logs && currentJob.logs.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => handleCopyLogs(currentJob.logs)}
-                    className="hover:text-white inline-flex items-center gap-1 text-[11px] cursor-pointer"
+          <div
+            ref={terminalContainerRef}
+            className="p-3 h-64 overflow-y-auto space-y-0.5 text-[#d4d4ce] text-[11px] leading-relaxed"
+          >
+            {currentJob?.logs && currentJob.logs.length > 0 ? (
+              currentJob.logs.map((line, idx) => (
+                <div
+                  key={idx}
+                  className="hover:bg-[#181e28]/60 px-1 py-0.2 rounded"
+                >
+                  <span className="text-[#667085] select-none mr-2">›</span>
+                  <span
+                    className={
+                      line.includes("ERROR")
+                        ? "text-[#dc2626]"
+                        : line.includes("completed") || line.includes("100%")
+                          ? "text-[#1f8f5f]"
+                          : ""
+                    }
                   >
-                    {copiedLogs ? (
-                      <Check className="w-3 h-3 text-[#1f8f5f]" />
-                    ) : (
-                      <Copy className="w-3 h-3" />
-                    )}
-                    <span>{copiedLogs ? "Copied" : "Copy"}</span>
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <div
-              ref={terminalContainerRef}
-              className="p-3 h-64 overflow-y-auto space-y-0.5 text-[#d4d4ce] text-[11px] leading-relaxed"
-            >
-              {currentJob?.logs && currentJob.logs.length > 0 ? (
-                currentJob.logs.map((line, idx) => (
-                  <div
-                    key={idx}
-                    className="hover:bg-[#181e28]/60 px-1 py-0.2 rounded"
-                  >
-                    <span className="text-[#667085] select-none mr-2">›</span>
-                    <span
-                      className={
-                        line.includes("ERROR")
-                          ? "text-[#dc2626]"
-                          : line.includes("completed") || line.includes("100%")
-                            ? "text-[#1f8f5f]"
-                            : ""
-                      }
-                    >
-                      {line}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <div className="text-[#667085] italic py-8 text-center">
-                  Awaiting crawler events. Run portal synchronization to stream
-                  logs.
+                    {line}
+                  </span>
                 </div>
-              )}
-            </div>
+              ))
+            ) : (
+              <div className="text-[#667085] italic py-8 text-center">
+                Awaiting crawler events. Run portal synchronization to stream
+                logs.
+              </div>
+            )}
           </div>
+        </div>
       </div>
 
       {/* Recent Sync History Card */}

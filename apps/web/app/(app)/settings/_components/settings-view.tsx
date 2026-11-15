@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/auth-context";
 import { settingsService, type DatabaseStats } from "@/lib/api";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";

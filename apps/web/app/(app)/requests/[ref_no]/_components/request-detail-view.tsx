@@ -7,7 +7,7 @@ import { requestService } from "@/lib/api";
 import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
@@ -800,7 +800,8 @@ export function RequestDetailView({
             </h3>
           </div>
           <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
-            {auditTrails.length} {auditTrails.length === 1 ? "entry" : "entries"}
+            {auditTrails.length}{" "}
+            {auditTrails.length === 1 ? "entry" : "entries"}
           </span>
         </div>
 

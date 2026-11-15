@@ -3,8 +3,8 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useAuth } from "@/context/AuthContext";
-import { useSidebar } from "@/context/SidebarContext";
+import { useAuth } from "@/context/auth-context";
+import { useSidebar } from "@/context/sidebar-context";
 import {
   Server,
   X,
@@ -16,7 +16,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 
-export const Sidebar: React.FC = () => {
+export function AppSidebar() {
   const { user } = useAuth();
   const { isOpen, closeSidebar } = useSidebar();
   const pathname = usePathname();
@@ -192,4 +192,4 @@ export const Sidebar: React.FC = () => {
       </aside>
     </>
   );
-};
+}
