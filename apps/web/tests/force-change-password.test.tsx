@@ -42,7 +42,7 @@ vi.mock("@/lib/api", () => ({
   },
 }));
 
-vi.mock("@/components/Sidebar", () => ({
+vi.mock("@/components/sidebar", () => ({
   Sidebar: () => <aside data-testid="sidebar">Sidebar</aside>,
 }));
 

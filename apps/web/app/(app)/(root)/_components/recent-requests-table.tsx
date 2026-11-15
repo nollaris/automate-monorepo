@@ -157,6 +157,11 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
                           {isCompleted ? "Provisioned" : "Pending"}
                         </span>
                       </span>
+                      {isCompleted && r.completed_by_username && (
+                        <div className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
+                          by {r.completed_by_username}
+                        </div>
+                      )}
                     </td>
                     <td className="px-3.5 py-2.5 font-mono text-[11px] text-[#667085] dark:text-[#94a3b8] whitespace-nowrap">
                       {formatDate(r.created_at)}

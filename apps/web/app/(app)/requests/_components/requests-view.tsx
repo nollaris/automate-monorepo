@@ -82,7 +82,18 @@ export function RequestsView() {
       setRecords((prev) =>
         prev.map((r) => {
           if (r["Ref No"] === ref_no) {
-            return { ...r, status: nextStatus };
+            return {
+              ...r,
+              status: nextStatus,
+              completed_by:
+                nextStatus === "completed" ? (res.completed_by ?? null) : null,
+              completed_by_username:
+                nextStatus === "completed"
+                  ? (res.completed_by_username ?? null)
+                  : null,
+              completed_at:
+                nextStatus === "completed" ? (res.completed_at ?? null) : null,
+            };
           }
           return r;
         }),

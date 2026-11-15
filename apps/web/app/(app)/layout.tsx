@@ -3,7 +3,7 @@
 import React, { useEffect } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { SidebarProvider } from "@/context/SidebarContext";
-import { Sidebar } from "@/components/Sidebar";
+import { Sidebar } from "@/components/sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { ForceChangePasswordModal } from "@/components/force-change-password-modal";
 import { useAuth } from "@/context/AuthContext";

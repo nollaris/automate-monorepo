@@ -3,7 +3,6 @@
 import React from "react";
 import { useSidebar } from "@/context/SidebarContext";
 import { usePathname } from "next/navigation";
-import { ThemeToggle } from "./theme-toggle";
 import { UserNav } from "./user-nav";
 import { Menu, ChevronRight } from "lucide-react";
 
@@ -47,18 +46,6 @@ export function SiteHeader() {
       </div>
 
       <div className="flex items-center gap-2 sm:gap-3">
-        {/* Context indicators for AD & Mailbox */}
-        <div className="hidden md:flex items-center gap-1.5 text-[11px] font-mono font-medium text-[#667085] dark:text-[#94a3b8] bg-[#eeeee9] dark:bg-[#202735] px-2 py-0.5 rounded">
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#2f5bea]" />
-          <span>AD</span>
-          <span className="text-[#e2e2dc] dark:text-[#283244]">/</span>
-          <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#7a4fd6]" />
-          <span>Mailbox</span>
-        </div>
-
-        {/* Theme Toggle Button */}
-        <ThemeToggle />
-
         {/* User Navigation Dropdown */}
         <UserNav />
       </div>

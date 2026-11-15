@@ -3,11 +3,13 @@
 import React, { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { KeyRound, LogOut } from "lucide-react";
+import { KeyRound, LogOut, Monitor, Moon, Sun } from "lucide-react";
+import { useTheme } from "next-themes";
 import { useAuth } from "@/context/AuthContext";
 
 export function UserNav() {
   const { user, logout } = useAuth();
+  const { theme, setTheme } = useTheme();
   const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -87,6 +89,39 @@ export function UserNav() {
               <KeyRound className="w-3.5 h-3.5 text-[#667085] dark:text-[#94a3b8]" />
               <span>Change Password</span>
             </Link>
+          </div>
+
+          <div className="py-1.5 px-1 border-t border-[#e2e2dc] dark:border-[#283244]">
+            <span className="block px-1 pb-1 text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+              Theme
+            </span>
+            <div className="grid grid-cols-3 gap-1 bg-[#f6f6f3] dark:bg-[#11151c] p-0.5 rounded border border-[#e2e2dc] dark:border-[#283244]">
+              {(
+                [
+                  { value: "light", label: "Light", icon: Sun },
+                  { value: "dark", label: "Dark", icon: Moon },
+                  { value: "system", label: "Auto", icon: Monitor },
+                ] as const
+              ).map(({ value, label, icon: Icon }) => {
+                const isActive = theme === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setTheme(value)}
+                    className={`flex items-center justify-center gap-1 px-1.5 py-1 rounded text-[11px] font-medium transition cursor-pointer ${
+                      isActive
+                        ? "bg-[#2f5bea] text-white font-semibold"
+                        : "text-[#667085] dark:text-[#94a3b8] hover:text-[#1d2330] dark:hover:text-[#f3f4f6]"
+                    }`}
+                    title={`Switch to ${label} theme`}
+                  >
+                    <Icon className="w-3 h-3" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <div className="pt-1 border-t border-[#e2e2dc] dark:border-[#283244]">
