@@ -324,6 +324,7 @@ def init_db(dsn: str | None = None) -> None:
                 name_th           TEXT,
                 name_en           TEXT,
                 employee_id       TEXT,
+                citizen_id        TEXT,
                 citizen_id_hash   CHAR(64),
                 citizen_id_last4  CHAR(4),
                 position          TEXT,
@@ -366,6 +367,9 @@ def init_db(dsn: str | None = None) -> None:
         )
         cursor.execute(
             "ALTER TABLE public.user_requests ALTER COLUMN req_type SET DEFAULT 'ไม่ระบุ'"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS citizen_id TEXT"
         )
         cursor.execute(
             """
@@ -734,7 +738,16 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
     name_th = _clean_text(normalize_thai_text(record.get("ชื่อผู้ขอ (ภาษาไทย)", "")))
     name_en = _clean_text(record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)"))
     emp_id = _clean_emp_id(record.get("รหัสพนักงานผู้ขอ"))
-    cid_hash, cid_last4 = compute_citizen_id_hmac(record.get("เลขที่บัตรประชาชน"))
+    raw_cid = record.get("เลขที่บัตรประชาชน")
+    cid_digits = re.sub(r"\D", "", str(raw_cid or ""))
+    citizen_id = (
+        cid_digits
+        if len(cid_digits) == 13
+        else _clean_text(str(raw_cid or ""))
+    )
+    if citizen_id and "•" in citizen_id:
+        citizen_id = None
+    cid_hash, cid_last4 = compute_citizen_id_hmac(raw_cid)
     position = _clean_text(normalize_thai_text(record.get("ตำแหน่ง", "")))
     affil = _clean_text(normalize_thai_text(record.get("สังกัด", "")))
     division = _clean_text(normalize_thai_text(record.get("ฝ่าย", "")))
@@ -755,15 +768,16 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
             """
             INSERT INTO public.user_requests (
                 ref_no, req_type, name_th, name_en, employee_id,
-                citizen_id_hash, citizen_id_last4, position,
+                citizen_id, citizen_id_hash, citizen_id_last4, position,
                 department_affil, division, department, additional_info
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (ref_no) DO UPDATE SET
                 req_type = EXCLUDED.req_type,
                 name_th = COALESCE(EXCLUDED.name_th, public.user_requests.name_th),
                 name_en = COALESCE(EXCLUDED.name_en, public.user_requests.name_en),
                 employee_id = COALESCE(EXCLUDED.employee_id, public.user_requests.employee_id),
+                citizen_id = COALESCE(EXCLUDED.citizen_id, public.user_requests.citizen_id),
                 citizen_id_hash = COALESCE(EXCLUDED.citizen_id_hash, public.user_requests.citizen_id_hash),
                 citizen_id_last4 = COALESCE(EXCLUDED.citizen_id_last4, public.user_requests.citizen_id_last4),
                 position = COALESCE(EXCLUDED.position, public.user_requests.position),
@@ -779,6 +793,7 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
                 name_th,
                 name_en,
                 emp_id,
+                citizen_id,
                 cid_hash,
                 cid_last4,
                 position,
@@ -947,6 +962,7 @@ def _hydrate_requests(
         accounts = acc_map.get(rid, [])
         raw_acc = acc_raw_map.get(rid, {})
         cid_last4 = row.get("citizen_id_last4")
+        full_cid = row.get("citizen_id") or ""
 
         record: dict[str, Any] = {
             "Ref No": row["ref_no"] or "",
@@ -954,7 +970,7 @@ def _hydrate_requests(
             "ชื่อผู้ขอ (ภาษาไทย)": row["name_th"] or "",
             "ชื่อผู้ขอ (ภาษาอังกฤษ)": row["name_en"] or "",
             "รหัสพนักงานผู้ขอ": row["employee_id"] or "",
-            "เลขที่บัตรประชาชน": f"•••••••••{cid_last4}" if cid_last4 else "",
+            "เลขที่บัตรประชาชน": full_cid,
             "citizen_id_last4": cid_last4,
             "ตำแหน่ง": row["position"] or "",
             "สังกัด": row["department_affil"] or "",

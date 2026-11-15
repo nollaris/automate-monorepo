@@ -309,14 +309,11 @@ export function RequestDetailView({
             .filter(Boolean)
         : [];
 
-  const citizenDigits = (record["เลขที่บัตรประชาชน"] || "").replace(/\D/g, "");
-  const citizenLast4 =
-    record.citizen_id_last4 && /^\d{4}$/.test(record.citizen_id_last4.trim())
-      ? record.citizen_id_last4.trim()
-      : citizenDigits.length >= 4
-        ? citizenDigits.slice(-4)
-        : null;
-  const maskedCitizenId = citizenLast4 ? `••••-•••••-${citizenLast4}` : "-";
+  const rawCitizenId = (record["เลขที่บัตรประชาชน"] || "").trim();
+  const fullCitizenId =
+    rawCitizenId && rawCitizenId !== "-" && rawCitizenId !== "No Data"
+      ? rawCitizenId
+      : "-";
 
   const services = [
     {
@@ -469,18 +466,11 @@ export function RequestDetailView({
 
           <div>
             <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
-              Citizen ID (PDPA)
+              Citizen ID
             </span>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
-                {maskedCitizenId}
-              </span>
-              {citizenLast4 && (
-                <span className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] font-mono bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border border-[#2f5bea]/20">
-                  HMAC-SHA256
-                </span>
-              )}
-            </div>
+            <span className="font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+              {fullCitizenId}
+            </span>
           </div>
 
           <div>
