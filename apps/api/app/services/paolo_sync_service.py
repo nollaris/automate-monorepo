@@ -1,8 +1,8 @@
 """
 Paolo Automate Sync Service: Connects to https://automate.paolohospital.com/ and
 https://automate.phyathai.com/ via OIDC SSO, navigates to /th/Task/MyTask,
-clicks rows to open task modals, triggers the Print action (a.btn-print-small),
-renders PDFs, and saves records into PostgreSQL.
+clicks rows to open task modals, extracts request fields directly from the
+modal DOM elements, and saves records into PostgreSQL.
 
 Executes Playwright in a dedicated background worker thread with WindowsProactorEventLoopPolicy
 to completely eliminate Windows SelectorEventLoop NotImplementedError.
@@ -10,12 +10,9 @@ to completely eliminate Windows SelectorEventLoop NotImplementedError.
 
 import asyncio
 import logging
-import os
 import queue
-import random
 import re
 import sys
-import tempfile
 import threading
 from collections.abc import AsyncGenerator
 from time import sleep
@@ -28,17 +25,14 @@ from bs4 import BeautifulSoup
 from ..config import (
     PAOLO_AUTH_URL,
     PAOLO_BASE_URL,
-    PAOLO_BATCH_COOLDOWN,
-    PAOLO_BATCH_SIZE,
-    PAOLO_MAX_DELAY,
-    PAOLO_MAX_ITEMS,
-    PAOLO_MIN_DELAY,
-    PAOLO_PASSWORD,
     PAOLO_SKIP_EXISTING,
-    PAOLO_USERNAME,
 )
-from ..database import get_record_by_ref_no, save_or_update_batch
-from ..form_parser import COLUMNS, parse_form_pdf
+from ..database import (
+    get_record_by_ref_no,
+    save_or_update_batch,
+    save_request_audit_trails,
+)
+from ..form_parser import COLUMNS
 
 logger = logging.getLogger("paolo_sync_service")
 
@@ -61,28 +55,22 @@ class SyncBlockedError(RuntimeError):
 # Hospital scope configurations mapping to their respective /th/Task/MyTask endpoints
 HOSPITAL_SCOPES = {
     "all": {
-        "name": "ทั้งหมด (All Hospitals)",
+        "name": "All Hospitals (Paolo + Phyathai)",
         "targets": [
-            ("เปาโล", "https://automate.paolohospital.com/th/Task/MyTask"),
-            ("พญาไท", "https://automate.phyathai.com/th/Task/MyTask"),
+            ("Paolo", "https://automate.paolohospital.com/th/Task/MyTask"),
+            ("Phyathai", "https://automate.phyathai.com/th/Task/MyTask"),
         ],
     },
     "paolo": {
-        "name": "เปาโล",
+        "name": "Paolo Hospital Group",
         "targets": [
-            ("เปาโล", "https://automate.paolohospital.com/th/Task/MyTask"),
+            ("Paolo", "https://automate.paolohospital.com/th/Task/MyTask"),
         ],
     },
     "phyathai": {
-        "name": "พญาไท",
+        "name": "Phyathai Hospital Group",
         "targets": [
-            ("พญาไท", "https://automate.phyathai.com/th/Task/MyTask"),
-        ],
-    },
-    "prasit": {
-        "name": "ประสิทธิพัฒนา",
-        "targets": [
-            ("ประสิทธิพัฒนา", "https://automate.paolohospital.com/th/Task/MyTask"),
+            ("Phyathai", "https://automate.phyathai.com/th/Task/MyTask"),
         ],
     },
 }
@@ -105,8 +93,8 @@ class PaoloSession:
     ):
         self.base_url = base_url.rstrip("/")
         self.auth_url = auth_url.rstrip("/")
-        self.username = username or PAOLO_USERNAME
-        self.password = password or PAOLO_PASSWORD
+        self.username = (username or "").strip()
+        self.password = password or ""
         self.client = httpx.Client(
             follow_redirects=True,
             timeout=30.0,
@@ -158,7 +146,7 @@ class PaoloSession:
         if not self.username or not self.password:
             return (
                 False,
-                "Username or Password not provided (check .env or UI credentials)",
+                "Portal username and password are required",
             )
 
         try:
@@ -243,7 +231,7 @@ class PaoloSession:
                 "Invalid username or password" in login_res.text
                 or "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" in login_res.text
             ):
-                return False, "Invalid username or password (ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง)"
+                return False, "Invalid username or password"
 
             self.is_authenticated = True
             return True, "Login successful"
@@ -253,15 +241,261 @@ class PaoloSession:
             return False, f"Login error: {str(e)}"
 
 
-def parse_printable_html(html_text: str, hospital_hint: str = "") -> dict[str, str]:
+def _clean_jsonform_text(val: str) -> str:
+    """Normalizes JsonForm field values (e.g. trims trailing '/ -' placeholders)."""
+    s = re.sub(r"\s+", " ", (val or "")).strip()
+    s = re.sub(r"\s*/\s*-\s*$", "", s).strip()
+    return "" if s == "-" else s
+
+
+def _apply_infra_token(record: dict[str, str], text: str) -> None:
+    """Maps an INFRA system label or token onto the standard 5 INFRA columns."""
+    if not text:
+        return
+    if "AD" in text or "Domain" in text:
+        record["Domain Phyathai (AD)"] = "Y"
+    if "Internet" in text:
+        record["Internet"] = "Y"
+    if "E-mail" in text or "Email" in text:
+        record["E-mail (มีค่าใช้จ่าย)"] = "Y"
+    if "External" in text or "Web" in text:
+        record["External Web App"] = "Y"
+    if "VPN" in text:
+        record["VPN (เฉพาะรังสีแพทย์)"] = "Y"
+
+
+def _extract_jsonform_fields(
+    soup: BeautifulSoup,
+    dom_controls: list[dict[str, Any]] | None,
+    record: dict[str, str],
+    hospital_hint: str,
+) -> bool:
     """
-    Fallback extractor: Extracts request form fields directly from Printable HTML
-    using BeautifulSoup, matching the standard 16 columns.
+    Extracts structured fields when the HTML comes from the Automate JsonForm
+    card/endpoint (inputs like EmpID, S02_NameTH, RequestReplace, SystemInfra, etc.).
+    Returns True if JsonForm controls were detected and applied.
+    """
+    field_vals: dict[str, str] = {}
+    checked_items: list[tuple[str, str, str]] = []
+
+    def _find_label(el) -> str:
+        el_id = el.get("id")
+        if el_id:
+            lbl = soup.find("label", {"for": el_id})
+            if lbl:
+                return lbl.get_text(" ", strip=True)
+        parent_lbl = el.find_parent("label")
+        if parent_lbl:
+            return parent_lbl.get_text(" ", strip=True)
+        fg = el.find_parent(class_="form-group")
+        if fg:
+            lbl = fg.find(["label", "span"], class_=re.compile(r"control-label|label"))
+            if lbl:
+                return lbl.get_text(" ", strip=True)
+        return ""
+
+    for el in soup.find_all(["input", "textarea", "select"]):
+        name = (el.get("name") or el.get("id") or "").strip()
+        tag = el.name.lower()
+        etype = (el.get("type") or "").lower()
+
+        if etype in ("checkbox", "radio"):
+            if el.has_attr("checked"):
+                checked_items.append(
+                    (name, _find_label(el), (el.get("value") or "").strip())
+                )
+            continue
+
+        val = ""
+        if tag == "textarea":
+            val = el.get_text() or ""
+        elif tag == "select":
+            opt = el.find("option", selected=True)
+            if opt:
+                val = opt.get_text(" ", strip=True)
+        else:
+            val = el.get("value") or ""
+
+        val = val.strip()
+        if name and val and val != "กรุณาระบุ":
+            field_vals[name] = val
+
+    if dom_controls:
+        for ctrl in dom_controls:
+            name = (ctrl.get("name") or "").strip()
+            ctype = (ctrl.get("type") or "").lower()
+            val = (ctrl.get("value") or "").strip()
+            label = (ctrl.get("label") or "").strip()
+            checked = bool(ctrl.get("checked"))
+            if ctype in ("checkbox", "radio"):
+                if checked:
+                    checked_items.append((name, label, val))
+            elif name and val and val != "กรุณาระบุ":
+                field_vals[name] = val
+
+    jsonform_markers = {
+        "requestnoData",
+        "EmpID",
+        "EmpName",
+        "S02_NameTH",
+        "S02_ID",
+        "S04_Requestion",
+        "SystemInfra",
+        "S04_Detail",
+    }
+    if not any(k in field_vals for k in jsonform_markers):
+        return False
+
+    if field_vals.get("requestnoData"):
+        record["Ref No"] = field_vals["requestnoData"]
+
+    is_acting_on_behalf = (
+        field_vals.get("RequestReplace", "").lower() == "true"
+        or any(
+            n == "checkbox-RequestReplace" or "ขอแทน" in lbl
+            for n, lbl, _ in checked_items
+        )
+        or any(
+            bool(field_vals.get(k))
+            for k in ("S02_NameTH", "S02_NameENG", "S02_ID", "S02_IDCard")
+        )
+    )
+
+    requester_fields = {
+        "รหัสพนักงานผู้ขอ": _clean_jsonform_text(field_vals.get("EmpID", "")),
+        "ชื่อผู้ขอ (ภาษาไทย)": _clean_jsonform_text(field_vals.get("EmpName", "")),
+        "ชื่อผู้ขอ (ภาษาอังกฤษ)": _clean_jsonform_text(field_vals.get("EmpNameENG", "")),
+        "ตำแหน่ง": _clean_jsonform_text(field_vals.get("EmpPosition", "")),
+        "สังกัด": _clean_jsonform_text(field_vals.get("EmpHospital", "")),
+        "ฝ่าย": _clean_jsonform_text(field_vals.get("EmpDivision", "")),
+        "แผนก": _clean_jsonform_text(field_vals.get("EmpDepName", "")),
+    }
+
+    raw_s02_cid = re.sub(r"\D", "", field_vals.get("S02_IDCard", ""))
+    proxy_fields = {
+        "รหัสพนักงานผู้ขอ": _clean_jsonform_text(field_vals.get("S02_ID", "")),
+        "ชื่อผู้ขอ (ภาษาไทย)": _clean_jsonform_text(field_vals.get("S02_NameTH", "")),
+        "ชื่อผู้ขอ (ภาษาอังกฤษ)": _clean_jsonform_text(field_vals.get("S02_NameENG", "")),
+        "เลขที่บัตรประชาชน": raw_s02_cid if len(raw_s02_cid) == 13 else "",
+        "ตำแหน่ง": _clean_jsonform_text(field_vals.get("S02_Position", "")),
+        "สังกัด": _clean_jsonform_text(
+            field_vals.get("S02_Under._Display") or field_vals.get("S02_Under", "")
+        ),
+        "ฝ่าย": _clean_jsonform_text(
+            field_vals.get("S02_Side._Display")
+            or field_vals.get("S02_Side")
+            or field_vals.get("S02_Part._Display")
+            or field_vals.get("S02_Part", "")
+        ),
+        "แผนก": _clean_jsonform_text(
+            field_vals.get("S02_Department._Display")
+            or field_vals.get("S02_Department")
+            or field_vals.get("S02_Unit._Display")
+            or field_vals.get("S02_Unit", "")
+        ),
+    }
+
+    if is_acting_on_behalf and any(proxy_fields.values()):
+        person = dict(proxy_fields)
+        for k, req_val in requester_fields.items():
+            if not person.get(k) and req_val:
+                person[k] = req_val
+    else:
+        person = dict(requester_fields)
+        if proxy_fields.get("เลขที่บัตรประชาชน"):
+            person["เลขที่บัตรประชาชน"] = proxy_fields["เลขที่บัตรประชาชน"]
+
+    for k, v in person.items():
+        if v:
+            record[k] = v
+
+    # Request type (S04_Requestion / name-S04_Requestion)
+    req_raw = field_vals.get("S04_Requestion", "")
+    if not req_raw:
+        for n, lbl, v in checked_items:
+            if "S04_Requestion" in n:
+                req_raw = v or lbl
+                break
+    if req_raw:
+        rl = req_raw.lower()
+        if "reset" in rl:
+            record["ประเภทการขอ"] = "ขอ Reset Password"
+        elif "username" in rl:
+            record["ประเภทการขอ"] = "ขอ Username"
+        elif any(k in req_raw for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]):
+            record["ประเภทการขอ"] = "ขอเพิ่ม/เปลี่ยนสิทธิ์"
+        elif any(k in req_raw for k in ["ยกเลิก", "ลบ"]):
+            record["ประเภทการขอ"] = "ขอยกเลิกผู้ใช้"
+
+    # INFRA entitlements
+    for key in ("SystemInfra", "ApproveSystemINFRA", "SystemAllApprove"):
+        for token in field_vals.get(key, "").split(","):
+            _apply_infra_token(record, token.strip())
+    for n, lbl, v in checked_items:
+        if "SystemInfra" in n or any(
+            k in f"{lbl} {v}"
+            for k in ("Domain", "E-mail", "Email", "External", "Internet", "VPN")
+        ):
+            _apply_infra_token(record, f"{lbl} {v}")
+
+    # Additional info + submitter note when acting on behalf
+    detail_val = _clean_jsonform_text(field_vals.get("S04_Detail", ""))
+    if is_acting_on_behalf:
+        sub_name = requester_fields.get("ชื่อผู้ขอ (ภาษาไทย)") or requester_fields.get(
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)", ""
+        )
+        sub_id = requester_fields.get("รหัสพนักงานผู้ขอ", "")
+        sub_parts = []
+        if sub_name:
+            sub_parts.append(sub_name)
+        if sub_id:
+            sub_parts.append(f"รหัสพนักงาน: {sub_id}")
+        if sub_parts:
+            submitter_str = (
+                f"ยื่นคำขอแทนโดย: {' ('.join(sub_parts)}"
+                f"{')' if len(sub_parts) > 1 else ''}"
+            )
+            if not detail_val:
+                detail_val = submitter_str
+            elif submitter_str not in detail_val:
+                detail_val = f"{detail_val} ({submitter_str})"
+    if detail_val:
+        record["ข้อมูลเพิ่มเติม"] = detail_val
+
+    # Selected hospitals from checkboxes
+    selected_hospitals: list[str] = []
+    for n, lbl, _ in checked_items:
+        if n.startswith("checkbox-Hospital") and lbl:
+            selected_hospitals.append(lbl)
+    if selected_hospitals:
+        unique_hosps = list(dict.fromkeys(selected_hospitals))
+        hosp_str = ", ".join(unique_hosps)
+        record["โรงพยาบาล"] = hosp_str
+        record["hospital"] = hosp_str
+    elif hospital_hint:
+        record["โรงพยาบาล"] = hospital_hint
+        record["hospital"] = hospital_hint
+
+    return True
+
+
+def parse_printable_html(
+    html_text: str,
+    hospital_hint: str = "",
+    dom_controls: list[dict[str, Any]] | None = None,
+) -> dict[str, str]:
+    """
+    Extracts request form fields directly from Modal / JsonForm / Printable HTML
+    using BeautifulSoup and optional live DOM control states, matching the
+    standard 16 columns.
     """
     soup = BeautifulSoup(html_text, "html.parser")
     record: dict[str, str] = {col: "" for col in COLUMNS}
     record["hospital"] = hospital_hint
     record["โรงพยาบาล"] = hospital_hint
+
+    if _extract_jsonform_fields(soup, dom_controls, record, hospital_hint):
+        return record
 
     text = soup.get_text(separator="\n")
 
@@ -469,7 +703,313 @@ def parse_printable_html(html_text: str, hospital_hint: str = "") -> dict[str, s
             if "VPN" in label_text:
                 record["VPN (เฉพาะรังสีแพทย์)"] = "Y"
 
+    # Merge live DOM control states (JS-set values/checked states not reflected in innerHTML)
+    if dom_controls:
+        extra_notes: list[str] = []
+        for ctrl in dom_controls:
+            ctrl_type = (ctrl.get("type") or "").lower()
+            tag = (ctrl.get("tag") or "").lower()
+            label = (ctrl.get("label") or "").strip()
+            name = (ctrl.get("name") or "").strip()
+            val = (ctrl.get("value") or "").strip()
+            checked = bool(ctrl.get("checked"))
+            combined_label = f"{label} {name}".strip()
+
+            if ctrl_type in ("checkbox", "radio"):
+                if not checked:
+                    continue
+                if not record.get("ประเภทการขอ"):
+                    if "Username" in combined_label:
+                        record["ประเภทการขอ"] = "ขอ Username"
+                    elif "Reset" in combined_label:
+                        record["ประเภทการขอ"] = "ขอ Reset Password"
+                    elif any(
+                        k in combined_label
+                        for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]
+                    ):
+                        record["ประเภทการขอ"] = "ขอเพิ่ม/เปลี่ยนสิทธิ์"
+                    elif any(k in combined_label for k in ["ยกเลิก", "ลบ"]):
+                        record["ประเภทการขอ"] = "ขอยกเลิกผู้ใช้"
+
+                if "AD" in combined_label or "Domain" in combined_label:
+                    record["Domain Phyathai (AD)"] = "Y"
+                if "Internet" in combined_label:
+                    record["Internet"] = "Y"
+                if "E-mail" in combined_label or "Email" in combined_label:
+                    record["E-mail (มีค่าใช้จ่าย)"] = "Y"
+                if "External" in combined_label or "Web" in combined_label:
+                    record["External Web App"] = "Y"
+                if "VPN" in combined_label:
+                    record["VPN (เฉพาะรังสีแพทย์)"] = "Y"
+            elif val:
+                if (
+                    not record.get("Ref No")
+                    and re.match(r"^[A-Za-z]{3,8}-\d{2}-\d{4,8}$", val)
+                ):
+                    record["Ref No"] = val
+                elif not record.get("รหัสพนักงานผู้ขอ") and any(
+                    k in combined_label.lower()
+                    for k in ["emp", "รหัสพนักงาน"]
+                ):
+                    if re.match(r"^\d{4,12}$", val):
+                        record["รหัสพนักงานผู้ขอ"] = val
+                elif not record.get("เลขที่บัตรประชาชน") and any(
+                    k in combined_label.lower()
+                    for k in ["citizen", "บัตรประชาชน"]
+                ):
+                    clean_cid = re.sub(r"\D", "", val)
+                    if len(clean_cid) == 13:
+                        record["เลขที่บัตรประชาชน"] = clean_cid
+                elif not record.get("ชื่อผู้ขอ (ภาษาไทย)") and any(
+                    k in combined_label
+                    for k in ["ภาษาไทย", "ชื่อผู้ขอ", "ชื่อ-นามสกุล", "ชื่อ - นามสกุล"]
+                ):
+                    if re.search(r"[ก-๙]", val):
+                        record["ชื่อผู้ขอ (ภาษาไทย)"] = val
+                elif not record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)") and any(
+                    k in combined_label.lower()
+                    for k in ["english", "ภาษาอังกฤษ", "name - surname", "full name"]
+                ):
+                    if re.search(r"[A-Za-z]", val):
+                        record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] = val
+                elif not record.get("ตำแหน่ง") and any(
+                    k in combined_label.lower() for k in ["ตำแหน่ง", "position"]
+                ):
+                    record["ตำแหน่ง"] = val
+                elif not record.get("สังกัด") and "สังกัด" in combined_label:
+                    record["สังกัด"] = val
+                elif not record.get("ฝ่าย") and any(
+                    k in combined_label.lower() for k in ["ฝ่าย", "division"]
+                ):
+                    record["ฝ่าย"] = val
+                elif not record.get("แผนก") and any(
+                    k in combined_label.lower() for k in ["แผนก", "department"]
+                ):
+                    record["แผนก"] = val
+                elif tag == "textarea" or any(
+                    k in combined_label.lower()
+                    for k in ["ข้อมูลเพิ่มเติม", "หมายเหตุ", "remark", "note", "detail"]
+                ):
+                    extra_notes.append(val)
+
+        if extra_notes and not record.get("ข้อมูลเพิ่มเติม"):
+            record["ข้อมูลเพิ่มเติม"] = " | ".join(dict.fromkeys(extra_notes))
+
+    if not record.get("ข้อมูลเพิ่มเติม"):
+        extra_match = re.search(
+            r"(?:ข้อมูลเพิ่มเติม|รายละเอียดเพิ่มเติม|หมายเหตุ)\s*[:.]?\s*([^\n\r]{2,300})",
+            text,
+        )
+        if extra_match:
+            record["ข้อมูลเพิ่มเติม"] = extra_match.group(1).strip()
+
     return record
+
+
+def extract_modal_data(modal_el) -> tuple[str, list[dict[str, Any]]]:
+    """Extracts modal innerHTML and live DOM form control states via Playwright."""
+    modal_html = modal_el.inner_html()
+    dom_controls: list[dict[str, Any]] = []
+    try:
+        dom_controls = modal_el.evaluate("""(root) => {
+            const controls = Array.from(root.querySelectorAll('input, select, textarea'));
+            return controls.map((el) => {
+                const tag = el.tagName.toLowerCase();
+                const type = (el.getAttribute('type') || '').toLowerCase();
+                const name = el.getAttribute('name') || el.getAttribute('id') || '';
+                let label = '';
+                if (el.id) {
+                    const lbl = root.querySelector(`label[for="${CSS.escape(el.id)}"]`);
+                    if (lbl) label = (lbl.innerText || lbl.textContent || '').trim();
+                }
+                if (!label) {
+                    const parentLabel = el.closest('label');
+                    if (parentLabel) label = (parentLabel.innerText || parentLabel.textContent || '').trim();
+                }
+                if (!label) {
+                    const row = el.closest('tr, .form-group, .row, div');
+                    if (row) {
+                        const prevLbl = row.querySelector('label, th, .control-label');
+                        if (prevLbl) label = (prevLbl.innerText || prevLbl.textContent || '').trim();
+                    }
+                }
+                let value = el.value || '';
+                if (tag === 'select' && el.selectedIndex >= 0 && el.options[el.selectedIndex]) {
+                    value = (el.options[el.selectedIndex].text || value).trim();
+                }
+                return {
+                    tag,
+                    type,
+                    name,
+                    label,
+                    value: String(value).trim(),
+                    checked: Boolean(el.checked),
+                };
+            });
+        }""")
+    except Exception as de:
+        logger.debug("Could not evaluate modal DOM controls: %s", de)
+    return modal_html, dom_controls
+
+
+def expand_modal_sections(modal_el) -> None:
+    """Expands collapsed accordion sections inside the task modal (e.g. Requester, Audit Trails)."""
+    try:
+        toggles = modal_el.query_selector_all(
+            "a[data-toggle='collapse'].collapsed, "
+            "a[data-bs-toggle='collapse'].collapsed, "
+            "a[aria-expanded='false'], "
+            "a:has(i.fa-chevron-down), "
+            "a:has-text('Audit Trails')"
+        )
+        seen = set()
+        for toggle in toggles:
+            try:
+                expanded = toggle.get_attribute("aria-expanded")
+                cls = toggle.get_attribute("class") or ""
+                text = (toggle.inner_text() or "").strip()
+                has_down_icon = bool(
+                    toggle.query_selector("i.fa-chevron-down, .fa-chevron-down")
+                )
+                key = (text, cls)
+                if key in seen:
+                    continue
+                seen.add(key)
+                if (
+                    expanded == "false"
+                    or "collapsed" in cls
+                    or has_down_icon
+                    or ("Audit Trails" in text and expanded != "true" and not toggle.query_selector("i.fa-chevron-up, .fa-chevron-up"))
+                ):
+                    toggle.click()
+                    sleep(0.2)
+            except Exception:
+                pass
+    except Exception as e:
+        logger.debug("Could not expand modal sections: %s", e)
+
+
+def parse_audit_trails_from_html(html_text: str) -> list[dict[str, Any]]:
+    """Extracts Audit Trails table rows from the modal / JsonForm HTML."""
+    soup = BeautifulSoup(html_text, "html.parser")
+    trails: list[dict[str, Any]] = []
+
+    target_table = None
+    # Prefer the exact JsonForm history container if present
+    hist_div = soup.find("div", id=re.compile(r"^section-history-JsonForm_"))
+    if hist_div:
+        target_table = hist_div.find("table")
+
+    # Fallback: locate heading/link mentioning Audit Trails and its associated table
+    if not target_table:
+        for marker in soup.find_all(["a", "h1", "h2", "h3", "h4", "h5", "div", "span"]):
+            txt = marker.get_text(" ", strip=True)
+            if re.search(r"\bAudit\s*Trails?\b", txt, re.I):
+                panel = marker.find_parent(["div", "section"])
+                if panel:
+                    tbl = panel.find("table")
+                    if tbl:
+                        target_table = tbl
+                        break
+                nxt_tbl = marker.find_next("table")
+                if nxt_tbl:
+                    target_table = nxt_tbl
+                    break
+
+    if not target_table:
+        return trails
+
+    headers: list[str] = []
+    thead = target_table.find("thead")
+    if thead:
+        headers = [th.get_text(" ", strip=True) for th in thead.find_all(["th", "td"])]
+
+    tbody = target_table.find("tbody") or target_table
+    for idx, tr in enumerate(tbody.find_all("tr"), start=1):
+        td_els = tr.find_all(["td", "th"])
+        cells = []
+        cell_titles = []
+        for cell_el in td_els:
+            cells.append(cell_el.get_text(" ", strip=True))
+            titled_span = cell_el.find(attrs={"title": True})
+            cell_titles.append(
+                (titled_span.get("title") or "").strip() if titled_span else ""
+            )
+
+        if not cells or all(not c for c in cells):
+            continue
+        # Skip header row if tbody contains <th>
+        if tr.find("th") and not tr.find("td"):
+            if not headers:
+                headers = cells
+            continue
+
+        row_map: dict[str, str] = {}
+        for c_idx, val in enumerate(cells):
+            key = (
+                headers[c_idx]
+                if c_idx < len(headers) and headers[c_idx]
+                else f"col_{c_idx + 1}"
+            )
+            row_map[key] = val
+
+        action_by = ""
+        action = ""
+        status = ""
+        comment = ""
+        action_at = ""
+
+        for c_idx, (k, v) in enumerate(row_map.items()):
+            kl = k.lower()
+            # Check timestamp headers BEFORE "กระทำ" because "วันที่กระทำ" contains "กระทำ",
+            # and match "at"/"by" as whole words so substrings like "status" never match "at".
+            if not action_at and (
+                any(w in kl for w in ["วันที่", "date", "time", "เวลา", "created_at", "action_at"])
+                or bool(re.search(r"\bat\b", kl))
+            ):
+                action_at = cell_titles[c_idx] or v
+            elif not action_by and (
+                any(w in kl for w in ["user", "actor", "ผู้ดำเนินการ", "ชื่อ", "พนักงาน"])
+                or bool(re.search(r"\bby\b", kl))
+            ):
+                action_by = v
+            elif (
+                not status
+                and "สถานะล่าสุด" not in kl
+                and any(w in kl for w in ["status", "state", "สถานะ", "result"])
+            ):
+                status = v
+            elif not action and any(
+                w in kl for w in ["action", "activity", "การดำเนินการ", "กระทำ", "ขั้นตอน", "step"]
+            ):
+                action = v
+            elif not comment and any(
+                w in kl
+                for w in ["comment", "remark", "note", "หมายเหตุ", "รายละเอียด", "สถานะล่าสุด"]
+            ):
+                comment = v
+
+        # Positional fallback if headers weren't descriptive
+        if not any([action_by, action, status, action_at]) and cells:
+            action = cells[0] if len(cells) > 0 else ""
+            action_by = cells[1] if len(cells) > 1 else ""
+            status = cells[2] if len(cells) > 2 else ""
+            action_at = cells[3] if len(cells) > 3 else ""
+            comment = cells[4] if len(cells) > 4 else ""
+
+        trails.append(
+            {
+                "seq": len(trails) + 1,
+                "action_by": action_by,
+                "action": action,
+                "status": status,
+                "comment": comment,
+                "action_at": action_at,
+                "raw_data": row_map,
+            }
+        )
+
+    return trails
 
 
 class PaoloSyncService:
@@ -526,39 +1066,24 @@ class PaoloSyncService:
                     {
                         "step": "waiting",
                         "progress": progress,
-                        "message": f"{why} (เหลืออีก ~{int(remaining)} วินาที)",
+                        "message": f"{why} (~{int(remaining)}s remaining)",
                     }
                 )
-
-    def _polite_pause(self, q: queue.Queue, processed: int, progress: int) -> None:
-        """Jittered delay between rows + longer cooldown after every batch."""
-        if self._cancel_event.is_set():
-            return
-        sleep(random.uniform(PAOLO_MIN_DELAY, PAOLO_MAX_DELAY))
-        if self._cancel_event.is_set():
-            return
-        if PAOLO_BATCH_SIZE > 0 and processed % PAOLO_BATCH_SIZE == 0:
-            self._sleep_with_heartbeat(
-                q,
-                PAOLO_BATCH_COOLDOWN,
-                progress,
-                f"พักเครื่องหลังดึงครบ {processed} รายการ เพื่อไม่ให้ติด rate limit ของ Cloudflare",
-            )
 
     def _handle_block(self, q: queue.Queue, page, blocks: int, progress: int) -> int:
         """Exponential backoff (30s/60s/120s). Returns the new consecutive-block count."""
         blocks += 1
         if blocks >= MAX_CONSECUTIVE_BLOCKS:
             raise SyncBlockedError(
-                "Cloudflare ปิดกั้นการเข้าถึงต่อเนื่อง หยุดการทำงานเพื่อความปลอดภัย "
-                "กรุณารอสักครู่แล้วลองใหม่ (ข้อมูลที่ดึงสำเร็จแล้วถูกบันทึกไว้)"
+                "Cloudflare repeatedly blocked access. Sync stopped for safety. "
+                "Please wait a moment and try again (already fetched records have been saved)."
             )
         wait = 30 * (2 ** (blocks - 1))
         self._sleep_with_heartbeat(
             q,
             wait,
             progress,
-            f"ตรวจพบ Cloudflare challenge/rate limit ครั้งที่ {blocks} กำลังรอก่อนลองใหม่",
+            f"Cloudflare challenge/block detected (attempt {blocks}); waiting before retry",
         )
         return blocks
 
@@ -573,7 +1098,7 @@ class PaoloSyncService:
                 {
                     "step": "auth",
                     "progress": 5,
-                    "message": "กำลังเชื่อมต่อไปยัง Paolo Automate & ยืนยันตัวตน SSO...",
+                    "message": "Connecting to portal & authenticating via SSO...",
                 }
             )
 
@@ -583,7 +1108,7 @@ class PaoloSyncService:
                     {
                         "step": "error",
                         "progress": 0,
-                        "message": f"เข้าสู่ระบบไม่สำเร็จ: {auth_msg}",
+                        "message": f"Login failed: {auth_msg}",
                         "error": auth_msg,
                     }
                 )
@@ -594,7 +1119,7 @@ class PaoloSyncService:
                 {
                     "step": "auth_success",
                     "progress": 15,
-                    "message": "ยืนยันตัวตน SSO สำเร็จ กำลังเริ่มการทำงานด้วยเบราว์เซอร์...",
+                    "message": "SSO authentication successful. Launching browser...",
                 }
             )
 
@@ -608,7 +1133,6 @@ class PaoloSyncService:
             processed_total = 0
             skipped_total = 0
             blocks = 0
-            cap_reached = False
 
             from playwright.sync_api import sync_playwright
 
@@ -640,7 +1164,7 @@ class PaoloSyncService:
                             {
                                 "step": "cancelled",
                                 "progress": 20,
-                                "message": "การ Sync ถูกยกเลิกโดยผู้ใช้งาน",
+                                "message": "Sync cancelled by user.",
                             }
                         )
                         return
@@ -649,7 +1173,7 @@ class PaoloSyncService:
                         {
                             "step": "navigating",
                             "progress": 20 + int((t_idx / len(targets)) * 10),
-                            "message": f"กำลังเปิดหน้าตารางงานของ {hosp_name}: {target_url}...",
+                            "message": f"Opening {hosp_name} task queue: {target_url}...",
                         }
                     )
 
@@ -676,7 +1200,7 @@ class PaoloSyncService:
                             {
                                 "step": "browser_login",
                                 "progress": 25,
-                                "message": f"กำลังยืนยันตัวตนบนหน้าเว็บสำหรับ {hosp_name}...",
+                                "message": f"Signing in on browser page for {hosp_name}...",
                             }
                         )
                         try:
@@ -698,26 +1222,66 @@ class PaoloSyncService:
                         except Exception as le:
                             logger.warning("Browser login error: %s", le)
 
-                    # Wait for table
+                    # Wait for primary DataTable rows
+                    PRIMARY_ROW_SEL = "#table-primary tbody tr.form-card"
+                    FALLBACK_PRIMARY_SEL = "#table-primary tbody tr"
+                    GENERIC_ROW_SEL = "table tbody tr"
                     try:
-                        page.wait_for_selector("table tbody tr", timeout=12000)
+                        page.wait_for_selector(
+                            f"{PRIMARY_ROW_SEL}, {FALLBACK_PRIMARY_SEL}, {GENERIC_ROW_SEL}",
+                            timeout=12000,
+                        )
                     except Exception:
                         logger.warning(
                             "Table rows selector timed out for %s", hosp_name
                         )
 
-                    raw_rows = page.query_selector_all("table tbody tr")
-                    valid_row_indices = []
-                    for idx, row in enumerate(raw_rows):
-                        txt = row.inner_text().strip()
-                        if (
-                            txt
-                            and "no data" not in txt.lower()
-                            and "ไม่พบข้อมูล" not in txt
-                        ):
-                            valid_row_indices.append(idx)
+                    has_primary_table = page.query_selector("#table-primary") is not None
+                    if has_primary_table:
+                        row_selector = (
+                            PRIMARY_ROW_SEL
+                            if page.query_selector(PRIMARY_ROW_SEL) is not None
+                            else FALLBACK_PRIMARY_SEL
+                        )
+                    else:
+                        row_selector = GENERIC_ROW_SEL
 
-                    total_rows = len(valid_row_indices)
+                    def _valid_indices(rows_list: list[Any]) -> list[int]:
+                        indices: list[int] = []
+                        for idx, row in enumerate(rows_list):
+                            if row.query_selector(".dataTables_empty") is not None:
+                                continue
+                            txt = row.inner_text().strip()
+                            if (
+                                txt
+                                and "no data" not in txt.lower()
+                                and "ไม่พบข้อมูล" not in txt
+                            ):
+                                indices.append(idx)
+                        return indices
+
+                    first_page_rows = page.query_selector_all(row_selector)
+                    first_valid_indices = _valid_indices(first_page_rows)
+
+                    # Read real total record count from DataTables info footer if available
+                    total_rows = 0
+                    info_el = page.query_selector("#table-primary_info")
+                    if info_el is not None:
+                        info_text = info_el.inner_text().strip()
+                        total_match = re.search(
+                            r"จาก\s+(\d[\d,]*)\s+รายการ|of\s+(\d[\d,]*)\s+entries",
+                            info_text,
+                            re.I,
+                        )
+                        if total_match:
+                            raw_total = total_match.group(1) or total_match.group(2)
+                            total_rows = int(raw_total.replace(",", ""))
+
+                    if total_rows == 0:
+                        total_rows = len(first_valid_indices)
+                    elif len(first_valid_indices) == 0:
+                        total_rows = 0
+
                     all_discovered += total_rows
                     logger.info("Found %d valid rows in %s", total_rows, hosp_name)
 
@@ -726,7 +1290,7 @@ class PaoloSyncService:
                             {
                                 "step": "no_rows",
                                 "progress": 35,
-                                "message": f"ไม่พบรายการคำขอในตารางของ {hosp_name}",
+                                "message": f"No request rows found in {hosp_name} table.",
                             }
                         )
                         continue
@@ -735,37 +1299,66 @@ class PaoloSyncService:
                         {
                             "step": "discovered",
                             "progress": 35,
-                            "message": f"พบรายการคำขอใน {hosp_name} จำนวน {total_rows} รายการ กำลังเริ่มประมวลผล...",
+                            "message": f"Found {total_rows} request rows in {hosp_name}. Processing...",
                             "data": {"total": total_rows, "hospital": hosp_name},
                         }
                     )
 
                     hospital_records = []
                     pct = 35
-                    with tempfile.TemporaryDirectory() as tmpdir:
-                        for current_idx, row_index in enumerate(valid_row_indices):
+                    current_num = 0
+                    page_num = 1
+
+                    while True:
+                        if has_primary_table:
+                            row_selector = (
+                                PRIMARY_ROW_SEL
+                                if page.query_selector(PRIMARY_ROW_SEL) is not None
+                                else FALLBACK_PRIMARY_SEL
+                            )
+
+                        page_rows = page.query_selector_all(row_selector)
+                        valid_row_indices = _valid_indices(page_rows)
+                        if not valid_row_indices:
+                            break
+
+                        first_row_sig = (
+                            page_rows[valid_row_indices[0]].inner_text().strip()
+                        )
+                        prev_info_text = ""
+                        info_el = page.query_selector("#table-primary_info")
+                        if info_el is not None:
+                            try:
+                                prev_info_text = info_el.inner_text().strip()
+                            except Exception:
+                                prev_info_text = ""
+
+                        for row_index in valid_row_indices:
                             if self._cancel_event.is_set():
                                 q.put(
                                     {
                                         "step": "cancelled",
                                         "progress": pct,
-                                        "message": "การ Sync ถูกยกเลิกโดยผู้ใช้งาน",
+                                        "message": "Sync cancelled by user.",
                                     }
                                 )
                                 return
 
-                            current_num = current_idx + 1
-                            pct = 35 + int((current_num / total_rows) * 55)
+                            current_num += 1
+                            denom = max(total_rows, current_num)
+                            pct = 35 + int((current_num / denom) * 55)
 
-                            fresh_rows = page.query_selector_all("table tbody tr")
+                            fresh_rows = page.query_selector_all(row_selector)
                             if row_index >= len(fresh_rows):
                                 continue
 
                             target_row = fresh_rows[row_index]
-                            row_text = (
-                                target_row.inner_text().replace("\n", " ").strip()
-                            )
+                            raw_row_text = target_row.inner_text()
+                            row_text = raw_row_text.replace("\n", " ").strip()
                             row_preview = row_text[:35]
+                            data_url = (
+                                target_row.get_attribute("data-url") or ""
+                            ).strip()
 
                             # Skip rows already stored -> far fewer requests per run
                             ref_match = REF_NO_RE.search(row_text)
@@ -777,50 +1370,58 @@ class PaoloSyncService:
                                 skipped_total += 1
                                 continue
 
-                            # Per-run cap: remaining rows are picked up next run
-                            if PAOLO_MAX_ITEMS and processed_total >= PAOLO_MAX_ITEMS:
-                                cap_reached = True
-                                q.put(
-                                    {
-                                        "step": "cap_reached",
-                                        "progress": pct,
-                                        "message": f"ครบโควตา {PAOLO_MAX_ITEMS} รายการต่อรอบ "
-                                        "ที่เหลือจะถูกดึงในรอบถัดไป",
-                                    }
-                                )
-                                break
-
                             q.put(
                                 {
                                     "step": "processing_item",
                                     "progress": pct,
-                                    "message": f"[{hosp_name}] กำลังเปิดรายการที่ {current_num}/{total_rows}: {row_preview}...",
+                                    "message": f"[{hosp_name}] Opening item {current_num}/{denom}: {row_preview}...",
                                     "data": {
                                         "current": current_num,
-                                        "total": total_rows,
+                                        "total": denom,
                                     },
                                 }
                             )
 
-                            # Ensure previous modal is closed before opening next
+                            # Ensure any previous card/modal is closed before opening next
                             try:
                                 open_modal = page.query_selector(
+                                    ".card-wrapper.remove-on-close, .card-wrapper.noti-card, "
                                     ".modal.show, .modal.in, div[role='dialog']:not([style*='display: none'])"
                                 )
                                 if open_modal:
                                     page.keyboard.press("Escape")
-                                    sleep(0.3)
+                                    sleep(0.2)
+                                page.evaluate(
+                                    "() => document.querySelectorAll('.card-wrapper.remove-on-close').forEach(el => el.remove())"
+                                )
                             except Exception:
                                 pass
 
-                            # Click row to open modal
+                            # Click a clickable cell (avoid td.not-open-card) to open the JsonForm card
                             try:
                                 target_row.scroll_into_view_if_needed(timeout=3000)
-                                target_row.click()
-                                sleep(0.8)
+                                click_target = None
+                                if ref_match:
+                                    ref_str = ref_match.group(0)
+                                    click_target = target_row.query_selector(
+                                        f"td:not(.not-open-card):has-text('{ref_str}') a, "
+                                        f"td:not(.not-open-card):has-text('{ref_str}')"
+                                    )
+                                if not click_target:
+                                    click_target = target_row.query_selector(
+                                        "td:not(.not-open-card) a, td:not(.not-open-card)"
+                                    )
+                                if click_target:
+                                    click_target.click()
+                                else:
+                                    target_row.click()
+                                sleep(0.5)
                             except Exception as ce:
                                 logger.warning(
-                                    "Could not click row %d: %s", row_index, ce
+                                    "Could not click row %d (page %d): %s",
+                                    row_index,
+                                    page_num,
+                                    ce,
                                 )
 
                             if self._is_blocked(page):
@@ -832,205 +1433,189 @@ class PaoloSyncService:
                                 continue
                             blocks = 0
 
-                            # Wait for modal to appear
+                            # Wait for JsonForm card-wrapper or legacy modal container
+                            MODAL_SELECTOR = (
+                                "form.json-form, "
+                                "div.card-wrapper.noti-card, "
+                                ".modal.show, "
+                                ".modal.in, "
+                                "div[role='dialog']:not([style*='display: none'])"
+                            )
                             modal_el = None
                             try:
                                 modal_el = page.wait_for_selector(
-                                    ".modal.show, .modal.in, div[role='dialog']:not([style*='display: none'])",
+                                    MODAL_SELECTOR,
                                     state="visible",
-                                    timeout=7000,
+                                    timeout=6000,
                                 )
                             except Exception as me:
                                 logger.debug(
-                                    "Modal did not become visible within 7s: %s", me
+                                    "Card/modal did not become visible within 6s: %s",
+                                    me,
                                 )
 
-                            # Find print button: prefer inside visible modal
-                            print_btn = None
-                            search_ctx = modal_el if modal_el else page
-                            try:
-                                print_btn = search_ctx.wait_for_selector(
-                                    "a.btn-print-small, a.btn-print, a[class*='btn-print'], button[class*='btn-print']",
-                                    timeout=6000,
-                                )
-                            except Exception:
-                                pass
-
-                            tmp_pdf = os.path.join(
-                                tmpdir, f"req_{hosp_name}_{current_num}.pdf"
-                            )
-                            pdf_generated = False
-                            pdf_error_reason = "ไม่ทราบสาเหตุ"
-
-                            if modal_el is None:
-                                pdf_error_reason = "หน้าต่าง Modal ไม่แสดงผลภายใน 7 วินาที"
-                            elif print_btn is None:
-                                pdf_error_reason = "ไม่พบบุ่มพิมพ์ (Selector: a.btn-print-small, a.btn-print) บนหน้าต่าง Modal"
+                            # Climb from form.json-form to enclosing .card-wrapper so sibling sections like Audit Trails are captured
+                            if modal_el is not None:
                                 try:
-                                    diagnostic_elements = search_ctx.evaluate("""() => {
-                                        const els = Array.from(document.querySelectorAll('.modal.show a, .modal.show button, div[role="dialog"] a, div[role="dialog"] button, a, button'));
-                                        return els.slice(0, 10).map(e => ({
-                                            tag: e.tagName,
-                                            text: (e.textContent || '').trim().slice(0, 30),
-                                            className: e.className,
-                                            href: e.getAttribute('href') || '',
-                                            onclick: e.getAttribute('onclick') || ''
-                                        }));
-                                    }""")
-                                    logger.info(
-                                        "Diagnostic: Buttons/links found in modal context: %s",
-                                        diagnostic_elements,
-                                    )
-                                except Exception as de:
-                                    logger.debug(
-                                        "Could not collect diagnostic buttons: %s", de
-                                    )
-
-                            if print_btn:
-                                try:
-                                    btn_info = print_btn.evaluate("""e => ({
-                                        tag: e.tagName,
-                                        text: (e.textContent || '').trim(),
-                                        className: e.className,
-                                        href: e.getAttribute('href') || '',
-                                        onclick: e.getAttribute('onclick') || ''
-                                    })""")
-                                    logger.info(
-                                        "Found print button on row %d: %s",
-                                        current_num,
-                                        btn_info,
-                                    )
+                                    parent_modal = modal_el.evaluate_handle(
+                                        "el => el.closest('.card-wrapper, .modal, [role=\"dialog\"]') || el"
+                                    ).as_element()
+                                    if parent_modal is not None:
+                                        modal_el = parent_modal
                                 except Exception:
                                     pass
 
-                                href = print_btn.get_attribute("href")
-                                if (
-                                    href
-                                    and href != "#"
-                                    and not href.startswith("javascript:")
-                                ):
-                                    full_print_url = urljoin(page.url, href)
-                                    print_page = context.new_page()
-                                    try:
-                                        print_page.goto(
-                                            full_print_url,
-                                            wait_until="domcontentloaded",
-                                            timeout=15000,
-                                        )
-                                        print_page.emulate_media(media="print")
-                                        print_page.pdf(
-                                            path=tmp_pdf,
-                                            format="A4",
-                                            print_background=True,
-                                        )
-                                        pdf_generated = True
-                                    except Exception as pfe:
-                                        pdf_error_reason = f"เปิด URL พิมพ์หรือ render PDF ล้มเหลว ({href}): {pfe}"
-                                        logger.warning(
-                                            "Error generating PDF from href %s: %s",
-                                            full_print_url,
-                                            pfe,
-                                        )
-                                    finally:
-                                        print_page.close()
-                                else:
-                                    try:
-                                        with context.expect_page(timeout=7000) as pinfo:
-                                            print_btn.click()
-                                        popup = pinfo.value
-                                        popup.wait_for_load_state("domcontentloaded")
-                                        popup.emulate_media(media="print")
-                                        popup.pdf(
-                                            path=tmp_pdf,
-                                            format="A4",
-                                            print_background=True,
-                                        )
-                                        pdf_generated = True
-                                        popup.close()
-                                    except Exception as pe:
-                                        err_str = str(pe)
-                                        if "Timeout" in err_str or "timeout" in err_str:
-                                            pdf_error_reason = "Timeout รอเปิดหน้าต่าง Popup พิมพ์ 7s (ปุ่มอาจไม่ได้เปิดแท็บใหม่)"
-                                        else:
-                                            pdf_error_reason = (
-                                                f"เปิด Popup หรือ render PDF ล้มเหลว: {pe}"
-                                            )
-                                        logger.warning(
-                                            "Popup print failed on row %d: %s",
-                                            current_num,
-                                            pe,
-                                        )
+                            modal_html = ""
+                            dom_controls: dict[str, Any] = {}
+                            if modal_el is not None:
+                                expand_modal_sections(modal_el)
+                                modal_html, dom_controls = extract_modal_data(modal_el)
+
+                            # Direct fetch fallback using row data-url when card click failed or returned empty HTML
+                            if (modal_el is None or not modal_html.strip()) and data_url:
+                                full_data_url = urljoin(page.url, data_url)
+                                try:
+                                    fetched_html = page.evaluate(
+                                        "async (u) => { const r = await fetch(u, { credentials: 'include' }); return r.ok ? await r.text() : ''; }",
+                                        full_data_url,
+                                    )
+                                    if fetched_html and fetched_html.strip():
+                                        modal_html = fetched_html
+                                        dom_controls = {}
+                                except Exception as fe:
+                                    logger.warning(
+                                        "Direct data-url fetch failed for row %d (%s): %s",
+                                        current_num,
+                                        full_data_url,
+                                        fe,
+                                    )
 
                             record: dict[str, Any] = {}
-                            if pdf_generated and os.path.exists(tmp_pdf):
+                            if not modal_html.strip():
                                 try:
-                                    record = parse_form_pdf(tmp_pdf)
-                                finally:
-                                    try:
-                                        os.remove(tmp_pdf)
-                                    except Exception:
-                                        pass
+                                    diag = page.evaluate("""() => ({
+                                        url: window.location.href,
+                                        modals: Array.from(document.querySelectorAll('.card-wrapper, form.json-form, .modal, [role="dialog"], [id^="JsonForm_"]')).map(el => ({
+                                            tag: el.tagName,
+                                            id: el.id,
+                                            cls: el.className,
+                                            display: getComputedStyle(el).display,
+                                            visible: el.offsetParent !== null
+                                        }))
+                                    })""")
+                                    logger.warning(
+                                        "Card/modal did not appear for row %d (%s); diag=%s",
+                                        current_num,
+                                        row_preview,
+                                        diag,
+                                    )
+                                except Exception:
+                                    logger.warning(
+                                        "Card/modal did not appear for row %d (%s); skipping",
+                                        current_num,
+                                        row_preview,
+                                    )
+                                q.put(
+                                    {
+                                        "step": "item_error",
+                                        "progress": pct,
+                                        "message": f"Card/modal did not open within 6s for item: {row_preview}",
+                                    }
+                                )
                             else:
-                                logger.warning(
-                                    "Could not generate PDF for request row %d (%s) - Reason: %s; skipping",
-                                    current_num,
-                                    row_preview,
-                                    pdf_error_reason,
+                                record = parse_printable_html(
+                                    modal_html,
+                                    hospital_hint=hosp_name,
+                                    dom_controls=dom_controls,
                                 )
-                                q.put(
-                                    {
-                                        "step": "item_error",
-                                        "progress": pct,
-                                        "message": f"ไม่สามารถสร้างไฟล์ PDF ({pdf_error_reason}) สำหรับรายการ: {row_preview}",
-                                    }
-                                )
+                                audit_trails = parse_audit_trails_from_html(modal_html)
 
-                            # Strictly use parse_form_pdf data (identical to Import/Upload feature 100%)
-                            if record and (
-                                record.get("Ref No")
-                                or record.get("ชื่อผู้ขอ (ภาษาไทย)")
-                                or record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
-                                or record.get("รหัสพนักงานผู้ขอ")
-                                or record.get("เลขที่บัตรประชาชน")
-                            ):
+                                # Fallbacks from visible row summary text
+                                if not record.get("Ref No") and ref_match:
+                                    record["Ref No"] = ref_match.group(0)
                                 if (
-                                    not record.get("โรงพยาบาล")
-                                    or record.get("โรงพยาบาล") == "No Data"
+                                    not record.get("ประเภทการขอ")
+                                    or record.get("ประเภทการขอ") == "No Data"
                                 ):
-                                    record["โรงพยาบาล"] = hosp_name
-                                record["hospital"] = (
-                                    record.get("โรงพยาบาล") or hosp_name
-                                )
+                                    req_type_match = re.search(
+                                        r"ประเภทการขอ:\s*([^\n]+)",
+                                        raw_row_text,
+                                    )
+                                    if req_type_match:
+                                        req_type_val = req_type_match.group(1).strip()
+                                        if req_type_val and req_type_val != "-":
+                                            record["ประเภทการขอ"] = req_type_val
+                                if (
+                                    not record.get("ข้อมูลเพิ่มเติม")
+                                    or record.get("ข้อมูลเพิ่มเติม") == "No Data"
+                                ):
+                                    more_info_match = re.search(
+                                        r"ข้อมูลเพิ่มเติม:\s*([^\n]+)",
+                                        raw_row_text,
+                                    )
+                                    if more_info_match:
+                                        more_info_val = more_info_match.group(1).strip()
+                                        if more_info_val and more_info_val != "-":
+                                            record["ข้อมูลเพิ่มเติม"] = more_info_val
 
-                                hospital_records.append(record)
-                                # Persist immediately: partial progress survives a
-                                # Cloudflare block / crash, and the UI table fills live.
-                                all_saved_count += save_or_update_batch([record])
-                                q.put(
-                                    {
-                                        "step": "item_success",
-                                        "progress": pct,
-                                        "message": f"อ่านข้อมูลสำเร็จ: {record.get('Ref No') or record.get('ชื่อผู้ขอ (ภาษาไทย)') or row_preview}",
-                                        "data": {"record": record},
-                                    }
-                                )
-                            elif pdf_generated:
-                                logger.warning(
-                                    "Valid form data not detected in PDF for row %d (%s); skipping",
-                                    current_num,
-                                    row_preview,
-                                )
-                                q.put(
-                                    {
-                                        "step": "item_error",
-                                        "progress": pct,
-                                        "message": f"ไม่พบข้อมูลที่ถูกต้องใน PDF สำหรับรายการ: {row_preview}",
-                                    }
-                                )
+                                if record and (
+                                    record.get("Ref No")
+                                    or record.get("ชื่อผู้ขอ (ภาษาไทย)")
+                                    or record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
+                                    or record.get("รหัสพนักงานผู้ขอ")
+                                    or record.get("เลขที่บัตรประชาชน")
+                                ):
+                                    if (
+                                        not record.get("โรงพยาบาล")
+                                        or record.get("โรงพยาบาล") == "No Data"
+                                    ):
+                                        record["โรงพยาบาล"] = hosp_name
+                                    record["hospital"] = (
+                                        record.get("โรงพยาบาล") or hosp_name
+                                    )
 
-                            # Close modal
+                                    hospital_records.append(record)
+                                    # Persist immediately: partial progress survives a
+                                    # crash, and the UI table fills live.
+                                    all_saved_count += save_or_update_batch([record])
+                                    if record.get("Ref No") and audit_trails:
+                                        try:
+                                            save_request_audit_trails(
+                                                record["Ref No"], audit_trails
+                                            )
+                                        except Exception as ate:
+                                            logger.warning(
+                                                "Could not save audit trails for %s: %s",
+                                                record.get("Ref No"),
+                                                ate,
+                                            )
+                                    q.put(
+                                        {
+                                            "step": "item_success",
+                                            "progress": pct,
+                                            "message": f"Extracted item: {record.get('Ref No') or record.get('ชื่อผู้ขอ (ภาษาไทย)') or row_preview}",
+                                            "data": {"record": record},
+                                        }
+                                    )
+                                else:
+                                    logger.warning(
+                                        "Valid form data not detected in card/modal for row %d (%s); skipping",
+                                        current_num,
+                                        row_preview,
+                                    )
+                                    q.put(
+                                        {
+                                            "step": "item_error",
+                                            "progress": pct,
+                                            "message": f"Could not extract valid request fields from card/modal for item: {row_preview}",
+                                        }
+                                    )
+
+                            # Close card/modal cleanly before next row
                             try:
                                 close_btn = page.query_selector(
+                                    ".card-wrapper.noti-card button.close, .card-wrapper.noti-card .btn-close, "
+                                    ".card-wrapper.noti-card [data-dismiss='modal'], .card-wrapper.noti-card a.close, "
                                     ".modal.show button.close, .modal.show .btn-close, "
                                     ".modal.show [data-dismiss='modal'], .modal.show [data-bs-dismiss='modal'], "
                                     ".modal.show button:has-text('ปิด'), .modal.show button:has-text('Close')"
@@ -1040,12 +1625,11 @@ class PaoloSyncService:
                                 else:
                                     page.keyboard.press("Escape")
 
-                                # Wait for modal & backdrop to be hidden before next iteration
                                 try:
                                     page.wait_for_selector(
                                         ".modal.show, .modal.in",
                                         state="hidden",
-                                        timeout=3000,
+                                        timeout=2000,
                                     )
                                 except Exception:
                                     pass
@@ -1053,20 +1637,77 @@ class PaoloSyncService:
                                     page.wait_for_selector(
                                         ".modal-backdrop",
                                         state="hidden",
-                                        timeout=3000,
+                                        timeout=2000,
                                     )
                                 except Exception:
                                     pass
-                                sleep(0.4)
+                                page.evaluate(
+                                    "() => document.querySelectorAll('.card-wrapper.remove-on-close, .modal-backdrop').forEach(el => el.remove())"
+                                )
+                                sleep(0.25)
                             except Exception as cle:
-                                logger.debug("Error closing modal: %s", cle)
+                                logger.debug("Error closing card/modal: %s", cle)
 
                             processed_total += 1
-                            self._polite_pause(q, processed_total, pct)
 
-                    # Records were already persisted one by one above.
-                    if cap_reached:
-                        break
+                        # Paginate to next DataTables page if available
+                        next_btn = page.query_selector(
+                            "li#table-primary_next:not(.disabled) a"
+                        )
+                        if not next_btn or page_num >= 200:
+                            break
+
+                        try:
+                            next_btn.scroll_into_view_if_needed(timeout=3000)
+                            next_btn.click()
+                        except Exception as ne:
+                            logger.warning(
+                                "Could not click next page (%d) for %s: %s",
+                                page_num + 1,
+                                hosp_name,
+                                ne,
+                            )
+                            break
+
+                        page_changed = False
+                        for _ in range(40):
+                            sleep(0.25)
+                            try:
+                                processing_el = page.query_selector(
+                                    "#table-primary_processing"
+                                )
+                                if processing_el and processing_el.is_visible():
+                                    continue
+
+                                cur_info = ""
+                                cur_info_el = page.query_selector("#table-primary_info")
+                                if cur_info_el is not None:
+                                    cur_info = cur_info_el.inner_text().strip()
+
+                                cur_rows = page.query_selector_all(row_selector)
+                                cur_valid = _valid_indices(cur_rows)
+                                cur_sig = (
+                                    cur_rows[cur_valid[0]].inner_text().strip()
+                                    if cur_valid
+                                    else ""
+                                )
+                                if (cur_info and cur_info != prev_info_text) or (
+                                    cur_sig and cur_sig != first_row_sig
+                                ):
+                                    page_changed = True
+                                    break
+                            except Exception:
+                                pass
+
+                        if not page_changed:
+                            logger.warning(
+                                "DataTable page did not advance after clicking page %d in %s",
+                                page_num + 1,
+                                hosp_name,
+                            )
+                            break
+
+                        page_num += 1
 
                 browser.close()
 
@@ -1074,8 +1715,8 @@ class PaoloSyncService:
                 {
                     "step": "completed",
                     "progress": 100,
-                    "message": f"กระบวนการเสร็จสมบูรณ์! บันทึก/อัปเดต {all_saved_count} รายการ "
-                    f"(ข้ามที่มีอยู่แล้ว {skipped_total} รายการ)",
+                    "message": f"Sync completed! Saved/updated {all_saved_count} records "
+                    f"(skipped {skipped_total} existing).",
                     "data": {
                         "saved_count": all_saved_count,
                         "skipped_existing": skipped_total,
@@ -1091,7 +1732,7 @@ class PaoloSyncService:
                 {
                     "step": "error",
                     "progress": 0,
-                    "message": f"เกิดข้อผิดพลาดในระบบ: {str(e)}",
+                    "message": f"System error: {str(e)}",
                     "error": str(e),
                 }
             )

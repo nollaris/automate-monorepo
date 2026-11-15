@@ -10,8 +10,6 @@ import {
   AlertTriangle,
   Terminal,
   KeyRound,
-  ChevronDown,
-  ChevronUp,
 } from "lucide-react";
 
 interface SyncModalProps {
@@ -23,8 +21,7 @@ interface SyncModalProps {
 const DEFAULT_SCOPES: SyncScope[] = [
   { key: "phyathai", name: "Phyathai Hospital Group" },
   { key: "paolo", name: "Paolo Hospital Group" },
-  { key: "prasit", name: "Prasit Pattana Network" },
-  { key: "all", name: "All Networks (Paolo + Phyathai + Prasit)" },
+  { key: "all", name: "All Networks (Paolo + Phyathai)" },
 ];
 
 export const SyncModal: React.FC<SyncModalProps> = ({
@@ -41,8 +38,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [isDone, setIsDone] = useState<boolean>(false);
 
-  // Optional custom credentials toggle
-  const [showCredentials, setShowCredentials] = useState<boolean>(false);
+  // Required portal credentials (never loaded from .env)
   const [customUsername, setCustomUsername] = useState<string>("");
   const [customPassword, setCustomPassword] = useState<string>("");
 
@@ -133,6 +129,11 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   }, [isOpen, jobId, isSyncing, applyJob]);
 
   const handleStartSync = async () => {
+    const trimmedUser = customUsername.trim();
+    if (!trimmedUser || !customPassword) {
+      setErrorMsg("Portal username and password are required.");
+      return;
+    }
     setErrorMsg("");
     setIsDone(false);
     setProgress(0);
@@ -141,8 +142,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     try {
       const job = await syncService.startJob({
         hospital: selectedScope,
-        username: customUsername.trim() || undefined,
-        password: customPassword.trim() || undefined,
+        username: trimmedUser,
+        password: customPassword,
       });
       setJobId(job.id);
       applyJob(job);
@@ -216,55 +217,43 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           </div>
         </div>
 
-        {/* Optional Credentials Override */}
+        {/* Required Portal Credentials */}
         <div className="rounded-md border border-[#e2e2dc] dark:border-[#283244] p-2.5 bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
-          <button
-            type="button"
-            disabled={isSyncing}
-            onClick={() => setShowCredentials((prev) => !prev)}
-            className="flex items-center justify-between w-full text-xs text-[#667085] dark:text-[#94a3b8] hover:text-[#1d2330] dark:hover:text-[#f3f4f6] transition cursor-pointer"
-          >
-            <span className="flex items-center gap-1.5 font-medium">
-              <KeyRound className="w-3.5 h-3.5 text-[#2f5bea]" />
-              <span>Override portal credentials (optional)</span>
-            </span>
-            {showCredentials ? (
-              <ChevronUp className="w-3.5 h-3.5" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" />
-            )}
-          </button>
+          <div className="flex items-center gap-1.5 text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6] mb-2">
+            <KeyRound className="w-3.5 h-3.5 text-[#2f5bea]" />
+            <span>Portal Credentials (Required)</span>
+          </div>
 
-          {showCredentials && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2 pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
-              <div>
-                <label className="block text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] mb-1">
-                  Portal Username
-                </label>
-                <input
-                  type="text"
-                  disabled={isSyncing}
-                  value={customUsername}
-                  onChange={(e) => setCustomUsername(e.target.value)}
-                  placeholder="Uses .env if blank"
-                  className="w-full text-xs px-2.5 py-1 rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] mb-1">
-                  Portal Password
-                </label>
-                <input
-                  type="password"
-                  disabled={isSyncing}
-                  value={customPassword}
-                  onChange={(e) => setCustomPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full text-xs px-2.5 py-1 rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-                />
-              </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] mb-1">
+                Portal Username
+              </label>
+              <input
+                type="text"
+                required
+                disabled={isSyncing}
+                value={customUsername}
+                onChange={(e) => setCustomUsername(e.target.value)}
+                placeholder="Enter portal username or employee ID"
+                className="w-full text-xs px-2.5 py-1 rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
+              />
             </div>
-          )}
+            <div>
+              <label className="block text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] mb-1">
+                Portal Password
+              </label>
+              <input
+                type="password"
+                required
+                disabled={isSyncing}
+                value={customPassword}
+                onChange={(e) => setCustomPassword(e.target.value)}
+                placeholder="Enter portal password"
+                className="w-full text-xs px-2.5 py-1 rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
+              />
+            </div>
+          </div>
         </div>
 
         {/* Progress Bar & Status */}

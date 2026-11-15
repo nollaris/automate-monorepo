@@ -22,7 +22,6 @@ async def get_sync_scopes(
     scopes_data = [
         {"key": "phyathai", "name": HOSPITAL_SCOPES["phyathai"]["name"]},
         {"key": "paolo", "name": HOSPITAL_SCOPES["paolo"]["name"]},
-        {"key": "prasit", "name": HOSPITAL_SCOPES["prasit"]["name"]},
         {"key": "all", "name": HOSPITAL_SCOPES["all"]["name"]},
     ]
     return api_success(data=scopes_data)
@@ -39,10 +38,15 @@ async def start_sync_job(
     """
     if payload.hospital not in HOSPITAL_SCOPES:
         raise HTTPException(status_code=400, detail="Unknown hospital scope")
+    if not payload.username.strip() or not payload.password:
+        raise HTTPException(
+            status_code=400,
+            detail="Portal username and password are required",
+        )
     try:
         job = job_manager.start(
             scope=payload.hospital,
-            username=payload.username,
+            username=payload.username.strip(),
             password=payload.password,
             triggered_by=user.get("username", ""),
         )

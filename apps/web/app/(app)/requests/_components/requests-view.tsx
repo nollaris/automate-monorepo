@@ -7,7 +7,6 @@ import { requestService } from "@/lib/api";
 import type { RequestRecord } from "@/types";
 import { RequestsTable } from "./requests-table";
 import { UploadModal } from "@/components/upload-modal";
-import { SyncModal } from "@/app/(app)/sync/_components/sync-modal";
 import { Alert } from "@/components/ui/Alert";
 import { Clock, CheckCircle2 } from "lucide-react";
 
@@ -27,7 +26,6 @@ export function RequestsView() {
 
   // Modals state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const [isSyncOpen, setIsSyncOpen] = useState(false);
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
   const isAdmin = user?.role === "admin";
@@ -181,7 +179,7 @@ export function RequestsView() {
           onToggleStatus={handleToggleStatus}
           onDeleteRecord={handleDeleteRecord}
           onOpenUpload={() => setIsUploadOpen(true)}
-          onOpenSync={() => setIsSyncOpen(true)}
+          onOpenSync={() => router.push("/sync")}
           onOpenView={handleRowClick}
           onRowClick={handleRowClick}
           canEdit={canEdit}
@@ -196,16 +194,6 @@ export function RequestsView() {
           compact={false}
         />
       </div>
-
-      {/* Sync from Paolo Portal Modal */}
-      <SyncModal
-        isOpen={isSyncOpen}
-        onClose={() => setIsSyncOpen(false)}
-        onSuccess={(msg) => {
-          setNotification({ type: "success", message: msg });
-          loadData(1, search);
-        }}
-      />
 
       {/* Upload PDF Modal */}
       <UploadModal

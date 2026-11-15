@@ -610,6 +610,40 @@ def init_db(dsn: str | None = None) -> None:
             """
         )
 
+        # 12. request_audit_trails (portal Audit Trails per request)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.request_audit_trails (
+                id          BIGINT GENERATED ALWAYS AS IDENTITY,
+                request_id  BIGINT NOT NULL,
+                ref_no      TEXT NOT NULL,
+                seq         INTEGER NOT NULL DEFAULT 1,
+                action_by   TEXT NOT NULL DEFAULT '',
+                action      TEXT NOT NULL DEFAULT '',
+                status      TEXT NOT NULL DEFAULT '',
+                comment     TEXT NOT NULL DEFAULT '',
+                action_at   TEXT NOT NULL DEFAULT '',
+                raw_data    TEXT NOT NULL DEFAULT '',
+                synced_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_request_audit_trails PRIMARY KEY (id),
+                CONSTRAINT fk_request_audit_trails_request
+                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_request_audit_trails_ref_no
+            ON public.request_audit_trails (ref_no, seq)
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_request_audit_trails_request_id
+            ON public.request_audit_trails (request_id, seq)
+            """
+        )
+
         # Seed master tables if empty
         cursor.execute(
             """
@@ -1911,7 +1945,7 @@ def record_sync_history(
             """,
             (
                 job_uuid,
-                scope if scope in ("all", "paolo", "phyathai", "prasit") else "all",
+                scope if scope in ("all", "paolo", "phyathai") else "all",
                 source if source in ("manual", "auto") else "manual",
                 status if status in ("running", "completed", "error", "cancelled") else "error",
                 max(0, int(records_count or 0)),
@@ -2015,3 +2049,97 @@ def get_database_stats(dsn: str | None = None) -> dict[str, Any]:
         "db_size_bytes": size_bytes,
         "db_dsn": _mask_dsn(effective_dsn),
     }
+
+
+def save_request_audit_trails(
+    ref_no: str,
+    trails: list[dict[str, Any]],
+    dsn: str | None = None,
+) -> int:
+    """Replaces and saves portal Audit Trail rows for a given request ref_no."""
+    clean_ref = _clean_text(ref_no)
+    if not clean_ref or not trails:
+        return 0
+
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id FROM public.user_requests WHERE ref_no = %s LIMIT 1",
+            (clean_ref,),
+        )
+        req_row = cursor.fetchone()
+        if not req_row:
+            return 0
+        request_id = req_row["id"]
+
+        cursor.execute(
+            "DELETE FROM public.request_audit_trails WHERE request_id = %s",
+            (request_id,),
+        )
+
+        inserted = 0
+        for idx, item in enumerate(trails, start=1):
+            raw_json = item.get("raw_data", "")
+            if not isinstance(raw_json, str):
+                raw_json = json.dumps(raw_json, ensure_ascii=False)
+            cursor.execute(
+                """
+                INSERT INTO public.request_audit_trails (
+                    request_id, ref_no, seq, action_by, action,
+                    status, comment, action_at, raw_data
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    request_id,
+                    clean_ref,
+                    int(item.get("seq") or idx),
+                    _clean_text(item.get("action_by", "")),
+                    _clean_text(item.get("action", "")),
+                    _clean_text(item.get("status", "")),
+                    _clean_text(item.get("comment", "")),
+                    _clean_text(item.get("action_at", "")),
+                    _clean_text(raw_json),
+                ),
+            )
+            inserted += 1
+
+        conn.commit()
+        return inserted
+    finally:
+        conn.close()
+
+
+def get_request_audit_trails(
+    ref_no: str,
+    dsn: str | None = None,
+) -> list[dict[str, Any]]:
+    """Fetches portal Audit Trail rows for a request ordered by seq ASC."""
+    clean_ref = _clean_text(ref_no)
+    if not clean_ref:
+        return []
+
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, request_id, ref_no, seq, action_by, action,
+                   status, comment, action_at, raw_data, synced_at
+            FROM public.request_audit_trails
+            WHERE ref_no = %s
+            ORDER BY seq ASC, id ASC
+            """,
+            (clean_ref,),
+        )
+        rows = cursor.fetchall()
+        results: list[dict[str, Any]] = []
+        for r in rows:
+            d = dict(r)
+            if d.get("synced_at") is not None:
+                d["synced_at"] = str(d["synced_at"])
+            results.append(d)
+        return results
+    finally:
+        conn.close()

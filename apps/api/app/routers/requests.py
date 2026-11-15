@@ -187,6 +187,21 @@ def get_candidates(
     return api_success(data=CandidatesData(ref_no=ref_no, candidates=candidates))
 
 
+@router.get("/{ref_no:path}/audit-trails")
+def get_request_audit_trails(
+    ref_no: str, current_user: dict[str, Any] = Depends(get_current_user)
+):
+    """Returns portal Audit Trails synced for a given request Ref No."""
+    record = db.get_record_by_ref_no(ref_no)
+    if not record:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Request record not found for Ref No: {ref_no}",
+        )
+    trails = db.get_request_audit_trails(ref_no)
+    return api_success(data={"ref_no": ref_no, "audit_trails": trails})
+
+
 @router.patch("/{ref_no:path}/status", response_model=ApiResponse[StatusUpdateData])
 def patch_status(
     ref_no: str,

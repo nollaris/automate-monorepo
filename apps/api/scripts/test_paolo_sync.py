@@ -32,8 +32,8 @@ async def main():
         "--scope",
         "-s",
         default="all",
-        choices=["all", "phyathai", "paolo", "prasit"],
-        help="Hospital scope (all, phyathai, paolo, prasit)",
+        choices=["all", "phyathai", "paolo"],
+        help="Hospital scope (all, phyathai, paolo)",
     )
     parser.add_argument(
         "--headed",

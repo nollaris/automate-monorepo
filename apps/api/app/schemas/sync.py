@@ -11,15 +11,17 @@ class SyncScopeItem(BaseModel):
 class SyncRequest(BaseModel):
     hospital: str = Field(
         default="all",
-        description="Hospital scope: all, phyathai, paolo, prasit",
+        description="Hospital scope: all, phyathai, paolo",
     )
-    username: str | None = Field(
-        default=None,
-        description="Optional employee ID or email override",
+    username: str = Field(
+        ...,
+        min_length=1,
+        description="Portal employee ID or email (required)",
     )
-    password: str | None = Field(
-        default=None,
-        description="Optional password override",
+    password: str = Field(
+        ...,
+        min_length=1,
+        description="Portal password (required)",
     )
 
 

@@ -35,7 +35,7 @@ class SyncJob:
     status: str = "running"  # running | completed | error | cancelled
     step: str = "queued"
     progress: int = 0
-    message: str = "กำลังเริ่มต้น..."
+    message: str = "Initializing..."
     logs: list[str] = field(default_factory=list)
     result: dict[str, Any] | None = None
     error: str | None = None
@@ -93,7 +93,7 @@ class SyncJobManager:
     ) -> SyncJob:
         with self._lock:
             if self._active_id:
-                raise JobBusyError("มีงาน Sync กำลังทำงานอยู่ กรุณารอให้เสร็จก่อน")
+                raise JobBusyError("A sync job is already running. Please wait for it to finish.")
             job = SyncJob(
                 id=str(uuid.uuid4()),
                 scope=scope,
@@ -148,8 +148,8 @@ class SyncJobManager:
 
             job.status = "cancelled"
             job.step = "cancelled"
-            job.message = "งาน Sync ถูกยกเลิกโดยผู้ใช้งาน"
-            job.logs.append(f"[{job.progress}%] งาน Sync ถูกยกเลิกโดยผู้ใช้งาน")
+            job.message = "Sync job cancelled by user."
+            job.logs.append(f"[{job.progress}%] Sync job cancelled by user.")
             job.finished_at = time.time()
             self._active_id = None
 
@@ -220,7 +220,7 @@ class SyncJobManager:
             with self._lock:
                 if job.status == "running":  # worker died without a final event
                     job.status = "error"
-                    job.error = job.error or "งาน Sync หยุดทำงานโดยไม่คาดคิด"
+                    job.error = job.error or "Sync job stopped unexpectedly."
                     job.message = job.error
                 job.finished_at = time.time()
                 self._active_id = None

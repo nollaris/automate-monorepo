@@ -17,9 +17,6 @@ import {
   Check,
   Building,
   KeyRound,
-  ShieldCheck,
-  ChevronDown,
-  ChevronUp,
 } from "lucide-react";
 
 export function SyncView() {
@@ -28,7 +25,6 @@ export function SyncView() {
 
   // Configuration state
   const [selectedScope, setSelectedScope] = useState("all");
-  const [showCredentials, setShowCredentials] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
 
@@ -122,12 +118,20 @@ export function SyncView() {
   const handleStartSync = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSync) return;
+    const trimmedUser = username.trim();
+    if (!trimmedUser || !password) {
+      setNotification({
+        type: "error",
+        message: "Portal username and password are required.",
+      });
+      return;
+    }
     try {
       setSubmitting(true);
       const job = await syncService.startJob({
         hospital: selectedScope,
-        username: username.trim() || undefined,
-        password: password || undefined,
+        username: trimmedUser,
+        password,
       });
       setCurrentJob(job);
       setNotification({
@@ -190,8 +194,8 @@ export function SyncView() {
             )}
           </div>
           <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-            Synchronize employee IT access requests from Paolo, Phyathai, and
-            Prasit Pattana portals
+            Synchronize employee IT access requests from Paolo and Phyathai
+            portals
           </p>
         </div>
         <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -218,28 +222,30 @@ export function SyncView() {
         />
       )}
 
-      {/* Grid: Trigger Control & Live Monitor */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left Column: Scope & Config (5 cols) */}
-        <div className="lg:col-span-5 bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4 flex flex-col justify-between">
-          <form onSubmit={handleStartSync} className="space-y-3.5">
+      {/* Trigger Control Card */}
+      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4">
+        <form onSubmit={handleStartSync} className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h2 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6] flex items-center gap-2">
                 <Building className="w-4 h-4 text-[#2f5bea]" />
-                Select Portal Scope
+                Select Portal Scope & Credentials
               </h2>
               <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-                Target hospital network to synchronize access requests
+                Choose target hospital network and enter portal credentials to
+                start synchronization
               </p>
             </div>
+          </div>
 
-            {/* Scope Selection as Compact Radio Rows */}
-            <div className="space-y-1.5">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* Scope Selection */}
+            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2">
               {[
                 {
                   key: "all",
                   name: "All Networks",
-                  desc: "Paolo + Phyathai + Prasit",
+                  desc: "Paolo + Phyathai",
                 },
                 {
                   key: "paolo",
@@ -250,11 +256,6 @@ export function SyncView() {
                   key: "phyathai",
                   name: "Phyathai Hospital Group",
                   desc: "Phyathai branches",
-                },
-                {
-                  key: "prasit",
-                  name: "Prasit Pattana Network",
-                  desc: "Prasit affiliates",
                 },
               ].map((item) => {
                 const isSelected = selectedScope === item.key;
@@ -292,64 +293,51 @@ export function SyncView() {
               })}
             </div>
 
-            {/* Optional SSO Credential Override Toggle */}
-            <div className="pt-1">
-              <button
-                type="button"
-                onClick={() => setShowCredentials(!showCredentials)}
-                className="text-xs text-[#2f5bea] hover:underline inline-flex items-center gap-1 cursor-pointer"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-                <span>
-                  {showCredentials
-                    ? "Hide credential overrides"
-                    : "Custom credentials override (optional)"}
-                </span>
-                {showCredentials ? (
-                  <ChevronUp className="w-3.5 h-3.5" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5" />
-                )}
-              </button>
-
-              {showCredentials && (
-                <div className="mt-2 p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] space-y-2">
-                  <div>
-                    <label className="text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] block mb-1">
-                      Portal Username / ID
-                    </label>
-                    <input
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      disabled={isRunning}
-                      placeholder="Uses PAOLO_USERNAME from .env if blank"
-                      className="w-full px-2.5 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] block mb-1">
-                      Portal Password
-                    </label>
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      disabled={isRunning}
-                      placeholder="Uses PAOLO_PASSWORD from .env if blank"
-                      className="w-full px-2.5 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-                    />
-                  </div>
+            {/* Required Portal Credentials */}
+            <div className="lg:col-span-5 p-3 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] space-y-2.5">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+                <KeyRound className="w-3.5 h-3.5 text-[#2f5bea]" />
+                <span>Portal Credentials (Required)</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] block mb-1">
+                    Portal Username / ID
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    disabled={isRunning}
+                    placeholder="Enter username or employee ID"
+                    className="w-full px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
+                  />
                 </div>
-              )}
+                <div>
+                  <label className="text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] block mb-1">
+                    Portal Password
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    disabled={isRunning}
+                    placeholder="Enter portal password"
+                    className="w-full px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
+                  />
+                </div>
+              </div>
             </div>
+          </div>
 
-            {/* Start Button */}
+          <div className="flex justify-end">
             <Button
               type="submit"
               variant="primary"
-              disabled={isRunning || submitting}
-              className="w-full gap-2"
+              disabled={isRunning || submitting || !username.trim() || !password}
+              className="gap-2"
             >
               {submitting ? (
                 <>
@@ -368,21 +356,12 @@ export function SyncView() {
                 </>
               )}
             </Button>
-          </form>
-
-          {/* Polite crawling telemetry note */}
-          <div className="mt-4 p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-[11px] text-[#667085] leading-relaxed flex items-start gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#1f8f5f] shrink-0 mt-0.5" />
-            <span>
-              Polite crawling active: automated jitter delays and batch
-              cooldowns avoid Cloudflare rate-limits. Closing this tab will not
-              interrupt active background jobs.
-            </span>
           </div>
-        </div>
+        </form>
+      </div>
 
-        {/* Right Column: Live Monitor & Execution State (7 cols) */}
-        <div className="lg:col-span-7 bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4 space-y-3.5">
+      {/* Live Execution Monitor (Full Width directly above Sync History) */}
+      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4 space-y-3.5">
           <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e2dc] dark:border-[#283244]">
             <div className="flex items-center gap-2">
               <div className="w-7 h-7 rounded-md bg-[#11151c] text-[#1f8f5f] flex items-center justify-center">
@@ -535,7 +514,6 @@ export function SyncView() {
               )}
             </div>
           </div>
-        </div>
       </div>
 
       {/* Recent Sync History Card */}
