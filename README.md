@@ -4,7 +4,7 @@ A high-performance full-stack monorepo integrating **Next.js** (frontend) and **
 
 ---
 
-## 🏗️ Architecture Overview
+## Architecture Overview
 
 - **`apps/web`**: Next.js 15 (App Router, React 19, TypeScript, Tailwind CSS v4, Vitest)
   - Configured with Next.js rewrites to proxy `/api/*` to the FastAPI backend.
@@ -17,7 +17,7 @@ A high-performance full-stack monorepo integrating **Next.js** (frontend) and **
 
 ---
 
-## 🚀 Quick Start (Native Local Development)
+## Quick Start (Native Local Development)
 
 ### Prerequisites
 
@@ -44,7 +44,7 @@ pnpm dev
 
 ---
 
-## 🐳 Docker Workflow
+## Docker Workflow
 
 Run the entire stack in isolated multi-stage containers:
 
@@ -61,7 +61,7 @@ docker compose down
 
 ---
 
-## 🛠️ Monorepo Commands
+## Monorepo Commands
 
 | Command                | Description                                                     |
 | :--------------------- | :-------------------------------------------------------------- |
@@ -83,7 +83,7 @@ docker compose down
 
 ---
 
-## 🔄 End-to-End Type Safety
+## End-to-End Type Safety
 
 When you add or update an endpoint in FastAPI:
 
