@@ -21,7 +21,6 @@ WORKDIR /app
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    POSTGRES_HOST=postgres \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
 # Create non-root system user

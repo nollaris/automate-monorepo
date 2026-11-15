@@ -29,7 +29,7 @@ RUN pnpm install --frozen-lockfile
 COPY --from=builder /app/out/full/ .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV BUILD_STANDALONE=true
-ARG API_URL=http://api:8000
+ARG API_URL
 ENV API_URL=${API_URL}
 RUN mkdir -p /app/apps/web/public && pnpm turbo run build --filter=@repo/web...
 
@@ -52,7 +52,6 @@ EXPOSE 3000
 
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
-ENV API_URL=http://api:8000
 
 CMD ["node", "apps/web/server.js"]
 
