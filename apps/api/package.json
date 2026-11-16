@@ -1,0 +1,21 @@
+{
+  "name": "@repo/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "setup": "node scripts/venv.mjs setup",
+    "venv": "node scripts/venv.mjs setup",
+    "dev": "node scripts/venv.mjs run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "build": "node scripts/venv.mjs setup",
+    "start": "node scripts/venv.mjs run uvicorn app.main:app --host 0.0.0.0 --port 8000",
+    "seed": "node scripts/venv.mjs run python -m app.seed",
+    "seed:sample": "node scripts/venv.mjs run python -m app.seed --sample-data",
+    "seed:reset": "node scripts/venv.mjs run python -m app.seed --reset",
+    "export:openapi": "node scripts/venv.mjs run python scripts/export_openapi.py",
+    "lint": "node scripts/venv.mjs run ruff check . && node scripts/venv.mjs run ruff format --check .",
+    "format": "node scripts/venv.mjs run ruff format .",
+    "format:check": "node scripts/venv.mjs run ruff format --check .",
+    "test": "node scripts/venv.mjs run pytest",
+    "clean": "rimraf --glob \".venv\" \"**/__pycache__\" \"**/*.pyc\" \".pytest_cache\" \".ruff_cache\" \"test-results\" \"playwright-report\" \"*.log\""
+  }
+}

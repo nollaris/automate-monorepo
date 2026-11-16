@@ -1,0 +1,2161 @@
+"""
+Database Module for User Request Forms (PostgreSQL 18 normalized schema v2).
+Uses PostgreSQL (psycopg v3) for persistent storage with:
+- Normalized master & junction tables: hospitals, account_types, request_hospitals, request_accounts
+- Request closure audit & status transition history: completed_by, completed_at, request_status_history
+- PDPA-compliant citizen ID storage: HMAC-SHA256 hash (external CITIZEN_ID_PEPPER) + last 4 digits
+- Strict types: TIMESTAMPTZ, BOOLEAN, UUID, JSONB, INET
+"""
+
+import csv
+import hashlib
+import hmac
+import io
+import ipaddress
+import json
+import os
+import re
+import uuid
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import urlsplit, urlunsplit
+
+import psycopg
+from psycopg.rows import dict_row
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from .config import (  # noqa: F401
+    ADMIN_PASSWORD,
+    ADMIN_USERNAME,
+    CITIZEN_ID_PEPPER,
+    DATABASE_URL,
+    SECRET_KEY,
+    load_env,
+)
+from .form_parser import normalize_thai_text
+
+COLUMNS = [
+    "Ref No",
+    "ประเภทการขอ",
+    "ชื่อผู้ขอ (ภาษาไทย)",
+    "ชื่อผู้ขอ (ภาษาอังกฤษ)",
+    "รหัสพนักงานผู้ขอ",
+    "เลขที่บัตรประชาชน",
+    "ตำแหน่ง",
+    "สังกัด",
+    "ฝ่าย",
+    "แผนก",
+    "Domain Phyathai (AD)",
+    "E-mail (มีค่าใช้จ่าย)",
+    "External Web App",
+    "Internet",
+    "VPN (เฉพาะรังสีแพทย์)",
+    "ข้อมูลเพิ่มเติม",
+]
+
+ACCOUNT_TYPE_KEY_MAP = {
+    "AD": "Domain Phyathai (AD)",
+    "EMAIL": "E-mail (มีค่าใช้จ่าย)",
+    "EXT_WEB_APP": "External Web App",
+    "INTERNET": "Internet",
+    "VPN": "VPN (เฉพาะรังสีแพทย์)",
+}
+
+VALID_REQ_TYPES = (
+    "ขอ Username",
+    "ขอ Reset Password",
+    "ขอเพิ่ม/เปลี่ยนสิทธิ์",
+    "ขอยกเลิกผู้ใช้",
+    "ไม่ระบุ",
+)
+
+
+def _clean_text(val: Any) -> str | None:
+    """Converts blank strings, dashes, and placeholder nulls to None."""
+    if val is None:
+        return None
+    s = str(val).strip()
+    if not s or re.fullmatch(r"[-—_]+", s) or s.lower() in ("no data", "n/a", "none", "null"):
+        return None
+    return s
+
+
+def _clean_emp_id(val: Any) -> str | None:
+    s = _clean_text(val)
+    if not s or re.fullmatch(r"0+", s):
+        return None
+    return s
+
+
+def _normalize_req_type(val: Any) -> str:
+    s = normalize_thai_text(val) if val else ""
+    s = s.strip()
+    return s if s in VALID_REQ_TYPES else "ไม่ระบุ"
+
+
+def _resolve_pepper_bytes() -> bytes:
+    """Returns external CITIZEN_ID_PEPPER bytes (fallback derives deterministically from SECRET_KEY)."""
+    load_env()
+    pepper = (os.environ.get("CITIZEN_ID_PEPPER") or CITIZEN_ID_PEPPER or "").strip()
+    if pepper:
+        return pepper.encode("utf-8")
+    derived = hmac.new(
+        SECRET_KEY.encode("utf-8"), b"citizen_id_pepper_v1", hashlib.sha256
+    ).hexdigest()
+    return derived.encode("utf-8")
+
+
+def compute_citizen_id_hmac(raw_citizen_id: str | None) -> tuple[str | None, str | None]:
+    """
+    Computes PDPA-safe (citizen_id_hash, citizen_id_last4) from raw citizen ID input.
+    Returns (None, None) when blank or all zeros.
+    """
+    if not raw_citizen_id:
+        return None, None
+    digits = re.sub(r"\D", "", str(raw_citizen_id))
+    if not digits or set(digits) == {"0"}:
+        return None, None
+    digest = hmac.new(_resolve_pepper_bytes(), digits.encode("utf-8"), hashlib.sha256).hexdigest()
+    last4 = digits[-4:] if len(digits) >= 4 else None
+    return digest, last4
+
+
+def _coerce_uuid_str(val: str | None) -> str:
+    s = (val or "").strip()
+    try:
+        return str(uuid.UUID(s))
+    except Exception:
+        return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"automate:{s or uuid.uuid4().hex}"))
+
+
+def _safe_inet(ip_address: str | None) -> str | None:
+    s = (ip_address or "").strip()
+    if not s or s.lower() == "internal":
+        return None
+    try:
+        return str(ipaddress.ip_address(s))
+    except ValueError:
+        return None
+
+
+def _pg_dict_row(cursor: psycopg.Cursor[Any]):
+    """Row factory that normalizes datetime, UUID, and INET values to clean JSON primitives."""
+    base_maker = dict_row(cursor)
+
+    def make_row(values: Sequence[Any]) -> dict[str, Any]:
+        row = base_maker(values)
+        for key, value in row.items():
+            if isinstance(value, datetime):
+                dt = value.astimezone() if value.tzinfo is not None else value
+                row[key] = dt.strftime("%Y-%m-%d %H:%M:%S")
+            elif isinstance(value, uuid.UUID):
+                row[key] = str(value)
+            elif isinstance(value, (ipaddress.IPv4Address, ipaddress.IPv6Address)):
+                row[key] = str(value)
+        return row
+
+    return make_row
+
+
+def _resolve_dsn(dsn: str | None = None) -> str:
+    if dsn:
+        if not dsn.startswith(("postgresql://", "postgres://")):
+            raise ValueError(
+                "Only PostgreSQL DSNs (postgresql:// or postgres://) are supported."
+            )
+        return dsn
+    return DATABASE_URL
+
+
+def _mask_dsn(dsn: str) -> str:
+    """Masks password in a PostgreSQL connection URI for safe diagnostics output."""
+    try:
+        parsed = urlsplit(dsn)
+        if parsed.password is None:
+            return dsn
+        netloc = parsed.hostname or ""
+        if parsed.port:
+            netloc = f"{netloc}:{parsed.port}"
+        if parsed.username:
+            netloc = f"{parsed.username}:***@{netloc}"
+        return urlunsplit(
+            (parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment)
+        )
+    except Exception:
+        return "postgresql://***"
+
+
+def get_db_connection(dsn: str | None = None) -> psycopg.Connection[Any]:
+    target_dsn = _resolve_dsn(dsn)
+    return psycopg.connect(target_dsn, row_factory=_pg_dict_row, connect_timeout=30)
+
+
+def init_db(dsn: str | None = None) -> None:
+    """Initializes PostgreSQL 18 normalized schema tables, triggers, indexes, and master seeds."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+
+        # Enable pg_trgm if missing (guarded so non-superusers don't fail if already installed)
+        cursor.execute("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
+        if not cursor.fetchone():
+            try:
+                cursor.execute("SAVEPOINT sp_trgm")
+                cursor.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
+                cursor.execute("RELEASE SAVEPOINT sp_trgm")
+            except Exception:
+                cursor.execute("ROLLBACK TO SAVEPOINT sp_trgm")
+
+        cursor.execute(
+            """
+            CREATE OR REPLACE FUNCTION public.fn_set_updated_at()
+            RETURNS TRIGGER
+            LANGUAGE plpgsql
+            AS $$
+            BEGIN
+                NEW.updated_at := CURRENT_TIMESTAMP;
+                RETURN NEW;
+            END;
+            $$;
+            """
+        )
+
+        # 1. hospitals
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.hospitals (
+                id              INTEGER GENERATED ALWAYS AS IDENTITY,
+                code            TEXT NOT NULL,
+                name_th         TEXT NOT NULL,
+                name_en         TEXT,
+                hospital_group  TEXT NOT NULL,
+                is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_hospitals PRIMARY KEY (id),
+                CONSTRAINT uq_hospitals_code UNIQUE (code),
+                CONSTRAINT uq_hospitals_name_th UNIQUE (name_th),
+                CONSTRAINT chk_hospitals_code_format CHECK (code = upper(btrim(code)) AND btrim(code) <> ''),
+                CONSTRAINT chk_hospitals_name_th_not_blank CHECK (btrim(name_th) <> ''),
+                CONSTRAINT chk_hospitals_name_en_not_blank CHECK (name_en IS NULL OR btrim(name_en) <> ''),
+                CONSTRAINT chk_hospitals_group CHECK (hospital_group IN ('phyathai', 'paolo', 'prasit', 'other'))
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_hospitals_updated_at
+            BEFORE UPDATE ON public.hospitals
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+
+        # 2. account_types
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.account_types (
+                id              INTEGER GENERATED ALWAYS AS IDENTITY,
+                code            TEXT NOT NULL,
+                name_th         TEXT NOT NULL,
+                name_en         TEXT,
+                sort_order      SMALLINT NOT NULL DEFAULT 0,
+                is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_account_types PRIMARY KEY (id),
+                CONSTRAINT uq_account_types_code UNIQUE (code),
+                CONSTRAINT uq_account_types_name_th UNIQUE (name_th),
+                CONSTRAINT chk_account_types_code_format CHECK (code = upper(btrim(code)) AND btrim(code) <> ''),
+                CONSTRAINT chk_account_types_name_th_not_blank CHECK (btrim(name_th) <> ''),
+                CONSTRAINT chk_account_types_name_en_not_blank CHECK (name_en IS NULL OR btrim(name_en) <> ''),
+                CONSTRAINT chk_account_types_sort_order CHECK (sort_order >= 0)
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_account_types_updated_at
+            BEFORE UPDATE ON public.account_types
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+
+        # 3. system_users
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.system_users (
+                id                    INTEGER GENERATED ALWAYS AS IDENTITY,
+                username              TEXT NOT NULL,
+                password_hash         TEXT NOT NULL,
+                full_name             TEXT,
+                role                  TEXT NOT NULL,
+                must_change_password  BOOLEAN NOT NULL DEFAULT TRUE,
+                is_active             BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_system_users PRIMARY KEY (id),
+                CONSTRAINT uq_system_users_username UNIQUE (username),
+                CONSTRAINT chk_system_users_username_lower CHECK (username = lower(btrim(username)) AND btrim(username) <> ''),
+                CONSTRAINT chk_system_users_password_hash_not_blank CHECK (btrim(password_hash) <> ''),
+                CONSTRAINT chk_system_users_full_name_not_blank CHECK (full_name IS NULL OR btrim(full_name) <> ''),
+                CONSTRAINT chk_system_users_role CHECK (role IN ('admin', 'operator', 'audit'))
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_system_users_updated_at
+            BEFORE UPDATE ON public.system_users
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+
+        # 4. user_requests
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.user_requests (
+                id                BIGINT GENERATED ALWAYS AS IDENTITY,
+                ref_no            TEXT NOT NULL,
+                req_type          TEXT NOT NULL DEFAULT 'ไม่ระบุ',
+                name_th           TEXT,
+                name_en           TEXT,
+                employee_id       TEXT,
+                citizen_id        TEXT,
+                citizen_id_hash   CHAR(64),
+                citizen_id_last4  CHAR(4),
+                position          TEXT,
+                department_affil  TEXT,
+                division          TEXT,
+                department        TEXT,
+                additional_info   TEXT,
+                status            TEXT NOT NULL DEFAULT 'pending',
+                completed_by      INTEGER,
+                completed_at      TIMESTAMPTZ,
+                created_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_user_requests PRIMARY KEY (id),
+                CONSTRAINT uq_user_requests_ref_no UNIQUE (ref_no),
+                CONSTRAINT fk_user_requests_completed_by
+                    FOREIGN KEY (completed_by) REFERENCES public.system_users(id) ON DELETE SET NULL,
+                CONSTRAINT chk_user_requests_ref_no_not_blank CHECK (btrim(ref_no) <> ''),
+                CONSTRAINT chk_user_requests_req_type CHECK (
+                    req_type IN ('ขอ Username', 'ขอ Reset Password', 'ขอเพิ่ม/เปลี่ยนสิทธิ์', 'ขอยกเลิกผู้ใช้', 'ไม่ระบุ')
+                ),
+                CONSTRAINT chk_user_requests_status CHECK (
+                    status IN ('pending', 'in_progress', 'completed', 'rejected', 'cancelled')
+                ),
+                CONSTRAINT chk_user_requests_citizen_hash_hex CHECK (
+                    citizen_id_hash IS NULL OR citizen_id_hash ~ '^[0-9a-f]{64}$'
+                ),
+                CONSTRAINT chk_user_requests_citizen_last4_digits CHECK (
+                    citizen_id_last4 IS NULL OR citizen_id_last4 ~ '^[0-9]{4}$'
+                ),
+                CONSTRAINT chk_user_requests_citizen_pair CHECK (
+                    (citizen_id_hash IS NULL AND citizen_id_last4 IS NULL)
+                    OR (citizen_id_hash IS NOT NULL)
+                ),
+                CONSTRAINT chk_user_requests_completed_state CHECK (
+                    (status = 'completed' AND completed_at IS NOT NULL)
+                    OR (status <> 'completed' AND completed_at IS NULL AND completed_by IS NULL)
+                )
+            )
+            """
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ALTER COLUMN req_type SET DEFAULT 'ไม่ระบุ'"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS citizen_id TEXT"
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_user_requests_updated_at
+            BEFORE UPDATE ON public.user_requests
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+
+        # 5. request_hospitals
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.request_hospitals (
+                id           BIGINT GENERATED ALWAYS AS IDENTITY,
+                request_id   BIGINT NOT NULL,
+                hospital_id  INTEGER NOT NULL,
+                raw_label    TEXT,
+                created_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_request_hospitals PRIMARY KEY (id),
+                CONSTRAINT uq_request_hospitals_pair UNIQUE (request_id, hospital_id),
+                CONSTRAINT fk_request_hospitals_request
+                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE,
+                CONSTRAINT fk_request_hospitals_hospital
+                    FOREIGN KEY (hospital_id) REFERENCES public.hospitals(id) ON DELETE RESTRICT
+            )
+            """
+        )
+
+        # 6. request_accounts
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.request_accounts (
+                id                    BIGINT GENERATED ALWAYS AS IDENTITY,
+                request_id            BIGINT NOT NULL,
+                account_type_id       INTEGER NOT NULL,
+                raw_value             TEXT NOT NULL DEFAULT 'Y',
+                provisioned_username  TEXT,
+                created_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_request_accounts PRIMARY KEY (id),
+                CONSTRAINT uq_request_accounts_pair UNIQUE (request_id, account_type_id),
+                CONSTRAINT fk_request_accounts_request
+                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE,
+                CONSTRAINT fk_request_accounts_account_type
+                    FOREIGN KEY (account_type_id) REFERENCES public.account_types(id) ON DELETE RESTRICT
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_request_accounts_updated_at
+            BEFORE UPDATE ON public.request_accounts
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+
+        # 7. request_status_history + status triggers
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.request_status_history (
+                id                   BIGINT GENERATED ALWAYS AS IDENTITY,
+                request_id           BIGINT NOT NULL,
+                from_status          TEXT,
+                to_status            TEXT NOT NULL,
+                changed_by           INTEGER,
+                changed_by_username  TEXT,
+                note                 TEXT,
+                changed_at           TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_request_status_history PRIMARY KEY (id),
+                CONSTRAINT fk_req_status_history_request
+                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE,
+                CONSTRAINT fk_req_status_history_changed_by
+                    FOREIGN KEY (changed_by) REFERENCES public.system_users(id) ON DELETE SET NULL
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE FUNCTION public.fn_handle_request_status_change()
+            RETURNS TRIGGER
+            LANGUAGE plpgsql
+            AS $$
+            BEGIN
+                IF TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status THEN
+                    IF NEW.status = 'completed' AND NEW.completed_at IS NULL THEN
+                        NEW.completed_at := CURRENT_TIMESTAMP;
+                    ELSIF NEW.status <> 'completed' THEN
+                        NEW.completed_at := NULL;
+                        NEW.completed_by := NULL;
+                    END IF;
+                ELSIF TG_OP = 'INSERT' AND NEW.status = 'completed' AND NEW.completed_at IS NULL THEN
+                    NEW.completed_at := CURRENT_TIMESTAMP;
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_user_requests_before_status
+            BEFORE INSERT OR UPDATE OF status ON public.user_requests
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_handle_request_status_change()
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE FUNCTION public.fn_log_request_status_history()
+            RETURNS TRIGGER
+            LANGUAGE plpgsql
+            AS $$
+            DECLARE
+                v_actor_id       INTEGER;
+                v_actor_username TEXT;
+            BEGIN
+                IF TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status) THEN
+                    v_actor_id := COALESCE(
+                        NEW.completed_by,
+                        NULLIF(current_setting('app.current_user_id', TRUE), '')::INTEGER
+                    );
+                    IF v_actor_id IS NOT NULL THEN
+                        SELECT username INTO v_actor_username
+                        FROM public.system_users
+                        WHERE id = v_actor_id;
+                    ELSE
+                        v_actor_username := NULLIF(current_setting('app.current_username', TRUE), '');
+                    END IF;
+                    INSERT INTO public.request_status_history (
+                        request_id, from_status, to_status, changed_by, changed_by_username, changed_at
+                    ) VALUES (
+                        NEW.id,
+                        CASE WHEN TG_OP = 'UPDATE' THEN OLD.status ELSE NULL END,
+                        NEW.status,
+                        v_actor_id,
+                        v_actor_username,
+                        CURRENT_TIMESTAMP
+                    );
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_user_requests_after_status_history
+            AFTER INSERT OR UPDATE OF status ON public.user_requests
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_log_request_status_history()
+            """
+        )
+
+        # 8. user_sessions
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.user_sessions (
+                id           UUID DEFAULT gen_random_uuid(),
+                user_id      INTEGER NOT NULL,
+                device_info  TEXT,
+                status       TEXT NOT NULL DEFAULT 'active',
+                created_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                expires_at   TIMESTAMPTZ NOT NULL,
+                revoked_at   TIMESTAMPTZ,
+                CONSTRAINT pk_user_sessions PRIMARY KEY (id),
+                CONSTRAINT fk_user_sessions_user
+                    FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE CASCADE,
+                CONSTRAINT chk_user_sessions_status CHECK (status IN ('active', 'revoked', 'expired')),
+                CONSTRAINT chk_user_sessions_expires_order CHECK (expires_at > created_at)
+            )
+            """
+        )
+
+        # 9. refresh_tokens
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.refresh_tokens (
+                id                    BIGINT GENERATED ALWAYS AS IDENTITY,
+                session_id            UUID NOT NULL,
+                token_hash            CHAR(64) NOT NULL,
+                created_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                expires_at            TIMESTAMPTZ NOT NULL,
+                revoked_at            TIMESTAMPTZ,
+                replaced_by_token_id  BIGINT,
+                CONSTRAINT pk_refresh_tokens PRIMARY KEY (id),
+                CONSTRAINT uq_refresh_tokens_token_hash UNIQUE (token_hash),
+                CONSTRAINT fk_refresh_tokens_session
+                    FOREIGN KEY (session_id) REFERENCES public.user_sessions(id) ON DELETE CASCADE,
+                CONSTRAINT fk_refresh_tokens_replaced_by
+                    FOREIGN KEY (replaced_by_token_id) REFERENCES public.refresh_tokens(id) ON DELETE SET NULL
+            )
+            """
+        )
+
+        # 10. audit_logs
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.audit_logs (
+                id           BIGINT GENERATED ALWAYS AS IDENTITY,
+                "timestamp"  TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                user_id      INTEGER,
+                username     TEXT,
+                role         TEXT,
+                action       TEXT NOT NULL,
+                target_type  TEXT,
+                target_id    TEXT,
+                details      JSONB,
+                ip_address   INET,
+                status       TEXT NOT NULL DEFAULT 'success',
+                CONSTRAINT pk_audit_logs PRIMARY KEY (id),
+                CONSTRAINT fk_audit_logs_user
+                    FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE SET NULL,
+                CONSTRAINT chk_audit_logs_status CHECK (status IN ('success', 'failed'))
+            )
+            """
+        )
+
+        # 11. sync_history
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.sync_history (
+                id                    UUID DEFAULT gen_random_uuid(),
+                scope                 TEXT NOT NULL,
+                source                TEXT NOT NULL DEFAULT 'manual',
+                status                TEXT NOT NULL,
+                records_count         INTEGER NOT NULL DEFAULT 0,
+                message               TEXT,
+                triggered_by_user_id  INTEGER,
+                triggered_by          TEXT,
+                started_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                finished_at           TIMESTAMPTZ,
+                logs                  TEXT,
+                CONSTRAINT pk_sync_history PRIMARY KEY (id),
+                CONSTRAINT fk_sync_history_triggered_by_user
+                    FOREIGN KEY (triggered_by_user_id) REFERENCES public.system_users(id) ON DELETE SET NULL,
+                CONSTRAINT chk_sync_history_scope CHECK (scope IN ('all', 'paolo', 'phyathai', 'prasit')),
+                CONSTRAINT chk_sync_history_source CHECK (source IN ('manual', 'auto')),
+                CONSTRAINT chk_sync_history_status CHECK (status IN ('running', 'completed', 'error', 'cancelled'))
+            )
+            """
+        )
+
+        # 12. request_audit_trails (portal Audit Trails per request)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.request_audit_trails (
+                id          BIGINT GENERATED ALWAYS AS IDENTITY,
+                request_id  BIGINT NOT NULL,
+                ref_no      TEXT NOT NULL,
+                seq         INTEGER NOT NULL DEFAULT 1,
+                action_by   TEXT NOT NULL DEFAULT '',
+                action      TEXT NOT NULL DEFAULT '',
+                status      TEXT NOT NULL DEFAULT '',
+                comment     TEXT NOT NULL DEFAULT '',
+                action_at   TEXT NOT NULL DEFAULT '',
+                raw_data    TEXT NOT NULL DEFAULT '',
+                synced_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_request_audit_trails PRIMARY KEY (id),
+                CONSTRAINT fk_request_audit_trails_request
+                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_request_audit_trails_ref_no
+            ON public.request_audit_trails (ref_no, seq)
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_request_audit_trails_request_id
+            ON public.request_audit_trails (request_id, seq)
+            """
+        )
+
+        # Seed master tables if empty
+        cursor.execute(
+            """
+            INSERT INTO public.account_types (code, name_th, name_en, sort_order)
+            VALUES
+                ('AD',          'Domain Phyathai (AD)', 'Active Directory Domain',  10),
+                ('EMAIL',       'E-mail (มีค่าใช้จ่าย)',    'Email Account',            20),
+                ('EXT_WEB_APP', 'External Web App',     'External Web Application', 30),
+                ('INTERNET',    'Internet',             'Internet Access',          40),
+                ('VPN',         'VPN (เฉพาะรังสีแพทย์)',  'VPN (Radiologist Only)',   50)
+            ON CONFLICT (code) DO NOTHING
+            """
+        )
+        cursor.execute(
+            """
+            INSERT INTO public.hospitals (code, name_th, name_en, hospital_group)
+            VALUES
+                ('PTP',   'โรงพยาบาลพญาไท พหลโยธิน', 'Phyathai Phaholyothin Hospital', 'prasit'),
+                ('PY1',   'โรงพยาบาลพญาไท 1',        'Phyathai 1 Hospital',            'phyathai'),
+                ('PY2',   'โรงพยาบาลพญาไท 2',        'Phyathai 2 Hospital',            'phyathai'),
+                ('PY3',   'โรงพยาบาลพญาไท 3',        'Phyathai 3 Hospital',            'phyathai'),
+                ('PYN',   'โรงพยาบาลพญาไท นวมินทร์',  'Phyathai Nawamin Hospital',      'phyathai'),
+                ('PYS',   'โรงพยาบาลพญาไท ศรีราชา',   'Phyathai Sriracha Hospital',     'phyathai'),
+                ('PAOLO', 'โรงพยาบาลเปาโล พหลโยธิน',  'Paolo Phaholyothin Hospital',    'paolo'),
+                ('PLK',   'โรงพยาบาลเปาโล เกษตร',     'Paolo Kaset Hospital',           'paolo'),
+                ('PLS',   'โรงพยาบาลเปาโล สมุทรปราการ','Paolo Samutprakarn Hospital',   'paolo'),
+                ('PLR',   'โรงพยาบาลเปาโล รังสิต',    'Paolo Rangsit Hospital',         'paolo'),
+                ('PLC',   'โรงพยาบาลเปาโล โชคชัย 4',  'Paolo Chokchai 4 Hospital',      'paolo'),
+                ('PLP',   'โรงพยาบาลเปาโล พระประแดง', 'Paolo Phrapradaeng Hospital',    'paolo')
+            ON CONFLICT (code) DO NOTHING
+            """
+        )
+
+        # Indexes
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_at ON public.user_requests (status, created_at DESC)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_citizen_hash ON public.user_requests (citizen_id_hash) WHERE citizen_id_hash IS NOT NULL"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_employee_id ON public.user_requests (employee_id) WHERE employee_id IS NOT NULL"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp_id ON public.audit_logs (\"timestamp\" DESC, id DESC)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_sync_history_started_at ON public.sync_history (started_at DESC)"
+        )
+
+        conn.commit()
+    finally:
+        conn.close()
+
+    seed_initial_admin(dsn=dsn)
+
+
+def natural_sort_key(ref_no: str):
+    """Generates a sorting key for Ref No like ITUPTP-26-00499."""
+    if not ref_no:
+        return ("", [])
+    nums = [int(n) for n in re.findall(r"\d+", ref_no)]
+    return (ref_no, nums)
+
+
+def _infer_hospital_group(label: str) -> str:
+    low = label.lower()
+    if ("พญาไท" in label and "พหล" in label) or "ประสิทธิ" in label:
+        return "prasit"
+    if "พญาไท" in label or "phyathai" in low:
+        return "phyathai"
+    if "เปาโล" in label or "paolo" in low:
+        return "paolo"
+    return "other"
+
+
+def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> bool:
+    """
+    Inserts or updates a request record in normalized PostgreSQL 18 tables:
+    user_requests, request_hospitals (M:N), and request_accounts (M:N).
+    Hashes citizen_id with external CITIZEN_ID_PEPPER (PDPA compliant).
+    """
+    ref_no = (record.get("Ref No") or "").strip()
+    if not ref_no:
+        ref_no = f"AUTO-{uuid.uuid4().hex[:10].upper()}"
+
+    req_type = _normalize_req_type(record.get("ประเภทการขอ"))
+    name_th = _clean_text(normalize_thai_text(record.get("ชื่อผู้ขอ (ภาษาไทย)", "")))
+    name_en = _clean_text(record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)"))
+    emp_id = _clean_emp_id(record.get("รหัสพนักงานผู้ขอ"))
+    raw_cid = record.get("เลขที่บัตรประชาชน")
+    cid_digits = re.sub(r"\D", "", str(raw_cid or ""))
+    citizen_id = (
+        cid_digits
+        if len(cid_digits) == 13
+        else _clean_text(str(raw_cid or ""))
+    )
+    if citizen_id and "•" in citizen_id:
+        citizen_id = None
+    cid_hash, cid_last4 = compute_citizen_id_hmac(raw_cid)
+    position = _clean_text(normalize_thai_text(record.get("ตำแหน่ง", "")))
+    affil = _clean_text(normalize_thai_text(record.get("สังกัด", "")))
+    division = _clean_text(normalize_thai_text(record.get("ฝ่าย", "")))
+    department = _clean_text(normalize_thai_text(record.get("แผนก", "")))
+    add_info = _clean_text(normalize_thai_text(record.get("ข้อมูลเพิ่มเติม", "")))
+
+    raw_hospital = record.get("โรงพยาบาล") or record.get("hospital") or ""
+    hosp_labels = [
+        lbl.strip()
+        for lbl in str(normalize_thai_text(raw_hospital)).split(",")
+        if _clean_text(lbl) is not None
+    ]
+
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO public.user_requests (
+                ref_no, req_type, name_th, name_en, employee_id,
+                citizen_id, citizen_id_hash, citizen_id_last4, position,
+                department_affil, division, department, additional_info
+            )
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (ref_no) DO UPDATE SET
+                req_type = EXCLUDED.req_type,
+                name_th = COALESCE(EXCLUDED.name_th, public.user_requests.name_th),
+                name_en = COALESCE(EXCLUDED.name_en, public.user_requests.name_en),
+                employee_id = COALESCE(EXCLUDED.employee_id, public.user_requests.employee_id),
+                citizen_id = COALESCE(EXCLUDED.citizen_id, public.user_requests.citizen_id),
+                citizen_id_hash = COALESCE(EXCLUDED.citizen_id_hash, public.user_requests.citizen_id_hash),
+                citizen_id_last4 = COALESCE(EXCLUDED.citizen_id_last4, public.user_requests.citizen_id_last4),
+                position = COALESCE(EXCLUDED.position, public.user_requests.position),
+                department_affil = COALESCE(EXCLUDED.department_affil, public.user_requests.department_affil),
+                division = COALESCE(EXCLUDED.division, public.user_requests.division),
+                department = COALESCE(EXCLUDED.department, public.user_requests.department),
+                additional_info = COALESCE(EXCLUDED.additional_info, public.user_requests.additional_info)
+            RETURNING id
+            """,
+            (
+                ref_no,
+                req_type,
+                name_th,
+                name_en,
+                emp_id,
+                citizen_id,
+                cid_hash,
+                cid_last4,
+                position,
+                affil,
+                division,
+                department,
+                add_info,
+            ),
+        )
+        req_row = cursor.fetchone()
+        request_id = req_row["id"]
+
+        # Sync M:N hospitals
+        cursor.execute("DELETE FROM public.request_hospitals WHERE request_id = %s", (request_id,))
+        for label in dict.fromkeys(hosp_labels):
+            cursor.execute(
+                """
+                SELECT id FROM public.hospitals
+                WHERE name_th = %s OR code = upper(%s)
+                LIMIT 1
+                """,
+                (label, label),
+            )
+            hosp_row = cursor.fetchone()
+            if not hosp_row:
+                auto_code = "AUTO_" + hashlib.md5(label.encode("utf-8")).hexdigest()[:8].upper()
+                cursor.execute(
+                    """
+                    INSERT INTO public.hospitals (code, name_th, hospital_group)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (name_th) DO UPDATE SET name_th = EXCLUDED.name_th
+                    RETURNING id
+                    """,
+                    (auto_code, label, _infer_hospital_group(label)),
+                )
+                hosp_row = cursor.fetchone()
+
+            cursor.execute(
+                """
+                INSERT INTO public.request_hospitals (request_id, hospital_id, raw_label)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (request_id, hospital_id) DO NOTHING
+                """,
+                (request_id, hosp_row["id"], label),
+            )
+
+        # Sync M:N requested accounts
+        cursor.execute("DELETE FROM public.request_accounts WHERE request_id = %s", (request_id,))
+        for code, form_key in ACCOUNT_TYPE_KEY_MAP.items():
+            raw_val = _clean_text(record.get(form_key))
+            if raw_val:
+                cursor.execute(
+                    """
+                    INSERT INTO public.request_accounts (request_id, account_type_id, raw_value)
+                    SELECT %s, id, %s
+                    FROM public.account_types
+                    WHERE code = %s
+                    ON CONFLICT (request_id, account_type_id)
+                    DO UPDATE SET raw_value = EXCLUDED.raw_value
+                    """,
+                    (request_id, raw_val, code),
+                )
+
+        conn.commit()
+        return True
+    finally:
+        conn.close()
+
+
+def save_or_update_batch(records: list[dict[str, Any]], dsn: str | None = None) -> int:
+    """Saves multiple records in a single batch."""
+    init_db(dsn)
+    count = 0
+    for r in records:
+        if save_or_update_record(r, dsn=dsn):
+            count += 1
+    return count
+
+
+def _hydrate_requests(
+    cursor: psycopg.Cursor[Any],
+    rows: list[dict[str, Any]],
+    include_history: bool = False,
+) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+
+    req_ids = [r["id"] for r in rows]
+
+    # Batch-fetch affiliated hospitals
+    cursor.execute(
+        """
+        SELECT rh.request_id, h.code, h.name_th, h.hospital_group
+        FROM public.request_hospitals rh
+        INNER JOIN public.hospitals h ON h.id = rh.hospital_id
+        WHERE rh.request_id = ANY(%s)
+        ORDER BY rh.id ASC
+        """,
+        (req_ids,),
+    )
+    hosp_map: dict[int, list[dict[str, str]]] = {}
+    for hr in cursor.fetchall():
+        hosp_map.setdefault(hr["request_id"], []).append(
+            {
+                "code": hr["code"],
+                "name_th": hr["name_th"],
+                "hospital_group": hr["hospital_group"],
+            }
+        )
+
+    # Batch-fetch requested account types
+    cursor.execute(
+        """
+        SELECT ra.request_id, at.code, at.name_th, ra.raw_value
+        FROM public.request_accounts ra
+        INNER JOIN public.account_types at ON at.id = ra.account_type_id
+        WHERE ra.request_id = ANY(%s)
+        ORDER BY at.sort_order ASC
+        """,
+        (req_ids,),
+    )
+    acc_map: dict[int, list[dict[str, Any]]] = {}
+    acc_raw_map: dict[int, dict[str, str]] = {}
+    for ar in cursor.fetchall():
+        rid = ar["request_id"]
+        acc_map.setdefault(rid, []).append(
+            {
+                "code": ar["code"],
+                "display_name": ar["name_th"],
+                "is_requested": True,
+                "notes": ar["raw_value"],
+            }
+        )
+        form_key = ACCOUNT_TYPE_KEY_MAP.get(ar["code"])
+        if form_key:
+            acc_raw_map.setdefault(rid, {})[form_key] = ar["raw_value"]
+
+    history_map: dict[int, list[dict[str, Any]]] = {}
+    if include_history:
+        cursor.execute(
+            """
+            SELECT request_id, from_status, to_status, changed_by,
+                   changed_by_username, changed_at, note
+            FROM public.request_status_history
+            WHERE request_id = ANY(%s)
+            ORDER BY changed_at ASC, id ASC
+            """,
+            (req_ids,),
+        )
+        for hs in cursor.fetchall():
+            history_map.setdefault(hs["request_id"], []).append(
+                {
+                    "from_status": hs["from_status"],
+                    "to_status": hs["to_status"],
+                    "changed_by": hs["changed_by"],
+                    "changed_by_username": hs["changed_by_username"],
+                    "changed_at": hs["changed_at"],
+                    "note": hs["note"],
+                }
+            )
+
+    results: list[dict[str, Any]] = []
+    for row in rows:
+        rid = row["id"]
+        hospitals = hosp_map.get(rid, [])
+        accounts = acc_map.get(rid, [])
+        raw_acc = acc_raw_map.get(rid, {})
+        cid_last4 = row.get("citizen_id_last4")
+        full_cid = row.get("citizen_id") or ""
+
+        record: dict[str, Any] = {
+            "Ref No": row["ref_no"] or "",
+            "ประเภทการขอ": row["req_type"] or "",
+            "ชื่อผู้ขอ (ภาษาไทย)": row["name_th"] or "",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": row["name_en"] or "",
+            "รหัสพนักงานผู้ขอ": row["employee_id"] or "",
+            "เลขที่บัตรประชาชน": full_cid,
+            "citizen_id_last4": cid_last4,
+            "ตำแหน่ง": row["position"] or "",
+            "สังกัด": row["department_affil"] or "",
+            "ฝ่าย": row["division"] or "",
+            "แผนก": row["department"] or "",
+            "Domain Phyathai (AD)": raw_acc.get("Domain Phyathai (AD)", ""),
+            "E-mail (มีค่าใช้จ่าย)": raw_acc.get("E-mail (มีค่าใช้จ่าย)", ""),
+            "External Web App": raw_acc.get("External Web App", ""),
+            "Internet": raw_acc.get("Internet", ""),
+            "VPN (เฉพาะรังสีแพทย์)": raw_acc.get("VPN (เฉพาะรังสีแพทย์)", ""),
+            "ข้อมูลเพิ่มเติม": row["additional_info"] or "",
+            "โรงพยาบาล": ", ".join(h["name_th"] for h in hospitals),
+            "hospitals": hospitals,
+            "accounts": accounts,
+            "_id": rid,
+            "id": rid,
+            "_created_at": row["created_at"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "_status": row.get("status") or "pending",
+            "status": row.get("status") or "pending",
+            "completed_by": row.get("completed_by"),
+            "completed_by_username": row.get("completed_by_username"),
+            "completed_at": row.get("completed_at"),
+        }
+        if include_history:
+            record["status_history"] = history_map.get(rid, [])
+        results.append(record)
+
+    return results
+
+
+def get_all_records(
+    search_query: str | None = None, dsn: str | None = None
+) -> list[dict[str, Any]]:
+    """Retrieves normalized request records formatted for backward compatibility + v2 metadata."""
+    init_db(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        sql = """
+            SELECT ur.*, su.username AS completed_by_username
+            FROM public.user_requests ur
+            LEFT JOIN public.system_users su ON su.id = ur.completed_by
+            WHERE 1=1
+        """
+        params: list[Any] = []
+
+        if search_query:
+            sq = f"%{search_query.strip()}%"
+            sql += """ AND (
+                ur.ref_no ILIKE %s OR
+                COALESCE(ur.name_th, '') ILIKE %s OR
+                COALESCE(ur.name_en, '') ILIKE %s OR
+                COALESCE(ur.employee_id, '') ILIKE %s OR
+                COALESCE(ur.department, '') ILIKE %s OR
+                COALESCE(ur.division, '') ILIKE %s OR
+                ur.req_type ILIKE %s OR
+                COALESCE(ur.additional_info, '') ILIKE %s OR
+                EXISTS (
+                    SELECT 1 FROM public.request_hospitals rh
+                    JOIN public.hospitals h ON h.id = rh.hospital_id
+                    WHERE rh.request_id = ur.id
+                      AND (h.name_th ILIKE %s OR h.code ILIKE %s)
+                )
+            )"""
+            params.extend([sq] * 10)
+
+        cursor.execute(sql, params)
+        rows = cursor.fetchall()
+        results = _hydrate_requests(cursor, rows, include_history=False)
+    finally:
+        conn.close()
+
+    results.sort(key=lambda r: natural_sort_key(r.get("Ref No", "")))
+    return results
+
+
+def get_paginated_records(
+    search_query: str | None = None,
+    page: int = 1,
+    limit: int = 20,
+    sort_by: str = "ref_no",
+    order: str = "asc",
+    dsn: str | None = None,
+) -> dict[str, Any]:
+    all_records = get_all_records(search_query=search_query, dsn=dsn)
+    reverse = order.lower() == "desc"
+
+    if sort_by in ("ref_no", "Ref No"):
+        all_records.sort(
+            key=lambda r: natural_sort_key(r.get("Ref No", "")), reverse=reverse
+        )
+    elif sort_by in ("created_at", "updated_at", "status", "โรงพยาบาล"):
+        all_records.sort(key=lambda r: str(r.get(sort_by, "")), reverse=reverse)
+    elif sort_by in COLUMNS:
+        all_records.sort(key=lambda r: str(r.get(sort_by, "")), reverse=reverse)
+
+    total = len(all_records)
+    safe_page = max(1, page)
+    safe_limit = max(1, min(limit, 200))
+    total_pages = (total + safe_limit - 1) // safe_limit if total > 0 else 0
+
+    start_idx = (safe_page - 1) * safe_limit
+    end_idx = start_idx + safe_limit
+    records_slice = all_records[start_idx:end_idx]
+
+    return {
+        "records": records_slice,
+        "page": safe_page,
+        "limit": safe_limit,
+        "total": total,
+        "total_pages": total_pages,
+        "columns": COLUMNS,
+    }
+
+
+def delete_record_by_ref_no(ref_no: str, dsn: str | None = None) -> bool:
+    """Deletes a single request record by Ref No (cascades request_hospitals/accounts/history)."""
+    init_db(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM public.user_requests WHERE ref_no = %s", (ref_no,))
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
+
+
+def toggle_request_status(
+    ref_no: str,
+    dsn: str | None = None,
+    actor_user_id: int | None = None,
+    actor_username: str | None = None,
+) -> str:
+    """Toggles request status between 'pending' and 'completed' and records closer audit."""
+    detail = toggle_request_status_detail(
+        ref_no=ref_no,
+        actor_user_id=actor_user_id,
+        actor_username=actor_username,
+        dsn=dsn,
+    )
+    return detail["status"]
+
+
+def toggle_request_status_detail(
+    ref_no: str,
+    actor_user_id: int | None = None,
+    actor_username: str | None = None,
+    dsn: str | None = None,
+) -> dict[str, Any]:
+    """Toggles status and returns full closure metadata."""
+    init_db(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT status FROM public.user_requests WHERE ref_no = %s", (ref_no,))
+        row = cursor.fetchone()
+        if not row:
+            return {
+                "status": "pending",
+                "completed_by": None,
+                "completed_by_username": None,
+                "completed_at": None,
+            }
+
+        current_status = row["status"] or "pending"
+        new_status = "completed" if current_status == "pending" else "pending"
+
+        # Expose acting user to request_status_history DB trigger
+        cursor.execute(
+            "SELECT set_config('app.current_user_id', %s, TRUE)",
+            (str(actor_user_id) if actor_user_id is not None else "",),
+        )
+        cursor.execute(
+            "SELECT set_config('app.current_username', %s, TRUE)",
+            (actor_username or "",),
+        )
+
+        if new_status == "completed":
+            cursor.execute(
+                """
+                UPDATE public.user_requests
+                SET status = 'completed',
+                    completed_by = %s,
+                    completed_at = CURRENT_TIMESTAMP
+                WHERE ref_no = %s
+                RETURNING status, completed_by, completed_at
+                """,
+                (actor_user_id, ref_no),
+            )
+        else:
+            cursor.execute(
+                """
+                UPDATE public.user_requests
+                SET status = 'pending',
+                    completed_by = NULL,
+                    completed_at = NULL
+                WHERE ref_no = %s
+                RETURNING status, completed_by, completed_at
+                """,
+                (ref_no,),
+            )
+
+        updated = cursor.fetchone()
+        conn.commit()
+        return {
+            "status": updated["status"],
+            "completed_by": updated["completed_by"],
+            "completed_by_username": actor_username if updated["status"] == "completed" else None,
+            "completed_at": updated["completed_at"],
+        }
+    finally:
+        conn.close()
+
+
+def clear_all_records(dsn: str | None = None) -> None:
+    """Clears all records in user_requests and cascaded child tables."""
+    init_db(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("TRUNCATE TABLE public.user_requests RESTART IDENTITY CASCADE")
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def export_records_to_csv_string(records: list[dict[str, Any]]) -> str:
+    """Exports records to CSV string (excluding citizen ID digits for PDPA safety)."""
+    output = io.StringIO()
+    writer = csv.DictWriter(output, fieldnames=COLUMNS, quoting=csv.QUOTE_MINIMAL)
+    writer.writeheader()
+    for r in records:
+        filtered = {col: r.get(col, "") for col in COLUMNS}
+        writer.writerow(filtered)
+    return output.getvalue()
+
+
+def get_record_by_ref_no(ref_no: str, dsn: str | None = None) -> dict[str, Any] | None:
+    """Retrieves a single normalized request record by Ref No, including status_history."""
+    init_db(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT ur.*, su.username AS completed_by_username
+            FROM public.user_requests ur
+            LEFT JOIN public.system_users su ON su.id = ur.completed_by
+            WHERE ur.ref_no = %s
+            """,
+            (ref_no,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return None
+        hydrated = _hydrate_requests(cursor, [row], include_history=True)
+        return hydrated[0]
+    finally:
+        conn.close()
+
+
+# ==========================================
+# Authentication & User Management (RBAC)
+# ==========================================
+
+
+def seed_initial_admin(
+    admin_username: str | None = None,
+    admin_password: str | None = None,
+    dsn: str | None = None,
+) -> None:
+    """Seeds default Admin from .env if system_users table has no admin."""
+    load_env()
+    uname = (
+        (admin_username or os.environ.get("ADMIN_USERNAME") or ADMIN_USERNAME)
+        .strip()
+        .lower()
+    )
+    pword = (
+        admin_password
+        if admin_password is not None
+        else (os.environ.get("ADMIN_PASSWORD") or ADMIN_PASSWORD)
+    )
+
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM public.system_users WHERE username = %s", (uname,))
+        existing = cursor.fetchone()
+
+        if not existing:
+            cursor.execute("SELECT id FROM public.system_users WHERE role = 'admin'")
+            any_admin = cursor.fetchone()
+            if not any_admin:
+                if not pword or not pword.strip():
+                    raise RuntimeError(
+                        "ADMIN_PASSWORD environment variable is required to seed the initial administrator account."
+                    )
+                pwd_hash = generate_password_hash(pword)
+                cursor.execute(
+                    """
+                    INSERT INTO public.system_users (
+                        username, password_hash, full_name, role,
+                        must_change_password, is_active
+                    )
+                    VALUES (%s, %s, %s, 'admin', TRUE, TRUE)
+                    """,
+                    (uname, pwd_hash, "Administrator (Default)"),
+                )
+                conn.commit()
+    finally:
+        conn.close()
+
+
+def authenticate_user(
+    username: str, password: str, dsn: str | None = None
+) -> dict[str, Any] | None:
+    """Verifies username and password. Returns user dict or None."""
+    init_db(dsn)
+    uname = (username or "").strip().lower()
+    if not uname or not password:
+        return None
+
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, username, password_hash, full_name, role,
+                   must_change_password, is_active, created_at
+            FROM public.system_users
+            WHERE username = %s
+            """,
+            (uname,),
+        )
+        row = cursor.fetchone()
+    finally:
+        conn.close()
+
+    if not row or not row["is_active"]:
+        return None
+
+    if not check_password_hash(row["password_hash"], password):
+        return None
+
+    return {
+        "id": row["id"],
+        "username": row["username"],
+        "full_name": row["full_name"] or "",
+        "role": row["role"],
+        "must_change_password": bool(row["must_change_password"]),
+        "is_active": bool(row["is_active"]),
+        "created_at": row["created_at"],
+    }
+
+
+def create_user(
+    username: str,
+    password: str,
+    full_name: str,
+    role: str,
+    must_change_password: int | bool = True,
+    dsn: str | None = None,
+) -> int:
+    """Creates a new system user with hashed password."""
+    init_db(dsn)
+    uname = (username or "").strip().lower()
+    role = (role or "operator").strip().lower()
+
+    if not uname:
+        raise ValueError("Username must not be empty")
+    if role not in ("admin", "operator", "audit"):
+        raise ValueError("Role must be admin, operator, or audit")
+    if len(password) < 8:
+        raise ValueError("Password must be at least 8 characters long")
+
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM public.system_users WHERE username = %s", (uname,))
+        if cursor.fetchone():
+            raise ValueError(f"Username '{uname}' already exists")
+
+        pwd_hash = generate_password_hash(password)
+        cursor.execute(
+            """
+            INSERT INTO public.system_users (
+                username, password_hash, full_name, role,
+                must_change_password, is_active
+            )
+            VALUES (%s, %s, %s, %s, %s, TRUE)
+            RETURNING id
+            """,
+            (
+                uname,
+                pwd_hash,
+                _clean_text(full_name),
+                role,
+                bool(must_change_password),
+            ),
+        )
+        row = cursor.fetchone()
+        user_id = row["id"] if row else 0
+        conn.commit()
+        return user_id
+    finally:
+        conn.close()
+
+
+def get_user_by_id(user_id: int, dsn: str | None = None) -> dict[str, Any] | None:
+    """Fetches user details by user ID."""
+    init_db(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, username, COALESCE(full_name, '') AS full_name, role,
+                   must_change_password, is_active, created_at, updated_at
+            FROM public.system_users
+            WHERE id = %s
+            """,
+            (user_id,),
+        )
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_user_by_username(
+    username: str, dsn: str | None = None
+) -> dict[str, Any] | None:
+    """Fetches user details by username."""
+    init_db(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, username, COALESCE(full_name, '') AS full_name, role,
+                   must_change_password, is_active, created_at, updated_at
+            FROM public.system_users
+            WHERE username = %s
+            """,
+            (username.strip().lower(),),
+        )
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def get_all_users(dsn: str | None = None) -> list[dict[str, Any]]:
+    """Returns list of all registered users."""
+    init_db(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, username, COALESCE(full_name, '') AS full_name, role,
+                   must_change_password, is_active, created_at, updated_at
+            FROM public.system_users
+            ORDER BY id ASC
+            """
+        )
+        return [dict(r) for r in cursor.fetchall()]
+    finally:
+        conn.close()
+
+
+def update_user_password(
+    user_id: int,
+    new_password: str,
+    clear_must_change: bool = True,
+    dsn: str | None = None,
+) -> bool:
+    """Updates password for a user and optionally clears must_change_password flag."""
+    init_db(dsn)
+    if len(new_password) < 8:
+        raise ValueError("New password must be at least 8 characters long")
+
+    pwd_hash = generate_password_hash(new_password)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            UPDATE public.system_users
+            SET password_hash = %s, must_change_password = %s
+            WHERE id = %s
+            """,
+            (pwd_hash, not clear_must_change, user_id),
+        )
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
+
+
+def update_user(
+    user_id: int, full_name: str, role: str, is_active: int | bool, dsn: str | None = None
+) -> bool:
+    """Updates user full name, role, and active status."""
+    init_db(dsn)
+    role = (role or "operator").strip().lower()
+    if role not in ("admin", "operator", "audit"):
+        raise ValueError("Role must be admin, operator, or audit")
+
+    active_bool = bool(is_active)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        if role != "admin" or not active_bool:
+            cursor.execute(
+                "SELECT id FROM public.system_users WHERE role = 'admin' AND is_active = TRUE AND id != %s",
+                (user_id,),
+            )
+            other_admins = cursor.fetchall()
+            cursor.execute("SELECT role FROM public.system_users WHERE id = %s", (user_id,))
+            cur = cursor.fetchone()
+            if cur and cur["role"] == "admin" and len(other_admins) == 0:
+                raise ValueError("Cannot demote or deactivate the last Administrator")
+
+        cursor.execute(
+            """
+            UPDATE public.system_users
+            SET full_name = %s, role = %s, is_active = %s
+            WHERE id = %s
+            """,
+            (_clean_text(full_name), role, active_bool, user_id),
+        )
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
+
+
+def reset_user_password(
+    user_id: int,
+    temp_password: str,
+    must_change_password: int | bool = True,
+    dsn: str | None = None,
+) -> bool:
+    """Resets user password and sets must_change_password flag."""
+    init_db(dsn)
+    if len(temp_password) < 8:
+        raise ValueError("Temporary password must be at least 8 characters long")
+
+    pwd_hash = generate_password_hash(temp_password)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            UPDATE public.system_users
+            SET password_hash = %s, must_change_password = %s
+            WHERE id = %s
+            """,
+            (pwd_hash, bool(must_change_password), user_id),
+        )
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
+
+
+def delete_user(user_id: int, dsn: str | None = None) -> bool:
+    """Deletes a user account, preventing deletion of the last admin."""
+    init_db(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT role FROM public.system_users WHERE id = %s", (user_id,))
+        target = cursor.fetchone()
+        if not target:
+            return False
+
+        if target["role"] == "admin":
+            cursor.execute(
+                "SELECT id FROM public.system_users WHERE role = 'admin' AND is_active = TRUE AND id != %s",
+                (user_id,),
+            )
+            if len(cursor.fetchall()) == 0:
+                raise ValueError("Cannot delete the last Administrator account")
+
+        cursor.execute("DELETE FROM public.system_users WHERE id = %s", (user_id,))
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
+
+
+# ==============================================================================
+# User Sessions & Refresh Tokens Management
+# ==============================================================================
+
+
+def create_session(
+    session_id: str,
+    user_id: int,
+    device_info: str,
+    expires_at: str,
+    dsn: str | None = None,
+) -> None:
+    """Inserts a new session into user_sessions (expires_at interpreted in UTC)."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        sid = _coerce_uuid_str(session_id)
+        cursor.execute(
+            """
+            INSERT INTO public.user_sessions (id, user_id, device_info, created_at, expires_at, status)
+            VALUES (
+                %s::uuid,
+                %s,
+                %s,
+                CURRENT_TIMESTAMP,
+                GREATEST((%s::timestamp AT TIME ZONE 'UTC'), CURRENT_TIMESTAMP + INTERVAL '1 minute'),
+                'active'
+            )
+            """,
+            (sid, user_id, _clean_text(device_info), expires_at),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_session(session_id: str, dsn: str | None = None) -> dict[str, Any] | None:
+    """Fetches a session by UUID session ID."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        sid = _coerce_uuid_str(session_id)
+        cursor.execute("SELECT * FROM public.user_sessions WHERE id = %s::uuid", (sid,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def revoke_session(session_id: str, dsn: str | None = None) -> bool:
+    """Revokes a session and all its active refresh tokens."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        sid = _coerce_uuid_str(session_id)
+        cursor.execute(
+            """
+            UPDATE public.user_sessions
+            SET status = 'revoked', revoked_at = CURRENT_TIMESTAMP
+            WHERE id = %s::uuid AND status = 'active'
+            """,
+            (sid,),
+        )
+        affected = cursor.rowcount
+        cursor.execute(
+            """
+            UPDATE public.refresh_tokens
+            SET revoked_at = CURRENT_TIMESTAMP
+            WHERE session_id = %s::uuid AND revoked_at IS NULL
+            """,
+            (sid,),
+        )
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
+
+
+def save_refresh_token(
+    session_id: str,
+    token_hash: str,
+    expires_at: str,
+    dsn: str | None = None,
+) -> int:
+    """Inserts a new refresh token record."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        sid = _coerce_uuid_str(session_id)
+        cursor.execute(
+            """
+            INSERT INTO public.refresh_tokens (session_id, token_hash, expires_at)
+            VALUES (%s::uuid, %s, (%s::timestamp AT TIME ZONE 'UTC'))
+            RETURNING id
+            """,
+            (sid, token_hash.lower(), expires_at),
+        )
+        row = cursor.fetchone()
+        new_id = row["id"] if row else 0
+        conn.commit()
+        return new_id
+    finally:
+        conn.close()
+
+
+def get_refresh_token(token_hash: str, dsn: str | None = None) -> dict[str, Any] | None:
+    """Fetches a refresh token by its SHA-256 hash."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT * FROM public.refresh_tokens WHERE token_hash = %s",
+            (token_hash.lower(),),
+        )
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
+def revoke_refresh_token(
+    token_id: int,
+    replaced_by_token_id: int | None = None,
+    dsn: str | None = None,
+) -> bool:
+    """Marks a refresh token as revoked, optionally linking to its replacement token."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            UPDATE public.refresh_tokens
+            SET revoked_at = CURRENT_TIMESTAMP, replaced_by_token_id = %s
+            WHERE id = %s
+            """,
+            (replaced_by_token_id, token_id),
+        )
+        affected = cursor.rowcount
+        conn.commit()
+        return affected > 0
+    finally:
+        conn.close()
+
+
+# ----------------------------------------------------------------------
+# Audit Logs (JSONB details + INET ip_address)
+# ----------------------------------------------------------------------
+
+
+def record_audit_log(
+    action: str,
+    user_id: int | None = None,
+    username: str = "",
+    role: str = "",
+    target_type: str = "",
+    target_id: str = "",
+    details: str | dict[str, Any] = "",
+    ip_address: str = "",
+    status: str = "success",
+    dsn: str | None = None,
+) -> int:
+    """Records an audit log entry in PostgreSQL using JSONB details and INET ip_address."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+
+        details_json: str | None = None
+        if isinstance(details, (dict, list)):
+            details_json = json.dumps(details, ensure_ascii=False)
+        elif details is not None:
+            text_val = _clean_text(details)
+            if text_val is not None:
+                try:
+                    parsed = json.loads(text_val)
+                    details_json = json.dumps(parsed, ensure_ascii=False)
+                except Exception:
+                    details_json = json.dumps({"message": text_val}, ensure_ascii=False)
+
+        safe_uid = user_id
+        if safe_uid is not None:
+            cursor.execute("SELECT 1 FROM public.system_users WHERE id = %s", (safe_uid,))
+            if not cursor.fetchone():
+                safe_uid = None
+
+        cursor.execute(
+            """
+            INSERT INTO public.audit_logs (
+                "timestamp", user_id, username, role, action,
+                target_type, target_id, details, ip_address, status
+            )
+            VALUES (
+                CURRENT_TIMESTAMP, %s, %s, %s, %s,
+                %s, %s, %s::jsonb, %s::inet, %s
+            )
+            RETURNING id
+            """,
+            (
+                safe_uid,
+                _clean_text(username),
+                _clean_text(role),
+                action.strip(),
+                _clean_text(target_type),
+                _clean_text(target_id),
+                details_json,
+                _safe_inet(ip_address),
+                "failed" if status == "failed" else "success",
+            ),
+        )
+        row = cursor.fetchone()
+        new_id = row["id"] if row else 0
+        conn.commit()
+        return new_id
+    finally:
+        conn.close()
+
+
+def get_audit_logs(
+    page: int = 1,
+    limit: int = 50,
+    action: str | None = None,
+    username: str | None = None,
+    search: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+    dsn: str | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    """Returns paginated audit logs with JSONB details serialized cleanly for API consumers."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        conditions: list[str] = []
+        params: list[Any] = []
+
+        if action:
+            conditions.append("action = %s")
+            params.append(action)
+
+        if username:
+            conditions.append("username = %s")
+            params.append(username)
+
+        if start_date:
+            conditions.append('"timestamp" >= (%s || \' 00:00:00\')::timestamp AT TIME ZONE \'Asia/Bangkok\'')
+            params.append(start_date)
+
+        if end_date:
+            conditions.append('"timestamp" <= (%s || \' 23:59:59\')::timestamp AT TIME ZONE \'Asia/Bangkok\'')
+            params.append(end_date)
+
+        if search:
+            search_term = f"%{search.strip()}%"
+            conditions.append(
+                "(action ILIKE %s OR COALESCE(username, '') ILIKE %s "
+                "OR COALESCE(target_type, '') ILIKE %s OR COALESCE(target_id, '') ILIKE %s "
+                "OR COALESCE(details::text, '') ILIKE %s)"
+            )
+            params.extend([search_term] * 5)
+
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+
+        cursor.execute(f"SELECT COUNT(*) AS total FROM public.audit_logs {where_clause}", params)
+        total_row = cursor.fetchone()
+        total = total_row["total"] if total_row else 0
+
+        offset = max(0, (page - 1) * limit)
+        cursor.execute(
+            f"""
+            SELECT id,
+                   "timestamp" AS timestamp,
+                   user_id,
+                   COALESCE(username, '') AS username,
+                   COALESCE(role, '') AS role,
+                   action,
+                   COALESCE(target_type, '') AS target_type,
+                   COALESCE(target_id, '') AS target_id,
+                   COALESCE(details::text, '') AS details,
+                   COALESCE(host(ip_address), '') AS ip_address,
+                   status
+            FROM public.audit_logs
+            {where_clause}
+            ORDER BY id DESC
+            LIMIT %s OFFSET %s
+            """,
+            params + [limit, offset],
+        )
+        return [dict(row) for row in cursor.fetchall()], total
+    finally:
+        conn.close()
+
+
+def clear_audit_logs(
+    older_than_days: int | None = None,
+    dsn: str | None = None,
+) -> int:
+    """Clears audit logs, optionally older than a given number of days."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        if older_than_days is not None and older_than_days > 0:
+            cursor.execute(
+                """
+                DELETE FROM public.audit_logs
+                WHERE "timestamp" < NOW() - (%s * INTERVAL '1 day')
+                """,
+                (older_than_days,),
+            )
+        else:
+            cursor.execute("DELETE FROM public.audit_logs")
+        deleted = cursor.rowcount
+        conn.commit()
+        return deleted
+    finally:
+        conn.close()
+
+
+# ----------------------------------------------------------------------
+# Sync History (UUID id + triggered_by_user_id FK)
+# ----------------------------------------------------------------------
+
+
+def record_sync_history(
+    job_id: str,
+    scope: str,
+    status: str,
+    source: str = "manual",
+    records_count: int = 0,
+    message: str = "",
+    triggered_by: str = "",
+    started_at: str | None = None,
+    finished_at: str | None = None,
+    logs: list[str] | str | None = None,
+    dsn: str | None = None,
+) -> None:
+    """Inserts or updates a sync job in PostgreSQL sync_history table (UUID PK)."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        job_uuid = _coerce_uuid_str(job_id)
+        logs_str = "\n".join(logs) if isinstance(logs, list) else (logs or "")
+        safe_actor = _clean_text(triggered_by)
+
+        actor_user_id: int | None = None
+        if safe_actor:
+            cursor.execute(
+                "SELECT id FROM public.system_users WHERE username = lower(%s)",
+                (safe_actor,),
+            )
+            u_row = cursor.fetchone()
+            if u_row:
+                actor_user_id = u_row["id"]
+
+        cursor.execute(
+            """
+            INSERT INTO public.sync_history (
+                id, scope, source, status, records_count, message,
+                triggered_by_user_id, triggered_by, started_at, finished_at, logs
+            )
+            VALUES (
+                %s::uuid,
+                %s,
+                %s,
+                %s,
+                %s,
+                %s,
+                %s,
+                %s,
+                COALESCE((%s::timestamp AT TIME ZONE 'Asia/Bangkok'), CURRENT_TIMESTAMP),
+                CASE
+                    WHEN %s IS NOT NULL THEN GREATEST(
+                        (%s::timestamp AT TIME ZONE 'Asia/Bangkok'),
+                        COALESCE((%s::timestamp AT TIME ZONE 'Asia/Bangkok'), CURRENT_TIMESTAMP)
+                    )
+                    ELSE NULL
+                END,
+                %s
+            )
+            ON CONFLICT(id) DO UPDATE SET
+                status = EXCLUDED.status,
+                records_count = EXCLUDED.records_count,
+                message = EXCLUDED.message,
+                finished_at = CASE
+                    WHEN EXCLUDED.finished_at IS NOT NULL THEN GREATEST(EXCLUDED.finished_at, public.sync_history.started_at)
+                    ELSE public.sync_history.finished_at
+                END,
+                logs = EXCLUDED.logs
+            """,
+            (
+                job_uuid,
+                scope if scope in ("all", "paolo", "phyathai") else "all",
+                source if source in ("manual", "auto") else "manual",
+                status if status in ("running", "completed", "error", "cancelled") else "error",
+                max(0, int(records_count or 0)),
+                _clean_text(message),
+                actor_user_id,
+                safe_actor,
+                started_at,
+                finished_at,
+                finished_at,
+                started_at,
+                _clean_text(logs_str),
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def get_sync_history(
+    limit: int = 30,
+    dsn: str | None = None,
+) -> list[dict[str, Any]]:
+    """Fetches recent sync history ordered by started_at DESC."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id,
+                   scope,
+                   source,
+                   status,
+                   records_count,
+                   COALESCE(message, '') AS message,
+                   COALESCE(triggered_by, '') AS triggered_by,
+                   started_at,
+                   finished_at,
+                   COALESCE(logs, '') AS logs
+            FROM public.sync_history
+            ORDER BY started_at DESC, id DESC
+            LIMIT %s
+            """,
+            (limit,),
+        )
+        return [dict(row) for row in cursor.fetchall()]
+    finally:
+        conn.close()
+
+
+def clear_sync_history(dsn: str | None = None) -> int:
+    """Clears all records in sync_history."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM public.sync_history")
+        deleted = cursor.rowcount
+        conn.commit()
+        return deleted
+    finally:
+        conn.close()
+
+
+# ----------------------------------------------------------------------
+# Database Diagnostics / Stats
+# ----------------------------------------------------------------------
+
+
+def get_database_stats(dsn: str | None = None) -> dict[str, Any]:
+    """Returns database record counts and PostgreSQL storage size."""
+    effective_dsn = _resolve_dsn(dsn)
+    conn = get_db_connection(effective_dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT COUNT(*) AS cnt FROM public.user_requests")
+        requests_count = cursor.fetchone()["cnt"]
+
+        cursor.execute("SELECT COUNT(*) AS cnt FROM public.audit_logs")
+        logs_count = cursor.fetchone()["cnt"]
+
+        cursor.execute("SELECT COUNT(*) AS cnt FROM public.sync_history")
+        sync_count = cursor.fetchone()["cnt"]
+
+        cursor.execute("SELECT COUNT(*) AS cnt FROM public.system_users")
+        users_count = cursor.fetchone()["cnt"]
+
+        cursor.execute("SELECT pg_database_size(current_database()) AS size_bytes")
+        size_row = cursor.fetchone()
+        size_bytes = (
+            int(size_row["size_bytes"])
+            if size_row and size_row.get("size_bytes") is not None
+            else 0
+        )
+    finally:
+        conn.close()
+
+    return {
+        "requests_count": requests_count,
+        "logs_count": logs_count,
+        "sync_history_count": sync_count,
+        "users_count": users_count,
+        "db_size_bytes": size_bytes,
+        "db_dsn": _mask_dsn(effective_dsn),
+    }
+
+
+def save_request_audit_trails(
+    ref_no: str,
+    trails: list[dict[str, Any]],
+    dsn: str | None = None,
+) -> int:
+    """Replaces and saves portal Audit Trail rows for a given request ref_no."""
+    clean_ref = _clean_text(ref_no)
+    if not clean_ref or not trails:
+        return 0
+
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            "SELECT id FROM public.user_requests WHERE ref_no = %s LIMIT 1",
+            (clean_ref,),
+        )
+        req_row = cursor.fetchone()
+        if not req_row:
+            return 0
+        request_id = req_row["id"]
+
+        cursor.execute(
+            "DELETE FROM public.request_audit_trails WHERE request_id = %s",
+            (request_id,),
+        )
+
+        inserted = 0
+        for idx, item in enumerate(trails, start=1):
+            raw_json = item.get("raw_data", "")
+            if not isinstance(raw_json, str):
+                raw_json = json.dumps(raw_json, ensure_ascii=False)
+            cursor.execute(
+                """
+                INSERT INTO public.request_audit_trails (
+                    request_id, ref_no, seq, action_by, action,
+                    status, comment, action_at, raw_data
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    request_id,
+                    clean_ref,
+                    int(item.get("seq") or idx),
+                    _clean_text(item.get("action_by", "")),
+                    _clean_text(item.get("action", "")),
+                    _clean_text(item.get("status", "")),
+                    _clean_text(item.get("comment", "")),
+                    _clean_text(item.get("action_at", "")),
+                    _clean_text(raw_json),
+                ),
+            )
+            inserted += 1
+
+        conn.commit()
+        return inserted
+    finally:
+        conn.close()
+
+
+def get_request_audit_trails(
+    ref_no: str,
+    dsn: str | None = None,
+) -> list[dict[str, Any]]:
+    """Fetches portal Audit Trail rows for a request ordered by seq ASC."""
+    clean_ref = _clean_text(ref_no)
+    if not clean_ref:
+        return []
+
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, request_id, ref_no, seq, action_by, action,
+                   status, comment, action_at, raw_data, synced_at
+            FROM public.request_audit_trails
+            WHERE ref_no = %s
+            ORDER BY seq ASC, id ASC
+            """,
+            (clean_ref,),
+        )
+        rows = cursor.fetchall()
+        results: list[dict[str, Any]] = []
+        for r in rows:
+            d = dict(r)
+            if d.get("synced_at") is not None:
+                d["synced_at"] = str(d["synced_at"])
+            results.append(d)
+        return results
+    finally:
+        conn.close()

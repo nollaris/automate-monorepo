@@ -1,0 +1,43 @@
+[project]
+name = "api"
+version = "0.1.0"
+description = "FastAPI backend service for automate-monorepo"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.34.0",
+    "pydantic>=2.10.0",
+    "pydantic-settings>=2.7.0",
+    "pypdf>=6.21.0",
+    "reportlab>=4.0.0",
+    "werkzeug>=3.1.0",
+    "pillow>=11.0.0",
+    "python-multipart>=0.0.20",
+    "pyjwt>=2.10.0",
+    "cryptography>=43.0.0",
+    "httpx>=0.28.0",
+    "beautifulsoup4>=4.12.0",
+    "playwright>=1.49.0",
+    "psycopg[binary]>=3.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "httpx>=0.28.0",
+    "ruff>=0.9.0",
+]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "B008", "B904"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+

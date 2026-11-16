@@ -1,0 +1,491 @@
+from unittest.mock import patch
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.services.paolo_sync_service import parse_printable_html
+
+client = TestClient(app)
+
+
+@pytest.fixture
+def auth_headers():
+    # Login as operator to get auth headers
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"username": "operator", "password": "Operator@Automate2026"},
+    )
+    assert res.status_code == 200
+    token = res.json()["data"]["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_get_sync_scopes_unauthorized():
+    res = client.get("/api/v1/sync/scopes")
+    assert res.status_code == 401
+
+
+def test_get_sync_scopes_success(auth_headers):
+    res = client.get("/api/v1/sync/scopes", headers=auth_headers)
+    assert res.status_code == 200
+    data = res.json()["data"]
+    assert len(data) == 3
+    keys = [item["key"] for item in data]
+    assert "phyathai" in keys
+    assert "paolo" in keys
+    assert "prasit" not in keys
+    assert "all" in keys
+
+
+def test_parse_printable_html():
+    sample_html = """
+    <html>
+        <body>
+            <div class="header">
+                <span>Ref No: ITUPTP-26-00499</span>
+            </div>
+            <table>
+                <tr>
+                    <td>รหัสพนักงาน: 123456</td>
+                    <td>เลขที่บัตรประชาชน: 1-1002-00345-67-8</td>
+                </tr>
+                <tr>
+                    <td>ชื่อผู้ขอ (ภาษาไทย): สมชาย ใจดี</td>
+                    <td>ชื่อผู้ขอ (ภาษาอังกฤษ): Somchai Jaidee</td>
+                </tr>
+                <tr>
+                    <td>สังกัด: เปาโล พหลโยธิน</td>
+                    <td>ฝ่าย: เทคโนโลยีสารสนเทศ</td>
+                    <td>แผนก: IT Support</td>
+                </tr>
+            </table>
+            <div>
+                <label><input type="checkbox" checked value="1" /> Domain Phyathai (AD)</label>
+                <label><input type="checkbox" checked value="1" /> Internet</label>
+            </div>
+        </body>
+    </html>
+    """
+    record = parse_printable_html(sample_html, hospital_hint="เปาโล")
+    assert record["Ref No"] == "ITUPTP-26-00499"
+    assert record["รหัสพนักงานผู้ขอ"] == "123456"
+    assert record["เลขที่บัตรประชาชน"] == "1100200345678"
+    assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "สมชาย ใจดี"
+    assert record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] == "Somchai Jaidee"
+    assert record["แผนก"] == "IT Support"
+    assert record["Domain Phyathai (AD)"] == "Y"
+    assert record["Internet"] == "Y"
+    assert record["hospital"] == "เปาโล"
+    assert record["โรงพยาบาล"] == "เปาโล"
+
+
+def test_parse_printable_html_spaced_and_titles():
+    html = """
+    <div>
+        <span>Request No : ITUPLK-26-01202</span>
+        <span>ชื่อ - นามสกุล (ภาษาไทย) : พญ. ศิริพร บุญส่ง</span>
+        <span>Name - Surname : Dr. Siriporn Boonsong</span>
+        <span>รหัสพนักงาน : 629995</span>
+        <span>เลขที่บัตรประชาชน : 1-4805-00179-14-4</span>
+        <span>ตำแหน่ง : แพทย์เฉพาะทาง</span>
+        <span>สังกัด / ฝ่าย : สายการแพทย์</span>
+        <span>แผนก / คลินิก : อายุรกรรม</span>
+    </div>
+    """
+    record = parse_printable_html(html, hospital_hint="เปาโล เกษตร")
+    assert record["Ref No"] == "ITUPLK-26-01202"
+    assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "พญ. ศิริพร บุญส่ง"
+    assert record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] == "Dr. Siriporn Boonsong"
+    assert record["รหัสพนักงานผู้ขอ"] == "629995"
+    assert record["เลขที่บัตรประชาชน"] == "1480500179144"
+    assert record["ตำแหน่ง"] == "แพทย์เฉพาะทาง"
+    assert record["สังกัด"] == "สายการแพทย์"
+    assert record["แผนก"] == "อายุรกรรม"
+    assert record["hospital"] == "เปาโล เกษตร"
+    assert record["โรงพยาบาล"] == "เปาโล เกษตร"
+
+
+def test_paolo_sync_endpoint_stream(auth_headers):
+    async def mock_stream(self):
+        yield {"step": "auth", "progress": 10, "message": "Authenticating..."}
+        yield {
+            "step": "completed",
+            "progress": 100,
+            "message": "Done",
+            "data": {"saved_count": 1},
+        }
+
+    with patch(
+        "app.routers.sync.PaoloSyncService.run_sync_stream",
+        mock_stream,
+    ):
+        res = client.post(
+            "/api/v1/sync/paolo",
+            json={"hospital": "paolo"},
+            headers=auth_headers,
+        )
+        assert res.status_code == 200
+        assert "text/event-stream" in res.headers["content-type"]
+        body = res.text
+        assert "data: {" in body
+        assert "Authenticating..." in body
+        assert "completed" in body
+
+
+# ---------------------------------------------------------------- background jobs
+import threading  # noqa: E402
+import time  # noqa: E402
+
+from app.services.paolo_sync_service import (  # noqa: E402
+    PaoloSyncService,
+    SyncBlockedError,
+)
+from app.services.sync_jobs import job_manager  # noqa: E402
+
+
+def _wait_idle(timeout=5.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        cur = job_manager.current()
+        if not cur or cur.status != "running":
+            return
+        time.sleep(0.05)
+    raise AssertionError("job did not finish")
+
+
+def _poll(auth_headers, job_id, want, timeout=5.0):
+    end = time.time() + timeout
+    while time.time() < end:
+        data = client.get(f"/api/v1/sync/jobs/{job_id}", headers=auth_headers).json()[
+            "data"
+        ]
+        if data["status"] == want:
+            return data
+        time.sleep(0.05)
+    raise AssertionError(f"job never reached {want}: {data}")
+
+
+def test_sync_job_runs_in_background_and_is_pollable(auth_headers):
+    _wait_idle()
+
+    def fake_worker(self, q):
+        q.put({"step": "auth", "progress": 5, "message": "login"})
+        q.put({"step": "processing_item", "progress": 50, "message": "half"})
+        q.put(
+            {
+                "step": "completed",
+                "progress": 100,
+                "message": "done",
+                "data": {"saved_count": 3, "skipped_existing": 7},
+            }
+        )
+        q.put(None)
+
+    with patch.object(PaoloSyncService, "_run_sync_worker", fake_worker):
+        res = client.post(
+            "/api/v1/sync/jobs",
+            json={"hospital": "paolo", "username": "u", "password": "SECRET-PW"},
+            headers=auth_headers,
+        )
+        assert res.status_code == 202
+        body = res.text
+        assert "SECRET-PW" not in body  # credentials never echoed
+        job_id = res.json()["data"]["id"]
+
+        data = _poll(auth_headers, job_id, "completed")
+        assert data["progress"] == 100
+        assert data["result"]["saved_count"] == 3
+        assert data["result"]["skipped_existing"] == 7
+        assert any("half" in line for line in data["logs"])
+        assert "SECRET-PW" not in str(data)
+
+
+def test_sync_job_rejects_parallel_runs(auth_headers):
+    _wait_idle()
+    gate = threading.Event()
+
+    def slow_worker(self, q):
+        q.put({"step": "auth", "progress": 5, "message": "working"})
+        gate.wait(5)
+        q.put({"step": "completed", "progress": 100, "message": "ok"})
+        q.put(None)
+
+    with patch.object(PaoloSyncService, "_run_sync_worker", slow_worker):
+        first = client.post(
+            "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
+        )
+        assert first.status_code == 202
+        second = client.post(
+            "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
+        )
+        assert second.status_code == 409  # never two Cloudflare sessions at once
+
+        cur = client.get("/api/v1/sync/jobs/current", headers=auth_headers)
+        assert cur.json()["data"]["id"] == first.json()["data"]["id"]
+
+        gate.set()
+        _poll(auth_headers, first.json()["data"]["id"], "completed")
+
+
+def test_sync_job_error_keeps_last_progress(auth_headers):
+    _wait_idle()
+
+    def failing_worker(self, q):
+        q.put({"step": "processing_item", "progress": 60, "message": "mid"})
+        q.put({"step": "error", "progress": 0, "message": "boom", "error": "boom"})
+        q.put(None)
+
+    with patch.object(PaoloSyncService, "_run_sync_worker", failing_worker):
+        res = client.post(
+            "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
+        )
+        data = _poll(auth_headers, res.json()["data"]["id"], "error")
+        assert data["progress"] == 60
+        assert data["error"] == "boom"
+
+
+def test_sync_job_unknown_scope_and_unknown_id(auth_headers):
+    assert (
+        client.post(
+            "/api/v1/sync/jobs",
+            json={"hospital": "nope", "username": "u", "password": "p"},
+            headers=auth_headers,
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/v1/sync/jobs",
+            json={"hospital": "paolo"},
+            headers=auth_headers,
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            "/api/v1/sync/jobs",
+            json={"hospital": "paolo", "username": "   ", "password": "p"},
+            headers=auth_headers,
+        ).status_code
+        == 400
+    )
+    assert (
+        client.get("/api/v1/sync/jobs/doesnotexist", headers=auth_headers).status_code
+        == 404
+    )
+
+
+def test_cloudflare_backoff_aborts_after_repeated_blocks():
+    svc = PaoloSyncService(username="u", password="p")
+    waits = []
+    with patch.object(
+        PaoloSyncService,
+        "_sleep_with_heartbeat",
+        staticmethod(lambda q, secs, pct, why: waits.append(secs)),
+    ):
+        blocks = svc._handle_block(None, None, 0, 40)
+        blocks = svc._handle_block(None, None, blocks, 40)
+        assert waits == [30, 60]  # exponential backoff
+        try:
+            svc._handle_block(None, None, blocks, 40)
+        except SyncBlockedError:
+            pass
+        else:
+            raise AssertionError("expected SyncBlockedError")
+
+
+def test_paolo_session_requires_explicit_credentials():
+    from app.services.paolo_sync_service import PaoloSession
+
+    session = PaoloSession(username="", password="")
+    ok, msg = session.login()
+    assert ok is False
+    assert "required" in msg.lower()
+
+
+def test_parse_printable_html_with_dom_controls():
+    modal_html = "<div class='modal-body'><span>Ref No: ITUPT1-26-00111</span></div>"
+    dom_controls = [
+        {
+            "tag": "input",
+            "type": "text",
+            "name": "EmpId",
+            "label": "รหัสพนักงานผู้ขอ",
+            "value": "998877",
+            "checked": False,
+        },
+        {
+            "tag": "input",
+            "type": "text",
+            "name": "ThaiName",
+            "label": "ชื่อผู้ขอ (ภาษาไทย)",
+            "value": "นายทดสอบ ระบบ",
+            "checked": False,
+        },
+        {
+            "tag": "input",
+            "type": "radio",
+            "name": "ReqType",
+            "label": "ขอ Username",
+            "value": "1",
+            "checked": True,
+        },
+        {
+            "tag": "input",
+            "type": "checkbox",
+            "name": "DomainAD",
+            "label": "Domain Phyathai (AD)",
+            "value": "on",
+            "checked": True,
+        },
+        {
+            "tag": "textarea",
+            "type": "",
+            "name": "Remark",
+            "label": "ข้อมูลเพิ่มเติม",
+            "value": "Need VPN access",
+            "checked": False,
+        },
+    ]
+    record = parse_printable_html(
+        modal_html, hospital_hint="Phyathai", dom_controls=dom_controls
+    )
+    assert record["Ref No"] == "ITUPT1-26-00111"
+    assert record["รหัสพนักงานผู้ขอ"] == "998877"
+    assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "นายทดสอบ ระบบ"
+    assert record["ประเภทการขอ"] == "ขอ Username"
+    assert record["Domain Phyathai (AD)"] == "Y"
+    assert record["ข้อมูลเพิ่มเติม"] == "Need VPN access"
+
+
+def test_parse_audit_trails_from_html():
+    from app.services.paolo_sync_service import parse_audit_trails_from_html
+
+    html = """
+    <div class="panel">
+      <a href="#collapseAudit">Audit Trails</a>
+      <div id="collapseAudit">
+        <table>
+          <thead>
+            <tr>
+              <th>Step</th>
+              <th>Action By</th>
+              <th>Status</th>
+              <th>Date/Time</th>
+              <th>Comment</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Submit Request</td>
+              <td>Somchai Jaidee</td>
+              <td>Submitted</td>
+              <td>2026-11-15 09:00</td>
+              <td>New employee</td>
+            </tr>
+            <tr>
+              <td>Manager Approve</td>
+              <td>Suda Manager</td>
+              <td>Approved</td>
+              <td>2026-11-15 10:15</td>
+              <td>OK</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    """
+    trails = parse_audit_trails_from_html(html)
+    assert len(trails) == 2
+    assert trails[0]["action"] == "Submit Request"
+    assert trails[0]["action_by"] == "Somchai Jaidee"
+    assert trails[0]["status"] == "Submitted"
+    assert trails[0]["action_at"] == "2026-11-15 09:00"
+    assert trails[0]["comment"] == "New employee"
+    assert trails[1]["seq"] == 2
+    assert trails[1]["status"] == "Approved"
+
+
+def test_parse_jsonform_html_and_audit_trails():
+    from app.services.paolo_sync_service import (
+        parse_audit_trails_from_html,
+        parse_printable_html,
+    )
+
+    html = """
+    <div class="card-wrapper remove-on-close noti-card focus">
+      <div class="form-card">
+        <form id="JsonForm_354744" class="json-form">
+          <input type="hidden" name="requestnoData" value="ITUPLS-26-0081" />
+          <input type="hidden" name="RequestReplace" value="true" />
+          <label><input type="checkbox" name="checkbox-RequestReplace" value="true" checked /> ขอแทน</label>
+          <input type="text" name="EmpID" value="900001" />
+          <input type="text" name="EmpName" value="นายสมศักดิ์ ผู้ยื่นแทน" />
+          <input type="text" name="EmpNameENG" value="Mr. Somsak Proxy" />
+          <input type="text" name="S02_ID" value="551234" />
+          <input type="text" name="S02_NameTH" value="น.ส.พัชรินทร์ ทับทิม" />
+          <input type="text" name="S02_NameENG" value="Patcharin Tubtim" />
+          <input type="text" name="S02_Position" value="Physical Therapist" />
+          <input type="text" name="S02_Under._Display" value="Phyathai 2" />
+          <input type="text" name="S02_Side._Display" value="Medical" />
+          <input type="text" name="S02_Department._Display" value="Rehabilitation" />
+          <input type="text" name="S02_IDCard" value="1-1001-00100-10-0" />
+          <input type="text" name="S04_Requestion" value="ขอ Username, ขอ Email" />
+          <input type="text" name="SystemInfra" value="Phyathai (AD),E-mail" />
+          <label><input type="checkbox" name="checkbox-HospitalPT2" value="PT2" checked /> PT2</label>
+          <textarea name="S04_Detail">Please create AD and Email account</textarea>
+        </form>
+      </div>
+      <div class="json-form">
+        <div class="form-section" id="section-history-JsonForm_354744">
+          <table>
+            <tbody>
+              <tr>
+                <th>วันที่กระทำ</th>
+                <th>ชื่อ</th>
+                <th>สถานะ</th>
+                <th>กระทำ</th>
+                <th>สถานะล่าสุด</th>
+                <th></th>
+              </tr>
+              <tr>
+                <td><span title="14 พ.ย. 2026 17:23:50">Yesterday at 17:23</span></td>
+                <td>น.ส.พัชรินทร์ ทับทิม</td>
+                <td>Pending Approve</td>
+                <td>Submit Request</td>
+                <td>Waiting IT</td>
+                <td>ขอแทน</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    """
+
+    record = parse_printable_html(html, hospital_hint="Phyathai")
+    assert record["Ref No"] == "ITUPLS-26-0081"
+    assert record["รหัสพนักงานผู้ขอ"] == "551234"
+    assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "น.ส.พัชรินทร์ ทับทิม"
+    assert record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] == "Patcharin Tubtim"
+    assert record["เลขที่บัตรประชาชน"] == "1100100100100"
+    assert record["ตำแหน่ง"] == "Physical Therapist"
+    assert record["สังกัด"] == "Phyathai 2"
+    assert record["ฝ่าย"] == "Medical"
+    assert record["แผนก"] == "Rehabilitation"
+    assert record["โรงพยาบาล"] == "PT2"
+    assert record["ประเภทการขอ"] == "ขอ Username"
+    assert record["Domain Phyathai (AD)"] == "Y"
+    assert record["E-mail (มีค่าใช้จ่าย)"] == "Y"
+    assert "ยื่นคำขอแทนโดย" in record.get("ข้อมูลเพิ่มเติม", "")
+
+    trails = parse_audit_trails_from_html(html)
+    assert len(trails) == 1
+    assert trails[0]["action_at"] == "14 พ.ย. 2026 17:23:50"
+    assert trails[0]["action_by"] == "น.ส.พัชรินทร์ ทับทิม"
+    assert trails[0]["status"] == "Pending Approve"
+    assert trails[0]["action"] == "Submit Request"
+    assert trails[0]["comment"] == "Waiting IT"
+    assert trails[0]["raw_data"]["สถานะล่าสุด"] == "Waiting IT"
+
