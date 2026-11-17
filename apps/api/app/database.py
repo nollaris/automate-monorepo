@@ -56,6 +56,9 @@ COLUMNS = [
     "Internet",
     "VPN (เฉพาะรังสีแพทย์)",
     "ข้อมูลเพิ่มเติม",
+    "ชื่อผู้เขียน (ภาษาไทย)",
+    "ชื่อผู้เขียน (ภาษาอังกฤษ)",
+    "รหัสพนักงานผู้เขียน",
 ]
 
 ACCOUNT_TYPE_KEY_MAP = {
@@ -389,6 +392,10 @@ def _init_db_locked(dsn: str) -> None:
                 division          TEXT,
                 department        TEXT,
                 additional_info   TEXT,
+                submitter_name_th TEXT,
+                submitter_name_en TEXT,
+                submitter_employee_id TEXT,
+                proxy_parse_warning TEXT,
                 status            TEXT NOT NULL DEFAULT 'pending',
                 completed_by      INTEGER,
                 completed_at      TIMESTAMPTZ,
@@ -427,6 +434,18 @@ def _init_db_locked(dsn: str) -> None:
         )
         cursor.execute(
             "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS citizen_id TEXT"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_th TEXT"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_en TEXT"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_employee_id TEXT"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS proxy_parse_warning TEXT"
         )
         cursor.execute(
             """
@@ -842,6 +861,10 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
     division = _clean_text(normalize_thai_text(record.get("ฝ่าย", "")))
     department = _clean_text(normalize_thai_text(record.get("แผนก", "")))
     add_info = _clean_text(normalize_thai_text(record.get("ข้อมูลเพิ่มเติม", "")))
+    submitter_name_th = _clean_text(normalize_thai_text(record.get("ชื่อผู้เขียน (ภาษาไทย)", "")))
+    submitter_name_en = _clean_text(record.get("ชื่อผู้เขียน (ภาษาอังกฤษ)", ""))
+    submitter_employee_id = _clean_text(record.get("รหัสพนักงานผู้เขียน", ""))
+    proxy_parse_warning = _clean_text(normalize_thai_text(record.get("proxy_parse_warning", "")))
 
     raw_hospital = record.get("โรงพยาบาล") or record.get("hospital") or ""
     hosp_labels = [
@@ -858,9 +881,11 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
             INSERT INTO public.user_requests (
                 ref_no, req_type, name_th, name_en, employee_id,
                 citizen_id, citizen_id_hash, citizen_id_last4, position,
-                department_affil, division, department, additional_info
+                department_affil, division, department, additional_info,
+                submitter_name_th, submitter_name_en, submitter_employee_id,
+                proxy_parse_warning
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (ref_no) DO UPDATE SET
                 req_type = EXCLUDED.req_type,
                 name_th = COALESCE(EXCLUDED.name_th, public.user_requests.name_th),
@@ -873,7 +898,11 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
                 department_affil = COALESCE(EXCLUDED.department_affil, public.user_requests.department_affil),
                 division = COALESCE(EXCLUDED.division, public.user_requests.division),
                 department = COALESCE(EXCLUDED.department, public.user_requests.department),
-                additional_info = COALESCE(EXCLUDED.additional_info, public.user_requests.additional_info)
+                additional_info = COALESCE(EXCLUDED.additional_info, public.user_requests.additional_info),
+                submitter_name_th = COALESCE(EXCLUDED.submitter_name_th, public.user_requests.submitter_name_th),
+                submitter_name_en = COALESCE(EXCLUDED.submitter_name_en, public.user_requests.submitter_name_en),
+                submitter_employee_id = COALESCE(EXCLUDED.submitter_employee_id, public.user_requests.submitter_employee_id),
+                proxy_parse_warning = COALESCE(EXCLUDED.proxy_parse_warning, public.user_requests.proxy_parse_warning)
             RETURNING id
             """,
             (
@@ -890,6 +919,10 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
                 division,
                 department,
                 add_info,
+                submitter_name_th,
+                submitter_name_en,
+                submitter_employee_id,
+                proxy_parse_warning,
             ),
         )
         req_row = cursor.fetchone()
@@ -1071,6 +1104,10 @@ def _hydrate_requests(
             "Internet": raw_acc.get("Internet", ""),
             "VPN (เฉพาะรังสีแพทย์)": raw_acc.get("VPN (เฉพาะรังสีแพทย์)", ""),
             "ข้อมูลเพิ่มเติม": row["additional_info"] or "",
+            "ชื่อผู้เขียน (ภาษาไทย)": row.get("submitter_name_th") or "",
+            "ชื่อผู้เขียน (ภาษาอังกฤษ)": row.get("submitter_name_en") or "",
+            "รหัสพนักงานผู้เขียน": row.get("submitter_employee_id") or "",
+            "proxy_parse_warning": row.get("proxy_parse_warning") or "",
             "โรงพยาบาล": ", ".join(h["name_th"] for h in hospitals),
             "hospitals": hospitals,
             "accounts": accounts,
@@ -1119,6 +1156,9 @@ def get_all_records(
                 COALESCE(ur.division, '') ILIKE %s OR
                 ur.req_type ILIKE %s OR
                 COALESCE(ur.additional_info, '') ILIKE %s OR
+                COALESCE(ur.submitter_name_th, '') ILIKE %s OR
+                COALESCE(ur.submitter_name_en, '') ILIKE %s OR
+                COALESCE(ur.submitter_employee_id, '') ILIKE %s OR
                 EXISTS (
                     SELECT 1 FROM public.request_hospitals rh
                     JOIN public.hospitals h ON h.id = rh.hospital_id
@@ -1126,7 +1166,7 @@ def get_all_records(
                       AND (h.name_th ILIKE %s OR h.code ILIKE %s)
                 )
             )"""
-            params.extend([sq] * 10)
+            params.extend([sq] * 13)
 
         cursor.execute(sql, params)
         rows = cursor.fetchall()

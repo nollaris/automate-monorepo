@@ -35,6 +35,9 @@ COLUMNS = [
     "Internet",
     "VPN (เฉพาะรังสีแพทย์)",
     "ข้อมูลเพิ่มเติม",
+    "ชื่อผู้เขียน (ภาษาไทย)",
+    "ชื่อผู้เขียน (ภาษาอังกฤษ)",
+    "รหัสพนักงานผู้เขียน",
 ]
 
 CHECK_CHARS = {"✓", "✔", "☑", "\uf00c", "√", "[x]", "[X]", "[✓]", "[✔]"}
@@ -317,7 +320,17 @@ def extract_person_fields_from_text(section_text: str) -> dict[str, str]:
                 matches.append((m.start(), m.end(), key))
 
         if matches:
-            matches.sort(key=lambda x: x[0])
+            # Sort by start position, preferring longer matches when starting at the same index,
+            # then drop overlapping matches (e.g. 'แผนก' inside 'Code แผนก').
+            matches.sort(key=lambda x: (x[0], -(x[1] - x[0])))
+            filtered_matches = []
+            last_end = -1
+            for m_start, m_end, m_key in matches:
+                if m_start >= last_end:
+                    filtered_matches.append((m_start, m_end, m_key))
+                    last_end = m_end
+            matches = filtered_matches
+
             for idx, (_start, end, key) in enumerate(matches):
                 if key in data and data[key]:
                     continue
@@ -719,9 +732,9 @@ def is_proxy_section_text(page_text: str) -> bool:
     """Checks if text contains an actual proxy user section (not just a checkbox)."""
     if any(h in page_text for h in ["ข้อมูลผู้ขอแทน", "รายละเอียดผู้ขอแทน", "ผู้ขอแทน"]):
         return True
-    # Strip any checkbox line containing ขอแทน e.g. [X] ขอแทน or ✓ ขอแทน or [ ] ขอแทน
+    # Strip any checkbox line containing ขอแทน e.g. [X] ขอแทน, ✓ ขอแทน, or ขอแทน\n✓
     cleaned = re.sub(
-        rf"(?:{CHECK_REGEX}|\[\s*\])[^\S\r\n]*ขอแทน|ขอแทน[^\S\r\n]*(?:{CHECK_REGEX}|\[\s*\])",
+        rf"(?:{CHECK_REGEX}|\[\s*\])\s*ขอแทน|ขอแทน\s*(?:{CHECK_REGEX}|\[\s*\])",
         "",
         page_text,
     )
@@ -764,14 +777,14 @@ def split_requester_and_proxy_sections(
         m_req = re.search(r"(?:รายละเอียดผู้ขอ|Requester\s*Profile)", text_to_split)
         m_proxy = re.search(r"(?:ข้อมูลผู้ขอแทน|รายละเอียดผู้ขอแทน|ผู้ขอแทน)", text_to_split)
         if not m_proxy:
-            # Match ขอแทน that is not part of a checkbox
+            # Match ขอแทน that is not part of a checkbox (including multi-line checkmarks)
             for m in re.finditer(r"ขอแทน", text_to_split):
                 start = m.start()
                 prefix = text_to_split[max(0, start - 15) : start]
                 suffix = text_to_split[m.end() : min(len(text_to_split), m.end() + 15)]
                 if not re.search(
-                    rf"(?:{CHECK_REGEX}|\[\s*\])[^\S\r\n]*$", prefix
-                ) and not re.search(rf"^[^\S\r\n]*(?:{CHECK_REGEX}|\[\s*\])", suffix):
+                    rf"(?:{CHECK_REGEX}|\[\s*\])\s*$", prefix
+                ) and not re.search(rf"^\s*(?:{CHECK_REGEX}|\[\s*\])", suffix):
                     m_proxy = m
                     break
 
@@ -865,14 +878,13 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
     for i, p_plain in enumerate(pages_plain):
         p_layout = pages_layout[i] if i < len(pages_layout) else p_plain
 
-        # Check for 'ขอแทน' checkbox (horizontal whitespace only to prevent multi-line bleeding)
-        if re.search(
-            rf"({CHECK_REGEX})[^\S\r\n]*ขอแทน|ขอแทน[^\S\r\n]*({CHECK_REGEX})",
-            p_layout,
-        ) or re.search(
-            rf"({CHECK_REGEX})[^\S\r\n]*ขอแทน|ขอแทน[^\S\r\n]*({CHECK_REGEX})",
-            p_plain,
-        ):
+        # Check for 'ขอแทน' checkbox (same line or checkmark alone on immediate next line)
+        proxy_cb_pat = (
+            rf"({CHECK_REGEX})[^\S\r\n]*ขอแทน"
+            rf"|ขอแทน[^\S\r\n]*({CHECK_REGEX})"
+            rf"|ขอแทน[^\S\r\n]*\r?\n[^\S\r\n]*({CHECK_REGEX})[^\S\r\n]*(?:\r?\n|$)"
+        )
+        if re.search(proxy_cb_pat, p_layout) or re.search(proxy_cb_pat, p_plain):
             is_acting_on_behalf = True
 
     # Separate Requester Section and Proxy Section
@@ -901,14 +913,23 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
 
     # 3. Person Information
     # If "ขอแทน" is checked: prioritize target user from proxy section, fallback to requester
-    # If NOT checked: prioritize target user from requester section
-    if is_acting_on_behalf and proxy_fields:
-        person = dict(proxy_fields)
+    # (never copy citizen ID from submitter to proxy target user).
+    # If NOT checked: prioritize target user from requester section.
+    has_proxy_identity = any(
+        not is_empty_or_no_data(proxy_fields.get(k))
         for k in [
             "ชื่อผู้ขอ (ภาษาไทย)",
             "ชื่อผู้ขอ (ภาษาอังกฤษ)",
             "รหัสพนักงานผู้ขอ",
             "เลขที่บัตรประชาชน",
+        ]
+    )
+    if is_acting_on_behalf and has_proxy_identity:
+        person = dict(proxy_fields)
+        for k in [
+            "ชื่อผู้ขอ (ภาษาไทย)",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)",
+            "รหัสพนักงานผู้ขอ",
             "ตำแหน่ง",
             "สังกัด",
             "ฝ่าย",
@@ -921,6 +942,25 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
                 person[k] = requester_fields[k]
     else:
         person = dict(requester_fields)
+        if is_acting_on_behalf and not has_proxy_identity:
+            result["proxy_parse_warning"] = (
+                "ตรวจพบการติ๊ก 'ขอแทน' แต่ไม่พบข้อมูลผู้ขอแทนใน PDF "
+                "ระบบจึงดึงข้อมูลผู้ยื่นมาแสดงแทน กรุณาตรวจสอบไฟล์ PDF ต้นฉบับ"
+            )
+
+    if is_acting_on_behalf:
+        sub_th = requester_fields.get("ชื่อผู้ขอ (ภาษาไทย)", "")
+        sub_en = requester_fields.get("ชื่อผู้ขอ (ภาษาอังกฤษ)", "")
+        sub_id = requester_fields.get("รหัสพนักงานผู้ขอ", "")
+        result["ชื่อผู้เขียน (ภาษาไทย)"] = (
+            "" if is_empty_or_no_data(sub_th) else sub_th
+        )
+        result["ชื่อผู้เขียน (ภาษาอังกฤษ)"] = (
+            "" if is_empty_or_no_data(sub_en) else sub_en
+        )
+        result["รหัสพนักงานผู้เขียน"] = (
+            "" if is_empty_or_no_data(sub_id) else sub_id
+        )
 
     # 4. Department / Division / Section hierarchy: ฝ่าย > แผนก > ส่วน
     raw_div = person.get("ฝ่าย", "")

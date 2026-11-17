@@ -16,7 +16,7 @@ import {
   generateAdScript,
   generateEmailScript,
   generateExchangeHybridScript,
-  shouldAssignProxyGroup,
+  isVpnRequest,
   shouldCreateAdAccount,
 } from "@/lib/adscript";
 import {
@@ -87,8 +87,10 @@ export function RequestDetailView({
       setUsername(cands[0] || "");
       setPassword((prev) => prev || generateRandomPassword(8));
       const needsAd = shouldCreateAdAccount(rec);
+      const needsVpn = isVpnRequest(rec);
       const needsEmail =
-        (rec["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y";
+        (rec["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y" ||
+        needsVpn;
       setActiveScriptTab(needsAd ? "ad" : needsEmail ? "email" : "ad");
     };
 
@@ -230,10 +232,26 @@ export function RequestDetailView({
   const department = record["แผนก"] || record["ฝ่าย"];
   const displayName = record["ชื่อผู้ขอ (ภาษาอังกฤษ)"];
   const adRequested = shouldCreateAdAccount(record);
-  const proxyRequested = shouldAssignProxyGroup(record);
-  const emailRequested =
+  const vpnRequested = isVpnRequest(record);
+  const hasEmailFlag =
     (record["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y";
-  const additionalNotes = (record["ข้อมูลเพิ่มเติม"] || "").trim();
+  const emailRequested = hasEmailFlag || vpnRequested;
+  const exchangeHybridRequested = hasEmailFlag && !vpnRequested;
+  const submitterNameTh = (record["ชื่อผู้เขียน (ภาษาไทย)"] || "").trim();
+  const submitterNameEn = (record["ชื่อผู้เขียน (ภาษาอังกฤษ)"] || "").trim();
+  const submitterEmpId = (record["รหัสพนักงานผู้เขียน"] || "").trim();
+  const hasSubmitter = Boolean(
+    submitterNameTh || submitterNameEn || submitterEmpId,
+  );
+  const proxyParseWarning = (record.proxy_parse_warning || "").trim();
+
+  const rawAdditionalNotes = (record["ข้อมูลเพิ่มเติม"] || "").trim();
+  const additionalNotes = hasSubmitter
+    ? rawAdditionalNotes
+        .replace(/\s*\(ยื่นคำขอแทนโดย:.*\)\s*$/, "")
+        .replace(/^ยื่นคำขอแทนโดย:.*$/, "")
+        .trim()
+    : rawAdditionalNotes;
   const hasAdditionalNotes = Boolean(
     additionalNotes && additionalNotes !== "-" && additionalNotes !== "No Data",
   );
@@ -281,11 +299,13 @@ export function RequestDetailView({
         emailScript = `# Unable to generate Email script: ${msg}`;
       }
 
-      try {
-        exchangeHybridScript = generateExchangeHybridScript(username);
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        exchangeHybridScript = `# Unable to generate Exchange Hybrid command: ${msg}`;
+      if (exchangeHybridRequested) {
+        try {
+          exchangeHybridScript = generateExchangeHybridScript(username);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          exchangeHybridScript = `# Unable to generate Exchange Hybrid command: ${msg}`;
+        }
       }
     }
   }
@@ -435,6 +455,17 @@ export function RequestDetailView({
           </div>
         </div>
 
+        {/* Proxy parse warning */}
+        {proxyParseWarning && (
+          <div
+            role="status"
+            className="mt-3 px-3 py-2 rounded border border-[#e2e2dc] dark:border-[#283244] border-l-2 border-l-[#d98a00] bg-[#d98a00]/5 text-xs text-[#1d2330] dark:text-[#f3f4f6] flex items-start gap-2"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 text-[#d98a00] shrink-0 mt-0.5" />
+            <span>{proxyParseWarning}</span>
+          </div>
+        )}
+
         {/* Identity Details */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-3 text-xs">
           <div>
@@ -534,6 +565,30 @@ export function RequestDetailView({
           </div>
         </div>
 
+        {/* Submitter / Author Details (when submitted on behalf) */}
+        {hasSubmitter && (
+          <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                Submitted by (on behalf):
+              </span>
+              <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+                {submitterNameTh || submitterNameEn}
+                {submitterNameTh && submitterNameEn && (
+                  <span className="text-[#667085] dark:text-[#94a3b8] font-normal ml-1.5">
+                    ({submitterNameEn})
+                  </span>
+                )}
+              </span>
+              {submitterEmpId && (
+                <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                  #{submitterEmpId}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Entitlements requested strip */}
         <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] mr-1">
@@ -560,12 +615,6 @@ export function RequestDetailView({
               </span>
             );
           })}
-          {proxyRequested && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium border bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border-[#2f5bea]/30">
-              <Server className="w-3 h-3" />
-              <span>AD + Proxy-General</span>
-            </span>
-          )}
         </div>
 
         {/* Additional Notes (if present) */}
@@ -735,17 +784,19 @@ export function RequestDetailView({
                 >
                   Mailbox Script
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveScriptTab("exchange")}
-                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
-                    activeScriptTab === "exchange"
-                      ? "bg-[#7a4fd6] text-white font-semibold"
-                      : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                  }`}
-                >
-                  Exchange Hybrid
-                </button>
+                {exchangeHybridRequested && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveScriptTab("exchange")}
+                    className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
+                      activeScriptTab === "exchange"
+                        ? "bg-[#7a4fd6] text-white font-semibold"
+                        : "text-[#94a3b8] hover:text-[#f3f4f6]"
+                    }`}
+                  >
+                    Exchange Hybrid
+                  </button>
+                )}
               </>
             )}
           </div>

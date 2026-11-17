@@ -17,7 +17,6 @@ import {
   Mail,
   CheckCircle2,
   Clock,
-  ArrowRight,
   Wifi,
   Globe,
   Shield,
@@ -105,6 +104,12 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             r["รหัสพนักงานผู้ขอ"].toLowerCase().includes(q)) ||
           (r["แผนก"] && r["แผนก"].toLowerCase().includes(q)) ||
           (r["ฝ่าย"] && r["ฝ่าย"].toLowerCase().includes(q)) ||
+          (r["ชื่อผู้เขียน (ภาษาไทย)"] &&
+            r["ชื่อผู้เขียน (ภาษาไทย)"].toLowerCase().includes(q)) ||
+          (r["ชื่อผู้เขียน (ภาษาอังกฤษ)"] &&
+            r["ชื่อผู้เขียน (ภาษาอังกฤษ)"].toLowerCase().includes(q)) ||
+          (r["รหัสพนักงานผู้เขียน"] &&
+            r["รหัสพนักงานผู้เขียน"].toLowerCase().includes(q)) ||
           (r["โรงพยาบาล"] && r["โรงพยาบาล"].toLowerCase().includes(q)) ||
           (r.hospitals &&
             r.hospitals.some(
@@ -347,8 +352,26 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
 
                     {/* Requester Identity */}
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <div className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
-                        {primaryName}
+                      <div className="flex items-center gap-1.5">
+                        <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+                          {primaryName}
+                        </span>
+                        {(r["ชื่อผู้เขียน (ภาษาไทย)"] ||
+                          r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]) && (
+                          <span
+                            title={`Submitted by: ${
+                              r["ชื่อผู้เขียน (ภาษาไทย)"] ||
+                              r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]
+                            }${
+                              r["รหัสพนักงานผู้เขียน"]
+                                ? ` (#${r["รหัสพนักงานผู้เขียน"]})`
+                                : ""
+                            }`}
+                            className="px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]"
+                          >
+                            ขอแทน
+                          </span>
+                        )}
                       </div>
                       <div className="flex items-center gap-1 text-[10px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
                         {secondaryName && <span>{secondaryName}</span>}
@@ -469,7 +492,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                       className="px-3.5 py-2.5 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         {canEdit && (
                           <button
                             type="button"
@@ -477,34 +500,44 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                             title={
                               isCompleted ? "Mark pending" : "Mark completed"
                             }
-                            className={`p-1.5 rounded text-xs transition cursor-pointer ${
+                            aria-label={
+                              isCompleted ? "Mark pending" : "Mark completed"
+                            }
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea]/40 ${
                               isCompleted
-                                ? "text-[#667085] hover:text-[#d98a00] hover:bg-[#d98a00]/10"
-                                : "text-[#1f8f5f] hover:bg-[#1f8f5f]/10"
+                                ? "border-[#e2e2dc] dark:border-[#283244] bg-transparent text-[#667085] dark:text-[#94a3b8] hover:text-[#d98a00] hover:border-[#d98a00]/40 hover:bg-[#d98a00]/5"
+                                : "border-[#1f8f5f]/30 bg-[#1f8f5f]/8 text-[#1f8f5f] dark:text-[#38c187] hover:bg-[#1f8f5f]/15"
                             }`}
                           >
-                            <CheckCircle2 className="w-4 h-4" />
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            <span>{isCompleted ? "Reopen" : "Complete"}</span>
                           </button>
                         )}
 
                         <Link
                           href={`/requests/${encodeURIComponent(r["Ref No"])}/view`}
                           title="Open provisioning workspace"
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded text-xs font-medium bg-[#eeeee9] hover:bg-[#e4e4dd] dark:bg-[#202735] dark:hover:bg-[#283244] text-[#1d2330] dark:text-[#f3f4f6] transition cursor-pointer"
+                          className="inline-flex items-center px-2.5 py-1 rounded text-[11px] font-medium bg-[#2f5bea] hover:bg-[#244bc5] text-white transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea]/40"
                         >
-                          <span>View</span>
-                          <ArrowRight className="w-3 h-3 text-[#667085]" />
+                          Open
                         </Link>
 
                         {isAdmin && (
-                          <button
-                            type="button"
-                            onClick={() => onDeleteRecord(r["Ref No"])}
-                            title="Delete request"
-                            className="p-1.5 rounded text-[#667085] hover:text-[#dc2626] hover:bg-[#dc2626]/10 transition cursor-pointer"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <>
+                            <span
+                              aria-hidden="true"
+                              className="w-px h-4 bg-[#e2e2dc] dark:bg-[#283244] mx-0.5"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => onDeleteRecord(r["Ref No"])}
+                              title="Delete request"
+                              aria-label="Delete request"
+                              className="p-1.5 rounded text-[#667085] hover:text-[#dc2626] hover:bg-[#dc2626]/10 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dc2626]/40"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </td>

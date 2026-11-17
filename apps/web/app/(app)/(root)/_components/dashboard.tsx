@@ -18,8 +18,24 @@ export function Dashboard() {
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await requestService.getData();
-      setAllRecords(res.records || []);
+      const firstPage = await requestService.getData({ page: 1, limit: 200 });
+      let combinedRecords = firstPage.records || [];
+      const totalPages = firstPage.meta?.total_pages ?? 1;
+
+      if (totalPages > 1) {
+        const pagePromises = [];
+        for (let p = 2; p <= totalPages; p++) {
+          pagePromises.push(requestService.getData({ page: p, limit: 200 }));
+        }
+        const restPages = await Promise.all(pagePromises);
+        for (const pageRes of restPages) {
+          if (pageRes.records?.length) {
+            combinedRecords = combinedRecords.concat(pageRes.records);
+          }
+        }
+      }
+
+      setAllRecords(combinedRecords);
     } catch (err: any) {
       setNotification({
         type: "error",
@@ -38,22 +54,16 @@ export function Dashboard() {
   const stats: KpiStats = useMemo(() => {
     let completed = 0;
     let pending = 0;
-    let adCount = 0;
 
     for (const r of allRecords) {
       if (r.status === "completed") completed++;
       else pending++;
-
-      const isAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
-      const isInternet = r["Internet"]?.trim().toUpperCase() === "Y";
-      if (isAd || isInternet) adCount++;
     }
 
     return {
       total: allRecords.length,
       completed,
       pending,
-      adCount,
     };
   }, [allRecords]);
 
