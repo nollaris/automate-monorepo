@@ -46,7 +46,7 @@ services:
     container_name: automate-web
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-3000}:3000"
+      - "3000:3000"
     env_file:
       - ${ENV_FILE:-.env}
     depends_on:
