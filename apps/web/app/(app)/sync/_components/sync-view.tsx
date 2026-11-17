@@ -6,6 +6,7 @@ import { syncService, type SyncJob, type SyncHistoryItem } from "@/lib/api";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   RefreshCw,
   XCircle,
@@ -548,12 +549,34 @@ export function SyncView() {
             </thead>
             <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
               {loadingHistory && history.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-8 text-center text-[#667085]">
-                    <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-1 text-[#2f5bea]" />
-                    <span>Loading history...</span>
-                  </td>
-                </tr>
+                [0, 1, 2, 3].map((row) => (
+                  <tr key={row} aria-hidden="true">
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-3.5 w-10" />
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-4 w-20" />
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <Skeleton className="h-4 w-20 mx-auto" />
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <Skeleton className="h-3.5 w-10 ml-auto" />
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-3.5 w-20" />
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-3.5 w-28" />
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-3.5 w-44" />
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <Skeleton className="h-5 w-10 ml-auto" />
+                    </td>
+                  </tr>
+                ))
               ) : history.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-[#667085]">

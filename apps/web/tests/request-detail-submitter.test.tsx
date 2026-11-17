@@ -48,7 +48,11 @@ describe("RequestDetailView submitter & proxy warning", () => {
   it("renders submitter details and strips duplicated submitter note from remarks", () => {
     render(<RequestDetailView initialRecord={baseRecord} />);
 
-    expect(screen.getByText("Submitted by (on behalf):")).toBeInTheDocument();
+    expect(screen.getByText("ขอแทน (On behalf)")).toBeInTheDocument();
+    expect(screen.getByText("ผู้เขียนคำขอ (ยื่นขอแทน):")).toBeInTheDocument();
+    expect(
+      screen.getByText("เจ้าของบัญชีที่จะสร้าง (Account holder)"),
+    ).toBeInTheDocument();
     expect(
       screen.getAllByText(/พิมพ์ลดา รวีเลิศกุลภัทร์/).length,
     ).toBeGreaterThan(0);
@@ -68,8 +72,9 @@ describe("RequestDetailView submitter & proxy warning", () => {
 
     render(<RequestDetailView initialRecord={directRecord} />);
     expect(
-      screen.queryByText("Submitted by (on behalf):"),
+      screen.queryByText("ผู้เขียนคำขอ (ยื่นขอแทน):"),
     ).not.toBeInTheDocument();
+    expect(screen.queryByText("ขอแทน (On behalf)")).not.toBeInTheDocument();
   });
 
   it("renders proxy parse warning banner when present and omits AD + Proxy-General badge", () => {

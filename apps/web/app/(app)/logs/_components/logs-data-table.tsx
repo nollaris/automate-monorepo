@@ -6,6 +6,7 @@ import { auditService, type AuditLog } from "@/lib/api";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LogsHeader } from "./logs-header";
 import {
   Logs,
@@ -15,7 +16,6 @@ import {
   Copy,
   Check,
   ShieldAlert,
-  Loader2,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -342,12 +342,31 @@ export function LogsDataTable() {
             </thead>
             <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
               {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-10 text-center text-[#667085]">
-                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1 text-[#2f5bea]" />
-                    <span>Loading audit log...</span>
-                  </td>
-                </tr>
+                [0, 1, 2, 3, 4, 5].map((row) => (
+                  <tr key={row} aria-hidden="true">
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-3.5 w-28" />
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-4 w-24" />
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-3.5 w-20" />
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-3.5 w-24" />
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <Skeleton className="h-3.5 w-24" />
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <Skeleton className="h-4 w-16 mx-auto" />
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <Skeleton className="h-3.5 w-14 ml-auto" />
+                    </td>
+                  </tr>
+                ))
               ) : logs.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-10 text-center text-[#667085]">

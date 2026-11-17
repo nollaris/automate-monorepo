@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Alert } from "@/components/ui/Alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   generateAdScript,
   generateEmailScript,
@@ -20,7 +21,6 @@ import {
   shouldCreateAdAccount,
 } from "@/lib/adscript";
 import {
-  Loader2,
   AlertTriangle,
   ArrowLeft,
   Copy,
@@ -149,10 +149,61 @@ export function RequestDetailView({
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-12 flex items-center justify-center min-h-[300px]">
-        <div className="text-center text-[#667085]">
-          <Loader2 className="w-6 h-6 text-[#2f5bea] animate-spin mx-auto mb-2" />
-          <p className="text-xs font-medium">Loading provisioning profile...</p>
+      <div
+        aria-busy="true"
+        aria-label="Loading provisioning profile"
+        className="space-y-3.5 w-full"
+      >
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-4 w-32" />
+        </div>
+
+        {/* Profile & Identity Skeleton */}
+        <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-20" />
+            </div>
+            <Skeleton className="h-7 w-28" />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
+              <div key={idx} className="space-y-1.5">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Username & Password Skeleton */}
+        <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 space-y-3">
+          <Skeleton className="h-4 w-44" />
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-7 w-32" />
+            <Skeleton className="h-7 w-28" />
+            <Skeleton className="h-7 w-36" />
+          </div>
+          <Skeleton className="h-8 w-full max-w-md" />
+        </div>
+
+        {/* Terminal Script Panel Skeleton */}
+        <div className="bg-[#11151c] rounded-md border border-[#283244] overflow-hidden">
+          <div className="px-3.5 py-2.5 bg-[#181e28] border-b border-[#283244] flex items-center justify-between">
+            <div className="h-4 w-36 rounded bg-[#222a3a] motion-safe:animate-pulse" />
+            <div className="h-6 w-24 rounded bg-[#222a3a] motion-safe:animate-pulse" />
+          </div>
+          <div className="p-4 space-y-2.5 min-h-[180px]">
+            <div className="h-3.5 w-2/3 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+            <div className="h-3.5 w-1/2 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+            <div className="h-3.5 w-5/6 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+            <div className="h-3.5 w-3/4 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+            <div className="h-3.5 w-2/5 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+          </div>
         </div>
       </div>
     );
@@ -409,22 +460,30 @@ export function RequestDetailView({
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-mono text-base font-bold text-[#1d2330] dark:text-[#f3f4f6]">
-              {record["Ref No"]}
-            </span>
-            <Badge variant={isCompleted ? "success" : "warning"} dot>
-              {isCompleted ? "Provisioned" : "Pending action"}
-            </Badge>
-            {record["ประเภทการขอ"] && (
-              <Badge variant="neutral">{record["ประเภทการขอ"]}</Badge>
-            )}
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-base font-bold text-[#1d2330] dark:text-[#f3f4f6]">
+                {record["Ref No"]}
+              </span>
+              <Badge variant={isCompleted ? "success" : "warning"} dot>
+                {isCompleted ? "Provisioned" : "Pending action"}
+              </Badge>
+              {record["ประเภทการขอ"] && (
+                <Badge variant="neutral">{record["ประเภทการขอ"]}</Badge>
+              )}
+              {hasSubmitter && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium border border-[#2f5bea]/30 bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#2f5bea] shrink-0" />
+                  ขอแทน (On behalf)
+                </span>
+              )}
+            </div>
             {isCompleted &&
               (record.completed_by_username || record.completed_at) && (
-                <span className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
+                <p className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
                   Closed by {record.completed_by_username || "system"}
-                  {record.completed_at ? ` · ${record.completed_at}` : ""}
-                </span>
+                  {record.completed_at ? ` at ${record.completed_at}` : ""}
+                </p>
               )}
           </div>
 
@@ -466,8 +525,41 @@ export function RequestDetailView({
           </div>
         )}
 
+        {/* Author / Submitter Banner (when submitted on behalf) */}
+        {hasSubmitter && (
+          <div className="mt-3 px-3 py-2.5 rounded border border-[#e2e2dc] dark:border-[#283244] border-l-2 border-l-[#2f5bea] bg-[#f6f6f3] dark:bg-[#11151c] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-[11px] font-medium text-[#2f5bea] dark:text-[#7ba1ff]">
+                ผู้เขียนคำขอ (ยื่นขอแทน):
+              </span>
+              <span className="font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                {submitterNameTh || submitterNameEn}
+              </span>
+              {submitterNameTh && submitterNameEn && (
+                <span className="text-[#667085] dark:text-[#94a3b8]">
+                  ({submitterNameEn})
+                </span>
+              )}
+            </div>
+            {submitterEmpId && (
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white dark:bg-[#181e28] border border-[#e2e2dc] dark:border-[#283244] text-[#1d2330] dark:text-[#f3f4f6]">
+                #{submitterEmpId}
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Identity Details */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-3 text-xs">
+        {hasSubmitter && (
+          <div className="pt-3 text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+            เจ้าของบัญชีที่จะสร้าง (Account holder)
+          </div>
+        )}
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-xs ${
+            hasSubmitter ? "pt-1.5" : "pt-3"
+          }`}
+        >
           <div>
             <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
               Requester (EN)
@@ -564,30 +656,6 @@ export function RequestDetailView({
             )}
           </div>
         </div>
-
-        {/* Submitter / Author Details (when submitted on behalf) */}
-        {hasSubmitter && (
-          <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
-                Submitted by (on behalf):
-              </span>
-              <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
-                {submitterNameTh || submitterNameEn}
-                {submitterNameTh && submitterNameEn && (
-                  <span className="text-[#667085] dark:text-[#94a3b8] font-normal ml-1.5">
-                    ({submitterNameEn})
-                  </span>
-                )}
-              </span>
-              {submitterEmpId && (
-                <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
-                  #{submitterEmpId}
-                </span>
-              )}
-            </div>
-          </div>
-        )}
 
         {/* Entitlements requested strip */}
         <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center gap-1.5">
@@ -827,8 +895,27 @@ export function RequestDetailView({
           </Button>
         </div>
 
+        {/* Terminal Context Strip */}
+        <div className="px-4 py-1.5 bg-[#151a23] border-b border-[#283244] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#94a3b8]">
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${
+                activeScriptTab === "ad" ? "bg-[#2f5bea]" : "bg-[#7a4fd6]"
+              }`}
+            />
+            <span>
+              {activeScriptTab === "ad"
+                ? "Active Directory"
+                : activeScriptTab === "email"
+                  ? "Exchange / Mailbox"
+                  : "Exchange Hybrid"}
+            </span>
+          </div>
+          <span>Target: {username || "not selected"}</span>
+        </div>
+
         {/* Terminal Code Viewer */}
-        <div className="p-3.5 bg-[#11151c] overflow-x-auto min-h-[200px] max-h-[360px] font-mono text-xs text-[#d4d4ce] leading-relaxed selection:bg-[#2f5bea]/30">
+        <div className="p-4 bg-[#11151c] overflow-x-auto min-h-[200px] max-h-[380px] font-mono text-xs text-[#e5e7eb] leading-6 selection:bg-[#2f5bea]/30">
           <pre className="whitespace-pre">
             {activeScriptTab === "ad" &&
               (standardScript || "# No Active Directory assignment requested.")}
@@ -857,62 +944,83 @@ export function RequestDetailView({
         </div>
 
         {auditTrailsLoading ? (
-          <div className="py-6 flex items-center justify-center gap-2 text-xs text-[#667085] dark:text-[#94a3b8]">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2f5bea]" />
-            <span>Loading audit trails...</span>
+          <div
+            aria-busy="true"
+            aria-label="Loading audit trails"
+            className="mt-3 space-y-3"
+          >
+            {[0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className="pl-4 border-l border-[#e2e2dc] dark:border-[#283244] space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-3.5 w-44" />
+                  <Skeleton className="h-3 w-28" />
+                </div>
+                <Skeleton className="h-3 w-36" />
+              </div>
+            ))}
           </div>
         ) : auditTrails.length === 0 ? (
           <p className="py-4 text-xs text-[#667085] dark:text-[#94a3b8]">
             No audit trails synced from Automate for this request.
           </p>
         ) : (
-          <div className="mt-2.5 overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[#e2e2dc] dark:border-[#283244] text-[11px] text-[#667085] dark:text-[#94a3b8]">
-                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
-                    Date / Time
-                  </th>
-                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
-                    Actor
-                  </th>
-                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
-                    Status
-                  </th>
-                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
-                    Action
-                  </th>
-                  <th className="py-1.5 font-medium whitespace-nowrap">
-                    Details
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
-                {auditTrails.map((trail, idx) => (
-                  <tr
-                    key={trail.id ?? `${trail.seq}-${idx}`}
-                    className="hover:bg-[#f6f6f3] dark:hover:bg-[#11151c]/70"
-                  >
-                    <td className="py-2 pr-3 font-mono text-[11px] text-[#667085] dark:text-[#94a3b8] whitespace-nowrap">
+          <ol className="mt-3 space-y-2.5">
+            {auditTrails.map((trail, idx) => {
+              const statusText = `${trail.status || ""} ${trail.action || ""}`;
+              const isApproved = /อนุมัติ|completed|done|save/i.test(
+                statusText,
+              );
+              const isRejected = /ไม่อนุมัติ|reject|cancel|ยกเลิก/i.test(
+                statusText,
+              );
+              const dotColor = isRejected
+                ? "bg-[#dc2626]"
+                : isApproved
+                  ? "bg-[#1f8f5f]"
+                  : "bg-[#d98a00]";
+
+              return (
+                <li
+                  key={trail.id ?? `${trail.seq}-${idx}`}
+                  className="relative pl-4 border-l border-[#e2e2dc] dark:border-[#283244] pb-1 last:pb-0"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full ${dotColor}`}
+                  />
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                        {trail.action || trail.status || "Updated"}
+                      </span>
+                      {trail.status && trail.status !== trail.action && (
+                        <span className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                          {trail.status}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
                       {trail.action_at || "-"}
-                    </td>
-                    <td className="py-2 pr-3 text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                    <span>By: </span>
+                    <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
                       {trail.action_by || "-"}
-                    </td>
-                    <td className="py-2 pr-3 text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
-                      {trail.status || "-"}
-                    </td>
-                    <td className="py-2 pr-3 text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
-                      {trail.action || "-"}
-                    </td>
-                    <td className="py-2 text-[#667085] dark:text-[#94a3b8]">
-                      {trail.comment || "-"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </span>
+                  </div>
+                  {trail.comment && trail.comment !== "-" && (
+                    <p className="mt-1 text-xs text-[#1d2330] dark:text-[#d4d4ce] bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] rounded px-2.5 py-1.5 max-w-[75ch] leading-relaxed">
+                      {trail.comment}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         )}
       </div>
     </div>
