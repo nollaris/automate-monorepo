@@ -18,6 +18,7 @@ import logging
 import os
 import re
 import secrets
+import threading
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -214,16 +215,44 @@ def _mask_dsn(dsn: str) -> str:
         return "postgresql://***"
 
 
+_INIT_DB_ADVISORY_LOCK_KEY = 0x4155544F_494E4954  # "AUTOINIT"
+_init_db_lock = threading.Lock()
+_initialized_dsns: set[str] = set()
+
+
 def get_db_connection(dsn: str | None = None) -> psycopg.Connection[Any]:
     target_dsn = _resolve_dsn(dsn)
     return psycopg.connect(target_dsn, row_factory=_pg_dict_row, connect_timeout=30)
 
 
+def ensure_db_initialized(dsn: str | None = None) -> None:
+    """Initializes the database schema once per DSN in the current process."""
+    target_dsn = _resolve_dsn(dsn)
+    if target_dsn in _initialized_dsns:
+        return
+    with _init_db_lock:
+        if target_dsn in _initialized_dsns:
+            return
+        _init_db_locked(target_dsn)
+
+
 def init_db(dsn: str | None = None) -> None:
     """Initializes PostgreSQL 18 normalized schema tables, triggers, indexes, and master seeds."""
+    target_dsn = _resolve_dsn(dsn)
+    with _init_db_lock:
+        _init_db_locked(target_dsn)
+
+
+def _init_db_locked(dsn: str) -> None:
+    """Executes schema initialization under _init_db_lock and a PostgreSQL advisory lock."""
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
+        # Serialize DDL across processes/workers to prevent PostgreSQL "tuple concurrently updated"
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(%s)",
+            (_INIT_DB_ADVISORY_LOCK_KEY,),
+        )
 
         # Enable pg_trgm if missing (guarded so non-superusers don't fail if already installed)
         cursor.execute("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
@@ -761,6 +790,7 @@ def init_db(dsn: str | None = None) -> None:
         conn.close()
 
     seed_initial_admin(dsn=dsn)
+    _initialized_dsns.add(dsn)
 
 
 def natural_sort_key(ref_no: str):
@@ -924,7 +954,7 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
 
 def save_or_update_batch(records: list[dict[str, Any]], dsn: str | None = None) -> int:
     """Saves multiple records in a single batch."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     count = 0
     for r in records:
         if save_or_update_record(r, dsn=dsn):
@@ -1066,7 +1096,7 @@ def get_all_records(
     search_query: str | None = None, dsn: str | None = None
 ) -> list[dict[str, Any]]:
     """Retrieves normalized request records formatted for backward compatibility + v2 metadata."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1149,7 +1179,7 @@ def get_paginated_records(
 
 def delete_record_by_ref_no(ref_no: str, dsn: str | None = None) -> bool:
     """Deletes a single request record by Ref No (cascades request_hospitals/accounts/history)."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1184,7 +1214,7 @@ def toggle_request_status_detail(
     dsn: str | None = None,
 ) -> dict[str, Any]:
     """Toggles status and returns full closure metadata."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1250,7 +1280,7 @@ def toggle_request_status_detail(
 
 def clear_all_records(dsn: str | None = None) -> None:
     """Clears all records in user_requests and cascaded child tables."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1273,7 +1303,7 @@ def export_records_to_csv_string(records: list[dict[str, Any]]) -> str:
 
 def get_record_by_ref_no(ref_no: str, dsn: str | None = None) -> dict[str, Any] | None:
     """Retrieves a single normalized request record by Ref No, including status_history."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1364,7 +1394,7 @@ def authenticate_user(
     username: str, password: str, dsn: str | None = None
 ) -> dict[str, Any] | None:
     """Verifies username and password. Returns user dict or None."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     uname = (username or "").strip().lower()
     if not uname or not password:
         return None
@@ -1411,7 +1441,7 @@ def create_user(
     dsn: str | None = None,
 ) -> int:
     """Creates a new system user with hashed password."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     uname = (username or "").strip().lower()
     role = (role or "operator").strip().lower()
 
@@ -1457,7 +1487,7 @@ def create_user(
 
 def get_user_by_id(user_id: int, dsn: str | None = None) -> dict[str, Any] | None:
     """Fetches user details by user ID."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1480,7 +1510,7 @@ def get_user_by_username(
     username: str, dsn: str | None = None
 ) -> dict[str, Any] | None:
     """Fetches user details by username."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1501,7 +1531,7 @@ def get_user_by_username(
 
 def get_all_users(dsn: str | None = None) -> list[dict[str, Any]]:
     """Returns list of all registered users."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1525,7 +1555,7 @@ def update_user_password(
     dsn: str | None = None,
 ) -> bool:
     """Updates password for a user and optionally clears must_change_password flag."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     if len(new_password) < 8:
         raise ValueError("New password must be at least 8 characters long")
 
@@ -1552,7 +1582,7 @@ def update_user(
     user_id: int, full_name: str, role: str, is_active: int | bool, dsn: str | None = None
 ) -> bool:
     """Updates user full name, role, and active status."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     role = (role or "operator").strip().lower()
     if role not in ("admin", "operator", "audit"):
         raise ValueError("Role must be admin, operator, or audit")
@@ -1594,7 +1624,7 @@ def reset_user_password(
     dsn: str | None = None,
 ) -> bool:
     """Resets user password and sets must_change_password flag."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     if len(temp_password) < 8:
         raise ValueError("Temporary password must be at least 8 characters long")
 
@@ -1619,7 +1649,7 @@ def reset_user_password(
 
 def delete_user(user_id: int, dsn: str | None = None) -> bool:
     """Deletes a user account, preventing deletion of the last admin."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
