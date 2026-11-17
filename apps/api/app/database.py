@@ -3,18 +3,21 @@ Database Module for User Request Forms (PostgreSQL 18 normalized schema v2).
 Uses PostgreSQL (psycopg v3) for persistent storage with:
 - Normalized master & junction tables: hospitals, account_types, request_hospitals, request_accounts
 - Request closure audit & status transition history: completed_by, completed_at, request_status_history
-- PDPA-compliant citizen ID storage: HMAC-SHA256 hash (external CITIZEN_ID_PEPPER) + last 4 digits
+- PDPA-compliant citizen ID storage: Fernet-encrypted citizen_id + HMAC-SHA256 hash (derived from SECRET_KEY) + last 4 digits
 - Strict types: TIMESTAMPTZ, BOOLEAN, UUID, JSONB, INET
 """
 
+import base64
 import csv
 import hashlib
 import hmac
 import io
 import ipaddress
 import json
+import logging
 import os
 import re
+import secrets
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -22,13 +25,13 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
+from cryptography.fernet import Fernet, InvalidToken
 from psycopg.rows import dict_row
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .config import (  # noqa: F401
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
-    CITIZEN_ID_PEPPER,
     DATABASE_URL,
     SECRET_KEY,
     load_env,
@@ -95,15 +98,40 @@ def _normalize_req_type(val: Any) -> str:
 
 
 def _resolve_pepper_bytes() -> bytes:
-    """Returns external CITIZEN_ID_PEPPER bytes (fallback derives deterministically from SECRET_KEY)."""
-    load_env()
-    pepper = (os.environ.get("CITIZEN_ID_PEPPER") or CITIZEN_ID_PEPPER or "").strip()
-    if pepper:
-        return pepper.encode("utf-8")
+    """Derives citizen ID HMAC key bytes deterministically from SECRET_KEY."""
     derived = hmac.new(
         SECRET_KEY.encode("utf-8"), b"citizen_id_pepper_v1", hashlib.sha256
     ).hexdigest()
     return derived.encode("utf-8")
+
+
+def _get_citizen_id_fernet() -> Fernet:
+    """Derives a Fernet encryption key deterministically from SECRET_KEY."""
+    key_bytes = hmac.new(
+        SECRET_KEY.encode("utf-8"), b"citizen_id_enc_v1", hashlib.sha256
+    ).digest()
+    return Fernet(base64.urlsafe_b64encode(key_bytes))
+
+
+def encrypt_citizen_id(raw_citizen_id: str | None) -> str | None:
+    """Encrypts citizen_id for at-rest storage; never returns plaintext."""
+    if not raw_citizen_id:
+        return None
+    return _get_citizen_id_fernet().encrypt(raw_citizen_id.encode("utf-8")).decode("utf-8")
+
+
+def decrypt_citizen_id(encrypted_citizen_id: str | None) -> str | None:
+    """Decrypts stored citizen_id for authorized backend responses."""
+    if not encrypted_citizen_id:
+        return None
+    try:
+        return (
+            _get_citizen_id_fernet()
+            .decrypt(encrypted_citizen_id.encode("utf-8"))
+            .decode("utf-8")
+        )
+    except InvalidToken:
+        return None
 
 
 def compute_citizen_id_hmac(raw_citizen_id: str | None) -> tuple[str | None, str | None]:
@@ -698,6 +726,36 @@ def init_db(dsn: str | None = None) -> None:
             "CREATE INDEX IF NOT EXISTS idx_sync_history_started_at ON public.sync_history (started_at DESC)"
         )
 
+        # Encrypt any legacy plaintext citizen_id rows in-place so raw citizen IDs are never kept in DB
+        cursor.execute(
+            """
+            SELECT id, citizen_id, citizen_id_hash, citizen_id_last4
+            FROM public.user_requests
+            WHERE citizen_id IS NOT NULL
+              AND citizen_id <> ''
+              AND citizen_id NOT LIKE 'gAAAAA%'
+            """
+        )
+        for legacy_row in cursor.fetchall():
+            legacy_raw = legacy_row["citizen_id"]
+            encrypted_cid = (
+                None if "•" in legacy_raw else encrypt_citizen_id(legacy_raw)
+            )
+            cid_hash = legacy_row["citizen_id_hash"]
+            cid_last4 = legacy_row["citizen_id_last4"]
+            if not cid_hash:
+                cid_hash, cid_last4 = compute_citizen_id_hmac(legacy_raw)
+            cursor.execute(
+                """
+                UPDATE public.user_requests
+                SET citizen_id = %s,
+                    citizen_id_hash = %s,
+                    citizen_id_last4 = %s
+                WHERE id = %s
+                """,
+                (encrypted_cid, cid_hash, cid_last4, legacy_row["id"]),
+            )
+
         conn.commit()
     finally:
         conn.close()
@@ -728,7 +786,7 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
     """
     Inserts or updates a request record in normalized PostgreSQL 18 tables:
     user_requests, request_hospitals (M:N), and request_accounts (M:N).
-    Hashes citizen_id with external CITIZEN_ID_PEPPER (PDPA compliant).
+    Encrypts citizen_id and hashes citizen_id with SECRET_KEY-derived keys (PDPA compliant).
     """
     ref_no = (record.get("Ref No") or "").strip()
     if not ref_no:
@@ -747,6 +805,7 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
     )
     if citizen_id and "•" in citizen_id:
         citizen_id = None
+    encrypted_citizen_id = encrypt_citizen_id(citizen_id)
     cid_hash, cid_last4 = compute_citizen_id_hmac(raw_cid)
     position = _clean_text(normalize_thai_text(record.get("ตำแหน่ง", "")))
     affil = _clean_text(normalize_thai_text(record.get("สังกัด", "")))
@@ -793,7 +852,7 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
                 name_th,
                 name_en,
                 emp_id,
-                citizen_id,
+                encrypted_citizen_id,
                 cid_hash,
                 cid_last4,
                 position,
@@ -962,7 +1021,7 @@ def _hydrate_requests(
         accounts = acc_map.get(rid, [])
         raw_acc = acc_raw_map.get(rid, {})
         cid_last4 = row.get("citizen_id_last4")
-        full_cid = row.get("citizen_id") or ""
+        full_cid = decrypt_citizen_id(row.get("citizen_id")) or ""
 
         record: dict[str, Any] = {
             "Ref No": row["ref_no"] or "",
@@ -1269,11 +1328,12 @@ def seed_initial_admin(
             cursor.execute("SELECT id FROM public.system_users WHERE role = 'admin'")
             any_admin = cursor.fetchone()
             if not any_admin:
-                if not pword or not pword.strip():
-                    raise RuntimeError(
-                        "ADMIN_PASSWORD environment variable is required to seed the initial administrator account."
-                    )
-                pwd_hash = generate_password_hash(pword)
+                generated_password = False
+                effective_password = pword.strip() if pword else ""
+                if not effective_password:
+                    effective_password = secrets.token_urlsafe(12)
+                    generated_password = True
+                pwd_hash = generate_password_hash(effective_password)
                 cursor.execute(
                     """
                     INSERT INTO public.system_users (
@@ -1285,6 +1345,17 @@ def seed_initial_admin(
                     (uname, pwd_hash, "Administrator (Default)"),
                 )
                 conn.commit()
+                if generated_password:
+                    banner = (
+                        "\n====================================================================\n"
+                        "[AccessOps] Initial administrator account created\n"
+                        f"  Username : {uname}\n"
+                        f"  Password : {effective_password}\n"
+                        "Please log in and change this temporary password immediately.\n"
+                        "===================================================================="
+                    )
+                    logging.getLogger("uvicorn.error").warning(banner)
+                    print(banner, flush=True)
     finally:
         conn.close()
 

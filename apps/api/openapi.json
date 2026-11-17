@@ -872,13 +872,59 @@
         }
       }
     },
+    "/api/v1/requests/{ref_no}/audit-trails": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Get Request Audit Trails",
+        "description": "Returns portal Audit Trails synced for a given request Ref No.",
+        "operationId": "get_request_audit_trails_api_v1_requests__ref_no__audit_trails_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ref_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ref No"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/requests/{ref_no}/status": {
       "patch": {
         "tags": [
           "requests"
         ],
         "summary": "Patch Status",
-        "description": "Toggles the request status between pending and completed.",
+        "description": "Toggles the request status between pending and completed and tracks who closed the case.",
         "operationId": "patch_status_api_v1_requests__ref_no__status_patch",
         "security": [
           {
@@ -2895,6 +2941,39 @@
           "status": {
             "type": "string",
             "title": "Status"
+          },
+          "completed_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed By"
+          },
+          "completed_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed By Username"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
           }
         },
         "type": "object",
@@ -2909,35 +2988,27 @@
           "hospital": {
             "type": "string",
             "title": "Hospital",
-            "description": "Hospital scope: all, phyathai, paolo, prasit",
+            "description": "Hospital scope: all, phyathai, paolo",
             "default": "all"
           },
           "username": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "minLength": 1,
             "title": "Username",
-            "description": "Optional employee ID or email override"
+            "description": "Portal employee ID or email (required)"
           },
           "password": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
+            "type": "string",
+            "minLength": 1,
             "title": "Password",
-            "description": "Optional password override"
+            "description": "Portal password (required)"
           }
         },
         "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
         "title": "SyncRequest"
       },
       "SyncScopeItem": {

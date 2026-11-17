@@ -44,4 +44,4 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $(python -c \"import os, urllib.parse; print(urllib.parse.urlparse(os.environ.get('API_URL', '')).port or 8000)\")"]
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $(python -c \"import os, urllib.parse; raw = os.environ.get('API_PORT') or os.environ.get('API_URL') or os.environ.get('NEXT_PUBLIC_API_URL') or os.environ.get('NEXT_PUBLIC_API') or ''; print(raw if str(raw).isdigit() else (urllib.parse.urlparse(raw).port or 8000))\")"]

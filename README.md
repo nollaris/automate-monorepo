@@ -46,18 +46,20 @@ pnpm dev
 
 ## Docker Workflow
 
-Run the entire stack in isolated multi-stage containers:
+Dockerfiles, ignore files, and Compose configurations are organized under [`docker/`](./docker/README.md) to support three workflows:
 
 ```bash
-# Build and start all services
-docker compose up --build
+# 1. Build and start all services from source (via root docker-compose.yml or docker/compose/compose.build.yml)
+docker compose up --build -d
 
-# Run in background
-docker compose up -d
+# 2. Run from pre-built images
+docker compose --env-file .env -f docker/compose/compose.image.yml up -d
 
-# Stop services
+# 3. Stop services
 docker compose down
 ```
+
+See [docker/README.md](./docker/README.md) for standalone `docker build`, image export/push, and deployment details.
 
 ---
 

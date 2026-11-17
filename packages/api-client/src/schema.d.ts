@@ -276,6 +276,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/requests/{ref_no}/audit-trails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Request Audit Trails
+         * @description Returns portal Audit Trails synced for a given request Ref No.
+         */
+        get: operations["get_request_audit_trails_api_v1_requests__ref_no__audit_trails_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/requests/{ref_no}/status": {
         parameters: {
             query?: never;
@@ -291,7 +311,7 @@ export interface paths {
         head?: never;
         /**
          * Patch Status
-         * @description Toggles the request status between pending and completed.
+         * @description Toggles the request status between pending and completed and tracks who closed the case.
          */
         patch: operations["patch_status_api_v1_requests__ref_no__status_patch"];
         trace?: never;
@@ -1010,25 +1030,31 @@ export interface components {
             ref_no: string;
             /** Status */
             status: string;
+            /** Completed By */
+            completed_by?: number | null;
+            /** Completed By Username */
+            completed_by_username?: string | null;
+            /** Completed At */
+            completed_at?: string | null;
         };
         /** SyncRequest */
         SyncRequest: {
             /**
              * Hospital
-             * @description Hospital scope: all, phyathai, paolo, prasit
+             * @description Hospital scope: all, phyathai, paolo
              * @default all
              */
             hospital: string;
             /**
              * Username
-             * @description Optional employee ID or email override
+             * @description Portal employee ID or email (required)
              */
-            username?: string | null;
+            username: string;
             /**
              * Password
-             * @description Optional password override
+             * @description Portal password (required)
              */
-            password?: string | null;
+            password: string;
         };
         /** SyncScopeItem */
         SyncScopeItem: {
@@ -1731,6 +1757,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_CandidatesData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_request_audit_trails_api_v1_requests__ref_no__audit_trails_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ref_no: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

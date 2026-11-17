@@ -29,8 +29,6 @@ RUN pnpm install --frozen-lockfile
 COPY --from=builder /app/out/full/ .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV BUILD_STANDALONE=true
-ARG API_URL
-ENV API_URL=${API_URL}
 RUN mkdir -p /app/apps/web/public && pnpm turbo run build --filter=@repo/web...
 
 FROM base AS runner
@@ -38,6 +36,8 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_PUBLIC_URL=http://localhost:3000
+ENV NEXT_PUBLIC_API_URL=http://api:8000
 
 RUN addgroup --system --gid 1001 nodejs
 RUN adduser --system --uid 1001 nextjs
@@ -54,4 +54,3 @@ ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 
 CMD ["node", "apps/web/server.js"]
-
