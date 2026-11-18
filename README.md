@@ -91,10 +91,10 @@ See [`.env.example`](./.env.example) for the full template.
 
 Two images are built from the repo root. Each image is multi-stage and runs as a non-root user with a built-in healthcheck.
 
-| Image          | Dockerfile              | Build context | Notes                                                                         |
-| :------------- | :---------------------- | :------------ | :---------------------------------------------------------------------------- |
-| `automate-api` | `docker/api/Dockerfile` | `./apps/api`  | FastAPI on Python 3.12 with `uv` and Playwright Chromium. Runs a single worker. |
-| `automate-web` | `docker/web/Dockerfile` | `.` (root)    | Next.js standalone build on Node 22 Alpine.                                   |
+| Image          | Dockerfile               | Build context | Notes                                                                         |
+| :------------- | :----------------------- | :------------ | :---------------------------------------------------------------------------- |
+| `automate-api` | `.docker/api/Dockerfile` | `./apps/api`  | FastAPI on Python 3.12 with `uv` and Playwright Chromium. Runs a single worker. |
+| `automate-web` | `.docker/web/Dockerfile` | `.` (root)    | Next.js standalone build on Node 22 Alpine.                                   |
 
 ```bash
 # Build with the pnpm shortcuts (tag: latest)
@@ -102,8 +102,8 @@ pnpm docker:build:api
 pnpm docker:build:web
 
 # Or run docker build directly and choose your own tag
-docker build -f docker/api/Dockerfile -t automate-api:1.0.0 ./apps/api
-docker build -f docker/web/Dockerfile -t automate-web:1.0.0 .
+docker build -f .docker/api/Dockerfile -t automate-api:1.0.0 ./apps/api
+docker build -f .docker/web/Dockerfile -t automate-web:1.0.0 .
 ```
 
 Publish or move the images to your server:
@@ -129,7 +129,7 @@ docker load -i automate-images.tar
 
 ### Option A: Docker Compose from pre-built images (recommended)
 
-[`docker/compose/compose.image.yml`](./docker/compose/compose.image.yml) starts PostgreSQL, the API and the web app. PostgreSQL is not published to the host. The web app binds to `127.0.0.1:3000` so a reverse proxy (Nginx, HAProxy) can sit in front of it.
+[`.docker/compose/compose.image.yml`](./.docker/compose/compose.image.yml) starts PostgreSQL, the API and the web app. PostgreSQL is not published to the host. The web app binds to `127.0.0.1:3000` so a reverse proxy (Nginx, HAProxy) can sit in front of it.
 
 ```bash
 # 1. Provide the configuration, either with a .env file...
@@ -145,18 +145,18 @@ export WEB_IMAGE=registry.example.com/automate-web
 export IMAGE_TAG=1.0.0
 
 # 3. Start the stack
-docker compose -f docker/compose/compose.image.yml up -d
+docker compose -f .docker/compose/compose.image.yml up -d
 # With a .env file: pnpm docker:up:image
 
 # 4. Create the schema and the default users (first deployment only)
-docker compose -f docker/compose/compose.image.yml exec api python -m app.seed
+docker compose -f .docker/compose/compose.image.yml exec api python -m app.seed
 
 # 5. Check status and logs
-docker compose -f docker/compose/compose.image.yml ps
-docker compose -f docker/compose/compose.image.yml logs -f api web
+docker compose -f .docker/compose/compose.image.yml ps
+docker compose -f .docker/compose/compose.image.yml logs -f api web
 
 # 6. Stop the stack
-docker compose -f docker/compose/compose.image.yml down
+docker compose -f .docker/compose/compose.image.yml down
 ```
 
 ### Option B: `docker run`
@@ -209,7 +209,7 @@ pnpm docker:up        # same as: docker compose up --build -d
 pnpm docker:down
 ```
 
-See [docker/README.md](./docker/README.md) for more Docker details.
+See [.docker/README.md](./.docker/README.md) for more Docker details.
 
 ---
 

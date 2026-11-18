@@ -1,2 +1,2 @@
 include:
-  - docker/compose/compose.build.yml
+  - .docker/compose/compose.build.yml

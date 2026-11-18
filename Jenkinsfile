@@ -105,7 +105,7 @@ pipeline {
                     steps {
                         sh """
                             docker build \\
-                                -f docker/web/Dockerfile \\
+                                -f .docker/web/Dockerfile \\
                                 -t "automate-web:${BUILD_NUMBER}" \\
                                 .
                         """
@@ -115,7 +115,7 @@ pipeline {
                     steps {
                         sh """
                             docker build \\
-                                -f docker/api/Dockerfile \\
+                                -f .docker/api/Dockerfile \\
                                 -t "automate-api:${BUILD_NUMBER}" \\
                                 ./apps/api
                         """

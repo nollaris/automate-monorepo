@@ -1,9 +1,9 @@
 # Docker Structure & Workflows
 
-โฟลเดอร์ `docker/` แยกการจัดการ Docker ออกเป็น 3 รูปแบบการใช้งานหลัก โดยทั้ง Docker images และ Compose files รองรับการโหลดค่าจาก **Environment Variables (`ENV VAR`) โดยตรง** ไม่จำเป็นต้องพึ่งไฟล์ `.env` บนเครื่องปลายทาง:
+โฟลเดอร์ `.docker/` แยกการจัดการ Docker ออกเป็น 3 รูปแบบการใช้งานหลัก โดยทั้ง Docker images และ Compose files รองรับการโหลดค่าจาก **Environment Variables (`ENV VAR`) โดยตรง** ไม่จำเป็นต้องพึ่งไฟล์ `.env` บนเครื่องปลายทาง:
 
 ```text
-docker/
+.docker/
 ├── api/
 │   ├── Dockerfile                 # FastAPI + Playwright image (context: ./apps/api)
 │   └── Dockerfile.dockerignore
@@ -71,7 +71,7 @@ docker compose down
 
 ## 3. Production Deployment ด้วย `compose.image.yml`
 
-`docker/compose/compose.image.yml` ออกแบบมาสำหรับ Production:
+`.docker/compose/compose.image.yml` ออกแบบมาสำหรับ Production:
 - **ไม่ต้องมีไฟล์ `.env` ก็รันได้:** ส่งค่าผ่าน OS/CI/Portainer Environment Variables ได้โดยตรง (หรือจะวาง `.env` คู่กันไว้ก็ได้)
 - **PostgreSQL Unexposed:** ไม่เปิด port `5432` ออกมาที่ host (ติดต่อได้เฉพาะภายใน `automate-network`)
 - **Reverse Proxy Ready:** `web` bind เฉพาะ `127.0.0.1:3000` สำหรับ HAProxy/Nginx บนเครื่องเดียวกัน และตั้ง `COOKIE_SECURE=true` เป็นค่าเริ่มต้น
