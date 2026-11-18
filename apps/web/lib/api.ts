@@ -253,8 +253,17 @@ export interface GetRequestsQueryOptions {
   page?: number;
   limit?: number;
   q?: string;
+  status?: "all" | "pending" | "completed";
   sortBy?: string;
   order?: "asc" | "desc";
+  signal?: AbortSignal;
+}
+
+export interface RequestsSummaryResponse {
+  total: number;
+  completed: number;
+  pending: number;
+  recent_records: RequestRecord[];
 }
 
 export const requestService = {
@@ -271,21 +280,26 @@ export const requestService = {
     };
   }> {
     const params = new URLSearchParams();
+    let signal: AbortSignal | undefined;
     if (typeof optionsOrQ === "string") {
       if (optionsOrQ) params.set("q", optionsOrQ);
     } else if (optionsOrQ && typeof optionsOrQ === "object") {
       if (optionsOrQ.page) params.set("page", String(optionsOrQ.page));
       if (optionsOrQ.limit) params.set("limit", String(optionsOrQ.limit));
       if (optionsOrQ.q) params.set("q", optionsOrQ.q);
+      if (optionsOrQ.status && optionsOrQ.status !== "all") {
+        params.set("status", optionsOrQ.status);
+      }
       if (optionsOrQ.sortBy) params.set("sort_by", optionsOrQ.sortBy);
       if (optionsOrQ.order) params.set("order", optionsOrQ.order);
+      signal = optionsOrQ.signal;
     }
 
     const qs = params.toString();
     const url = qs
       ? `${API_BASE}/api/v1/requests?${qs}`
       : `${API_BASE}/api/v1/requests`;
-    const res = await authFetch(url);
+    const res = await authFetch(url, { signal });
     const data = await res.json();
     if (!res.ok)
       throw new Error(extractErrorMessage(data, "Failed to fetch data"));
@@ -299,11 +313,25 @@ export const requestService = {
     return { records, columns, total, meta };
   },
 
+  async getSummary(signal?: AbortSignal): Promise<RequestsSummaryResponse> {
+    const res = await authFetch(`${API_BASE}/api/v1/requests/summary`, {
+      signal,
+    });
+    const data = await res.json();
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to fetch requests summary"),
+      );
+    return data.data as RequestsSummaryResponse;
+  },
+
   async getRequest(
     ref_no: string,
+    signal?: AbortSignal,
   ): Promise<{ record: RequestRecord; columns: string[] }> {
     const res = await authFetch(
       `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}`,
+      { signal },
     );
     const data = await res.json();
     if (!res.ok)
@@ -313,9 +341,13 @@ export const requestService = {
     return { record, columns };
   },
 
-  async getAuditTrails(ref_no: string): Promise<RequestAuditTrailItem[]> {
+  async getAuditTrails(
+    ref_no: string,
+    signal?: AbortSignal,
+  ): Promise<RequestAuditTrailItem[]> {
     const res = await authFetch(
       `${API_BASE}/api/v1/requests/${encodeURIComponent(ref_no)}/audit-trails`,
+      { signal },
     );
     const data = await res.json();
     if (!res.ok)
@@ -491,6 +523,7 @@ export interface SyncJob {
   progress: number;
   message: string;
   logs: string[];
+  log_total?: number;
   result: { saved_count?: number; skipped_existing?: number } | null;
   error: string | null;
   triggered_by?: string;
@@ -536,8 +569,17 @@ export const syncService = {
     return data.data as SyncJob;
   },
 
-  async getJob(id: string): Promise<SyncJob> {
-    const res = await authFetch(`${API_BASE}/api/v1/sync/jobs/${id}`);
+  async getJob(
+    id: string,
+    options?: { logOffset?: number; signal?: AbortSignal },
+  ): Promise<SyncJob> {
+    const qs =
+      options?.logOffset !== undefined
+        ? `?log_offset=${options.logOffset}`
+        : "";
+    const res = await authFetch(`${API_BASE}/api/v1/sync/jobs/${id}${qs}`, {
+      signal: options?.signal,
+    });
     const data = await res.json().catch(() => null);
     if (!res.ok)
       throw new Error(extractErrorMessage(data, "Failed to read sync job"));
@@ -545,8 +587,10 @@ export const syncService = {
   },
 
   /** Running job, else the most recent one (null if none). */
-  async getCurrentJob(): Promise<SyncJob | null> {
-    const res = await authFetch(`${API_BASE}/api/v1/sync/jobs/current`);
+  async getCurrentJob(signal?: AbortSignal): Promise<SyncJob | null> {
+    const res = await authFetch(`${API_BASE}/api/v1/sync/jobs/current`, {
+      signal,
+    });
     const data = await res.json().catch(() => null);
     if (!res.ok)
       throw new Error(extractErrorMessage(data, "Failed to read sync job"));
@@ -674,6 +718,7 @@ export const auditService = {
       start_date?: string;
       end_date?: string;
     } = {},
+    signal?: AbortSignal,
   ): Promise<AuditLogResponse> {
     const query = new URLSearchParams();
     if (params.page) query.set("page", String(params.page));
@@ -684,7 +729,9 @@ export const auditService = {
     if (params.start_date) query.set("start_date", params.start_date);
     if (params.end_date) query.set("end_date", params.end_date);
 
-    const res = await authFetch(`${API_BASE}/api/v1/logs?${query.toString()}`);
+    const res = await authFetch(`${API_BASE}/api/v1/logs?${query.toString()}`, {
+      signal,
+    });
     const data = await res.json().catch(() => null);
     if (!res.ok)
       throw new Error(extractErrorMessage(data, "Failed to fetch audit logs"));
