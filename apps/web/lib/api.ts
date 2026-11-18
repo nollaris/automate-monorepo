@@ -254,6 +254,8 @@ export interface GetRequestsQueryOptions {
   limit?: number;
   q?: string;
   status?: "all" | "pending" | "completed";
+  scope?: "all" | "ad" | "email" | "internet" | "webapp" | "vpn";
+  hospital?: string;
   sortBy?: string;
   order?: "asc" | "desc";
   signal?: AbortSignal;
@@ -289,6 +291,12 @@ export const requestService = {
       if (optionsOrQ.q) params.set("q", optionsOrQ.q);
       if (optionsOrQ.status && optionsOrQ.status !== "all") {
         params.set("status", optionsOrQ.status);
+      }
+      if (optionsOrQ.scope && optionsOrQ.scope !== "all") {
+        params.set("scope", optionsOrQ.scope);
+      }
+      if (optionsOrQ.hospital && optionsOrQ.hospital !== "all") {
+        params.set("hospital", optionsOrQ.hospital);
       }
       if (optionsOrQ.sortBy) params.set("sort_by", optionsOrQ.sortBy);
       if (optionsOrQ.order) params.set("order", optionsOrQ.order);

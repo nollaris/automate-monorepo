@@ -118,16 +118,22 @@ def get_requests(
     status_filter: Literal["all", "pending", "completed"] = Query(
         default="all", alias="status"
     ),
+    scope: Literal["all", "ad", "email", "internet", "webapp", "vpn"] = Query(
+        default="all"
+    ),
+    hospital: str | None = Query(default=None),
     sort_by: str = Query(default="ref_no"),
     order: str = Query(default="asc"),
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
     """
-    List user requests with server-side pagination, search filtering, status filtering, and sorting.
+    List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.
     """
     paginated = db.get_paginated_records(
         search_query=q or "",
         status_filter=status_filter,
+        scope_filter=scope,
+        hospital_filter=hospital,
         page=page,
         limit=limit,
         sort_by=sort_by,

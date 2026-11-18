@@ -1132,9 +1132,20 @@ def _hydrate_requests(
     return results
 
 
+SCOPE_TO_ACCOUNT_CODE: dict[str, str] = {
+    "ad": "AD",
+    "email": "EMAIL",
+    "internet": "INTERNET",
+    "webapp": "EXT_WEB_APP",
+    "vpn": "VPN",
+}
+
+
 def get_all_records(
     search_query: str | None = None,
     status_filter: str | None = None,
+    scope_filter: str | None = None,
+    hospital_filter: str | None = None,
     dsn: str | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieves normalized request records formatted for backward compatibility + v2 metadata."""
@@ -1153,6 +1164,29 @@ def get_all_records(
         if status_filter in ("pending", "completed"):
             sql += " AND COALESCE(ur.status, 'pending') = %s"
             params.append(status_filter)
+
+        if scope_filter and scope_filter != "all":
+            account_code = SCOPE_TO_ACCOUNT_CODE.get(scope_filter.lower())
+            if account_code:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM public.request_accounts ra
+                    JOIN public.account_types at ON at.id = ra.account_type_id
+                    WHERE ra.request_id = ur.id
+                      AND ra.is_requested = TRUE
+                      AND at.code = %s
+                )"""
+                params.append(account_code)
+
+        if hospital_filter and hospital_filter != "all":
+            clean_hosp = hospital_filter.strip()
+            if clean_hosp:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM public.request_hospitals rh
+                    JOIN public.hospitals h ON h.id = rh.hospital_id
+                    WHERE rh.request_id = ur.id
+                      AND (UPPER(h.code) = UPPER(%s) OR h.name_th = %s)
+                )"""
+                params.extend([clean_hosp, clean_hosp])
 
         if search_query:
             sq = f"%{search_query.strip()}%"
@@ -1190,6 +1224,8 @@ def get_all_records(
 def get_paginated_records(
     search_query: str | None = None,
     status_filter: str = "all",
+    scope_filter: str = "all",
+    hospital_filter: str | None = None,
     page: int = 1,
     limit: int = 20,
     sort_by: str = "ref_no",
@@ -1197,7 +1233,11 @@ def get_paginated_records(
     dsn: str | None = None,
 ) -> dict[str, Any]:
     all_records = get_all_records(
-        search_query=search_query, status_filter=status_filter, dsn=dsn
+        search_query=search_query,
+        status_filter=status_filter,
+        scope_filter=scope_filter,
+        hospital_filter=hospital_filter,
+        dsn=dsn,
     )
     reverse = order.lower() == "desc"
 

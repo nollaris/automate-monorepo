@@ -162,8 +162,10 @@ export function RequestsView() {
       limit: 20,
       q: debouncedSearch,
       status: statusFilter,
+      scope: scopeFilter,
+      hospital: hospitalFilter,
     }),
-    [page, debouncedSearch, statusFilter],
+    [page, debouncedSearch, statusFilter, scopeFilter, hospitalFilter],
   );
 
   const listQueryKey = useMemo(
@@ -278,6 +280,16 @@ export function RequestsView() {
     nextStatus: "all" | "pending" | "completed",
   ) => {
     setStatusFilter(nextStatus);
+    setPage(1);
+  };
+
+  const handleScopeFilterChange = (nextScope: ScopeFilterValue) => {
+    setScopeFilter(nextScope);
+    setPage(1);
+  };
+
+  const handleHospitalFilterChange = (nextHospital: string) => {
+    setHospitalFilter(nextHospital);
     setPage(1);
   };
 
@@ -407,9 +419,9 @@ export function RequestsView() {
           statusFilter={statusFilter}
           onStatusFilterChange={handleStatusFilterChange}
           scopeFilter={scopeFilter}
-          onScopeFilterChange={setScopeFilter}
+          onScopeFilterChange={handleScopeFilterChange}
           hospitalFilter={hospitalFilter}
-          onHospitalFilterChange={setHospitalFilter}
+          onHospitalFilterChange={handleHospitalFilterChange}
           compact={false}
         />
       </div>

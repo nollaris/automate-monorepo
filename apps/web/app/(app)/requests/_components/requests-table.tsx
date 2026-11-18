@@ -218,7 +218,7 @@ const getRecordHospitalEntries = (
 };
 
   const hospitalOptions = useMemo(() => {
-    const map = new Map<string, string>();
+    const map = new Map<string, string>(Object.entries(HOSPITAL_CODE_TO_NAME));
     records.forEach((r) => {
       getRecordHospitalEntries(r).forEach((h) => {
         if (!map.has(h.code)) {
@@ -244,7 +244,7 @@ const getRecordHospitalEntries = (
         if (itemStatus !== statusFilter) return false;
       }
 
-      if (scopeFilter !== "all") {
+      if (!onScopeFilterChange && scopeFilter !== "all") {
         const hasAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
         const hasEmail =
           r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
@@ -261,7 +261,7 @@ const getRecordHospitalEntries = (
         if (scopeFilter === "vpn" && !hasVpn) return false;
       }
 
-      if (hospitalFilter !== "all") {
+      if (!onHospitalFilterChange && hospitalFilter !== "all") {
         const hospEntries = getRecordHospitalEntries(r);
         if (!hospEntries.some((h) => h.code === hospitalFilter)) return false;
       }
@@ -303,6 +303,8 @@ const getRecordHospitalEntries = (
     hospitalFilter,
     onSearchChange,
     onStatusFilterChange,
+    onScopeFilterChange,
+    onHospitalFilterChange,
   ]);
 
   const formatDate = (isoString?: string) => {
