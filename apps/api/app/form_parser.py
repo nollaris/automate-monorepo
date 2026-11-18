@@ -40,6 +40,8 @@ COLUMNS = [
     "รหัสพนักงานผู้เขียน",
 ]
 
+ALLOWED_REF_NO_PREFIX = "ITU"
+
 CHECK_CHARS = {"✓", "✔", "☑", "\uf00c", "√", "[x]", "[X]", "[✓]", "[✔]"}
 CHECK_REGEX = r"[\u2713\u2714\u2611\uf00c\u221a]|\[[xX✓✔]\]"
 
@@ -81,6 +83,16 @@ def is_empty_or_no_data(val: str | None) -> bool:
     if s.lower() in ("no data", "n/a", "none", "null"):
         return True
     return False
+
+
+def is_allowed_ref_no(ref_no: str | None) -> bool:
+    """Returns True only when ref_no is a non-empty Ref No starting with 'ITU' (case-insensitive)."""
+    if not ref_no:
+        return False
+    cleaned = str(ref_no).strip().upper()
+    if not cleaned or cleaned == "NO DATA":
+        return False
+    return cleaned.startswith(ALLOWED_REF_NO_PREFIX)
 
 
 def is_print_header_or_footer(line: str) -> bool:

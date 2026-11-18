@@ -5,6 +5,7 @@ from app.form_parser import (
     COLUMNS,
     extract_person_fields_from_text,
     extract_selected_hospitals,
+    is_allowed_ref_no,
     is_empty_or_no_data,
     normalize_thai_text,
     parse_form_pdf,
@@ -497,3 +498,16 @@ def test_detect_request_type_all_categories():
         MockReader.return_value.get_fields.return_value = None
         record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
         assert record["ประเภทการขอ"] == "ขอยกเลิกผู้ใช้"
+
+
+def test_is_allowed_ref_no():
+    assert is_allowed_ref_no("ITUPYT-26-00123") is True
+    assert is_allowed_ref_no("ITUPTP-26-00499") is True
+    assert is_allowed_ref_no("  ituplk-26-01202 ") is True
+
+    assert is_allowed_ref_no("ITNPYT-26-00123") is False
+    assert is_allowed_ref_no("ITN-26-00001") is False
+    assert is_allowed_ref_no("REQ-2026-001") is False
+    assert is_allowed_ref_no("No Data") is False
+    assert is_allowed_ref_no("") is False
+    assert is_allowed_ref_no(None) is False

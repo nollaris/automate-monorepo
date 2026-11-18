@@ -32,7 +32,7 @@ from ..database import (
     save_or_update_batch,
     save_request_audit_trails,
 )
-from ..form_parser import COLUMNS
+from ..form_parser import COLUMNS, is_allowed_ref_no
 
 logger = logging.getLogger("paolo_sync_service")
 
@@ -1132,6 +1132,7 @@ class PaoloSyncService:
             all_discovered = 0
             processed_total = 0
             skipped_total = 0
+            skipped_filtered = 0
             blocks = 0
 
             from playwright.sync_api import sync_playwright
@@ -1360,8 +1361,18 @@ class PaoloSyncService:
                                 target_row.get_attribute("data-url") or ""
                             ).strip()
 
-                            # Skip rows already stored -> far fewer requests per run
+                            # Skip non-ITU documents (e.g. ITN*) before opening modal
                             ref_match = REF_NO_RE.search(row_text)
+                            if ref_match and not is_allowed_ref_no(ref_match.group(0)):
+                                skipped_filtered += 1
+                                logger.info(
+                                    "Skipping non-ITU document %s in %s",
+                                    ref_match.group(0),
+                                    hosp_name,
+                                )
+                                continue
+
+                            # Skip rows already stored -> far fewer requests per run
                             if (
                                 PAOLO_SKIP_EXISTING
                                 and ref_match
@@ -1558,7 +1569,14 @@ class PaoloSyncService:
                                         if more_info_val and more_info_val != "-":
                                             record["ข้อมูลเพิ่มเติม"] = more_info_val
 
-                                if record and (
+                                if not is_allowed_ref_no(record.get("Ref No")):
+                                    skipped_filtered += 1
+                                    logger.info(
+                                        "Skipping non-ITU document %s after modal parse in %s",
+                                        record.get("Ref No"),
+                                        hosp_name,
+                                    )
+                                elif record and (
                                     record.get("Ref No")
                                     or record.get("ชื่อผู้ขอ (ภาษาไทย)")
                                     or record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
@@ -1711,15 +1729,19 @@ class PaoloSyncService:
 
                 browser.close()
 
+            skip_parts = [f"skipped {skipped_total} existing"]
+            if skipped_filtered > 0:
+                skip_parts.append(f"{skipped_filtered} non-ITU")
             q.put(
                 {
                     "step": "completed",
                     "progress": 100,
                     "message": f"Sync completed! Saved/updated {all_saved_count} records "
-                    f"(skipped {skipped_total} existing).",
+                    f"({', '.join(skip_parts)}).",
                     "data": {
                         "saved_count": all_saved_count,
                         "skipped_existing": skipped_total,
+                        "skipped_filtered": skipped_filtered,
                         "total_discovered": all_discovered,
                         "scope": self.hospital_scope,
                     },

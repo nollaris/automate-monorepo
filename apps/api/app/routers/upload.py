@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from .. import database as db
 from ..dependencies import require_role
-from ..form_parser import COLUMNS, parse_form_pdf
+from ..form_parser import COLUMNS, is_allowed_ref_no, parse_form_pdf
 from ..schemas.common import ApiResponse, api_success
 from ..schemas.upload import UploadResultData
 
@@ -43,6 +43,15 @@ async def upload_pdf(
 
             try:
                 record = parse_form_pdf(saved_path)
+                ref_no = (record.get("Ref No") or "").strip()
+                if not is_allowed_ref_no(ref_no):
+                    display_ref = (
+                        ref_no if ref_no and ref_no != "No Data" else "No Ref No"
+                    )
+                    errors.append(
+                        f"{filename}: Skipped ({display_ref} does not start with ITU)"
+                    )
+                    continue
                 if (
                     record.get("Ref No")
                     or record.get("ชื่อผู้ขอ (ภาษาไทย)")
