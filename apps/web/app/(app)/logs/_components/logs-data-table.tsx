@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useMemo, useRef } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { auditService, type AuditLog } from "@/lib/api";
+import { logKeys } from "@/lib/query-keys";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -26,11 +29,7 @@ export function LogsDataTable() {
   const { user } = useAuth();
   const canViewLogs = user?.role === "admin" || user?.role === "audit";
 
-  const [logs, setLogs] = useState<AuditLog[]>([]);
-  const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalLogs, setTotalLogs] = useState(0);
   const [limit, setLimit] = useState(20);
 
   // Filters
@@ -39,6 +38,9 @@ export function LogsDataTable() {
   const [selectedUser, setSelectedUser] = useState("");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
+
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const debouncedUser = useDebouncedValue(selectedUser, 300);
 
   const [notification, setNotification] = useState<{
     type: "success" | "error";
@@ -51,57 +53,45 @@ export function LogsDataTable() {
 
   const tableContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const fetchLogs = useCallback(
-    async (targetPage = 1, currentLimit = limit) => {
-      if (!canViewLogs) return;
-
-      setLoading(true);
-      try {
-        const res = await auditService.getLogs({
-          page: targetPage,
-          limit: currentLimit,
-          search: search || undefined,
-          action: selectedAction || undefined,
-          username: selectedUser || undefined,
-          start_date: startDate || undefined,
-          end_date: endDate || undefined,
-        });
-
-        setLogs(res.logs || []);
-        if (res.meta) {
-          setPage(res.meta.page);
-          setTotalPages(res.meta.total_pages);
-          setTotalLogs(res.meta.total);
-        }
-      } catch (err: any) {
-        setNotification({
-          type: "error",
-          message: err.message || "Failed to load audit logs",
-        });
-      } finally {
-        setLoading(false);
-      }
-    },
-    [
-      canViewLogs,
+  const queryParams = useMemo(
+    () => ({
+      page,
       limit,
-      search,
+      search: debouncedSearch || undefined,
+      action: selectedAction || undefined,
+      username: debouncedUser || undefined,
+      start_date: startDate || undefined,
+      end_date: endDate || undefined,
+    }),
+    [
+      page,
+      limit,
+      debouncedSearch,
       selectedAction,
-      selectedUser,
+      debouncedUser,
       startDate,
       endDate,
     ],
   );
 
-  useEffect(() => {
-    fetchLogs(1, limit);
-  }, [fetchLogs, limit]);
+  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+    queryKey: logKeys.list(queryParams),
+    queryFn: ({ signal }) => auditService.getLogs(queryParams, signal),
+    enabled: canViewLogs,
+    placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
+  });
+
+  const logs = data?.logs ?? [];
+  const totalPages = data?.meta?.total_pages ?? 1;
+  const totalLogs = data?.meta?.total ?? 0;
+  const loading = isLoading;
 
   const handlePageChange = (newPage: number) => {
-    if (newPage < 1 || newPage > totalPages || newPage === page || loading)
+    if (newPage < 1 || newPage > totalPages || newPage === page || isFetching)
       return;
     setPage(newPage);
-    fetchLogs(newPage, limit);
     if (tableContainerRef.current) {
       tableContainerRef.current.scrollIntoView({
         behavior: "smooth",
@@ -113,7 +103,7 @@ export function LogsDataTable() {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPage(1);
-    fetchLogs(1, limit);
+    refetch();
   };
 
   const handleResetFilters = () => {
@@ -122,13 +112,13 @@ export function LogsDataTable() {
     setSelectedUser("");
     setStartDate("");
     setEndDate("");
+    setPage(1);
   };
 
   const handleLimitChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newLimit = Number(e.target.value);
     setLimit(newLimit);
     setPage(1);
-    fetchLogs(1, newLimit);
   };
 
   const serializeDetails = (
@@ -196,6 +186,16 @@ export function LogsDataTable() {
     <div className="space-y-4 w-full">
       <LogsHeader totalLogs={totalLogs} />
 
+      {/* Query Error Banner */}
+      {isError && (
+        <Alert
+          type="error"
+          message={
+            error instanceof Error ? error.message : "Failed to load audit logs"
+          }
+        />
+      )}
+
       {/* Alert Notification */}
       {notification && (
         <Alert
@@ -217,7 +217,10 @@ export function LogsDataTable() {
             <input
               type="text"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Search action, username, IP..."
               className="w-full pl-8 pr-3 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] placeholder-[#667085]/60 focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
             />
@@ -227,7 +230,10 @@ export function LogsDataTable() {
           <div className="lg:col-span-2">
             <select
               value={selectedAction}
-              onChange={(e) => setSelectedAction(e.target.value)}
+              onChange={(e) => {
+                setSelectedAction(e.target.value);
+                setPage(1);
+              }}
               className="w-full px-2.5 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] cursor-pointer"
             >
               <option value="">All Actions</option>
@@ -259,7 +265,10 @@ export function LogsDataTable() {
             <input
               type="text"
               value={selectedUser}
-              onChange={(e) => setSelectedUser(e.target.value)}
+              onChange={(e) => {
+                setSelectedUser(e.target.value);
+                setPage(1);
+              }}
               placeholder="Filter by user..."
               className="w-full px-2.5 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] placeholder-[#667085]/60 focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
             />
@@ -270,7 +279,10 @@ export function LogsDataTable() {
             <input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setPage(1);
+              }}
               className="w-full px-2 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
               title="Start date"
             />
@@ -279,7 +291,10 @@ export function LogsDataTable() {
             <input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setPage(1);
+              }}
               className="w-full px-2 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
               title="End date"
             />

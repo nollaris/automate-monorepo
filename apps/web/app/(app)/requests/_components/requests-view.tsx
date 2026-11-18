@@ -1,24 +1,33 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { requestService } from "@/lib/api";
+import { requestKeys } from "@/lib/query-keys";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { RequestRecord } from "@/types";
 import { RequestsTable } from "./requests-table";
 import { UploadModal } from "@/components/upload-modal";
 import { Alert } from "@/components/ui/Alert";
-import { Clock, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Clock, CheckCircle2, RefreshCw } from "lucide-react";
 
 export function RequestsView() {
   const { user } = useAuth();
   const router = useRouter();
-  const [records, setRecords] = useState<RequestRecord[]>([]);
-  const [_loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalRecords, setTotalRecords] = useState(0);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending" | "completed"
+  >("all");
+  const debouncedSearch = useDebouncedValue(search, 300);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
     message: string;
@@ -30,74 +39,60 @@ export function RequestsView() {
   const canEdit = user?.role === "admin" || user?.role === "operator";
   const isAdmin = user?.role === "admin";
 
-  const loadData = useCallback(async (targetPage = 1, searchQuery = "") => {
-    try {
-      setLoading(true);
-      const res = await requestService.getData({
-        page: targetPage,
-        limit: 20,
-        q: searchQuery,
-      });
-      const fetchedRecords = res.records || [];
-      setRecords(fetchedRecords);
+  const queryParams = useMemo(
+    () => ({
+      page,
+      limit: 20,
+      q: debouncedSearch,
+      status: statusFilter,
+    }),
+    [page, debouncedSearch, statusFilter],
+  );
 
-      if (res.meta) {
-        setTotalPages(res.meta.total_pages || 1);
-        setTotalRecords(res.meta.total || 0);
-        setPage(res.meta.page || 1);
-      } else {
-        const total = res.total || fetchedRecords.length;
-        setTotalRecords(total);
-        setTotalPages(Math.max(1, Math.ceil(total / 20)));
-      }
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to fetch access records",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const { data, isFetching, isError, error, dataUpdatedAt, refetch } = useQuery(
+    {
+      queryKey: requestKeys.list(queryParams),
+      queryFn: ({ signal }) =>
+        requestService.getData({
+          ...queryParams,
+          signal,
+        }),
+      placeholderData: keepPreviousData,
+      staleTime: 20_000,
+      refetchOnWindowFocus: true,
+      refetchInterval: 45_000,
+      refetchIntervalInBackground: false,
+    },
+  );
 
-  useEffect(() => {
-    loadData(1, "");
-  }, [loadData]);
+  const records = useMemo(() => data?.records ?? [], [data]);
+  const totalPages = data?.meta?.total_pages || Math.max(1, Math.ceil((data?.total || records.length) / 20));
+  const totalRecords = data?.meta?.total ?? data?.total ?? records.length;
 
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
-    loadData(newPage, search);
   };
 
   const handleSearchChange = (newSearch: string) => {
     setSearch(newSearch);
-    loadData(1, newSearch);
+    setPage(1);
+  };
+
+  const handleStatusFilterChange = (
+    nextStatus: "all" | "pending" | "completed",
+  ) => {
+    setStatusFilter(nextStatus);
+    setPage(1);
   };
 
   const handleToggleStatus = async (ref_no: string) => {
     try {
       const res = await requestService.toggleStatus(ref_no);
       setNotification({ type: "success", message: res.message });
-      const nextStatus = res.status as "pending" | "completed";
-      setRecords((prev) =>
-        prev.map((r) => {
-          if (r["Ref No"] === ref_no) {
-            return {
-              ...r,
-              status: nextStatus,
-              completed_by:
-                nextStatus === "completed" ? (res.completed_by ?? null) : null,
-              completed_by_username:
-                nextStatus === "completed"
-                  ? (res.completed_by_username ?? null)
-                  : null,
-              completed_at:
-                nextStatus === "completed" ? (res.completed_at ?? null) : null,
-            };
-          }
-          return r;
-        }),
-      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),
+      ]);
     } catch (err: any) {
       setNotification({
         type: "error",
@@ -114,7 +109,10 @@ export function RequestsView() {
         type: "success",
         message: res.message || "Request record removed successfully",
       });
-      loadData(page, search);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),
+      ]);
     } catch (err: any) {
       setNotification({
         type: "error",
@@ -159,8 +157,25 @@ export function RequestsView() {
           </p>
         </div>
 
-        {/* Status Count Indicators */}
-        <div className="flex items-center gap-2 text-xs font-mono">
+        {/* Status Count Indicators & Refresh */}
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          {dataUpdatedAt > 0 && (
+            <span className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
+              Updated {new Date(dataUpdatedAt).toLocaleTimeString("en-GB")}
+            </span>
+          )}
+          <Button
+            variant="outline"
+            size="xs"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            title="Refresh requests"
+          >
+            <RefreshCw
+              className={`w-3 h-3 ${isFetching ? "animate-spin" : ""}`}
+            />
+            <span>Refresh</span>
+          </Button>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30">
             <Clock className="w-3.5 h-3.5" />
             <span className="font-sans font-medium">Pending:</span>
@@ -173,6 +188,18 @@ export function RequestsView() {
           </div>
         </div>
       </div>
+
+      {/* Query Error Banner */}
+      {isError && (
+        <Alert
+          type="error"
+          message={
+            error instanceof Error
+              ? error.message
+              : "Failed to fetch access records"
+          }
+        />
+      )}
 
       {/* Notification Toast/Banner */}
       {notification && (
@@ -202,6 +229,8 @@ export function RequestsView() {
           onPageChange={handlePageChange}
           onSearchChange={handleSearchChange}
           searchValue={search}
+          statusFilter={statusFilter}
+          onStatusFilterChange={handleStatusFilterChange}
           compact={false}
         />
       </div>
@@ -210,9 +239,13 @@ export function RequestsView() {
       <UploadModal
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
-        onSuccess={(msg) => {
+        onSuccess={async (msg) => {
           setNotification({ type: "success", message: msg });
-          loadData(1, search);
+          setPage(1);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
+            queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),
+          ]);
         }}
       />
     </div>

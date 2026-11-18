@@ -42,6 +42,8 @@ interface RequestsTableProps {
   onPageChange?: (page: number) => void;
   onSearchChange?: (q: string) => void;
   searchValue?: string;
+  statusFilter?: "all" | "pending" | "completed";
+  onStatusFilterChange?: (status: "all" | "pending" | "completed") => void;
   compact?: boolean;
 }
 
@@ -62,13 +64,27 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   onPageChange,
   onSearchChange,
   searchValue = "",
+  statusFilter: controlledStatusFilter,
+  onStatusFilterChange,
 }) => {
   const [internalSearch, setInternalSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
+  const [internalStatusFilter, setInternalStatusFilter] = useState<
     "all" | "pending" | "completed"
   >("all");
 
   const search = onSearchChange !== undefined ? searchValue : internalSearch;
+  const statusFilter =
+    controlledStatusFilter !== undefined
+      ? controlledStatusFilter
+      : internalStatusFilter;
+
+  const setStatusFilter = (nextStatus: "all" | "pending" | "completed") => {
+    if (onStatusFilterChange) {
+      onStatusFilterChange(nextStatus);
+    } else {
+      setInternalStatusFilter(nextStatus);
+    }
+  };
 
   const handleSearchInputChange = (val: string) => {
     if (onSearchChange) {
@@ -88,7 +104,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
 
   const filteredRecords = useMemo(() => {
     return records.filter((r) => {
-      if (statusFilter !== "all") {
+      if (!onStatusFilterChange && statusFilter !== "all") {
         const itemStatus = r.status || "pending";
         if (itemStatus !== statusFilter) return false;
       }
@@ -121,7 +137,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       }
       return true;
     });
-  }, [records, search, statusFilter, onSearchChange]);
+  }, [records, search, statusFilter, onSearchChange, onStatusFilterChange]);
 
   const displayTotal =
     totalRecords !== undefined ? totalRecords : filteredRecords.length;
