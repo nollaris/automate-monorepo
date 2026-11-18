@@ -1,55 +1,60 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import RootPage from "../app/(app)/(root)/page";
 import { requestService } from "@/lib/api";
 
 // Mock api service
 vi.mock("@/lib/api", () => ({
   requestService: {
-    getData: vi.fn(),
+    getSummary: vi.fn(),
   },
 }));
 
+function renderWithQuery(ui: React.ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
+
 describe("RootPage", () => {
   beforeEach(() => {
-    vi.mocked(requestService.getData).mockReset();
+    vi.mocked(requestService.getSummary).mockReset();
   });
 
   it("renders dashboard page content without AD Domain Scope card", async () => {
-    vi.mocked(requestService.getData).mockResolvedValue({
-      records: [],
-      columns: [],
+    vi.mocked(requestService.getSummary).mockResolvedValue({
       total: 0,
+      completed: 0,
+      pending: 0,
+      recent_records: [],
     });
 
-    render(<RootPage />);
+    renderWithQuery(<RootPage />);
     expect(screen.getByText("Dashboard Overview")).toBeInTheDocument();
     expect(screen.queryByText("AD Domain Scope")).not.toBeInTheDocument();
   });
 
-  it("fetches all pages when total_pages > 1 to compute full dashboard totals", async () => {
-    vi.mocked(requestService.getData)
-      .mockResolvedValueOnce({
-        records: [
-          { "Ref No": "ITUPYT1-26-001", status: "pending" },
-          { "Ref No": "ITUPYT1-26-002", status: "completed" },
-        ],
-        columns: [],
-        total: 3,
-        meta: { page: 1, limit: 200, total: 3, total_pages: 2, columns: [] },
-      })
-      .mockResolvedValueOnce({
-        records: [{ "Ref No": "ITUPYT1-26-003", status: "pending" }],
-        columns: [],
-        total: 3,
-        meta: { page: 2, limit: 200, total: 3, total_pages: 2, columns: [] },
-      });
+  it("fetches summary in a single call to compute dashboard totals and recent records", async () => {
+    vi.mocked(requestService.getSummary).mockResolvedValueOnce({
+      total: 3,
+      completed: 1,
+      pending: 2,
+      recent_records: [
+        { "Ref No": "ITUPYT1-26-001", status: "pending" },
+        { "Ref No": "ITUPYT1-26-003", status: "pending" },
+        { "Ref No": "ITUPYT1-26-002", status: "completed" },
+      ],
+    });
 
-    render(<RootPage />);
+    renderWithQuery(<RootPage />);
 
     await waitFor(() => {
       expect(screen.getByText("3")).toBeInTheDocument();
     });
-    expect(vi.mocked(requestService.getData)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(requestService.getSummary)).toHaveBeenCalledTimes(1);
   });
 });
