@@ -762,6 +762,9 @@ def _init_db_locked(dsn: str) -> None:
             "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_at ON public.user_requests (status, created_at DESC)"
         )
         cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_id ON public.user_requests (status, created_at DESC, id DESC)"
+        )
+        cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_user_requests_citizen_hash ON public.user_requests (citizen_id_hash) WHERE citizen_id_hash IS NOT NULL"
         )
         cursor.execute(
@@ -1130,7 +1133,9 @@ def _hydrate_requests(
 
 
 def get_all_records(
-    search_query: str | None = None, dsn: str | None = None
+    search_query: str | None = None,
+    status_filter: str | None = None,
+    dsn: str | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieves normalized request records formatted for backward compatibility + v2 metadata."""
     ensure_db_initialized(dsn)
@@ -1144,6 +1149,10 @@ def get_all_records(
             WHERE 1=1
         """
         params: list[Any] = []
+
+        if status_filter in ("pending", "completed"):
+            sql += " AND COALESCE(ur.status, 'pending') = %s"
+            params.append(status_filter)
 
         if search_query:
             sq = f"%{search_query.strip()}%"
@@ -1180,13 +1189,16 @@ def get_all_records(
 
 def get_paginated_records(
     search_query: str | None = None,
+    status_filter: str = "all",
     page: int = 1,
     limit: int = 20,
     sort_by: str = "ref_no",
     order: str = "asc",
     dsn: str | None = None,
 ) -> dict[str, Any]:
-    all_records = get_all_records(search_query=search_query, dsn=dsn)
+    all_records = get_all_records(
+        search_query=search_query, status_filter=status_filter, dsn=dsn
+    )
     reverse = order.lower() == "desc"
 
     if sort_by in ("ref_no", "Ref No"):
@@ -1215,6 +1227,48 @@ def get_paginated_records(
         "total_pages": total_pages,
         "columns": COLUMNS,
     }
+
+
+def get_requests_summary(dsn: str | None = None) -> dict[str, Any]:
+    """Returns aggregate counts and top 10 recent records (pending first, then newest)."""
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE status = 'completed') AS completed,
+                COUNT(*) FILTER (WHERE COALESCE(status, 'pending') <> 'completed') AS pending
+            FROM public.user_requests
+            """
+        )
+        counts_row = cursor.fetchone() or {}
+
+        cursor.execute(
+            """
+            SELECT ur.*, su.username AS completed_by_username
+            FROM public.user_requests ur
+            LEFT JOIN public.system_users su ON su.id = ur.completed_by
+            ORDER BY
+                (CASE WHEN COALESCE(ur.status, 'pending') = 'pending' THEN 0 ELSE 1 END) ASC,
+                ur.created_at DESC NULLS LAST,
+                ur.id DESC
+            LIMIT 10
+            """
+        )
+        recent_rows = cursor.fetchall()
+        recent_records = _hydrate_requests(cursor, recent_rows, include_history=False)
+
+        return {
+            "total": int(counts_row.get("total") or 0),
+            "completed": int(counts_row.get("completed") or 0),
+            "pending": int(counts_row.get("pending") or 0),
+            "recent_records": recent_records,
+        }
+    finally:
+        conn.close()
 
 
 def delete_record_by_ref_no(ref_no: str, dsn: str | None = None) -> bool:

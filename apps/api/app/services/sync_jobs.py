@@ -37,14 +37,30 @@ class SyncJob:
     progress: int = 0
     message: str = "Initializing..."
     logs: list[str] = field(default_factory=list)
+    log_total: int = 0
     result: dict[str, Any] | None = None
     error: str | None = None
     triggered_by: str = ""
     created_at: float = field(default_factory=time.time)
     finished_at: float | None = None
 
-    def to_dict(self, tail: int = MAX_LOG_LINES) -> dict[str, Any]:
+    def append_log(self, line: str) -> None:
+        self.logs.append(line)
+        self.log_total += 1
+        if len(self.logs) > MAX_LOG_LINES:
+            del self.logs[: len(self.logs) - MAX_LOG_LINES]
+
+    def to_dict(
+        self, tail: int = MAX_LOG_LINES, log_offset: int | None = None
+    ) -> dict[str, Any]:
         # NB: credentials are never stored on the job, so they can't leak here.
+        if log_offset is None:
+            logs_slice = self.logs[-tail:]
+        else:
+            trimmed_count = max(0, self.log_total - len(self.logs))
+            start_idx = max(0, log_offset - trimmed_count)
+            logs_slice = self.logs[start_idx:]
+
         return {
             "id": self.id,
             "scope": self.scope,
@@ -53,7 +69,8 @@ class SyncJob:
             "step": self.step,
             "progress": self.progress,
             "message": self.message,
-            "logs": self.logs[-tail:],
+            "logs": logs_slice,
+            "log_total": self.log_total,
             "result": self.result,
             "error": self.error,
             "triggered_by": self.triggered_by,
@@ -149,7 +166,7 @@ class SyncJobManager:
             job.status = "cancelled"
             job.step = "cancelled"
             job.message = "Sync job cancelled by user."
-            job.logs.append(f"[{job.progress}%] Sync job cancelled by user.")
+            job.append_log(f"[{job.progress}%] Sync job cancelled by user.")
             job.finished_at = time.time()
             self._active_id = None
 
@@ -187,9 +204,7 @@ class SyncJobManager:
                 job.progress = int(event.get("progress", job.progress))
             if message:
                 job.message = message
-                job.logs.append(f"[{job.progress}%] {message}")
-                if len(job.logs) > MAX_LOG_LINES:
-                    del job.logs[: len(job.logs) - MAX_LOG_LINES]
+                job.append_log(f"[{job.progress}%] {message}")
             if step == "completed":
                 job.status = "completed"
                 job.result = event.get("data")

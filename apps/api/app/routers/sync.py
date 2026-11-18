@@ -1,7 +1,7 @@
 import json
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
 
 from .. import database as db
@@ -110,12 +110,13 @@ async def get_current_sync_job(
 @router.get("/jobs/{job_id}")
 async def get_sync_job(
     job_id: str,
+    log_offset: int | None = Query(default=None, ge=0),
     user: dict[str, Any] = Depends(require_role("admin", "operator")),
 ):
     job = job_manager.get(job_id)
     if not job:
         raise HTTPException(status_code=404, detail="Sync job not found")
-    return api_success(data=job.to_dict())
+    return api_success(data=job.to_dict(log_offset=log_offset))
 
 
 @router.post("/paolo")
