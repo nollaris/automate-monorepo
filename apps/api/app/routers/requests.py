@@ -160,6 +160,17 @@ def get_requests_summary(
     return api_success(data=summary)
 
 
+@router.get("/filters", response_model=ApiResponse[dict[str, Any]])
+def get_request_filters(
+    current_user: dict[str, Any] = Depends(get_current_user),
+):
+    """
+    Returns available hospital and scope filter options from the database.
+    """
+    options = db.get_request_filter_options()
+    return api_success(data=options)
+
+
 @router.delete("", response_model=ApiResponse[MessageData])
 @router.delete("/", response_model=ApiResponse[MessageData])
 def clear_all_requests(

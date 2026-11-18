@@ -268,6 +268,25 @@ export interface RequestsSummaryResponse {
   recent_records: RequestRecord[];
 }
 
+export interface RequestHospitalFilterOption {
+  code: string;
+  name_th: string;
+  name_en?: string | null;
+  hospital_group?: string | null;
+}
+
+export interface RequestScopeFilterOption {
+  code: string;
+  name_th: string;
+  name_en?: string | null;
+  sort_order?: number;
+}
+
+export interface RequestFilterOptionsResponse {
+  hospitals: RequestHospitalFilterOption[];
+  scopes: RequestScopeFilterOption[];
+}
+
 export const requestService = {
   async getData(optionsOrQ?: string | GetRequestsQueryOptions): Promise<{
     records: RequestRecord[];
@@ -331,6 +350,20 @@ export const requestService = {
         extractErrorMessage(data, "Failed to fetch requests summary"),
       );
     return data.data as RequestsSummaryResponse;
+  },
+
+  async getFilterOptions(
+    signal?: AbortSignal,
+  ): Promise<RequestFilterOptionsResponse> {
+    const res = await authFetch(`${API_BASE}/api/v1/requests/filters`, {
+      signal,
+    });
+    const data = await res.json();
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to fetch request filter options"),
+      );
+    return data.data as RequestFilterOptionsResponse;
   },
 
   async getRequest(

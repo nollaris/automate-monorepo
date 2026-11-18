@@ -3,6 +3,10 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
+import type {
+  RequestHospitalFilterOption,
+  RequestScopeFilterOption,
+} from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import {
   Trash2,
@@ -56,6 +60,8 @@ interface RequestsTableProps {
   onScopeFilterChange?: (scope: ScopeFilterValue) => void;
   hospitalFilter?: string;
   onHospitalFilterChange?: (hospital: string) => void;
+  hospitalOptions?: RequestHospitalFilterOption[];
+  scopeOptions?: RequestScopeFilterOption[];
   compact?: boolean;
 }
 
@@ -83,6 +89,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   onScopeFilterChange,
   hospitalFilter: controlledHospitalFilter,
   onHospitalFilterChange,
+  hospitalOptions: apiHospitalOptions,
+  scopeOptions: apiScopeOptions,
 }) => {
   const [internalSearch, setInternalSearch] = useState("");
   const [internalStatusFilter, setInternalStatusFilter] = useState<
@@ -218,8 +226,54 @@ const getRecordHospitalEntries = (
   return [];
 };
 
+const ACCOUNT_CODE_TO_SCOPE: Record<string, ScopeFilterValue> = {
+  AD: "ad",
+  EMAIL: "email",
+  INTERNET: "internet",
+  EXT_WEB_APP: "webapp",
+  VPN: "vpn",
+};
+
+const DEFAULT_SCOPE_OPTIONS: { value: ScopeFilterValue; label: string }[] = [
+  { value: "ad", label: "Scope: AD" },
+  { value: "email", label: "Scope: Mailbox" },
+  { value: "internet", label: "Scope: Internet" },
+  { value: "webapp", label: "Scope: Web App" },
+  { value: "vpn", label: "Scope: VPN" },
+];
+
+const SCOPE_SHORT_LABELS: Record<ScopeFilterValue, string> = {
+  all: "All",
+  ad: "AD",
+  email: "Mailbox",
+  internet: "Internet",
+  webapp: "Web App",
+  vpn: "VPN",
+};
+
+  const scopeOptions = useMemo(() => {
+    if (!apiScopeOptions || apiScopeOptions.length === 0) {
+      return DEFAULT_SCOPE_OPTIONS;
+    }
+    const mapped: { value: ScopeFilterValue; label: string }[] = [];
+    apiScopeOptions.forEach((item) => {
+      const value = ACCOUNT_CODE_TO_SCOPE[item.code.toUpperCase()];
+      if (value && !mapped.some((m) => m.value === value)) {
+        mapped.push({
+          value,
+          label: `Scope: ${SCOPE_SHORT_LABELS[value] || item.name_th}`,
+        });
+      }
+    });
+    return mapped.length > 0 ? mapped : DEFAULT_SCOPE_OPTIONS;
+  }, [apiScopeOptions]);
+
   const hospitalOptions = useMemo(() => {
-    const map = new Map<string, string>(Object.entries(HOSPITAL_CODE_TO_NAME));
+    const map = new Map<string, string>(
+      apiHospitalOptions && apiHospitalOptions.length > 0
+        ? apiHospitalOptions.map((h) => [h.code, h.name_th || h.code])
+        : Object.entries(HOSPITAL_CODE_TO_NAME),
+    );
     records.forEach((r) => {
       getRecordHospitalEntries(r).forEach((h) => {
         if (!map.has(h.code)) {
@@ -234,9 +288,13 @@ const getRecordHospitalEntries = (
       );
     }
     return Array.from(map.entries())
-      .map(([code, label]) => ({ code, label }))
-      .sort((a, b) => a.label.localeCompare(b.label, "th"));
-  }, [records, hospitalFilter]);
+      .map(([code, name]) => ({
+        code,
+        label: name !== code ? `${name} (${code})` : name,
+        sortKey: name,
+      }))
+      .sort((a, b) => a.sortKey.localeCompare(b.sortKey, "th"));
+  }, [apiHospitalOptions, records, hospitalFilter]);
 
   const filteredRecords = useMemo(() => {
     return records.filter((r) => {
@@ -374,11 +432,11 @@ const getRecordHospitalEntries = (
                 className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer"
               >
                 <option value="all">Scope: All</option>
-                <option value="ad">Scope: AD</option>
-                <option value="email">Scope: Mailbox</option>
-                <option value="internet">Scope: Internet</option>
-                <option value="webapp">Scope: Web App</option>
-                <option value="vpn">Scope: VPN</option>
+                {scopeOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
               </select>
 
               <select

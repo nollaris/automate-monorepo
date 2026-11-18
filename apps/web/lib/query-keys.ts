@@ -3,6 +3,8 @@ export interface RequestListQueryParams {
   limit?: number;
   q?: string;
   status?: "all" | "pending" | "completed";
+  scope?: string;
+  hospital?: string;
   sortBy?: string;
   order?: "asc" | "desc";
 }
@@ -23,6 +25,7 @@ export const requestKeys = {
   list: (params: RequestListQueryParams) =>
     [...requestKeys.lists(), params] as const,
   summary: () => [...requestKeys.all, "summary"] as const,
+  filters: () => [...requestKeys.all, "filters"] as const,
   details: () => [...requestKeys.all, "detail"] as const,
   detail: (refNo: string) => [...requestKeys.details(), refNo] as const,
   auditTrails: (refNo: string) =>

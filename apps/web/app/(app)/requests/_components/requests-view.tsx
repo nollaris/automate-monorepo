@@ -189,6 +189,12 @@ export function RequestsView() {
     },
   );
 
+  const { data: filterOptions } = useQuery({
+    queryKey: requestKeys.filters(),
+    queryFn: ({ signal }) => requestService.getFilterOptions(signal),
+    staleTime: 5 * 60_000,
+  });
+
   const toggleStatusMutation = useMutation({
     mutationFn: (ref_no: string) => requestService.toggleStatus(ref_no),
     onMutate: async (ref_no) => {
@@ -422,6 +428,8 @@ export function RequestsView() {
           onScopeFilterChange={handleScopeFilterChange}
           hospitalFilter={hospitalFilter}
           onHospitalFilterChange={handleHospitalFilterChange}
+          hospitalOptions={filterOptions?.hospitals}
+          scopeOptions={filterOptions?.scopes}
           compact={false}
         />
       </div>

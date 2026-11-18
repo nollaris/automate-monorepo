@@ -1175,8 +1175,41 @@ SCOPE_TO_ACCOUNT_CODE: dict[str, str] = {
     "email": "EMAIL",
     "internet": "INTERNET",
     "webapp": "EXT_WEB_APP",
+    "ext_web_app": "EXT_WEB_APP",
     "vpn": "VPN",
 }
+
+
+def get_request_filter_options(dsn: str | None = None) -> dict[str, Any]:
+    """Returns hospital and scope (account type) filter options from PostgreSQL."""
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT code, name_th, name_en, hospital_group
+            FROM public.hospitals
+            ORDER BY name_th ASC
+            """
+        )
+        hospitals = [dict(row) for row in cursor.fetchall()]
+
+        cursor.execute(
+            """
+            SELECT code, name_th, name_en, sort_order
+            FROM public.account_types
+            ORDER BY sort_order ASC, code ASC
+            """
+        )
+        scopes = [dict(row) for row in cursor.fetchall()]
+
+        return {
+            "hospitals": hospitals,
+            "scopes": scopes,
+        }
+    finally:
+        conn.close()
 
 
 def get_all_records(
