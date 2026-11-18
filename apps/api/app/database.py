@@ -737,22 +737,60 @@ def _init_db_locked(dsn: str) -> None:
             ON CONFLICT (code) DO NOTHING
             """
         )
+        # Migrate legacy hospital codes to AD office codes before seeding
+        cursor.execute(
+            """
+            UPDATE public.hospitals
+            SET code = 'PPG'
+            WHERE name_th = 'โรงพยาบาลพญาไท พหลโยธิน'
+              AND code <> 'PPG'
+              AND NOT EXISTS (SELECT 1 FROM public.hospitals WHERE code = 'PPG')
+            """
+        )
+        cursor.execute(
+            """
+            UPDATE public.hospitals
+            SET code = 'PTP'
+            WHERE name_th = 'โรงพยาบาลเปาโล พหลโยธิน'
+              AND code <> 'PTP'
+              AND NOT EXISTS (SELECT 1 FROM public.hospitals WHERE code = 'PTP')
+            """
+        )
+        for old_code, new_code in (
+            ("PY1", "PT1"),
+            ("PY2", "PT2"),
+            ("PY3", "PT3"),
+            ("PYN", "PTN"),
+            ("PYS", "PTS"),
+            ("PLP", "PLD"),
+        ):
+            cursor.execute(
+                """
+                UPDATE public.hospitals
+                SET code = %s
+                WHERE code = %s
+                  AND NOT EXISTS (SELECT 1 FROM public.hospitals WHERE code = %s)
+                """,
+                (new_code, old_code, new_code),
+            )
+
         cursor.execute(
             """
             INSERT INTO public.hospitals (code, name_th, name_en, hospital_group)
             VALUES
-                ('PTP',   'โรงพยาบาลพญาไท พหลโยธิน', 'Phyathai Phaholyothin Hospital', 'prasit'),
-                ('PY1',   'โรงพยาบาลพญาไท 1',        'Phyathai 1 Hospital',            'phyathai'),
-                ('PY2',   'โรงพยาบาลพญาไท 2',        'Phyathai 2 Hospital',            'phyathai'),
-                ('PY3',   'โรงพยาบาลพญาไท 3',        'Phyathai 3 Hospital',            'phyathai'),
-                ('PYN',   'โรงพยาบาลพญาไท นวมินทร์',  'Phyathai Nawamin Hospital',      'phyathai'),
-                ('PYS',   'โรงพยาบาลพญาไท ศรีราชา',   'Phyathai Sriracha Hospital',     'phyathai'),
-                ('PAOLO', 'โรงพยาบาลเปาโล พหลโยธิน',  'Paolo Phaholyothin Hospital',    'paolo'),
-                ('PLK',   'โรงพยาบาลเปาโล เกษตร',     'Paolo Kaset Hospital',           'paolo'),
-                ('PLS',   'โรงพยาบาลเปาโล สมุทรปราการ','Paolo Samutprakarn Hospital',   'paolo'),
-                ('PLR',   'โรงพยาบาลเปาโล รังสิต',    'Paolo Rangsit Hospital',         'paolo'),
-                ('PLC',   'โรงพยาบาลเปาโล โชคชัย 4',  'Paolo Chokchai 4 Hospital',      'paolo'),
-                ('PLP',   'โรงพยาบาลเปาโล พระประแดง', 'Paolo Phrapradaeng Hospital',    'paolo')
+                ('PPG', 'โรงพยาบาลพญาไท พหลโยธิน', 'Phyathai Phaholyothin Hospital', 'prasit'),
+                ('PT1', 'โรงพยาบาลพญาไท 1',        'Phyathai 1 Hospital',            'phyathai'),
+                ('PT2', 'โรงพยาบาลพญาไท 2',        'Phyathai 2 Hospital',            'phyathai'),
+                ('PT3', 'โรงพยาบาลพญาไท 3',        'Phyathai 3 Hospital',            'phyathai'),
+                ('PTN', 'โรงพยาบาลพญาไท นวมินทร์',  'Phyathai Nawamin Hospital',      'phyathai'),
+                ('PTS', 'โรงพยาบาลพญาไท ศรีราชา',   'Phyathai Sriracha Hospital',     'phyathai'),
+                ('PTW', 'โรงพยาบาลพญาไท บ่อวิน',    'Phyathai Bowin Hospital',        'phyathai'),
+                ('PTP', 'โรงพยาบาลเปาโล พหลโยธิน',  'Paolo Phaholyothin Hospital',    'paolo'),
+                ('PLK', 'โรงพยาบาลเปาโล เกษตร',     'Paolo Kaset Hospital',           'paolo'),
+                ('PLS', 'โรงพยาบาลเปาโล สมุทรปราการ','Paolo Samutprakarn Hospital',   'paolo'),
+                ('PLR', 'โรงพยาบาลเปาโล รังสิต',    'Paolo Rangsit Hospital',         'paolo'),
+                ('PLC', 'โรงพยาบาลเปาโล โชคชัย 4',  'Paolo Chokchai 4 Hospital',      'paolo'),
+                ('PLD', 'โรงพยาบาลเปาโล พระประแดง', 'Paolo Phrapradaeng Hospital',    'paolo')
             ON CONFLICT (code) DO NOTHING
             """
         )
@@ -1184,9 +1222,9 @@ def get_all_records(
                     SELECT 1 FROM public.request_hospitals rh
                     JOIN public.hospitals h ON h.id = rh.hospital_id
                     WHERE rh.request_id = ur.id
-                      AND (UPPER(h.code) = UPPER(%s) OR h.name_th = %s)
+                      AND UPPER(h.code) = UPPER(%s)
                 )"""
-                params.extend([clean_hosp, clean_hosp])
+                params.append(clean_hosp)
 
         if search_query:
             sq = f"%{search_query.strip()}%"

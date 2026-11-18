@@ -122,8 +122,8 @@ def test_get_paginated_records_scope_and_hospital_filters():
     assert "REQ-FILTER-002" in email_refs
     assert "REQ-FILTER-001" not in email_refs
 
-    pyn_results = db.get_paginated_records(hospital_filter="PYN")
-    pyn_refs = [r["Ref No"] for r in pyn_results["records"]]
-    assert "REQ-FILTER-002" in pyn_refs
-    assert "REQ-FILTER-001" not in pyn_refs
+    ptn_results = db.get_paginated_records(hospital_filter="PTN")
+    ptn_refs = [r["Ref No"] for r in ptn_results["records"]]
+    assert "REQ-FILTER-002" in ptn_refs
+    assert "REQ-FILTER-001" not in ptn_refs
 
