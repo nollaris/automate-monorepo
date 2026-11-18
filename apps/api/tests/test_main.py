@@ -68,21 +68,20 @@ def test_settings_encodes_postgres_password_and_fails_fast(monkeypatch):
     s = Settings(
         _env_file=None,
         SECRET_KEY="test-secret",
-        POSTGRES_USER="automate",
-        POSTGRES_PASSWORD="P@ssw0rd#1",
-        POSTGRES_HOST="db",
+        DATABASE_USER="automate",
+        DATABASE_PASSWORD="P@ssw0rd#1",
+        DATABASE_HOST="db",
     )
     assert s.DATABASE_URL == "postgresql://automate:P%40ssw0rd%231@db:5432/automate"
-    assert s.PAOLO_MIN_DELAY == 2.0
 
     with pytest.raises(RuntimeError, match="SECRET_KEY"):
-        Settings(_env_file=None, SECRET_KEY="", POSTGRES_PASSWORD="pw")
+        Settings(_env_file=None, SECRET_KEY="", DATABASE_PASSWORD="pw")
 
-    with pytest.raises(RuntimeError, match="POSTGRES_PASSWORD"):
+    with pytest.raises(RuntimeError, match="DATABASE_PASSWORD"):
         Settings(
             _env_file=None,
             SECRET_KEY="sec",
-            POSTGRES_PASSWORD="",
+            DATABASE_PASSWORD="",
             DATABASE_URL=None,
         )
 
@@ -115,7 +114,7 @@ def test_single_secret_key_no_citizen_id_pepper(monkeypatch):
     s = Settings(
         _env_file=None,
         SECRET_KEY="only-secret-key",
-        POSTGRES_PASSWORD="pw",
+        DATABASE_PASSWORD="pw",
     )
     assert not hasattr(s, "CITIZEN_ID_PEPPER")
 

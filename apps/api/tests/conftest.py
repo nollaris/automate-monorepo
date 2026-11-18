@@ -9,7 +9,7 @@ import os
 
 # Ensure required test secrets exist before importing app modules (even without .env)
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-32-bytes-minimum")
-os.environ.setdefault("POSTGRES_PASSWORD", "test-postgres-password")
+os.environ.setdefault("DATABASE_PASSWORD", "test-postgres-password")
 os.environ.setdefault("ADMIN_PASSWORD", "Admin@Automate2026")
 
 import psycopg
