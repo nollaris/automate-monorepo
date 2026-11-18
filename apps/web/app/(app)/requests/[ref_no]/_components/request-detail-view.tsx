@@ -490,13 +490,7 @@ export function RequestDetailView({
       )}
 
       {/* Profile & Status Header */}
-      <div
-        className={`bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs ${
-          isCompleted
-            ? "status-indicator-completed"
-            : "status-indicator-pending"
-        }`}
-      >
+      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
@@ -556,7 +550,7 @@ export function RequestDetailView({
         {proxyParseWarning && (
           <div
             role="status"
-            className="mt-3 px-3 py-2 rounded border border-[#e2e2dc] dark:border-[#283244] border-l-2 border-l-[#d98a00] bg-[#d98a00]/5 text-xs text-[#1d2330] dark:text-[#f3f4f6] flex items-start gap-2"
+            className="mt-3 px-3 py-2 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#d98a00]/5 text-xs text-[#1d2330] dark:text-[#f3f4f6] flex items-start gap-2"
           >
             <AlertTriangle className="w-3.5 h-3.5 text-[#d98a00] shrink-0 mt-0.5" />
             <span>{proxyParseWarning}</span>
@@ -565,7 +559,7 @@ export function RequestDetailView({
 
         {/* Author / Submitter Banner (when submitted on behalf) */}
         {hasSubmitter && (
-          <div className="mt-3 px-3 py-2.5 rounded border border-[#e2e2dc] dark:border-[#283244] border-l-2 border-l-[#2f5bea] bg-[#f6f6f3] dark:bg-[#11151c] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="mt-3 px-3 py-2.5 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3] dark:bg-[#11151c] flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-[11px] font-medium text-[#2f5bea] dark:text-[#7ba1ff]">
                 ผู้เขียนคำขอ (ยื่นขอแทน):

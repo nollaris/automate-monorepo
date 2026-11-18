@@ -17,7 +17,6 @@ import { RequestsTable } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
 import { Alert } from "@/components/ui/Alert";
-import { Clock, CheckCircle2 } from "lucide-react";
 
 const VALID_STATUSES = ["all", "pending", "completed"] as const;
 const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -153,7 +152,7 @@ export function RequestsView() {
     [queryParams],
   );
 
-  const { data, isError, error, dataUpdatedAt } = useQuery(
+  const { data, isError, error } = useQuery(
     {
       queryKey: listQueryKey,
       queryFn: ({ signal }) =>
@@ -310,49 +309,17 @@ export function RequestsView() {
     }
   };
 
-  // Quick tally for items currently visible on this page
-  const pageStats = useMemo(() => {
-    const pendingOnPage = records.filter(
-      (r) => r.status !== "completed",
-    ).length;
-    const completedOnPage = records.filter(
-      (r) => r.status === "completed",
-    ).length;
-    return { pendingOnPage, completedOnPage };
-  }, [records]);
-
   return (
     <div className="space-y-4 w-full">
       {/* Header Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
-        <div>
-          <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
-            Provisioning Desk
-          </h1>
-          <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-            Active Directory & Exchange mailbox requests queue and provisioning
-            workbench
-          </p>
-        </div>
-
-        {/* Status Count Indicators */}
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-          {dataUpdatedAt > 0 && (
-            <span className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
-              Updated {new Date(dataUpdatedAt).toLocaleTimeString("en-GB")}
-            </span>
-          )}
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30">
-            <Clock className="w-3.5 h-3.5" />
-            <span className="font-sans font-medium">Pending:</span>
-            <span className="font-bold">{pageStats.pendingOnPage}</span>
-          </div>
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] border border-[#1f8f5f]/30">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span className="font-sans font-medium">Provisioned:</span>
-            <span className="font-bold">{pageStats.completedOnPage}</span>
-          </div>
-        </div>
+      <div className="pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
+        <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+          Provisioning Desk
+        </h1>
+        <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
+          Active Directory & Exchange mailbox requests queue and provisioning
+          workbench
+        </p>
       </div>
 
       {/* Query Error Banner */}

@@ -92,11 +92,7 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
                 return (
                   <tr
                     key={r["Ref No"] || idx}
-                    className={`hover:bg-[#f6f6f3]/60 dark:hover:bg-[#202735]/40 transition-colors ${
-                      isCompleted
-                        ? "status-indicator-completed"
-                        : "status-indicator-pending"
-                    }`}
+                    className="hover:bg-[#f6f6f3]/60 dark:hover:bg-[#202735]/40 transition-colors"
                   >
                     <td className="px-3.5 py-2.5 font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
                       <Link

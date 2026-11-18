@@ -459,11 +459,7 @@ const getRecordHospitalEntries = (
                   <tr
                     key={r["Ref No"] || idx}
                     onClick={() => handleRowClickAction(r)}
-                    className={`transition-colors cursor-pointer ${
-                      isCompleted
-                        ? "status-indicator-completed"
-                        : "status-indicator-pending"
-                    } hover:bg-[#f6f6f3]/80 dark:hover:bg-[#202735]/50`}
+                    className="transition-colors cursor-pointer hover:bg-[#f6f6f3]/80 dark:hover:bg-[#202735]/50"
                   >
                     {/* Reference & Employee ID */}
                     <td className="px-3.5 py-2.5 whitespace-nowrap">

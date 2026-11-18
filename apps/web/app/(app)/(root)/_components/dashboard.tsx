@@ -2,25 +2,20 @@
 
 import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
 import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import type { KpiStats } from "@/types";
 import { KpiCards } from "./kpi-cards";
 import { RecentRequestsTable } from "./recent-requests-table";
 import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function Dashboard() {
   const {
     data,
     isLoading: loading,
-    isFetching,
     isError,
     error,
-    dataUpdatedAt,
-    refetch,
   } = useQuery({
     queryKey: requestKeys.summary(),
     queryFn: ({ signal }) => requestService.getSummary(signal),
@@ -55,26 +50,6 @@ export function Dashboard() {
           <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
             Directory and mailbox provisioning queue status
           </p>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs font-mono">
-          {dataUpdatedAt > 0 && (
-            <span className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
-              Updated {new Date(dataUpdatedAt).toLocaleTimeString("en-GB")}
-            </span>
-          )}
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            title="Refresh dashboard"
-          >
-            <RefreshCw
-              className={`w-3 h-3 ${isFetching ? "animate-spin" : ""}`}
-            />
-            <span>Refresh</span>
-          </Button>
         </div>
       </div>
 
