@@ -55,8 +55,16 @@ const baseRecord: RequestRecord = {
 };
 
 describe("RequestDetailView submitter & proxy warning", () => {
-  it("renders submitter details and strips duplicated submitter note from remarks", () => {
-    renderWithQuery(<RequestDetailView initialRecord={baseRecord} />);
+  it("renders submitter details above Entitlements and preserves original remarks with newlines", () => {
+    const multilineRecord: RequestRecord = {
+      ...baseRecord,
+      ข้อมูลเพิ่มเติม:
+        "ขอสิทธิ์ระบบ e-MAR\nบรรทัดที่ 2 (ยื่นคำขอแทนโดย: พิมพ์ลดา รวีเลิศกุลภัทร์ (รหัสพนักงาน: 750457))",
+    };
+
+    const { container } = renderWithQuery(
+      <RequestDetailView initialRecord={multilineRecord} />,
+    );
 
     expect(screen.getByText("ขอแทน (On behalf)")).toBeInTheDocument();
     expect(screen.getByText("ผู้เขียนคำขอ (ยื่นขอแทน):")).toBeInTheDocument();
@@ -67,8 +75,17 @@ describe("RequestDetailView submitter & proxy warning", () => {
       screen.getAllByText(/พิมพ์ลดา รวีเลิศกุลภัทร์/).length,
     ).toBeGreaterThan(0);
     expect(screen.getByText("#750457")).toBeInTheDocument();
-    expect(screen.getByText("ขอสิทธิ์ระบบ e-MAR")).toBeInTheDocument();
-    expect(screen.queryByText(/ยื่นคำขอแทนโดย:/)).not.toBeInTheDocument();
+
+    // Preserves verbatim remarks including newlines and submitter text
+    expect(screen.getByText(/ขอสิทธิ์ระบบ e-MAR/)).toBeInTheDocument();
+    expect(screen.getByText(/บรรทัดที่ 2/)).toBeInTheDocument();
+    expect(screen.getByText(/ยื่นคำขอแทนโดย:/)).toBeInTheDocument();
+
+    // Submitter banner appears above Entitlements
+    const text = container.textContent || "";
+    expect(text.indexOf("ผู้เขียนคำขอ (ยื่นขอแทน):")).toBeLessThan(
+      text.indexOf("Entitlements:"),
+    );
   });
 
   it("does not render submitter row when request is not on behalf", () => {

@@ -334,15 +334,13 @@ export function RequestDetailView({
   );
   const proxyParseWarning = (record.proxy_parse_warning || "").trim();
 
-  const rawAdditionalNotes = (record["ข้อมูลเพิ่มเติม"] || "").trim();
-  const additionalNotes = hasSubmitter
-    ? rawAdditionalNotes
-        .replace(/\s*\(ยื่นคำขอแทนโดย:.*\)\s*$/, "")
-        .replace(/^ยื่นคำขอแทนโดย:.*$/, "")
-        .trim()
-    : rawAdditionalNotes;
+  const rawAdditionalNotes = record["ข้อมูลเพิ่มเติม"] || "";
+  const trimmedAdditionalNotes = rawAdditionalNotes.trim();
+  const additionalNotes = rawAdditionalNotes;
   const hasAdditionalNotes = Boolean(
-    additionalNotes && additionalNotes !== "-" && additionalNotes !== "No Data",
+    trimmedAdditionalNotes &&
+      trimmedAdditionalNotes !== "-" &&
+      trimmedAdditionalNotes !== "No Data",
   );
 
   let standardScript = "";
@@ -557,30 +555,6 @@ export function RequestDetailView({
           </div>
         )}
 
-        {/* Author / Submitter Banner (when submitted on behalf) */}
-        {hasSubmitter && (
-          <div className="mt-3 px-3 py-2.5 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3] dark:bg-[#11151c] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-[11px] font-medium text-[#2f5bea] dark:text-[#7ba1ff]">
-                ผู้เขียนคำขอ (ยื่นขอแทน):
-              </span>
-              <span className="font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-                {submitterNameTh || submitterNameEn}
-              </span>
-              {submitterNameTh && submitterNameEn && (
-                <span className="text-[#667085] dark:text-[#94a3b8]">
-                  ({submitterNameEn})
-                </span>
-              )}
-            </div>
-            {submitterEmpId && (
-              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white dark:bg-[#181e28] border border-[#e2e2dc] dark:border-[#283244] text-[#1d2330] dark:text-[#f3f4f6]">
-                #{submitterEmpId}
-              </span>
-            )}
-          </div>
-        )}
-
         {/* Identity Details */}
         {hasSubmitter && (
           <div className="pt-3 text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
@@ -688,6 +662,30 @@ export function RequestDetailView({
             )}
           </div>
         </div>
+
+        {/* Author / Submitter Banner (when submitted on behalf) */}
+        {hasSubmitter && (
+          <div className="mt-3 px-3 py-2.5 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3] dark:bg-[#11151c] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-[11px] font-medium text-[#2f5bea] dark:text-[#7ba1ff]">
+                ผู้เขียนคำขอ (ยื่นขอแทน):
+              </span>
+              <span className="font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                {submitterNameTh || submitterNameEn}
+              </span>
+              {submitterNameTh && submitterNameEn && (
+                <span className="text-[#667085] dark:text-[#94a3b8]">
+                  ({submitterNameEn})
+                </span>
+              )}
+            </div>
+            {submitterEmpId && (
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white dark:bg-[#181e28] border border-[#e2e2dc] dark:border-[#283244] text-[#1d2330] dark:text-[#f3f4f6]">
+                #{submitterEmpId}
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Entitlements requested strip */}
         <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center gap-1.5">
