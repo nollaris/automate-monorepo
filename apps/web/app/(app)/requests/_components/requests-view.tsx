@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -17,8 +17,18 @@ import { RequestsTable, type ScopeFilterValue } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
 import { Alert } from "@/components/ui/Alert";
-import { Button } from "@/components/ui/Button";
-import { Clock, CheckCircle2, RefreshCw } from "lucide-react";
+import { Clock, CheckCircle2 } from "lucide-react";
+
+const VALID_SCOPES: ScopeFilterValue[] = [
+  "all",
+  "ad",
+  "email",
+  "internet",
+  "webapp",
+  "vpn",
+];
+
+const VALID_STATUSES = ["all", "pending", "completed"] as const;
 
 export function RequestsView() {
   const { user } = useAuth();
@@ -33,7 +43,50 @@ export function RequestsView() {
   const [hospitalFilter, setHospitalFilter] = useState("all");
   const [pendingStatusRecord, setPendingStatusRecord] =
     useState<RequestRecord | null>(null);
+  const hasInitializedUrlRef = useRef(false);
   const debouncedSearch = useDebouncedValue(search, 300);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlPage = Number(params.get("page"));
+    if (Number.isInteger(urlPage) && urlPage >= 1) {
+      setPage(urlPage);
+    }
+    const urlQ = params.get("q");
+    if (urlQ !== null) {
+      setSearch(urlQ);
+    }
+    const urlStatus = params.get("status");
+    if (
+      urlStatus &&
+      (VALID_STATUSES as readonly string[]).includes(urlStatus)
+    ) {
+      setStatusFilter(urlStatus as "all" | "pending" | "completed");
+    }
+    const urlScope = params.get("scope");
+    if (urlScope && VALID_SCOPES.includes(urlScope as ScopeFilterValue)) {
+      setScopeFilter(urlScope as ScopeFilterValue);
+    }
+    const urlHospital = params.get("hospital");
+    if (urlHospital) {
+      setHospitalFilter(urlHospital);
+    }
+    hasInitializedUrlRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!hasInitializedUrlRef.current) return;
+    const params = new URLSearchParams();
+    if (page > 1) params.set("page", String(page));
+    if (debouncedSearch) params.set("q", debouncedSearch);
+    if (statusFilter !== "pending") params.set("status", statusFilter);
+    if (scopeFilter !== "all") params.set("scope", scopeFilter);
+    if (hospitalFilter !== "all") params.set("hospital", hospitalFilter);
+
+    const qs = params.toString();
+    const targetUrl = qs ? `/requests?${qs}` : "/requests";
+    router.replace(targetUrl, { scroll: false });
+  }, [page, debouncedSearch, statusFilter, scopeFilter, hospitalFilter, router]);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
     message: string;
@@ -60,7 +113,7 @@ export function RequestsView() {
     [queryParams],
   );
 
-  const { data, isFetching, isError, error, dataUpdatedAt, refetch } = useQuery(
+  const { data, isError, error, dataUpdatedAt } = useQuery(
     {
       queryKey: listQueryKey,
       queryFn: ({ signal }) =>
@@ -183,9 +236,26 @@ export function RequestsView() {
     deleteRecordMutation.mutate(ref_no);
   };
 
+  const currentRequestsUrl = useMemo(() => {
+    const params = new URLSearchParams();
+    if (page > 1) params.set("page", String(page));
+    if (search) params.set("q", search);
+    if (statusFilter !== "pending") params.set("status", statusFilter);
+    if (scopeFilter !== "all") params.set("scope", scopeFilter);
+    if (hospitalFilter !== "all") params.set("hospital", hospitalFilter);
+    const qs = params.toString();
+    return qs ? `/requests?${qs}` : "/requests";
+  }, [page, search, statusFilter, scopeFilter, hospitalFilter]);
+
+  const getViewHref = useCallback(
+    (refNo: string) =>
+      `/requests/${encodeURIComponent(refNo)}/view?returnTo=${encodeURIComponent(currentRequestsUrl)}`,
+    [currentRequestsUrl],
+  );
+
   const handleRowClick = (record: RequestRecord) => {
     if (record["Ref No"]) {
-      router.push(`/requests/${encodeURIComponent(record["Ref No"])}/view`);
+      router.push(getViewHref(record["Ref No"]));
     }
   };
 
@@ -205,39 +275,22 @@ export function RequestsView() {
       {/* Header Strip */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
-              Provisioning Desk
-            </h1>
-            <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] font-medium border border-[#e2e2dc] dark:border-[#283244]">
-              {totalRecords} total
-            </span>
-          </div>
+          <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+            Provisioning Desk
+          </h1>
           <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
             Active Directory & Exchange mailbox requests queue and provisioning
             workbench
           </p>
         </div>
 
-        {/* Status Count Indicators & Refresh */}
+        {/* Status Count Indicators */}
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           {dataUpdatedAt > 0 && (
             <span className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
               Updated {new Date(dataUpdatedAt).toLocaleTimeString("en-GB")}
             </span>
           )}
-          <Button
-            variant="outline"
-            size="xs"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            title="Refresh requests"
-          >
-            <RefreshCw
-              className={`w-3 h-3 ${isFetching ? "animate-spin" : ""}`}
-            />
-            <span>Refresh</span>
-          </Button>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30">
             <Clock className="w-3.5 h-3.5" />
             <span className="font-sans font-medium">Pending:</span>
@@ -280,9 +333,9 @@ export function RequestsView() {
           onRequestStatusChange={(record) => setPendingStatusRecord(record)}
           onDeleteRecord={handleDeleteRecord}
           onOpenUpload={() => setIsUploadOpen(true)}
-          onOpenSync={() => router.push("/sync")}
           onOpenView={handleRowClick}
           onRowClick={handleRowClick}
+          getViewHref={getViewHref}
           canEdit={canEdit}
           isAdmin={isAdmin}
           exportUrl={requestService.getExportUrl()}

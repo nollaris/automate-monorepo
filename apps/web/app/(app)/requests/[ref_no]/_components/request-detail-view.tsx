@@ -44,6 +44,7 @@ export interface RequestDetailViewProps {
   initialRecord?: RequestRecord | null;
   onStatusUpdated?: (refNo: string, newStatus: "pending" | "completed") => void;
   isInline?: boolean;
+  backHref?: string;
 }
 
 export function RequestDetailView({
@@ -51,6 +52,7 @@ export function RequestDetailView({
   initialRecord,
   onStatusUpdated,
   isInline = false,
+  backHref = "/requests",
 }: RequestDetailViewProps = {}) {
   const params = useParams();
   const rawRefNo = refNoOverride || (params?.ref_no as string | undefined);
@@ -466,7 +468,7 @@ export function RequestDetailView({
       {!isInline && (
         <div className="flex items-center justify-between gap-3 text-xs">
           <Link
-            href="/requests"
+            href={backHref}
             className="inline-flex items-center gap-1.5 font-medium text-[#667085] hover:text-[#2f5bea] transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />

@@ -8,15 +8,12 @@ import {
   Trash2,
   Search,
   Upload,
-  RefreshCw,
   FileSpreadsheet,
   Inbox,
   ChevronLeft,
   ChevronRight,
   Server,
   Mail,
-  CheckCircle2,
-  Clock,
   Wifi,
   Globe,
   Shield,
@@ -41,9 +38,9 @@ interface RequestsTableProps {
   onRequestStatusChange?: (record: RequestRecord) => void;
   onDeleteRecord: (ref_no: string) => void;
   onOpenUpload: () => void;
-  onOpenSync?: () => void;
   onOpenView?: (record: RequestRecord) => void;
   onRowClick?: (record: RequestRecord) => void;
+  getViewHref?: (refNo: string) => string;
   canEdit: boolean;
   isAdmin: boolean;
   exportUrl: string;
@@ -68,9 +65,9 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   onRequestStatusChange,
   onDeleteRecord,
   onOpenUpload,
-  onOpenSync,
   onOpenView,
   onRowClick,
+  getViewHref,
   canEdit,
   isAdmin,
   exportUrl,
@@ -297,51 +294,84 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
 
   return (
     <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] overflow-hidden flex flex-col w-full shadow-xs">
-      {/* Search and Action Toolbar */}
-      <div className="p-3 border-b border-[#e2e2dc] dark:border-[#283244] space-y-2.5 bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          {/* Status Segmented Control (Pending & Done only) */}
-          <div className="flex items-center gap-1 bg-[#eeeee9] dark:bg-[#202735] p-0.5 rounded text-xs self-start sm:self-auto">
-            <button
-              type="button"
-              onClick={() => setStatusFilter("pending")}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea] ${
-                statusFilter === "pending"
-                  ? "bg-white dark:bg-[#181e28] text-[#d98a00] font-semibold shadow-xs"
-                  : "text-[#667085] dark:text-[#94a3b8] hover:text-[#d98a00]"
-              }`}
-            >
-              <Clock className="w-3 h-3 text-[#d98a00]" />
-              <span>Pending</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter("completed")}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea] ${
-                statusFilter === "completed"
-                  ? "bg-white dark:bg-[#181e28] text-[#1f8f5f] font-semibold shadow-xs"
-                  : "text-[#667085] dark:text-[#94a3b8] hover:text-[#1f8f5f]"
-              }`}
-            >
-              <CheckCircle2 className="w-3 h-3 text-[#1f8f5f]" />
-              <span>Done</span>
-            </button>
+      {/* Search, Filters & Action Toolbar (Single Row) */}
+      <div className="p-3 border-b border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+          {/* Left: Search & Dropdown Filters */}
+          <div className="flex flex-col lg:flex-row lg:items-center gap-2 flex-1 min-w-0">
+            {/* Search Bar */}
+            <div className="relative w-full lg:w-72 shrink-0">
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => handleSearchInputChange(e.target.value)}
+                placeholder="Search ref, name, ID, hospital..."
+                className="w-full pl-8 pr-8 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] placeholder-[#667085]/60 focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea]"
+              />
+              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[#667085]" />
+              {search && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  aria-label="Clear search"
+                  className="absolute right-2 top-1.5 text-[#667085] hover:text-[#1d2330] dark:hover:text-[#f3f4f6] p-0.5 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            {/* Dropdown Filters: Scope, Hospital, Status */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select
+                aria-label="Filter by scope"
+                value={scopeFilter}
+                onChange={(e) =>
+                  setScopeFilter(e.target.value as ScopeFilterValue)
+                }
+                className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer"
+              >
+                <option value="all">Scope: All</option>
+                <option value="ad">Scope: AD</option>
+                <option value="email">Scope: Mailbox</option>
+                <option value="internet">Scope: Internet</option>
+                <option value="webapp">Scope: Web App</option>
+                <option value="vpn">Scope: VPN</option>
+              </select>
+
+              <select
+                aria-label="Filter by hospital"
+                value={hospitalFilter}
+                onChange={(e) => setHospitalFilter(e.target.value)}
+                className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer max-w-full sm:max-w-[180px]"
+              >
+                <option value="all">โรงพยาบาล: ทั้งหมด</option>
+                {hospitalOptions.map((hosp) => (
+                  <option key={hosp} value={hosp}>
+                    {hosp}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filter by status"
+                value={statusFilter}
+                onChange={(e) =>
+                  setStatusFilter(
+                    e.target.value as "all" | "pending" | "completed",
+                  )
+                }
+                className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer"
+              >
+                <option value="all">สถานะ: ทั้งหมด</option>
+                <option value="pending">สถานะ: Pending</option>
+                <option value="completed">สถานะ: Provisioned</option>
+              </select>
+            </div>
           </div>
 
-          {/* Quick Toolbar Action Buttons */}
-          <div className="flex items-center gap-1.5 self-end sm:self-auto">
-            {canEdit && onOpenSync && (
-              <Button
-                variant="outline"
-                size="xs"
-                onClick={onOpenSync}
-                title="Sync from Paolo Portal"
-              >
-                <RefreshCw className="w-3 h-3 text-[#667085]" />
-                <span className="hidden sm:inline">Sync Portal</span>
-              </Button>
-            )}
-
+          {/* Right: Import & Export Buttons */}
+          <div className="flex items-center gap-1.5 shrink-0 self-end xl:self-auto">
             {canEdit && (
               <Button
                 variant="secondary"
@@ -350,7 +380,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 title="Import PDF Request Form"
               >
                 <Upload className="w-3 h-3" />
-                <span className="hidden sm:inline">Import PDF</span>
+                <span>Import PDF</span>
               </Button>
             )}
 
@@ -361,81 +391,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               className="inline-flex items-center justify-center font-medium rounded px-2.5 py-1 text-xs gap-1 h-7 border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea]"
             >
               <FileSpreadsheet className="w-3 h-3 text-[#1f8f5f]" />
-              <span className="hidden sm:inline">Export CSV</span>
+              <span>Export CSV</span>
             </a>
-          </div>
-        </div>
-
-        {/* Search & Dropdown Filters Row */}
-        <div className="flex flex-col lg:flex-row lg:items-center gap-2">
-          {/* Search Bar */}
-          <div className="relative flex-1 min-w-0">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => handleSearchInputChange(e.target.value)}
-              placeholder="Search reference no, requester name, employee ID, hospital, department..."
-              className="w-full pl-8 pr-8 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] placeholder-[#667085]/60 focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea]"
-            />
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[#667085]" />
-            {search && (
-              <button
-                type="button"
-                onClick={handleClearSearch}
-                aria-label="Clear search"
-                className="absolute right-2 top-1.5 text-[#667085] hover:text-[#1d2330] dark:hover:text-[#f3f4f6] p-0.5 cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          {/* Dropdown Filters: Scope, Hospital, Status */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 shrink-0">
-            <select
-              aria-label="Filter by scope"
-              value={scopeFilter}
-              onChange={(e) =>
-                setScopeFilter(e.target.value as ScopeFilterValue)
-              }
-              className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer"
-            >
-              <option value="all">Scope: All</option>
-              <option value="ad">Scope: AD</option>
-              <option value="email">Scope: Mailbox</option>
-              <option value="internet">Scope: Internet</option>
-              <option value="webapp">Scope: Web App</option>
-              <option value="vpn">Scope: VPN</option>
-            </select>
-
-            <select
-              aria-label="Filter by hospital"
-              value={hospitalFilter}
-              onChange={(e) => setHospitalFilter(e.target.value)}
-              className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer max-w-full sm:max-w-[180px]"
-            >
-              <option value="all">โรงพยาบาล: ทั้งหมด</option>
-              {hospitalOptions.map((hosp) => (
-                <option key={hosp} value={hosp}>
-                  {hosp}
-                </option>
-              ))}
-            </select>
-
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) =>
-                setStatusFilter(
-                  e.target.value as "all" | "pending" | "completed",
-                )
-              }
-              className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer"
-            >
-              <option value="all">สถานะ: ทั้งหมด</option>
-              <option value="pending">สถานะ: Pending</option>
-              <option value="completed">สถานะ: Provisioned</option>
-            </select>
           </div>
         </div>
       </div>
@@ -460,9 +417,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               <tr className="border-b border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3]/80 dark:bg-[#11151c]/80 text-[#667085] dark:text-[#94a3b8] font-medium select-none">
                 <th className="px-3.5 py-2.5 whitespace-nowrap">Reference</th>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">Requester</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">
-                  Department & Hospital
-                </th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Department</th>
+                <th className="px-3 py-2.5 whitespace-nowrap">Hospital</th>
                 <th className="px-3 py-2.5 whitespace-nowrap">Scope</th>
                 <th className="px-3 py-2.5 text-center whitespace-nowrap">
                   Status
@@ -567,13 +523,17 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                       </div>
                     </td>
 
-                    {/* Department & Hospital */}
+                    {/* Department */}
                     <td className="px-3 py-2.5">
-                      <div className="text-[#1d2330] dark:text-[#f3f4f6] font-medium truncate max-w-[220px]">
+                      <div className="text-[#1d2330] dark:text-[#f3f4f6] font-medium truncate max-w-[200px]">
                         {deptInfo}
                       </div>
-                      {hospitalsList.length > 0 && (
-                        <div className="flex flex-wrap items-center gap-1 mt-0.5 max-w-[240px]">
+                    </td>
+
+                    {/* Hospital */}
+                    <td className="px-3 py-2.5">
+                      {hospitalsList.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-1 max-w-[220px]">
                           {hospitalsList.map((hosp, hIdx) => (
                             <span
                               key={`${hosp}-${hIdx}`}
@@ -583,6 +543,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                             </span>
                           ))}
                         </div>
+                      ) : (
+                        <span className="text-[#667085] text-[11px]">-</span>
                       )}
                     </td>
 
@@ -698,11 +660,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                           </span>
                         </span>
                       )}
-                      {isCompleted && r.completed_by_username && (
-                        <div className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
-                          by {r.completed_by_username}
-                        </div>
-                      )}
                     </td>
 
                     {/* Created Date */}
@@ -751,7 +708,11 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                             }`}
                           >
                             <Link
-                              href={`/requests/${encodeURIComponent(r["Ref No"])}/view`}
+                              href={
+                                getViewHref
+                                  ? getViewHref(r["Ref No"])
+                                  : `/requests/${encodeURIComponent(r["Ref No"])}/view`
+                              }
                               role="menuitem"
                               onClick={() => setOpenMenuRefNo(null)}
                               className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] transition cursor-pointer"
