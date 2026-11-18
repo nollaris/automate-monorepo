@@ -339,8 +339,8 @@ export function RequestDetailView({
   const additionalNotes = rawAdditionalNotes;
   const hasAdditionalNotes = Boolean(
     trimmedAdditionalNotes &&
-      trimmedAdditionalNotes !== "-" &&
-      trimmedAdditionalNotes !== "No Data",
+    trimmedAdditionalNotes !== "-" &&
+    trimmedAdditionalNotes !== "No Data",
   );
 
   let standardScript = "";
@@ -411,9 +411,9 @@ export function RequestDetailView({
       ? record.hospitals.map((h) => h.name_th || h.code).filter(Boolean)
       : record["โรงพยาบาล"]
         ? record["โรงพยาบาล"]
-            .split(",")
-            .map((h) => h.trim())
-            .filter(Boolean)
+          .split(",")
+          .map((h) => h.trim())
+          .filter(Boolean)
         : [];
 
   const rawCitizenId = (record["เลขที่บัตรประชาชน"] || "").trim();
@@ -476,15 +476,6 @@ export function RequestDetailView({
             Ref No: {record["Ref No"]}
           </span>
         </div>
-      )}
-
-      {/* Notification Toast */}
-      {notification && (
-        <Alert
-          type={notification.type}
-          message={notification.message}
-          onClose={() => setNotification(null)}
-        />
       )}
 
       {/* Profile & Status Header */}
@@ -562,9 +553,8 @@ export function RequestDetailView({
           </div>
         )}
         <div
-          className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-xs ${
-            hasSubmitter ? "pt-1.5" : "pt-3"
-          }`}
+          className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-xs ${hasSubmitter ? "pt-1.5" : "pt-3"
+            }`}
         >
           <div>
             <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
@@ -700,13 +690,12 @@ export function RequestDetailView({
             return (
               <span
                 key={i}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium border ${
-                  svc.color === "blue"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium border ${svc.color === "blue"
                     ? "bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border-[#2f5bea]/30"
                     : svc.color === "violet"
                       ? "bg-[#f5f0fc] dark:bg-[#261f3d] text-[#7a4fd6] dark:text-[#aa8bf5] border-[#7a4fd6]/30"
                       : "bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] border-[#e2e2dc] dark:border-[#283244]"
-                }`}
+                  }`}
               >
                 <svc.icon className="w-3 h-3" />
                 <span>{svc.badge}</span>
@@ -860,11 +849,10 @@ export function RequestDetailView({
               <button
                 type="button"
                 onClick={() => setActiveScriptTab("ad")}
-                className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
-                  activeScriptTab === "ad"
+                className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "ad"
                     ? "bg-[#2f5bea] text-white font-semibold"
                     : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                }`}
+                  }`}
               >
                 AD User
               </button>
@@ -874,11 +862,10 @@ export function RequestDetailView({
                 <button
                   type="button"
                   onClick={() => setActiveScriptTab("email")}
-                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
-                    activeScriptTab === "email"
+                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "email"
                       ? "bg-[#7a4fd6] text-white font-semibold"
                       : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                  }`}
+                    }`}
                 >
                   Mailbox Script
                 </button>
@@ -886,11 +873,10 @@ export function RequestDetailView({
                   <button
                     type="button"
                     onClick={() => setActiveScriptTab("exchange")}
-                    className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
-                      activeScriptTab === "exchange"
+                    className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "exchange"
                         ? "bg-[#7a4fd6] text-white font-semibold"
                         : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                    }`}
+                      }`}
                   >
                     Exchange Hybrid
                   </button>
@@ -929,9 +915,8 @@ export function RequestDetailView({
         <div className="px-4 py-1.5 bg-[#151a23] border-b border-[#283244] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#94a3b8]">
           <div className="flex items-center gap-2">
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                activeScriptTab === "ad" ? "bg-[#2f5bea]" : "bg-[#7a4fd6]"
-              }`}
+              className={`w-1.5 h-1.5 rounded-full ${activeScriptTab === "ad" ? "bg-[#2f5bea]" : "bg-[#7a4fd6]"
+                }`}
             />
             <span>
               {activeScriptTab === "ad"
