@@ -27,9 +27,9 @@
     "clean": "pnpm clean:workspaces && pnpm clean:root",
     "docker:build:api": "docker build -f .docker/api/Dockerfile -t automate-api:latest ./apps/api",
     "docker:build:web": "docker build -f .docker/web/Dockerfile -t automate-web:latest .",
-    "docker:up": "docker compose -f .docker/compose/compose.build.yml up --build -d",
-    "docker:up:image": "docker compose --env-file .env -f .docker/compose/compose.image.yml up -d",
-    "docker:down": "docker compose -f .docker/compose/compose.build.yml down"
+    "docker:up": "docker compose -f .docker/compose/compose.build.yaml up --build -d",
+    "docker:up:image": "docker compose --env-file .env -f docker-compose.yaml up -d",
+    "docker:down": "docker compose -f .docker/compose/compose.build.yaml down"
   },
   "devDependencies": {
     "prettier": "^3.5.3",

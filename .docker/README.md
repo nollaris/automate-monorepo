@@ -11,8 +11,7 @@
 │   ├── Dockerfile                 # Next.js standalone image (context: repo root .)
 │   └── Dockerfile.dockerignore
 ├── compose/
-│   ├── compose.build.yml          # Build จาก source code ด้วย Docker Compose
-│   └── compose.image.yml          # Production stack จาก pre-built image (unexposed DB, 127.0.0.1 web)
+│   └── compose.build.yaml         # Build จาก source code ด้วย Docker Compose
 └── README.md
 ```
 
@@ -60,18 +59,19 @@ docker run -d --name automate-web \
 เหมาะสำหรับการพัฒนาหรือทดสอบทั้ง stack จาก source code โดยตรง (`postgres` bind เฉพาะ `127.0.0.1:5432`)
 
 ```bash
-# รันจาก root (ใช้ docker-compose.yml ที่ include compose.build.yml ไว้แล้ว)
-docker compose up --build -d
+# รันจาก root (ใช้ .docker/compose/compose.build.yaml)
+pnpm docker:up
+# หรือ: docker compose -f .docker/compose/compose.build.yaml up --build -d
 
 # หยุดการทำงาน
-docker compose down
+pnpm docker:down
 ```
 
 ---
 
-## 3. Production Deployment ด้วย `compose.image.yml`
+## 3. Production Deployment ด้วย `docker-compose.yaml`
 
-`.docker/compose/compose.image.yml` ออกแบบมาสำหรับ Production:
+`docker-compose.yaml` ที่ root ออกแบบมาสำหรับ Production:
 - **ไม่ต้องมีไฟล์ `.env` ก็รันได้:** ส่งค่าผ่าน OS/CI/Portainer Environment Variables ได้โดยตรง (หรือจะวาง `.env` คู่กันไว้ก็ได้)
 - **PostgreSQL Unexposed:** ไม่เปิด port `5432` ออกมาที่ host (ติดต่อได้เฉพาะภายใน `automate-network`)
 - **Reverse Proxy Ready:** `web` bind เฉพาะ `127.0.0.1:3000` สำหรับ HAProxy/Nginx บนเครื่องเดียวกัน และตั้ง `COOKIE_SECURE=true` เป็นค่าเริ่มต้น
@@ -82,11 +82,11 @@ docker compose down
 export SECRET_KEY="$(openssl rand -hex 32)"
 export DATABASE_PASSWORD="strong-db-password"
 export NEXT_PUBLIC_URL="https://automate.example.com"
-docker compose -f compose.image.yml up -d
+docker compose up -d
 
-# หรือกรณีวางไฟล์ .env คู่กับ compose.image.yml
-docker compose -f compose.image.yml up -d
+# หรือกรณีวางไฟล์ .env คู่กับ docker-compose.yaml
+docker compose up -d
 
-# หรือกรณีรันจาก Monorepo Root
+# หรือกรณีรันผ่าน pnpm script จาก Monorepo Root
 pnpm docker:up:image
 ```

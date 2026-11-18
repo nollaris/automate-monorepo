@@ -80,7 +80,7 @@ All services read configuration from environment variables. A `.env` file is onl
 | `NEXT_PUBLIC_API_URL`                              | No       | `http://localhost:8000` | API address for local development.                             |
 | `API_PORT` / `WEB_PORT`                            | No       | `8000` / `3000`         | Ports the services listen on.                                  |
 | `FORWARDED_ALLOW_IPS`                              | No       | `*`                     | Proxy IPs the API trusts for `X-Forwarded-*` headers.          |
-| `API_IMAGE` / `WEB_IMAGE` / `IMAGE_TAG`            | No       | `automate-api` / `automate-web` / `latest` | Image names and tag used by `compose.image.yml`. |
+| `API_IMAGE` / `WEB_IMAGE` / `IMAGE_TAG`            | No       | `automate-api` / `automate-web` / `latest` | Image names and tag used by `docker-compose.yaml`. |
 | `TZ`                                               | No       | `Asia/Bangkok`          | Container time zone.                                           |
 
 See [`.env.example`](./.env.example) for the full template.
@@ -129,7 +129,7 @@ docker load -i automate-images.tar
 
 ### Option A: Docker Compose from pre-built images (recommended)
 
-[`.docker/compose/compose.image.yml`](./.docker/compose/compose.image.yml) starts PostgreSQL, the API and the web app. PostgreSQL is not published to the host. The web app binds to `127.0.0.1:3000` so a reverse proxy (Nginx, HAProxy) can sit in front of it.
+[`docker-compose.yaml`](./docker-compose.yaml) starts PostgreSQL, the API and the web app. PostgreSQL is not published to the host. The web app binds to `127.0.0.1:3000` so a reverse proxy (Nginx, HAProxy) can sit in front of it.
 
 ```bash
 # 1. Provide the configuration, either with a .env file...
@@ -145,18 +145,18 @@ export WEB_IMAGE=registry.example.com/automate-web
 export IMAGE_TAG=1.0.0
 
 # 3. Start the stack
-docker compose -f .docker/compose/compose.image.yml up -d
+docker compose up -d
 # With a .env file: pnpm docker:up:image
 
 # 4. Create the schema and the default users (first deployment only)
-docker compose -f .docker/compose/compose.image.yml exec api python -m app.seed
+docker compose exec api python -m app.seed
 
 # 5. Check status and logs
-docker compose -f .docker/compose/compose.image.yml ps
-docker compose -f .docker/compose/compose.image.yml logs -f api web
+docker compose ps
+docker compose logs -f api web
 
 # 6. Stop the stack
-docker compose -f .docker/compose/compose.image.yml down
+docker compose down
 ```
 
 ### Option B: `docker run`
@@ -203,7 +203,7 @@ docker exec automate-api python -m app.seed
 
 ```bash
 # Build the images and start the full stack (PostgreSQL is bound to 127.0.0.1:5432)
-pnpm docker:up        # same as: docker compose up --build -d
+pnpm docker:up        # same as: docker compose -f .docker/compose/compose.build.yaml up --build -d
 
 # Stop it
 pnpm docker:down
