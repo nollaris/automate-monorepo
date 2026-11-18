@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { syncService, type SyncScope, type SyncJob } from "@/lib/api";
+import { requestKeys } from "@/lib/query-keys";
 import {
   RefreshCw,
   CheckCircle2,
@@ -52,34 +54,46 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   }, [logs]);
 
   const [jobId, setJobId] = useState<string | null>(null);
+  const queryClient = useQueryClient();
   const notifiedRef = useRef<string | null>(null);
+  const logOffsetRef = useRef<number>(0);
   const onSuccessRef = useRef(onSuccess);
   onSuccessRef.current = onSuccess;
 
   // Mirror server-side job into UI
-  const applyJob = useCallback((job: SyncJob) => {
-    setProgress(job.progress);
-    setStatusMessage(job.message);
-    setLogs(job.logs);
-    if (job.status === "completed") {
-      setIsSyncing(false);
-      setIsDone(true);
-      setErrorMsg("");
-      if (notifiedRef.current !== job.id) {
-        notifiedRef.current = job.id;
-        onSuccessRef.current(
-          job.message || "Portal synchronization completed.",
+  const applyJob = useCallback(
+    (job: SyncJob, isIncremental = false) => {
+      setProgress(job.progress);
+      setStatusMessage(job.message);
+      setLogs((prev) => (isIncremental ? [...prev, ...job.logs] : job.logs));
+      logOffsetRef.current =
+        job.log_total ??
+        (isIncremental
+          ? logOffsetRef.current + job.logs.length
+          : job.logs.length);
+      if (job.status === "completed") {
+        setIsSyncing(false);
+        setIsDone(true);
+        setErrorMsg("");
+        if (notifiedRef.current !== job.id) {
+          notifiedRef.current = job.id;
+          queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+          queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+          onSuccessRef.current(
+            job.message || "Portal synchronization completed.",
+          );
+        }
+      } else if (job.status === "error") {
+        setIsSyncing(false);
+        setErrorMsg(
+          job.error || job.message || "Synchronization error encountered.",
         );
+      } else {
+        setIsSyncing(true);
       }
-    } else if (job.status === "error") {
-      setIsSyncing(false);
-      setErrorMsg(
-        job.error || job.message || "Synchronization error encountered.",
-      );
-    } else {
-      setIsSyncing(true);
-    }
-  }, []);
+    },
+    [queryClient],
+  );
 
   // On open: load scopes and re-attach to existing running job if any
   useEffect(() => {
@@ -93,6 +107,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     setProgress(0);
     setStatusMessage("");
     setLogs([]);
+    logOffsetRef.current = 0;
     setErrorMsg("");
     setIsDone(false);
     setIsSyncing(false);
@@ -102,29 +117,52 @@ export const SyncModal: React.FC<SyncModalProps> = ({
       .then((job) => {
         if (job && job.status === "running") {
           setJobId(job.id);
-          applyJob(job);
+          applyJob(job, false);
         }
       })
       .catch(() => {});
   }, [isOpen, applyJob]);
 
-  // Polling loop
+  // Polling loop (2.5s, pauses when tab hidden, incremental logs via log_offset)
   useEffect(() => {
     if (!isOpen || !jobId || !isSyncing) return;
     let stopped = false;
+    let inFlight = false;
+
     const tick = async () => {
+      if (stopped || inFlight) return;
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+      inFlight = true;
       try {
-        const job = await syncService.getJob(jobId);
-        if (!stopped) applyJob(job);
+        const job = await syncService.getJob(jobId, {
+          logOffset: logOffsetRef.current,
+        });
+        if (!stopped) applyJob(job, true);
       } catch {
         // transient network error
+      } finally {
+        inFlight = false;
       }
     };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        tick();
+      }
+    };
+
     tick();
-    const timer = setInterval(tick, 1500);
+    const timer = setInterval(tick, 2500);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => {
       stopped = true;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
   }, [isOpen, jobId, isSyncing, applyJob]);
 
@@ -139,6 +177,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     setProgress(0);
     setStatusMessage("Initiating synchronization runner...");
     setLogs([]);
+    logOffsetRef.current = 0;
     try {
       const job = await syncService.startJob({
         hospital: selectedScope,
@@ -146,7 +185,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         password: customPassword,
       });
       setJobId(job.id);
-      applyJob(job);
+      applyJob(job, false);
     } catch (err: any) {
       const msg = err.message || "Unable to start synchronization job.";
       setErrorMsg(msg);
@@ -154,7 +193,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
       const current = await syncService.getCurrentJob().catch(() => null);
       if (current && current.status === "running") {
         setJobId(current.id);
-        applyJob(current);
+        applyJob(current, false);
       }
     }
   };

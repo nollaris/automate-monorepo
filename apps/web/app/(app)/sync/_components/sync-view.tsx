@@ -1,8 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { syncService, type SyncJob, type SyncHistoryItem } from "@/lib/api";
+import { requestKeys } from "@/lib/query-keys";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -63,28 +65,62 @@ export function SyncView() {
     }
   }, []);
 
+  const queryClient = useQueryClient();
+  const logOffsetRef = useRef<number>(0);
+
   // Load current job & history on mount
   useEffect(() => {
     loadHistory();
     syncService
       .getCurrentJob()
       .then((job) => {
-        if (job) setCurrentJob(job);
+        if (job) {
+          logOffsetRef.current = job.log_total ?? job.logs.length;
+          setCurrentJob(job);
+        }
       })
       .catch(() => {});
   }, [loadHistory]);
 
-  // Polling mechanism while a job is running
-  useEffect(() => {
-    if (!currentJob || currentJob.status !== "running") return;
+  // Polling mechanism while a job is running (2.5s, pauses when tab hidden)
+  const runningJobId =
+    currentJob && currentJob.status === "running" ? currentJob.id : null;
 
-    const interval = setInterval(async () => {
+  useEffect(() => {
+    if (!runningJobId) return;
+
+    let cancelled = false;
+    let inFlight = false;
+
+    const poll = async () => {
+      if (cancelled || inFlight) return;
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+      inFlight = true;
       try {
-        const updated = await syncService.getJob(currentJob.id);
-        setCurrentJob(updated);
+        const updated = await syncService.getJob(runningJobId, {
+          logOffset: logOffsetRef.current,
+        });
+        if (cancelled) return;
+        logOffsetRef.current =
+          updated.log_total ?? logOffsetRef.current + updated.logs.length;
+        setCurrentJob((prev) => ({
+          ...updated,
+          logs:
+            prev && prev.id === updated.id
+              ? [...prev.logs, ...updated.logs]
+              : updated.logs,
+        }));
+
         if (updated.status !== "running") {
           loadHistory();
           if (updated.status === "completed") {
+            queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+            queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
             setNotification({
               type: "success",
               message: `Sync completed: processed ${updated.result?.saved_count ?? 0} request records.`,
@@ -98,11 +134,26 @@ export function SyncView() {
         }
       } catch (err) {
         console.error("Polling error", err);
+      } finally {
+        inFlight = false;
       }
-    }, 1500);
+    };
 
-    return () => clearInterval(interval);
-  }, [currentJob, loadHistory]);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        poll();
+      }
+    };
+
+    const interval = setInterval(poll, 2500);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [runningJobId, loadHistory, queryClient]);
 
   // Terminal internal auto-scroll (keeps terminal container pinned to bottom on log stream without scrolling the window)
   useEffect(() => {
@@ -129,11 +180,13 @@ export function SyncView() {
     }
     try {
       setSubmitting(true);
+      logOffsetRef.current = 0;
       const job = await syncService.startJob({
         hospital: selectedScope,
         username: trimmedUser,
         password,
       });
+      logOffsetRef.current = job.log_total ?? job.logs.length;
       setCurrentJob(job);
       setNotification({
         type: "success",
