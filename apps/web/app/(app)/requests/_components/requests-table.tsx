@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
 import { Button } from "@/components/ui/Button";
@@ -21,13 +21,24 @@ import {
   Globe,
   Shield,
   X,
+  MoreVertical,
+  ExternalLink,
 } from "lucide-react";
+
+export type ScopeFilterValue =
+  | "all"
+  | "ad"
+  | "email"
+  | "internet"
+  | "webapp"
+  | "vpn";
 
 interface RequestsTableProps {
   records: RequestRecord[];
   selectedRefNo?: string;
   onSelectRecord?: (record: RequestRecord) => void;
   onToggleStatus: (ref_no: string) => void;
+  onRequestStatusChange?: (record: RequestRecord) => void;
   onDeleteRecord: (ref_no: string) => void;
   onOpenUpload: () => void;
   onOpenSync?: () => void;
@@ -44,12 +55,17 @@ interface RequestsTableProps {
   searchValue?: string;
   statusFilter?: "all" | "pending" | "completed";
   onStatusFilterChange?: (status: "all" | "pending" | "completed") => void;
+  scopeFilter?: ScopeFilterValue;
+  onScopeFilterChange?: (scope: ScopeFilterValue) => void;
+  hospitalFilter?: string;
+  onHospitalFilterChange?: (hospital: string) => void;
   compact?: boolean;
 }
 
 export const RequestsTable: React.FC<RequestsTableProps> = ({
   records,
   onToggleStatus,
+  onRequestStatusChange,
   onDeleteRecord,
   onOpenUpload,
   onOpenSync,
@@ -66,23 +82,82 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   searchValue = "",
   statusFilter: controlledStatusFilter,
   onStatusFilterChange,
+  scopeFilter: controlledScopeFilter,
+  onScopeFilterChange,
+  hospitalFilter: controlledHospitalFilter,
+  onHospitalFilterChange,
 }) => {
   const [internalSearch, setInternalSearch] = useState("");
   const [internalStatusFilter, setInternalStatusFilter] = useState<
     "all" | "pending" | "completed"
-  >("all");
+  >("pending");
+  const [internalScopeFilter, setInternalScopeFilter] =
+    useState<ScopeFilterValue>("all");
+  const [internalHospitalFilter, setInternalHospitalFilter] = useState("all");
+  const [openMenuRefNo, setOpenMenuRefNo] = useState<string | null>(null);
+  const openMenuContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openMenuRefNo) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        openMenuContainerRef.current &&
+        !openMenuContainerRef.current.contains(event.target as Node)
+      ) {
+        setOpenMenuRefNo(null);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenMenuRefNo(null);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenuRefNo]);
 
   const search = onSearchChange !== undefined ? searchValue : internalSearch;
   const statusFilter =
     controlledStatusFilter !== undefined
       ? controlledStatusFilter
       : internalStatusFilter;
+  const scopeFilter =
+    controlledScopeFilter !== undefined
+      ? controlledScopeFilter
+      : internalScopeFilter;
+  const hospitalFilter =
+    controlledHospitalFilter !== undefined
+      ? controlledHospitalFilter
+      : internalHospitalFilter;
 
   const setStatusFilter = (nextStatus: "all" | "pending" | "completed") => {
     if (onStatusFilterChange) {
       onStatusFilterChange(nextStatus);
     } else {
       setInternalStatusFilter(nextStatus);
+    }
+  };
+
+  const setScopeFilter = (nextScope: ScopeFilterValue) => {
+    if (onScopeFilterChange) {
+      onScopeFilterChange(nextScope);
+    } else {
+      setInternalScopeFilter(nextScope);
+    }
+  };
+
+  const setHospitalFilter = (nextHospital: string) => {
+    if (onHospitalFilterChange) {
+      onHospitalFilterChange(nextHospital);
+    } else {
+      setInternalHospitalFilter(nextHospital);
     }
   };
 
@@ -102,12 +177,59 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     }
   };
 
+  const getRecordHospitals = (r: RequestRecord): string[] => {
+    if (r.hospitals && r.hospitals.length > 0) {
+      return r.hospitals.map((h) => h.name_th || h.code).filter(Boolean);
+    }
+    if (r["โรงพยาบาล"]) {
+      return r["โรงพยาบาล"]
+        .split(",")
+        .map((h) => h.trim())
+        .filter(Boolean);
+    }
+    return [];
+  };
+
+  const hospitalOptions = useMemo(() => {
+    const set = new Set<string>();
+    records.forEach((r) => {
+      getRecordHospitals(r).forEach((h) => set.add(h));
+    });
+    if (hospitalFilter !== "all") {
+      set.add(hospitalFilter);
+    }
+    return Array.from(set).sort((a, b) => a.localeCompare(b, "th"));
+  }, [records, hospitalFilter]);
+
   const filteredRecords = useMemo(() => {
     return records.filter((r) => {
       if (!onStatusFilterChange && statusFilter !== "all") {
         const itemStatus = r.status || "pending";
         if (itemStatus !== statusFilter) return false;
       }
+
+      if (scopeFilter !== "all") {
+        const hasAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
+        const hasEmail =
+          r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
+        const hasInternet = r["Internet"]?.trim().toUpperCase() === "Y";
+        const hasWebApp =
+          r["External Web App"]?.trim().toUpperCase() === "Y";
+        const hasVpn =
+          r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
+
+        if (scopeFilter === "ad" && !hasAd) return false;
+        if (scopeFilter === "email" && !hasEmail) return false;
+        if (scopeFilter === "internet" && !hasInternet) return false;
+        if (scopeFilter === "webapp" && !hasWebApp) return false;
+        if (scopeFilter === "vpn" && !hasVpn) return false;
+      }
+
+      if (hospitalFilter !== "all") {
+        const hospList = getRecordHospitals(r);
+        if (!hospList.includes(hospitalFilter)) return false;
+      }
+
       if (!onSearchChange && search.trim()) {
         const q = search.toLowerCase();
         return (
@@ -137,10 +259,15 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       }
       return true;
     });
-  }, [records, search, statusFilter, onSearchChange, onStatusFilterChange]);
-
-  const displayTotal =
-    totalRecords !== undefined ? totalRecords : filteredRecords.length;
+  }, [
+    records,
+    search,
+    statusFilter,
+    scopeFilter,
+    hospitalFilter,
+    onSearchChange,
+    onStatusFilterChange,
+  ]);
 
   const formatDate = (isoString?: string) => {
     if (!isoString) return "-";
@@ -165,28 +292,20 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     }
   };
 
+  const hasActiveFilters =
+    scopeFilter !== "all" || hospitalFilter !== "all" || Boolean(search);
+
   return (
     <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] overflow-hidden flex flex-col w-full shadow-xs">
       {/* Search and Action Toolbar */}
       <div className="p-3 border-b border-[#e2e2dc] dark:border-[#283244] space-y-2.5 bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          {/* Status Segmented Control */}
+          {/* Status Segmented Control (Pending & Done only) */}
           <div className="flex items-center gap-1 bg-[#eeeee9] dark:bg-[#202735] p-0.5 rounded text-xs self-start sm:self-auto">
             <button
               type="button"
-              onClick={() => setStatusFilter("all")}
-              className={`px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ${
-                statusFilter === "all"
-                  ? "bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] font-semibold shadow-xs"
-                  : "text-[#667085] dark:text-[#94a3b8] hover:text-[#1d2330]"
-              }`}
-            >
-              All ({displayTotal})
-            </button>
-            <button
-              type="button"
               onClick={() => setStatusFilter("pending")}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea] ${
                 statusFilter === "pending"
                   ? "bg-white dark:bg-[#181e28] text-[#d98a00] font-semibold shadow-xs"
                   : "text-[#667085] dark:text-[#94a3b8] hover:text-[#d98a00]"
@@ -198,7 +317,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             <button
               type="button"
               onClick={() => setStatusFilter("completed")}
-              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer ${
+              className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea] ${
                 statusFilter === "completed"
                   ? "bg-white dark:bg-[#181e28] text-[#1f8f5f] font-semibold shadow-xs"
                   : "text-[#667085] dark:text-[#94a3b8] hover:text-[#1f8f5f]"
@@ -239,7 +358,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               href={exportUrl}
               download
               title="Export CSV"
-              className="inline-flex items-center justify-center font-medium rounded px-2.5 py-1 text-xs gap-1 h-7 border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] transition cursor-pointer"
+              className="inline-flex items-center justify-center font-medium rounded px-2.5 py-1 text-xs gap-1 h-7 border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea]"
             >
               <FileSpreadsheet className="w-3 h-3 text-[#1f8f5f]" />
               <span className="hidden sm:inline">Export CSV</span>
@@ -247,25 +366,77 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
           </div>
         </div>
 
-        {/* Search Bar */}
-        <div className="relative w-full">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => handleSearchInputChange(e.target.value)}
-            placeholder="Search reference no, requester name, employee ID, hospital, department..."
-            className="w-full pl-8 pr-8 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] placeholder-[#667085]/60 focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea]"
-          />
-          <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-[#667085]" />
-          {search && (
-            <button
-              type="button"
-              onClick={handleClearSearch}
-              className="absolute right-2 top-2 text-[#667085] hover:text-[#1d2330] dark:hover:text-[#f3f4f6] p-0.5"
+        {/* Search & Dropdown Filters Row */}
+        <div className="flex flex-col lg:flex-row lg:items-center gap-2">
+          {/* Search Bar */}
+          <div className="relative flex-1 min-w-0">
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => handleSearchInputChange(e.target.value)}
+              placeholder="Search reference no, requester name, employee ID, hospital, department..."
+              className="w-full pl-8 pr-8 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] placeholder-[#667085]/60 focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea]"
+            />
+            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[#667085]" />
+            {search && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                aria-label="Clear search"
+                className="absolute right-2 top-1.5 text-[#667085] hover:text-[#1d2330] dark:hover:text-[#f3f4f6] p-0.5 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Dropdown Filters: Scope, Hospital, Status */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 shrink-0">
+            <select
+              aria-label="Filter by scope"
+              value={scopeFilter}
+              onChange={(e) =>
+                setScopeFilter(e.target.value as ScopeFilterValue)
+              }
+              className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer"
             >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
+              <option value="all">Scope: All</option>
+              <option value="ad">Scope: AD</option>
+              <option value="email">Scope: Mailbox</option>
+              <option value="internet">Scope: Internet</option>
+              <option value="webapp">Scope: Web App</option>
+              <option value="vpn">Scope: VPN</option>
+            </select>
+
+            <select
+              aria-label="Filter by hospital"
+              value={hospitalFilter}
+              onChange={(e) => setHospitalFilter(e.target.value)}
+              className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer max-w-full sm:max-w-[180px]"
+            >
+              <option value="all">โรงพยาบาล: ทั้งหมด</option>
+              {hospitalOptions.map((hosp) => (
+                <option key={hosp} value={hosp}>
+                  {hosp}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(
+                  e.target.value as "all" | "pending" | "completed",
+                )
+              }
+              className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer"
+            >
+              <option value="all">สถานะ: ทั้งหมด</option>
+              <option value="pending">สถานะ: Pending</option>
+              <option value="completed">สถานะ: Provisioned</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -277,8 +448,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             No access requests found
           </p>
           <p className="text-[11px] text-[#667085] mt-1 max-w-sm mx-auto">
-            {search
-              ? `No requests matching "${search}". Try adjusting your search query.`
+            {hasActiveFilters
+              ? "No requests match the current search or filter criteria."
               : "The requests queue is currently clear."}
           </p>
         </div>
@@ -475,22 +646,58 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                       </div>
                     </td>
 
-                    {/* Status Dot */}
-                    <td className="px-3 py-2.5 text-center whitespace-nowrap">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
-                          }`}
-                        />
-                        <span
-                          className={
-                            isCompleted ? "text-[#1f8f5f]" : "text-[#d98a00]"
+                    {/* Status Interactive Button */}
+                    <td
+                      className="px-3 py-2.5 text-center whitespace-nowrap"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onRequestStatusChange
+                              ? onRequestStatusChange(r)
+                              : onToggleStatus(r["Ref No"])
                           }
+                          title={
+                            isCompleted
+                              ? "Click to reopen as Pending"
+                              : "Click to mark as Provisioned"
+                          }
+                          aria-label={
+                            isCompleted
+                              ? `Status Provisioned for ${r["Ref No"]}, click to reopen`
+                              : `Status Pending for ${r["Ref No"]}, click to confirm completion`
+                          }
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea] ${
+                            isCompleted
+                              ? "border-[#1f8f5f]/30 bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] hover:bg-[#1f8f5f]/15"
+                              : "border-[#d98a00]/40 bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] hover:bg-[#d98a00]/15"
+                          }`}
                         >
-                          {isCompleted ? "Provisioned" : "Pending"}
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
+                            }`}
+                          />
+                          <span>{isCompleted ? "Provisioned" : "Pending"}</span>
+                        </button>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
+                            }`}
+                          />
+                          <span
+                            className={
+                              isCompleted ? "text-[#1f8f5f]" : "text-[#d98a00]"
+                            }
+                          >
+                            {isCompleted ? "Provisioned" : "Pending"}
+                          </span>
                         </span>
-                      </span>
+                      )}
                       {isCompleted && r.completed_by_username && (
                         <div className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
                           by {r.completed_by_username}
@@ -503,57 +710,71 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                       {formatDate(r.created_at)}
                     </td>
 
-                    {/* Actions Column */}
+                    {/* Actions 3-Dot Dropdown */}
                     <td
                       className="px-3.5 py-2.5 text-right whitespace-nowrap"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <div className="inline-flex items-center justify-end gap-1.5">
-                        {canEdit && (
-                          <button
-                            type="button"
-                            onClick={() => onToggleStatus(r["Ref No"])}
-                            title={
-                              isCompleted ? "Mark pending" : "Mark completed"
-                            }
-                            aria-label={
-                              isCompleted ? "Mark pending" : "Mark completed"
-                            }
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea]/40 ${
-                              isCompleted
-                                ? "border-[#e2e2dc] dark:border-[#283244] bg-transparent text-[#667085] dark:text-[#94a3b8] hover:text-[#d98a00] hover:border-[#d98a00]/40 hover:bg-[#d98a00]/5"
-                                : "border-[#1f8f5f]/30 bg-[#1f8f5f]/8 text-[#1f8f5f] dark:text-[#38c187] hover:bg-[#1f8f5f]/15"
+                      <div
+                        className="relative inline-block text-left"
+                        ref={
+                          openMenuRefNo === r["Ref No"]
+                            ? openMenuContainerRef
+                            : undefined
+                        }
+                      >
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOpenMenuRefNo((prev) =>
+                              prev === r["Ref No"] ? null : r["Ref No"],
+                            )
+                          }
+                          aria-haspopup="menu"
+                          aria-expanded={openMenuRefNo === r["Ref No"]}
+                          aria-label={`Actions for ${r["Ref No"]}`}
+                          title="Actions"
+                          className="p-1.5 rounded text-[#667085] dark:text-[#94a3b8] hover:text-[#1d2330] dark:hover:text-[#f3f4f6] hover:bg-[#eeeee9] dark:hover:bg-[#202735] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea]"
+                        >
+                          <MoreVertical className="w-4 h-4" />
+                        </button>
+
+                        {openMenuRefNo === r["Ref No"] && (
+                          <div
+                            role="menu"
+                            aria-label={`Row actions for ${r["Ref No"]}`}
+                            className={`absolute right-0 z-30 w-44 rounded-md border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] shadow-md py-1 ${
+                              filteredRecords.length > 3 &&
+                              idx >= filteredRecords.length - 2
+                                ? "bottom-full mb-1"
+                                : "top-full mt-1"
                             }`}
                           >
-                            <CheckCircle2 className="w-3.5 h-3.5" />
-                            <span>{isCompleted ? "Reopen" : "Complete"}</span>
-                          </button>
-                        )}
-
-                        <Link
-                          href={`/requests/${encodeURIComponent(r["Ref No"])}/view`}
-                          title="Open provisioning workspace"
-                          className="inline-flex items-center px-2.5 py-1 rounded text-[11px] font-medium bg-[#2f5bea] hover:bg-[#244bc5] text-white transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea]/40"
-                        >
-                          Open
-                        </Link>
-
-                        {isAdmin && (
-                          <>
-                            <span
-                              aria-hidden="true"
-                              className="w-px h-4 bg-[#e2e2dc] dark:bg-[#283244] mx-0.5"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => onDeleteRecord(r["Ref No"])}
-                              title="Delete request"
-                              aria-label="Delete request"
-                              className="p-1.5 rounded text-[#667085] hover:text-[#dc2626] hover:bg-[#dc2626]/10 transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#dc2626]/40"
+                            <Link
+                              href={`/requests/${encodeURIComponent(r["Ref No"])}/view`}
+                              role="menuitem"
+                              onClick={() => setOpenMenuRefNo(null)}
+                              className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] transition cursor-pointer"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </>
+                              <ExternalLink className="w-3.5 h-3.5 text-[#2f5bea]" />
+                              <span>Open workspace</span>
+                            </Link>
+
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setOpenMenuRefNo(null);
+                                  onDeleteRecord(r["Ref No"]);
+                                }}
+                                className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#dc2626] hover:bg-[#dc2626]/10 transition cursor-pointer text-left"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete request</span>
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
                     </td>
@@ -568,7 +789,9 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       {/* Pagination Footer */}
       <div className="px-3.5 py-2.5 border-t border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between text-xs bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
         <div className="text-[#667085] dark:text-[#94a3b8] text-[11px] font-mono">
-          Showing {filteredRecords.length} items (Page {page} of {totalPages})
+          Showing {filteredRecords.length} of{" "}
+          {totalRecords ?? filteredRecords.length} items (Page {page} of{" "}
+          {totalPages})
         </div>
 
         <div className="flex items-center gap-1">

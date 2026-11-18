@@ -13,7 +13,8 @@ import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { RequestRecord } from "@/types";
-import { RequestsTable } from "./requests-table";
+import { RequestsTable, type ScopeFilterValue } from "./requests-table";
+import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
 import { Alert } from "@/components/ui/Alert";
 import { Button } from "@/components/ui/Button";
@@ -27,7 +28,11 @@ export function RequestsView() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "completed"
-  >("all");
+  >("pending");
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilterValue>("all");
+  const [hospitalFilter, setHospitalFilter] = useState("all");
+  const [pendingStatusRecord, setPendingStatusRecord] =
+    useState<RequestRecord | null>(null);
   const debouncedSearch = useDebouncedValue(search, 300);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
@@ -166,7 +171,11 @@ export function RequestsView() {
   };
 
   const handleToggleStatus = (ref_no: string) => {
-    toggleStatusMutation.mutate(ref_no);
+    toggleStatusMutation.mutate(ref_no, {
+      onSettled: () => {
+        setPendingStatusRecord(null);
+      },
+    });
   };
 
   const handleDeleteRecord = (ref_no: string) => {
@@ -268,6 +277,7 @@ export function RequestsView() {
         <RequestsTable
           records={records}
           onToggleStatus={handleToggleStatus}
+          onRequestStatusChange={(record) => setPendingStatusRecord(record)}
           onDeleteRecord={handleDeleteRecord}
           onOpenUpload={() => setIsUploadOpen(true)}
           onOpenSync={() => router.push("/sync")}
@@ -284,9 +294,22 @@ export function RequestsView() {
           searchValue={search}
           statusFilter={statusFilter}
           onStatusFilterChange={handleStatusFilterChange}
+          scopeFilter={scopeFilter}
+          onScopeFilterChange={setScopeFilter}
+          hospitalFilter={hospitalFilter}
+          onHospitalFilterChange={setHospitalFilter}
           compact={false}
         />
       </div>
+
+      {/* Status Confirmation Modal */}
+      <StatusConfirmModal
+        record={pendingStatusRecord}
+        isOpen={pendingStatusRecord !== null}
+        isLoading={toggleStatusMutation.isPending}
+        onClose={() => setPendingStatusRecord(null)}
+        onConfirm={handleToggleStatus}
+      />
 
       {/* Upload PDF Modal */}
       <UploadModal
