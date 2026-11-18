@@ -7,6 +7,7 @@ import type { User } from "@/types";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Alert } from "@/components/ui/Alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import { UserFormModal } from "./user-form-modal";
 import { ResetPasswordModal } from "./reset-password-modal";
 import {
@@ -14,7 +15,6 @@ import {
   UserCog,
   ClipboardCheck,
   UserPlus,
-  Loader2,
   Pencil,
   KeyRound,
   Trash2,
@@ -159,9 +159,27 @@ export function UsersView() {
       {/* Users Card Container */}
       <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs overflow-hidden">
         {loading ? (
-          <div className="px-6 py-12 text-center text-[#667085]">
-            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#2f5bea]" />
-            <p className="text-xs">Loading user directory...</p>
+          <div
+            aria-busy="true"
+            aria-label="Loading user directory"
+            className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70"
+          >
+            {[0, 1, 2, 3, 4].map((row) => (
+              <div
+                key={row}
+                className="px-4 py-3 flex items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <Skeleton className="h-4 w-8 shrink-0" />
+                  <Skeleton className="h-4 w-28 shrink-0" />
+                  <Skeleton className="h-4 w-40" />
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Skeleton className="h-5 w-16" />
+                  <Skeleton className="h-6 w-14" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : users.length === 0 ? (
           <div className="px-6 py-12 text-center text-[#667085] text-xs">

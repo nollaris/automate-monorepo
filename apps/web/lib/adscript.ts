@@ -55,7 +55,7 @@ export interface AdScriptParams {
   password: string;
   /** Additional group names to assign. */
   memberOf?: string[];
-  /** Require a password change at first logon. Defaults to `false`. */
+  /** Require a password change at first logon. Defaults to `true` for AD. */
   forcePasswordChange?: boolean;
 }
 
@@ -116,6 +116,8 @@ const AD_TRIGGER_FIELDS = [
 /** Record columns that, when truthy, grant Proxy-General group membership. */
 const PROXY_TRIGGER_FIELDS = ["External Web App", "Internet"] as const;
 
+const VPN_TRIGGER_FIELD = "VPN (เฉพาะรังสีแพทย์)";
+
 const TRUTHY_FLAGS: ReadonlySet<string> = new Set(["Y", "YES", "TRUE"]);
 
 const EXCHANGE_ROOT_DN = "DC=g5,DC=local";
@@ -169,7 +171,7 @@ function createBranch(
   officeCode: string,
   profile: NetworkProfile,
   forest: AdForest,
-  siteGroup: string,
+  siteGroup?: string,
 ): BranchMetadata {
   return {
     officeCode,
@@ -178,7 +180,9 @@ function createBranch(
     emailDomain: profile.emailDomain,
     targetAdOu: forest.targetAdOu,
     targetEmailOu: `OU=${officeCode},OU=${profile.exchangeParentOu},${EXCHANGE_ROOT_DN}`,
-    defaultGroups: [profile.memberGroup, siteGroup],
+    defaultGroups: siteGroup
+      ? [profile.memberGroup, siteGroup]
+      : [profile.memberGroup],
   };
 }
 
@@ -189,6 +193,7 @@ const BRANCHES: readonly BranchMetadata[] = [
   createBranch("PTS", PHYATHAI_NETWORK, PHYATHAI_FOREST, "DG-PhyathaiSriracha"),
   createBranch("PTN", PHYATHAI_NETWORK, PHYATHAI_FOREST, "DG-PhyathaiNawamin"),
   createBranch("PTW", PHYATHAI_NETWORK, PHYATHAI_FOREST, "DG-PhyathaiBowin"),
+  createBranch("PPG", PHYATHAI_NETWORK, PHYATHAI_FOREST),
   // PTP: Phyathai mailbox/brand, but the AD account lives in the Paolo forest.
   createBranch(
     "PTP",
@@ -221,6 +226,7 @@ const PREFIX_TO_OFFICE_MAP: Readonly<Record<string, string>> = {
   ITUPYTS: "PTS",
   ITUPYTN: "PTN",
   ITUPTW: "PTW",
+  ITUPPCL: "PPG",
   ITUPTP: "PTP",
   ITUPLP: "PTP",
   ITUPLD: "PLD",
@@ -482,6 +488,12 @@ export function shouldAssignProxyGroup(record: AdUserRecord): boolean {
   );
 }
 
+/** Whether the request is a radiologist VPN account request. */
+export function isVpnRequest(record: AdUserRecord): boolean {
+  const rec = record as Record<string, unknown>;
+  return TRUTHY_FLAGS.has(normalizeText(rec[VPN_TRIGGER_FIELD]).toUpperCase());
+}
+
 // ============================================================================
 // Shared User Model
 // ============================================================================
@@ -578,7 +590,7 @@ export function generateAdScript(params: AdScriptParams): string {
     record,
     password,
     memberOf = [],
-    forcePasswordChange = false,
+    forcePasswordChange = true,
   } = params;
 
   const branch = resolveBranchMetadata(
@@ -653,8 +665,12 @@ export function generateEmailScript(params: EmailScriptParams): string {
     record[RECORD_FIELD.REF_NO],
     record[RECORD_FIELD.OFFICE],
   );
+  const vpn = isVpnRequest(record);
+  const targetOu = vpn
+    ? `OU=${branch.network === "PAOLO" ? "PAOLO" : "PHYATHAI"},${rootDn}`
+    : branch.targetEmailOu;
   const user = buildUserAttributes(params, branch);
-  const groups = collectGroups(branch.defaultGroups, memberOf);
+  const groups = vpn ? [] : collectGroups(branch.defaultGroups, memberOf);
   const lit = toPowerShellLiteral;
 
   const attributes: ReadonlyArray<readonly [string, string]> = [
@@ -680,7 +696,7 @@ export function generateEmailScript(params: EmailScriptParams): string {
     "",
     `$dc     = ${lit(domainController)}`,
     `$rootDn = ${lit(rootDn)}`,
-    `$ouDn   = ${lit(branch.targetEmailOu)}`,
+    `$ouDn   = ${lit(targetOu)}`,
     "",
     "# Bind to the target OU and create the user object.",
     '$ou   = [ADSI]"LDAP://$dc/$ouDn"',

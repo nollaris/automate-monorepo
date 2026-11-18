@@ -299,7 +299,7 @@ export function SettingsView() {
 
         <div className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
           {/* Action 1: Clear All Requests */}
-          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-[3px] border-l-[#dc2626] hover:bg-[#f6f6f3]/40 dark:hover:bg-[#202735]/30 transition">
+          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#f6f6f3]/40 dark:hover:bg-[#202735]/30 transition">
             <div className="space-y-0.5 max-w-xl">
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">

@@ -1,103 +1,117 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { requestService } from "@/lib/api";
-import type { RequestRecord, KpiStats } from "@/types";
+import { requestKeys } from "@/lib/query-keys";
+import type { KpiStats } from "@/types";
 import { KpiCards } from "./kpi-cards";
 import { RecentRequestsTable } from "./recent-requests-table";
 import { Alert } from "@/components/ui/Alert";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function Dashboard() {
-  const [allRecords, setAllRecords] = useState<RequestRecord[]>([]);
-  const [_loading, setLoading] = useState(true);
-  const [notification, setNotification] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
+  const {
+    data,
+    isLoading: loading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: requestKeys.summary(),
+    queryFn: ({ signal }) => requestService.getSummary(signal),
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 45_000,
+    refetchIntervalInBackground: false,
+  });
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await requestService.getData();
-      setAllRecords(res.records || []);
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to fetch queue data.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const stats: KpiStats = useMemo(
+    () => ({
+      total: data?.total ?? 0,
+      completed: data?.completed ?? 0,
+      pending: data?.pending ?? 0,
+    }),
+    [data],
+  );
 
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
-
-  // Compute KPI statistics
-  const stats: KpiStats = useMemo(() => {
-    let completed = 0;
-    let pending = 0;
-    let adCount = 0;
-
-    for (const r of allRecords) {
-      if (r.status === "completed") completed++;
-      else pending++;
-
-      const isAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
-      const isInternet = r["Internet"]?.trim().toUpperCase() === "Y";
-      if (isAd || isInternet) adCount++;
-    }
-
-    return {
-      total: allRecords.length,
-      completed,
-      pending,
-      adCount,
-    };
-  }, [allRecords]);
-
-  // Extract recent 10 records, prioritizing pending first then timestamp
-  const recentRecords = useMemo(() => {
-    const sorted = [...allRecords].sort((a, b) => {
-      // Pending first
-      if (a.status !== b.status) {
-        return a.status === "pending" ? -1 : 1;
-      }
-      const dateA = a.created_at ? new Date(a.created_at).getTime() : 0;
-      const dateB = b.created_at ? new Date(b.created_at).getTime() : 0;
-      if (dateB !== dateA) return dateB - dateA;
-      return (b.id || 0) - (a.id || 0);
-    });
-    return sorted.slice(0, 10);
-  }, [allRecords]);
+  const recentRecords = useMemo(
+    () => data?.recent_records ?? [],
+    [data],
+  );
 
   return (
     <div className="space-y-4 w-full">
       {/* Page Header */}
-      <div>
-        <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
-          Dashboard Overview
-        </h1>
-        <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-          Directory and mailbox provisioning queue status
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+            Dashboard Overview
+          </h1>
+          <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
+            Directory and mailbox provisioning queue status
+          </p>
+        </div>
       </div>
 
       {/* Alert Notification */}
-      {notification && (
+      {isError && (
         <Alert
-          type={notification.type}
-          message={notification.message}
-          onClose={() => setNotification(null)}
+          type="error"
+          message={
+            error instanceof Error
+              ? error.message
+              : "Failed to fetch queue data."
+          }
         />
       )}
 
       {/* Quiet Metric Summary Strip */}
-      <KpiCards stats={stats} />
+      {loading ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading dashboard metrics"
+          className="space-y-4"
+        >
+          <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] px-4 py-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="space-y-2">
+                  <Skeleton className="h-3.5 w-24" />
+                  <Skeleton className="h-7 w-14" />
+                </div>
+              ))}
+            </div>
+          </div>
 
-      {/* Priority Provisioning Queue */}
-      <RecentRequestsTable records={recentRecords} />
+          <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-3.5 w-20" />
+            </div>
+            <div className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
+              {[0, 1, 2, 3, 4].map((row) => (
+                <div
+                  key={row}
+                  className="px-4 py-3 flex items-center justify-between gap-4"
+                >
+                  <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <Skeleton className="h-4 w-28 shrink-0" />
+                    <Skeleton className="h-4 w-44" />
+                  </div>
+                  <Skeleton className="h-4 w-20 shrink-0" />
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <KpiCards stats={stats} />
+
+          {/* Priority Provisioning Queue */}
+          <RecentRequestsTable records={recentRecords} />
+        </>
+      )}
     </div>
   );
 }

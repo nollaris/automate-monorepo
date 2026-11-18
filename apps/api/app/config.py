@@ -43,37 +43,26 @@ class Settings(BaseSettings):
     )
 
     SECRET_KEY: str = ""
-    CITIZEN_ID_PEPPER: str = ""
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 5
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 1
+    COOKIE_SECURE: bool = False
 
     ADMIN_USERNAME: str = "admin"
     ADMIN_PASSWORD: str = ""
 
-    POSTGRES_HOST: str = "localhost"
-    POSTGRES_PORT: int = 5432
-    POSTGRES_USER: str = "automate"
-    POSTGRES_PASSWORD: str = ""
-    POSTGRES_DB: str = "automate"
+    DATABASE_HOST: str = "localhost"
+    DATABASE_PORT: str = "5432"
+    DATABASE_USER: str = "automate"
+    DATABASE_PASSWORD: str = ""
+    DATABASE_NAME: str = "automate"
     DATABASE_URL: str | None = None
 
     PAOLO_BASE_URL: str = "https://automate.paolohospital.com"
     PAOLO_AUTH_URL: str = "https://automate-auth.phyathai.com"
     PAOLO_USERNAME: str = ""
     PAOLO_PASSWORD: str = ""
-
-    # Polite-crawling limits (avoid tripping Cloudflare rate limiting / bot checks)
-    PAOLO_MIN_DELAY: float = 2.0
-    PAOLO_MAX_DELAY: float = 5.0
-    PAOLO_BATCH_SIZE: int = 10
-    PAOLO_BATCH_COOLDOWN: float = 20.0
-    PAOLO_MAX_ITEMS: int = 50
     PAOLO_SKIP_EXISTING: bool = True
-
-    # Opt-in periodic background sync (minutes, 0 = disabled; needs PAOLO_USERNAME/PASSWORD)
-    PAOLO_AUTO_SYNC_MINUTES: int = 0
-    PAOLO_AUTO_SYNC_SCOPE: str = "all"
 
     @model_validator(mode="after")
     def validate_and_build_settings(self) -> "Settings":
@@ -82,21 +71,16 @@ class Settings(BaseSettings):
                 "SECRET_KEY environment variable is required and must not be empty."
             )
 
-        if "ACCESS_TOKEN_EXPIRE_MINUTES" not in self.model_fields_set:
-            legacy_timeout = os.environ.get("SESSION_TIMEOUT_MINUTES")
-            if legacy_timeout:
-                self.ACCESS_TOKEN_EXPIRE_MINUTES = int(legacy_timeout)
-
         if not self.DATABASE_URL:
-            if not self.POSTGRES_PASSWORD.strip():
+            if not self.DATABASE_PASSWORD.strip():
                 raise RuntimeError(
-                    "POSTGRES_PASSWORD environment variable is required to build DATABASE_URL."
+                    "DATABASE_PASSWORD environment variable is required to build DATABASE_URL."
                 )
-            encoded_user = quote_plus(self.POSTGRES_USER)
-            encoded_pass = quote_plus(self.POSTGRES_PASSWORD)
+            encoded_user = quote_plus(self.DATABASE_USER)
+            encoded_pass = quote_plus(self.DATABASE_PASSWORD)
             self.DATABASE_URL = (
                 f"postgresql://{encoded_user}:{encoded_pass}"
-                f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+                f"@{self.DATABASE_HOST}:{self.DATABASE_PORT}/{self.DATABASE_NAME}"
             )
 
         return self
@@ -111,31 +95,23 @@ def load_settings() -> Settings:
 settings = load_settings()
 
 SECRET_KEY = settings.SECRET_KEY
-CITIZEN_ID_PEPPER = settings.CITIZEN_ID_PEPPER
 JWT_ALGORITHM = settings.JWT_ALGORITHM
 ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
 REFRESH_TOKEN_EXPIRE_DAYS = settings.REFRESH_TOKEN_EXPIRE_DAYS
+COOKIE_SECURE = settings.COOKIE_SECURE
 
 ADMIN_USERNAME = settings.ADMIN_USERNAME
 ADMIN_PASSWORD = settings.ADMIN_PASSWORD
 
-POSTGRES_HOST = settings.POSTGRES_HOST
-POSTGRES_PORT = settings.POSTGRES_PORT
-POSTGRES_USER = settings.POSTGRES_USER
-POSTGRES_PASSWORD = settings.POSTGRES_PASSWORD
-POSTGRES_DB = settings.POSTGRES_DB
+DATABASE_HOST = settings.DATABASE_HOST
+DATABASE_PORT = settings.DATABASE_PORT
+DATABASE_USER = settings.DATABASE_USER
+DATABASE_PASSWORD = settings.DATABASE_PASSWORD
+DATABASE_NAME = settings.DATABASE_NAME
 DATABASE_URL: str = settings.DATABASE_URL or ""
 
 PAOLO_BASE_URL = settings.PAOLO_BASE_URL
 PAOLO_AUTH_URL = settings.PAOLO_AUTH_URL
 PAOLO_USERNAME = settings.PAOLO_USERNAME
 PAOLO_PASSWORD = settings.PAOLO_PASSWORD
-
-PAOLO_MIN_DELAY = settings.PAOLO_MIN_DELAY
-PAOLO_MAX_DELAY = settings.PAOLO_MAX_DELAY
-PAOLO_BATCH_SIZE = settings.PAOLO_BATCH_SIZE
-PAOLO_BATCH_COOLDOWN = settings.PAOLO_BATCH_COOLDOWN
-PAOLO_MAX_ITEMS = settings.PAOLO_MAX_ITEMS
 PAOLO_SKIP_EXISTING = settings.PAOLO_SKIP_EXISTING
-PAOLO_AUTO_SYNC_MINUTES = settings.PAOLO_AUTO_SYNC_MINUTES
-PAOLO_AUTO_SYNC_SCOPE = settings.PAOLO_AUTO_SYNC_SCOPE

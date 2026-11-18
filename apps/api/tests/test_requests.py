@@ -88,3 +88,42 @@ def test_candidates_endpoint():
     assert candidates[0] == "john_doe"
     assert candidates[1] == "john_doa"
     assert candidates[2] == "john_dos"
+
+
+def test_get_paginated_records_scope_and_hospital_filters():
+    db.init_db()
+
+    db.save_record(
+        {
+            "Ref No": "REQ-FILTER-001",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": "Alice One",
+            "Domain Phyathai (AD)": "Y",
+            "E-mail (มีค่าใช้จ่าย)": "N",
+            "โรงพยาบาล": "โรงพยาบาลพญาไท 1",
+        }
+    )
+    db.save_record(
+        {
+            "Ref No": "REQ-FILTER-002",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": "Bob Two",
+            "Domain Phyathai (AD)": "N",
+            "E-mail (มีค่าใช้จ่าย)": "Y",
+            "โรงพยาบาล": "โรงพยาบาลพญาไท นวมินทร์",
+        }
+    )
+
+    ad_results = db.get_paginated_records(scope_filter="ad")
+    ad_refs = [r["Ref No"] for r in ad_results["records"]]
+    assert "REQ-FILTER-001" in ad_refs
+    assert "REQ-FILTER-002" not in ad_refs
+
+    email_results = db.get_paginated_records(scope_filter="email")
+    email_refs = [r["Ref No"] for r in email_results["records"]]
+    assert "REQ-FILTER-002" in email_refs
+    assert "REQ-FILTER-001" not in email_refs
+
+    ptn_results = db.get_paginated_records(hospital_filter="PTN")
+    ptn_refs = [r["Ref No"] for r in ptn_results["records"]]
+    assert "REQ-FILTER-002" in ptn_refs
+    assert "REQ-FILTER-001" not in ptn_refs
+

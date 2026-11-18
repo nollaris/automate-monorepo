@@ -68,26 +68,25 @@ def test_settings_encodes_postgres_password_and_fails_fast(monkeypatch):
     s = Settings(
         _env_file=None,
         SECRET_KEY="test-secret",
-        POSTGRES_USER="automate",
-        POSTGRES_PASSWORD="P@ssw0rd#1",
-        POSTGRES_HOST="db",
+        DATABASE_USER="automate",
+        DATABASE_PASSWORD="P@ssw0rd#1",
+        DATABASE_HOST="db",
     )
     assert s.DATABASE_URL == "postgresql://automate:P%40ssw0rd%231@db:5432/automate"
-    assert s.PAOLO_MIN_DELAY == 2.0
 
     with pytest.raises(RuntimeError, match="SECRET_KEY"):
-        Settings(_env_file=None, SECRET_KEY="", POSTGRES_PASSWORD="pw")
+        Settings(_env_file=None, SECRET_KEY="", DATABASE_PASSWORD="pw")
 
-    with pytest.raises(RuntimeError, match="POSTGRES_PASSWORD"):
+    with pytest.raises(RuntimeError, match="DATABASE_PASSWORD"):
         Settings(
             _env_file=None,
             SECRET_KEY="sec",
-            POSTGRES_PASSWORD="",
+            DATABASE_PASSWORD="",
             DATABASE_URL=None,
         )
 
 
-def test_seed_initial_admin_requires_password_when_no_admin_exists():
+def test_seed_initial_admin_generates_random_password_when_empty(capsys):
     conn = db.get_db_connection()
     cur = conn.cursor()
     cur.execute("DELETE FROM refresh_tokens")
@@ -96,5 +95,117 @@ def test_seed_initial_admin_requires_password_when_no_admin_exists():
     conn.commit()
     conn.close()
 
-    with pytest.raises(RuntimeError, match="ADMIN_PASSWORD"):
-        db.seed_initial_admin(admin_username="freshadmin", admin_password="")
+    db.seed_initial_admin(admin_username="freshadmin", admin_password="")
+
+    captured = capsys.readouterr()
+    assert "Username : freshadmin" in captured.out
+    password_line = next(
+        line for line in captured.out.splitlines() if "Password : " in line
+    )
+    generated_pw = password_line.split("Password : ", 1)[1].strip()
+    assert len(generated_pw) >= 12
+
+    user = db.authenticate_user("freshadmin", generated_pw)
+    assert user is not None
+    assert user["must_change_password"] is True
+
+
+def test_single_secret_key_no_citizen_id_pepper(monkeypatch):
+    s = Settings(
+        _env_file=None,
+        SECRET_KEY="only-secret-key",
+        DATABASE_PASSWORD="pw",
+    )
+    assert not hasattr(s, "CITIZEN_ID_PEPPER")
+
+    baseline_hash, baseline_last4 = db.compute_citizen_id_hmac("1100501234567")
+    assert baseline_hash is not None
+    assert baseline_last4 == "4567"
+
+    monkeypatch.setenv("CITIZEN_ID_PEPPER", "should-be-ignored")
+    after_hash, after_last4 = db.compute_citizen_id_hmac("1100501234567")
+    assert after_hash == baseline_hash
+    assert after_last4 == baseline_last4
+
+
+def test_citizen_id_encrypted_at_rest_and_decrypted_on_read():
+    raw_cid = "1100501234567"
+    encrypted = db.encrypt_citizen_id(raw_cid)
+    assert encrypted is not None
+    assert encrypted != raw_cid
+    assert raw_cid not in encrypted
+    assert encrypted.startswith("gAAAAA")
+    assert db.decrypt_citizen_id(encrypted) == raw_cid
+    assert db.decrypt_citizen_id("not-a-valid-fernet-token") is None
+
+    db.save_or_update_record(
+        {
+            "Ref No": "ENC-TEST-001",
+            "ประเภทการขอ": "ขอ Username",
+            "ชื่อผู้ขอ (ภาษาไทย)": "ทดสอบ เข้ารหัส",
+            "เลขที่บัตรประชาชน": raw_cid,
+            "โรงพยาบาล": "โรงพยาบาลพญาไท 1",
+        }
+    )
+
+    conn = db.get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT citizen_id, citizen_id_last4 FROM public.user_requests WHERE ref_no = %s",
+            ("ENC-TEST-001",),
+        )
+        row = cur.fetchone()
+    finally:
+        conn.close()
+
+    assert row is not None
+    assert row["citizen_id"] is not None
+    assert row["citizen_id"] != raw_cid
+    assert raw_cid not in row["citizen_id"]
+    assert row["citizen_id"].startswith("gAAAAA")
+    assert row["citizen_id_last4"] == "4567"
+
+    hydrated = db.get_record_by_ref_no("ENC-TEST-001")
+    assert hydrated is not None
+    assert hydrated["เลขที่บัตรประชาชน"] == raw_cid
+
+
+def test_init_db_encrypts_legacy_plaintext_citizen_id():
+    raw_cid = "1234567890123"
+    conn = db.get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            """
+            INSERT INTO public.user_requests (ref_no, req_type, citizen_id)
+            VALUES (%s, %s, %s)
+            """,
+            ("LEGACY-PLAIN-001", "ขอ Username", raw_cid),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    db.init_db()
+
+    conn = db.get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute(
+            "SELECT citizen_id, citizen_id_hash, citizen_id_last4 FROM public.user_requests WHERE ref_no = %s",
+            ("LEGACY-PLAIN-001",),
+        )
+        row = cur.fetchone()
+    finally:
+        conn.close()
+
+    assert row is not None
+    assert row["citizen_id"].startswith("gAAAAA")
+    assert row["citizen_id"] != raw_cid
+    assert row["citizen_id_hash"] is not None
+    assert row["citizen_id_last4"] == "0123"
+
+    hydrated = db.get_record_by_ref_no("LEGACY-PLAIN-001")
+    assert hydrated is not None
+    assert hydrated["เลขที่บัตรประชาชน"] == raw_cid

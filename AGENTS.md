@@ -1,19 +1,65 @@
 # AGENTS.md
 
-## Project
+## Planning
 
-AccessOps is an internal IT sysadmin tool for access requests: Active Directory accounts and mailboxes (Exchange / O365). It is not a clinical app. Do not use medical metaphors, imagery or copy.
+Every code change needs a reviewed plan first. Do not edit any code until
+the plan is approved.
 
-Main user loop: open request → verify identity → pick username candidate → copy password → copy PowerShell script (AD or mailbox) → run it → mark completed.
+1. Write the plan to `implement_plan.md` in the repo root. Overwrite the
+   old one if it exists.
+2. Stop and wait for review. Do not create a branch or edit code yet.
+3. Start implementing only after the reviewer approves.
+4. If the approach changes during the work, update `implement_plan.md`,
+   mark the change, and ask for review again before continuing.
 
-## Rules
+The plan must include:
 
-- Stay inside `apps/web`. Do not change `apps/api` or API contracts.
-- Visual and UX changes only. Keep behavior, API calls, auth, RBAC and tests working.
-- Do not rename routes, exported components or props that tests rely on (`apps/web/tests/`) without updating the tests.
-- Keep existing comments and docstrings unrelated to your change.
-- Do not add dependencies beyond fonts without asking.
-- Before reporting done, run `pnpm --filter web test`, lint and typecheck.
+- **Goal:** what changes and why, in one or two sentences.
+- **Files:** every file you will create, edit, rename or delete, with a
+  one-line reason for each.
+- **Approach:** the steps you will take, in order.
+- **Impact:** routes, exported components, props, API calls, tests and
+  tokens that are affected.
+- **Out of scope:** what you will not touch.
+- **Verification:** how you will check it (commands, themes, breakpoints).
+- **Risks and open questions:** anything the reviewer should decide.
+
+Reading code and asking questions do not need a plan.
+
+## Scope
+
+- This is a visual and UX task. Keep behavior, API calls, auth, RBAC and
+  tests working.
+- Do not add dependencies other than fonts without asking.
+- Change only what the approved plan lists. If you find something else
+  that needs changing, add it to the plan and ask first.
+
+## Workflow
+
+1. Get the plan approved (see Planning).
+2. Create a new branch before any change. Use a prefix that matches the
+   work: `feat/`, `fix/`, `docs/`, `style/` (for example
+   `style/request-view-desk`). Never commit to `main`.
+3. Make the change in small, focused commits.
+4. Before reporting done, run all three and fix failures:
+   - `pnpm --filter web test`
+   - `pnpm --filter web lint`
+   - `pnpm --filter web typecheck`
+5. In your report, list what changed, which checks passed, and anything you
+   could not verify (for example a theme or breakpoint you did not check).
+
+If a check fails and the fix is outside the approved plan, stop and report
+it instead of working around it.
+
+## Code rules
+
+- Do not rename routes, exported components or props that tests rely on
+  (`apps/web/tests/`) unless you update the tests in the same change.
+- Keep existing comments and docstrings that are unrelated to your change.
+- Never log, persist or put passwords in URLs, analytics or error
+  messages. Passwords appear on screen only in the password generator.
+- Use design tokens from `apps/web/app/globals.css`. Do not hardcode hex
+  values in components.
 
 ## Design system ("Provisioning Desk")
 
@@ -27,26 +73,52 @@ Tokens live in `apps/web/app/globals.css` (light and dark variants).
 | Mailbox violet | `#7A4FD6` | Email / Exchange items    |
 | Done green     | `#1F8F5F` | Completed                 |
 | Pending amber  | `#D98A00` | Pending                   |
+| Terminal       | `#11151C` | Terminal panel ground     |
 
-Blue always means AD, violet always means mailbox. Red is for failed or destructive.
+Color meaning:
 
-**Type:** Geist Sans (UI, headings), JetBrains Mono (usernames, ref numbers, passwords, scripts, timestamps), Noto Sans Thai (Thai fallback). Loaded via `next/font` in `app/layout.tsx`. Keep line length under 80 characters.
+- Blue always means AD. Violet always means mailbox.
+- Red means failed or destructive.
+- Never use color alone to carry meaning. Pair it with a label or icon
+  (status dot plus text, for example).
 
-**Layout**
+### Type
 
-- Slim icon rail with labels (72px); mobile uses a drawer.
-- Requests: full-width dense table. Row click goes to `/requests/[ref_no]/view`.
-- Request view: full-page desk with identity, entitlement indicators, username chips, password generator, terminal-style script panel (tabs: AD account, Mailbox, Exchange Hybrid) and a prominent "Copy script" button.
-- Dashboard: "Needs action" queue plus a one-line count strip. No row of identical KPI cards.
+- Geist Sans: UI and headings.
+- JetBrains Mono: usernames, ref numbers, passwords, scripts, timestamps.
+- Noto Sans Thai: Thai fallback.
+- Load fonts with `next/font` in `app/layout.tsx`.
+- Keep body text measure under 80 characters per line (about `max-w-prose`).
+
+### Layout
+
+- Navigation: slim icon rail with labels (72px). Mobile uses a drawer.
+- Requests list: full-width dense table. Row click goes to
+  `/requests/[ref_no]/view`.
+- Request view: full-page desk with identity, entitlement indicators,
+  username chips, password generator, terminal-style script panel and a
+  prominent "Copy script" button.
+  - Script tabs: AD account, Mailbox, Exchange Hybrid.
+- Dashboard: "Needs action" queue plus a one-line count strip. No row of
+  identical KPI cards.
 - Status: colored left edge and a small dot, not heavy pills.
 - Login: plain, centered, left-aligned form. No gradients.
-- Text left-aligned; numbers right-aligned in tables.
-- Terminal panels (script, sync log, JSON viewer): `#11151c` ground, JetBrains Mono.
-- Danger-zone actions: list rows with a red left edge, not large cards. Confirmations state exactly what is deleted and how many records. Reset keeps the typed `RESET` confirmation.
+- Text is left-aligned. Numbers are right-aligned in tables.
+- Terminal panels (script, sync log, JSON viewer): `#11151C` ground,
+  JetBrains Mono.
+- Danger zone:
+  - Actions are list rows with a red left edge, not large cards.
+  - Confirmations state exactly what is deleted and how many records.
+  - Reset keeps the typed `RESET` confirmation.
 
-**Motion:** none on page load. Only respond to user actions (copy confirmation, status change). Respect `prefers-reduced-motion`.
+### Motion
 
-**Avoid**
+- No motion on page load.
+- Animate only in response to user actions (copy confirmation, status
+  change).
+- Respect `prefers-reduced-motion`.
+
+### Avoid
 
 - All-caps tracked labels
 - Numbered markers where there is no real sequence
@@ -54,8 +126,22 @@ Blue always means AD, violet always means mailbox. Red is for failed or destruct
 - One radius and one shadow on everything
 - `#F4F1EA` plus terracotta
 - Near-black ground with a neon accent
-- Legacy `slate-*`, `rose-*`, `emerald-*`, `rounded-xl`, `rounded-2xl` classes
+- Legacy classes: `slate-*`, `rose-*`, `emerald-*`, `rounded-xl`,
+  `rounded-2xl`
 
-**Writing:** sentence case, active voice, plain verbs ("Copy script", "Mark completed"). Errors say what happened and how to fix it. Use the same name for an action across the whole flow.
+### Writing
 
-**Quality floor:** responsive down to mobile, visible keyboard focus, AA contrast, light and dark themes both checked.
+- Sentence case, active voice, plain verbs ("Copy script", "Mark
+  completed").
+- Errors say what happened and how to fix it.
+- Use the same name for an action across the whole flow.
+
+## Quality floor
+
+A change is not done until all of these hold:
+
+- Responsive down to a mobile width (check about 375px).
+- Visible keyboard focus on every interactive element.
+- AA contrast (4.5:1 for text) in both light and dark themes.
+- Light and dark themes both checked.
+- The main user loop still works end to end.

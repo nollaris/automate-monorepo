@@ -489,3 +489,141 @@ def test_parse_jsonform_html_and_audit_trails():
     assert trails[0]["comment"] == "Waiting IT"
     assert trails[0]["raw_data"]["สถานะล่าสุด"] == "Waiting IT"
 
+
+def test_upload_pdf_filters_non_itu_documents(auth_headers):
+    def fake_parse(path):
+        if "itn" in str(path).lower():
+            return {"Ref No": "ITNPYT-26-00001", "ชื่อผู้ขอ (ภาษาไทย)": "สมชาย"}
+        return {"Ref No": "ITUPYT-26-00002", "ชื่อผู้ขอ (ภาษาไทย)": "สมหญิง"}
+
+    with (
+        patch("app.routers.upload.parse_form_pdf", side_effect=fake_parse),
+        patch("app.routers.upload.db.save_or_update_batch", return_value=1) as mock_save,
+        patch("app.routers.upload.db.get_all_records", return_value=[]),
+        patch("app.routers.upload.db.record_audit_log"),
+    ):
+        # Mixed upload: 1 ITN (skipped) + 1 ITU (imported)
+        res = client.post(
+            "/api/v1/uploads",
+            files=[
+                ("pdf_files", ("itn_doc.pdf", b"%PDF-1.4 itn", "application/pdf")),
+                ("pdf_files", ("itu_doc.pdf", b"%PDF-1.4 itu", "application/pdf")),
+            ],
+            headers=auth_headers,
+        )
+        assert res.status_code == 200
+        body = res.json()["data"]
+        assert body["saved_count"] == 1
+        assert body["processed_files"] == ["itu_doc.pdf"]
+        assert len(body["errors"]) == 1
+        assert "ITNPYT-26-00001" in body["errors"][0]
+        saved_records = mock_save.call_args[0][0]
+        assert len(saved_records) == 1
+        assert saved_records[0]["Ref No"] == "ITUPYT-26-00002"
+
+        # ITN-only upload: rejected with 400
+        mock_save.reset_mock()
+        res_only_itn = client.post(
+            "/api/v1/uploads",
+            files=[
+                ("pdf_files", ("itn_only.pdf", b"%PDF-1.4 itn", "application/pdf")),
+            ],
+            headers=auth_headers,
+        )
+        assert res_only_itn.status_code == 400
+        assert "ITNPYT-26-00001" in res_only_itn.json()["detail"]
+        mock_save.assert_not_called()
+
+
+def test_paolo_sync_worker_filters_non_itu_rows():
+    import queue
+    from unittest.mock import MagicMock
+
+    def make_row(text: str):
+        row = MagicMock()
+        row.inner_text.return_value = text
+        row.get_attribute.return_value = ""
+        row.query_selector.return_value = None
+        return row
+
+    row_itn_visible = make_row("ITNPYT-26-00001 Request ITN")
+    row_itu_valid = make_row("ITUPYT-26-00002 Request ITU")
+    row_no_ref_in_row = make_row("No ref visible in row")
+    rows = [row_itn_visible, row_itu_valid, row_no_ref_in_row]
+
+    mock_page = MagicMock()
+    mock_page.url = "https://automate.paolohospital.com/th/Task/MyTask"
+    mock_page.title.return_value = "MyTask"
+    mock_page.content.return_value = "<html><body><table></table></body></html>"
+
+    def query_selector(sel):
+        if sel == "#table-primary":
+            return None
+        if sel == "li#table-primary_next:not(.disabled) a":
+            return None
+        return None
+
+    mock_page.query_selector.side_effect = query_selector
+    mock_page.query_selector_all.return_value = rows
+    mock_page.wait_for_selector.return_value = MagicMock()
+
+    mock_context = MagicMock()
+    mock_context.new_page.return_value = mock_page
+    mock_browser = MagicMock()
+    mock_browser.new_context.return_value = mock_context
+    mock_p = MagicMock()
+    mock_p.chromium.launch.return_value = mock_browser
+    mock_pw_cm = MagicMock()
+    mock_pw_cm.__enter__.return_value = mock_p
+    mock_pw_cm.__exit__.return_value = False
+
+    parse_results = iter(
+        [
+            {"Ref No": "ITUPYT-26-00002", "ชื่อผู้ขอ (ภาษาไทย)": "สมหญิง"},
+            {"Ref No": "ITNPYT-26-00099", "ชื่อผู้ขอ (ภาษาไทย)": "สมชาย"},
+        ]
+    )
+
+    service = PaoloSyncService(username="u", password="p", hospital_scope="paolo")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch("playwright.sync_api.sync_playwright", return_value=mock_pw_cm),
+        patch(
+            "app.services.paolo_sync_service.get_record_by_ref_no", return_value=None
+        ),
+        patch(
+            "app.services.paolo_sync_service.extract_modal_data",
+            return_value=("<html>form</html>", {}),
+        ),
+        patch(
+            "app.services.paolo_sync_service.parse_printable_html",
+            side_effect=lambda *a, **kw: next(parse_results),
+        ),
+        patch(
+            "app.services.paolo_sync_service.parse_audit_trails_from_html",
+            return_value=[],
+        ),
+        patch(
+            "app.services.paolo_sync_service.save_or_update_batch", return_value=1
+        ) as mock_save,
+    ):
+        service._run_sync_worker(q)
+
+    events = []
+    while not q.empty():
+        ev = q.get()
+        if ev is not None:
+            events.append(ev)
+
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    assert completed[0]["data"]["saved_count"] == 1
+    assert completed[0]["data"]["skipped_filtered"] == 2
+    assert "2 non-ITU" in completed[0]["message"]
+    mock_save.assert_called_once()
+    assert mock_save.call_args[0][0][0]["Ref No"] == "ITUPYT-26-00002"
+
+
+

@@ -1,0 +1,46 @@
+export interface RequestListQueryParams {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: "all" | "pending" | "completed";
+  scope?: string;
+  hospital?: string;
+  sortBy?: string;
+  order?: "asc" | "desc";
+}
+
+export interface LogListQueryParams {
+  page?: number;
+  limit?: number;
+  search?: string;
+  action?: string;
+  username?: string;
+  start_date?: string;
+  end_date?: string;
+}
+
+export const requestKeys = {
+  all: ["requests"] as const,
+  lists: () => [...requestKeys.all, "list"] as const,
+  list: (params: RequestListQueryParams) =>
+    [...requestKeys.lists(), params] as const,
+  summary: () => [...requestKeys.all, "summary"] as const,
+  filters: () => [...requestKeys.all, "filters"] as const,
+  details: () => [...requestKeys.all, "detail"] as const,
+  detail: (refNo: string) => [...requestKeys.details(), refNo] as const,
+  auditTrails: (refNo: string) =>
+    [...requestKeys.all, "audit-trails", refNo] as const,
+};
+
+export const logKeys = {
+  all: ["logs"] as const,
+  lists: () => [...logKeys.all, "list"] as const,
+  list: (params: LogListQueryParams) => [...logKeys.lists(), params] as const,
+};
+
+export const syncKeys = {
+  all: ["sync"] as const,
+  history: (limit = 30) => [...syncKeys.all, "history", limit] as const,
+  current: () => [...syncKeys.all, "current"] as const,
+  job: (id: string) => [...syncKeys.all, "job", id] as const,
+};

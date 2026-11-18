@@ -3,18 +3,22 @@ Database Module for User Request Forms (PostgreSQL 18 normalized schema v2).
 Uses PostgreSQL (psycopg v3) for persistent storage with:
 - Normalized master & junction tables: hospitals, account_types, request_hospitals, request_accounts
 - Request closure audit & status transition history: completed_by, completed_at, request_status_history
-- PDPA-compliant citizen ID storage: HMAC-SHA256 hash (external CITIZEN_ID_PEPPER) + last 4 digits
+- PDPA-compliant citizen ID storage: Fernet-encrypted citizen_id + HMAC-SHA256 hash (derived from SECRET_KEY) + last 4 digits
 - Strict types: TIMESTAMPTZ, BOOLEAN, UUID, JSONB, INET
 """
 
+import base64
 import csv
 import hashlib
 import hmac
 import io
 import ipaddress
 import json
+import logging
 import os
 import re
+import secrets
+import threading
 import uuid
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -22,13 +26,13 @@ from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
+from cryptography.fernet import Fernet, InvalidToken
 from psycopg.rows import dict_row
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .config import (  # noqa: F401
     ADMIN_PASSWORD,
     ADMIN_USERNAME,
-    CITIZEN_ID_PEPPER,
     DATABASE_URL,
     SECRET_KEY,
     load_env,
@@ -52,6 +56,9 @@ COLUMNS = [
     "Internet",
     "VPN (เฉพาะรังสีแพทย์)",
     "ข้อมูลเพิ่มเติม",
+    "ชื่อผู้เขียน (ภาษาไทย)",
+    "ชื่อผู้เขียน (ภาษาอังกฤษ)",
+    "รหัสพนักงานผู้เขียน",
 ]
 
 ACCOUNT_TYPE_KEY_MAP = {
@@ -95,15 +102,40 @@ def _normalize_req_type(val: Any) -> str:
 
 
 def _resolve_pepper_bytes() -> bytes:
-    """Returns external CITIZEN_ID_PEPPER bytes (fallback derives deterministically from SECRET_KEY)."""
-    load_env()
-    pepper = (os.environ.get("CITIZEN_ID_PEPPER") or CITIZEN_ID_PEPPER or "").strip()
-    if pepper:
-        return pepper.encode("utf-8")
+    """Derives citizen ID HMAC key bytes deterministically from SECRET_KEY."""
     derived = hmac.new(
         SECRET_KEY.encode("utf-8"), b"citizen_id_pepper_v1", hashlib.sha256
     ).hexdigest()
     return derived.encode("utf-8")
+
+
+def _get_citizen_id_fernet() -> Fernet:
+    """Derives a Fernet encryption key deterministically from SECRET_KEY."""
+    key_bytes = hmac.new(
+        SECRET_KEY.encode("utf-8"), b"citizen_id_enc_v1", hashlib.sha256
+    ).digest()
+    return Fernet(base64.urlsafe_b64encode(key_bytes))
+
+
+def encrypt_citizen_id(raw_citizen_id: str | None) -> str | None:
+    """Encrypts citizen_id for at-rest storage; never returns plaintext."""
+    if not raw_citizen_id:
+        return None
+    return _get_citizen_id_fernet().encrypt(raw_citizen_id.encode("utf-8")).decode("utf-8")
+
+
+def decrypt_citizen_id(encrypted_citizen_id: str | None) -> str | None:
+    """Decrypts stored citizen_id for authorized backend responses."""
+    if not encrypted_citizen_id:
+        return None
+    try:
+        return (
+            _get_citizen_id_fernet()
+            .decrypt(encrypted_citizen_id.encode("utf-8"))
+            .decode("utf-8")
+        )
+    except InvalidToken:
+        return None
 
 
 def compute_citizen_id_hmac(raw_citizen_id: str | None) -> tuple[str | None, str | None]:
@@ -186,16 +218,44 @@ def _mask_dsn(dsn: str) -> str:
         return "postgresql://***"
 
 
+_INIT_DB_ADVISORY_LOCK_KEY = 0x4155544F_494E4954  # "AUTOINIT"
+_init_db_lock = threading.Lock()
+_initialized_dsns: set[str] = set()
+
+
 def get_db_connection(dsn: str | None = None) -> psycopg.Connection[Any]:
     target_dsn = _resolve_dsn(dsn)
     return psycopg.connect(target_dsn, row_factory=_pg_dict_row, connect_timeout=30)
 
 
+def ensure_db_initialized(dsn: str | None = None) -> None:
+    """Initializes the database schema once per DSN in the current process."""
+    target_dsn = _resolve_dsn(dsn)
+    if target_dsn in _initialized_dsns:
+        return
+    with _init_db_lock:
+        if target_dsn in _initialized_dsns:
+            return
+        _init_db_locked(target_dsn)
+
+
 def init_db(dsn: str | None = None) -> None:
     """Initializes PostgreSQL 18 normalized schema tables, triggers, indexes, and master seeds."""
+    target_dsn = _resolve_dsn(dsn)
+    with _init_db_lock:
+        _init_db_locked(target_dsn)
+
+
+def _init_db_locked(dsn: str) -> None:
+    """Executes schema initialization under _init_db_lock and a PostgreSQL advisory lock."""
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
+        # Serialize DDL across processes/workers to prevent PostgreSQL "tuple concurrently updated"
+        cursor.execute(
+            "SELECT pg_advisory_xact_lock(%s)",
+            (_INIT_DB_ADVISORY_LOCK_KEY,),
+        )
 
         # Enable pg_trgm if missing (guarded so non-superusers don't fail if already installed)
         cursor.execute("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
@@ -332,6 +392,10 @@ def init_db(dsn: str | None = None) -> None:
                 division          TEXT,
                 department        TEXT,
                 additional_info   TEXT,
+                submitter_name_th TEXT,
+                submitter_name_en TEXT,
+                submitter_employee_id TEXT,
+                proxy_parse_warning TEXT,
                 status            TEXT NOT NULL DEFAULT 'pending',
                 completed_by      INTEGER,
                 completed_at      TIMESTAMPTZ,
@@ -370,6 +434,18 @@ def init_db(dsn: str | None = None) -> None:
         )
         cursor.execute(
             "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS citizen_id TEXT"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_th TEXT"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_en TEXT"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_employee_id TEXT"
+        )
+        cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS proxy_parse_warning TEXT"
         )
         cursor.execute(
             """
@@ -661,29 +737,73 @@ def init_db(dsn: str | None = None) -> None:
             ON CONFLICT (code) DO NOTHING
             """
         )
+        # Migrate legacy hospital codes before seeding
+        for old_code, new_code in (
+            ("PY1", "PT1"),
+            ("PY2", "PT2"),
+            ("PY3", "PT3"),
+            ("PYN", "PTN"),
+            ("PYS", "PTS"),
+            ("PLP", "PLD"),
+        ):
+            cursor.execute(
+                """
+                UPDATE public.hospitals
+                SET code = %s
+                WHERE code = %s
+                  AND NOT EXISTS (SELECT 1 FROM public.hospitals WHERE code = %s)
+                """,
+                (new_code, old_code, new_code),
+            )
         cursor.execute(
             """
-            INSERT INTO public.hospitals (code, name_th, name_en, hospital_group)
+            UPDATE public.hospitals
+            SET is_active = FALSE
+            WHERE code = 'PPG'
+              AND is_active = TRUE
+            """
+        )
+
+        cursor.execute(
+            """
+            INSERT INTO public.hospitals (id, code, name_th, name_en, hospital_group, is_active)
+            OVERRIDING SYSTEM VALUE
             VALUES
-                ('PTP',   'โรงพยาบาลพญาไท พหลโยธิน', 'Phyathai Phaholyothin Hospital', 'prasit'),
-                ('PY1',   'โรงพยาบาลพญาไท 1',        'Phyathai 1 Hospital',            'phyathai'),
-                ('PY2',   'โรงพยาบาลพญาไท 2',        'Phyathai 2 Hospital',            'phyathai'),
-                ('PY3',   'โรงพยาบาลพญาไท 3',        'Phyathai 3 Hospital',            'phyathai'),
-                ('PYN',   'โรงพยาบาลพญาไท นวมินทร์',  'Phyathai Nawamin Hospital',      'phyathai'),
-                ('PYS',   'โรงพยาบาลพญาไท ศรีราชา',   'Phyathai Sriracha Hospital',     'phyathai'),
-                ('PAOLO', 'โรงพยาบาลเปาโล พหลโยธิน',  'Paolo Phaholyothin Hospital',    'paolo'),
-                ('PLK',   'โรงพยาบาลเปาโล เกษตร',     'Paolo Kaset Hospital',           'paolo'),
-                ('PLS',   'โรงพยาบาลเปาโล สมุทรปราการ','Paolo Samutprakarn Hospital',   'paolo'),
-                ('PLR',   'โรงพยาบาลเปาโล รังสิต',    'Paolo Rangsit Hospital',         'paolo'),
-                ('PLC',   'โรงพยาบาลเปาโล โชคชัย 4',  'Paolo Chokchai 4 Hospital',      'paolo'),
-                ('PLP',   'โรงพยาบาลเปาโล พระประแดง', 'Paolo Phrapradaeng Hospital',    'paolo')
-            ON CONFLICT (code) DO NOTHING
+                (37,  'PTN', 'รพ. พญาไท นวมินทร์',    'Phyathai Nawamin Hospital',      'phyathai', TRUE),
+                (50,  'PLK', 'รพ. เปาโล เกษตร',       'Paolo Kaset Hospital',           'paolo',    TRUE),
+                (51,  'PLD', 'รพ. เปาโล พระประแดง',   'Paolo Phrapradaeng Hospital',    'paolo',    TRUE),
+                (52,  'PLS', 'รพ. เปาโล สมุทรปราการ', 'Paolo Samutprakarn Hospital',    'paolo',    TRUE),
+                (53,  'PLR', 'รพ. เปาโล รังสิต',      'Paolo Rangsit Hospital',         'paolo',    TRUE),
+                (54,  'PLC', 'รพ. เปาโล โชคชัยสี่',    'Paolo Chokchai 4 Hospital',      'paolo',    TRUE),
+                (115, 'PT2', 'รพ. พญาไท 2',           'Phyathai 2 Hospital',            'phyathai', TRUE),
+                (116, 'PTS', 'รพ. พญาไท ศรีราชา',    'Phyathai Sriracha Hospital',     'phyathai', TRUE),
+                (117, 'PTW', 'รพ. พญาไท บ่อวิน',      'Phyathai Bowin Hospital',        'phyathai', TRUE),
+                (118, 'PTP', 'รพ. พญาไท พหลโยธิน',    'Phyathai Phaholyothin Hospital', 'prasit',   TRUE),
+                (119, 'PT1', 'รพ. พญาไท 1',           'Phyathai 1 Hospital',            'phyathai', TRUE),
+                (120, 'PT3', 'รพ. พญาไท 3',           'Phyathai 3 Hospital',            'phyathai', TRUE)
+            ON CONFLICT (code) DO UPDATE SET
+                name_th        = EXCLUDED.name_th,
+                name_en        = EXCLUDED.name_en,
+                hospital_group = EXCLUDED.hospital_group,
+                is_active      = EXCLUDED.is_active
+            """
+        )
+        cursor.execute(
+            """
+            SELECT setval(
+                pg_get_serial_sequence('public.hospitals', 'id'),
+                GREATEST((SELECT COALESCE(MAX(id), 1) FROM public.hospitals), 1),
+                TRUE
+            )
             """
         )
 
         # Indexes
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_at ON public.user_requests (status, created_at DESC)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_id ON public.user_requests (status, created_at DESC, id DESC)"
         )
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_user_requests_citizen_hash ON public.user_requests (citizen_id_hash) WHERE citizen_id_hash IS NOT NULL"
@@ -698,11 +818,42 @@ def init_db(dsn: str | None = None) -> None:
             "CREATE INDEX IF NOT EXISTS idx_sync_history_started_at ON public.sync_history (started_at DESC)"
         )
 
+        # Encrypt any legacy plaintext citizen_id rows in-place so raw citizen IDs are never kept in DB
+        cursor.execute(
+            """
+            SELECT id, citizen_id, citizen_id_hash, citizen_id_last4
+            FROM public.user_requests
+            WHERE citizen_id IS NOT NULL
+              AND citizen_id <> ''
+              AND citizen_id NOT LIKE 'gAAAAA%'
+            """
+        )
+        for legacy_row in cursor.fetchall():
+            legacy_raw = legacy_row["citizen_id"]
+            encrypted_cid = (
+                None if "•" in legacy_raw else encrypt_citizen_id(legacy_raw)
+            )
+            cid_hash = legacy_row["citizen_id_hash"]
+            cid_last4 = legacy_row["citizen_id_last4"]
+            if not cid_hash:
+                cid_hash, cid_last4 = compute_citizen_id_hmac(legacy_raw)
+            cursor.execute(
+                """
+                UPDATE public.user_requests
+                SET citizen_id = %s,
+                    citizen_id_hash = %s,
+                    citizen_id_last4 = %s
+                WHERE id = %s
+                """,
+                (encrypted_cid, cid_hash, cid_last4, legacy_row["id"]),
+            )
+
         conn.commit()
     finally:
         conn.close()
 
     seed_initial_admin(dsn=dsn)
+    _initialized_dsns.add(dsn)
 
 
 def natural_sort_key(ref_no: str):
@@ -724,11 +875,26 @@ def _infer_hospital_group(label: str) -> str:
     return "other"
 
 
+def _hospital_lookup_candidates(label: str) -> list[str]:
+    """Returns normalized Thai hospital name variants (โรงพยาบาล <-> รพ.) for lookup."""
+    clean = label.strip()
+    candidates = [clean]
+    if clean.startswith("โรงพยาบาล"):
+        rest = clean.removeprefix("โรงพยาบาล").lstrip()
+        if rest:
+            candidates.extend([f"รพ. {rest}", f"รพ.{rest}"])
+    elif clean.startswith("รพ."):
+        rest = clean.removeprefix("รพ.").lstrip()
+        if rest:
+            candidates.extend([f"รพ. {rest}", f"โรงพยาบาล{rest}", f"โรงพยาบาล {rest}"])
+    return list(dict.fromkeys(candidates))
+
+
 def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> bool:
     """
     Inserts or updates a request record in normalized PostgreSQL 18 tables:
     user_requests, request_hospitals (M:N), and request_accounts (M:N).
-    Hashes citizen_id with external CITIZEN_ID_PEPPER (PDPA compliant).
+    Encrypts citizen_id and hashes citizen_id with SECRET_KEY-derived keys (PDPA compliant).
     """
     ref_no = (record.get("Ref No") or "").strip()
     if not ref_no:
@@ -747,12 +913,17 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
     )
     if citizen_id and "•" in citizen_id:
         citizen_id = None
+    encrypted_citizen_id = encrypt_citizen_id(citizen_id)
     cid_hash, cid_last4 = compute_citizen_id_hmac(raw_cid)
     position = _clean_text(normalize_thai_text(record.get("ตำแหน่ง", "")))
     affil = _clean_text(normalize_thai_text(record.get("สังกัด", "")))
     division = _clean_text(normalize_thai_text(record.get("ฝ่าย", "")))
     department = _clean_text(normalize_thai_text(record.get("แผนก", "")))
     add_info = _clean_text(normalize_thai_text(record.get("ข้อมูลเพิ่มเติม", "")))
+    submitter_name_th = _clean_text(normalize_thai_text(record.get("ชื่อผู้เขียน (ภาษาไทย)", "")))
+    submitter_name_en = _clean_text(record.get("ชื่อผู้เขียน (ภาษาอังกฤษ)", ""))
+    submitter_employee_id = _clean_text(record.get("รหัสพนักงานผู้เขียน", ""))
+    proxy_parse_warning = _clean_text(normalize_thai_text(record.get("proxy_parse_warning", "")))
 
     raw_hospital = record.get("โรงพยาบาล") or record.get("hospital") or ""
     hosp_labels = [
@@ -769,9 +940,11 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
             INSERT INTO public.user_requests (
                 ref_no, req_type, name_th, name_en, employee_id,
                 citizen_id, citizen_id_hash, citizen_id_last4, position,
-                department_affil, division, department, additional_info
+                department_affil, division, department, additional_info,
+                submitter_name_th, submitter_name_en, submitter_employee_id,
+                proxy_parse_warning
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (ref_no) DO UPDATE SET
                 req_type = EXCLUDED.req_type,
                 name_th = COALESCE(EXCLUDED.name_th, public.user_requests.name_th),
@@ -784,7 +957,11 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
                 department_affil = COALESCE(EXCLUDED.department_affil, public.user_requests.department_affil),
                 division = COALESCE(EXCLUDED.division, public.user_requests.division),
                 department = COALESCE(EXCLUDED.department, public.user_requests.department),
-                additional_info = COALESCE(EXCLUDED.additional_info, public.user_requests.additional_info)
+                additional_info = COALESCE(EXCLUDED.additional_info, public.user_requests.additional_info),
+                submitter_name_th = COALESCE(EXCLUDED.submitter_name_th, public.user_requests.submitter_name_th),
+                submitter_name_en = COALESCE(EXCLUDED.submitter_name_en, public.user_requests.submitter_name_en),
+                submitter_employee_id = COALESCE(EXCLUDED.submitter_employee_id, public.user_requests.submitter_employee_id),
+                proxy_parse_warning = COALESCE(EXCLUDED.proxy_parse_warning, public.user_requests.proxy_parse_warning)
             RETURNING id
             """,
             (
@@ -793,7 +970,7 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
                 name_th,
                 name_en,
                 emp_id,
-                citizen_id,
+                encrypted_citizen_id,
                 cid_hash,
                 cid_last4,
                 position,
@@ -801,6 +978,10 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
                 division,
                 department,
                 add_info,
+                submitter_name_th,
+                submitter_name_en,
+                submitter_employee_id,
+                proxy_parse_warning,
             ),
         )
         req_row = cursor.fetchone()
@@ -809,13 +990,14 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
         # Sync M:N hospitals
         cursor.execute("DELETE FROM public.request_hospitals WHERE request_id = %s", (request_id,))
         for label in dict.fromkeys(hosp_labels):
+            candidates = _hospital_lookup_candidates(label)
             cursor.execute(
                 """
                 SELECT id FROM public.hospitals
-                WHERE name_th = %s OR code = upper(%s)
+                WHERE name_th = ANY(%s) OR code = upper(%s)
                 LIMIT 1
                 """,
-                (label, label),
+                (candidates, label),
             )
             hosp_row = cursor.fetchone()
             if not hosp_row:
@@ -865,7 +1047,7 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
 
 def save_or_update_batch(records: list[dict[str, Any]], dsn: str | None = None) -> int:
     """Saves multiple records in a single batch."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     count = 0
     for r in records:
         if save_or_update_record(r, dsn=dsn):
@@ -962,7 +1144,7 @@ def _hydrate_requests(
         accounts = acc_map.get(rid, [])
         raw_acc = acc_raw_map.get(rid, {})
         cid_last4 = row.get("citizen_id_last4")
-        full_cid = row.get("citizen_id") or ""
+        full_cid = decrypt_citizen_id(row.get("citizen_id")) or ""
 
         record: dict[str, Any] = {
             "Ref No": row["ref_no"] or "",
@@ -982,6 +1164,10 @@ def _hydrate_requests(
             "Internet": raw_acc.get("Internet", ""),
             "VPN (เฉพาะรังสีแพทย์)": raw_acc.get("VPN (เฉพาะรังสีแพทย์)", ""),
             "ข้อมูลเพิ่มเติม": row["additional_info"] or "",
+            "ชื่อผู้เขียน (ภาษาไทย)": row.get("submitter_name_th") or "",
+            "ชื่อผู้เขียน (ภาษาอังกฤษ)": row.get("submitter_name_en") or "",
+            "รหัสพนักงานผู้เขียน": row.get("submitter_employee_id") or "",
+            "proxy_parse_warning": row.get("proxy_parse_warning") or "",
             "โรงพยาบาล": ", ".join(h["name_th"] for h in hospitals),
             "hospitals": hospitals,
             "accounts": accounts,
@@ -1003,11 +1189,57 @@ def _hydrate_requests(
     return results
 
 
+SCOPE_TO_ACCOUNT_CODE: dict[str, str] = {
+    "ad": "AD",
+    "email": "EMAIL",
+    "internet": "INTERNET",
+    "webapp": "EXT_WEB_APP",
+    "ext_web_app": "EXT_WEB_APP",
+    "vpn": "VPN",
+}
+
+
+def get_request_filter_options(dsn: str | None = None) -> dict[str, Any]:
+    """Returns hospital and scope (account type) filter options from PostgreSQL."""
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT code, name_th, name_en, hospital_group
+            FROM public.hospitals
+            ORDER BY name_th ASC
+            """
+        )
+        hospitals = [dict(row) for row in cursor.fetchall()]
+
+        cursor.execute(
+            """
+            SELECT code, name_th, name_en, sort_order
+            FROM public.account_types
+            ORDER BY sort_order ASC, code ASC
+            """
+        )
+        scopes = [dict(row) for row in cursor.fetchall()]
+
+        return {
+            "hospitals": hospitals,
+            "scopes": scopes,
+        }
+    finally:
+        conn.close()
+
+
 def get_all_records(
-    search_query: str | None = None, dsn: str | None = None
+    search_query: str | None = None,
+    status_filter: str | None = None,
+    scope_filter: str | None = None,
+    hospital_filter: str | None = None,
+    dsn: str | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieves normalized request records formatted for backward compatibility + v2 metadata."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1018,6 +1250,33 @@ def get_all_records(
             WHERE 1=1
         """
         params: list[Any] = []
+
+        if status_filter in ("pending", "completed"):
+            sql += " AND COALESCE(ur.status, 'pending') = %s"
+            params.append(status_filter)
+
+        if scope_filter and scope_filter != "all":
+            account_code = SCOPE_TO_ACCOUNT_CODE.get(scope_filter.lower())
+            if account_code:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM public.request_accounts ra
+                    JOIN public.account_types at ON at.id = ra.account_type_id
+                    WHERE ra.request_id = ur.id
+                      AND ra.is_requested = TRUE
+                      AND at.code = %s
+                )"""
+                params.append(account_code)
+
+        if hospital_filter and hospital_filter != "all":
+            clean_hosp = hospital_filter.strip()
+            if clean_hosp:
+                sql += """ AND EXISTS (
+                    SELECT 1 FROM public.request_hospitals rh
+                    JOIN public.hospitals h ON h.id = rh.hospital_id
+                    WHERE rh.request_id = ur.id
+                      AND UPPER(h.code) = UPPER(%s)
+                )"""
+                params.append(clean_hosp)
 
         if search_query:
             sq = f"%{search_query.strip()}%"
@@ -1030,6 +1289,9 @@ def get_all_records(
                 COALESCE(ur.division, '') ILIKE %s OR
                 ur.req_type ILIKE %s OR
                 COALESCE(ur.additional_info, '') ILIKE %s OR
+                COALESCE(ur.submitter_name_th, '') ILIKE %s OR
+                COALESCE(ur.submitter_name_en, '') ILIKE %s OR
+                COALESCE(ur.submitter_employee_id, '') ILIKE %s OR
                 EXISTS (
                     SELECT 1 FROM public.request_hospitals rh
                     JOIN public.hospitals h ON h.id = rh.hospital_id
@@ -1037,7 +1299,7 @@ def get_all_records(
                       AND (h.name_th ILIKE %s OR h.code ILIKE %s)
                 )
             )"""
-            params.extend([sq] * 10)
+            params.extend([sq] * 13)
 
         cursor.execute(sql, params)
         rows = cursor.fetchall()
@@ -1051,13 +1313,22 @@ def get_all_records(
 
 def get_paginated_records(
     search_query: str | None = None,
+    status_filter: str = "all",
+    scope_filter: str = "all",
+    hospital_filter: str | None = None,
     page: int = 1,
     limit: int = 20,
     sort_by: str = "ref_no",
     order: str = "asc",
     dsn: str | None = None,
 ) -> dict[str, Any]:
-    all_records = get_all_records(search_query=search_query, dsn=dsn)
+    all_records = get_all_records(
+        search_query=search_query,
+        status_filter=status_filter,
+        scope_filter=scope_filter,
+        hospital_filter=hospital_filter,
+        dsn=dsn,
+    )
     reverse = order.lower() == "desc"
 
     if sort_by in ("ref_no", "Ref No"):
@@ -1088,9 +1359,51 @@ def get_paginated_records(
     }
 
 
+def get_requests_summary(dsn: str | None = None) -> dict[str, Any]:
+    """Returns aggregate counts and top 10 recent records (pending first, then newest)."""
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                COUNT(*) FILTER (WHERE status = 'completed') AS completed,
+                COUNT(*) FILTER (WHERE COALESCE(status, 'pending') <> 'completed') AS pending
+            FROM public.user_requests
+            """
+        )
+        counts_row = cursor.fetchone() or {}
+
+        cursor.execute(
+            """
+            SELECT ur.*, su.username AS completed_by_username
+            FROM public.user_requests ur
+            LEFT JOIN public.system_users su ON su.id = ur.completed_by
+            ORDER BY
+                (CASE WHEN COALESCE(ur.status, 'pending') = 'pending' THEN 0 ELSE 1 END) ASC,
+                ur.created_at DESC NULLS LAST,
+                ur.id DESC
+            LIMIT 10
+            """
+        )
+        recent_rows = cursor.fetchall()
+        recent_records = _hydrate_requests(cursor, recent_rows, include_history=False)
+
+        return {
+            "total": int(counts_row.get("total") or 0),
+            "completed": int(counts_row.get("completed") or 0),
+            "pending": int(counts_row.get("pending") or 0),
+            "recent_records": recent_records,
+        }
+    finally:
+        conn.close()
+
+
 def delete_record_by_ref_no(ref_no: str, dsn: str | None = None) -> bool:
     """Deletes a single request record by Ref No (cascades request_hospitals/accounts/history)."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1125,7 +1438,7 @@ def toggle_request_status_detail(
     dsn: str | None = None,
 ) -> dict[str, Any]:
     """Toggles status and returns full closure metadata."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1191,7 +1504,7 @@ def toggle_request_status_detail(
 
 def clear_all_records(dsn: str | None = None) -> None:
     """Clears all records in user_requests and cascaded child tables."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1214,7 +1527,7 @@ def export_records_to_csv_string(records: list[dict[str, Any]]) -> str:
 
 def get_record_by_ref_no(ref_no: str, dsn: str | None = None) -> dict[str, Any] | None:
     """Retrieves a single normalized request record by Ref No, including status_history."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1269,11 +1582,12 @@ def seed_initial_admin(
             cursor.execute("SELECT id FROM public.system_users WHERE role = 'admin'")
             any_admin = cursor.fetchone()
             if not any_admin:
-                if not pword or not pword.strip():
-                    raise RuntimeError(
-                        "ADMIN_PASSWORD environment variable is required to seed the initial administrator account."
-                    )
-                pwd_hash = generate_password_hash(pword)
+                generated_password = False
+                effective_password = pword.strip() if pword else ""
+                if not effective_password:
+                    effective_password = secrets.token_urlsafe(12)
+                    generated_password = True
+                pwd_hash = generate_password_hash(effective_password)
                 cursor.execute(
                     """
                     INSERT INTO public.system_users (
@@ -1285,6 +1599,17 @@ def seed_initial_admin(
                     (uname, pwd_hash, "Administrator (Default)"),
                 )
                 conn.commit()
+                if generated_password:
+                    banner = (
+                        "\n====================================================================\n"
+                        "[AccessOps] Initial administrator account created\n"
+                        f"  Username : {uname}\n"
+                        f"  Password : {effective_password}\n"
+                        "Please log in and change this temporary password immediately.\n"
+                        "===================================================================="
+                    )
+                    logging.getLogger("uvicorn.error").warning(banner)
+                    print(banner, flush=True)
     finally:
         conn.close()
 
@@ -1293,7 +1618,7 @@ def authenticate_user(
     username: str, password: str, dsn: str | None = None
 ) -> dict[str, Any] | None:
     """Verifies username and password. Returns user dict or None."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     uname = (username or "").strip().lower()
     if not uname or not password:
         return None
@@ -1340,7 +1665,7 @@ def create_user(
     dsn: str | None = None,
 ) -> int:
     """Creates a new system user with hashed password."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     uname = (username or "").strip().lower()
     role = (role or "operator").strip().lower()
 
@@ -1386,7 +1711,7 @@ def create_user(
 
 def get_user_by_id(user_id: int, dsn: str | None = None) -> dict[str, Any] | None:
     """Fetches user details by user ID."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1409,7 +1734,7 @@ def get_user_by_username(
     username: str, dsn: str | None = None
 ) -> dict[str, Any] | None:
     """Fetches user details by username."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1430,7 +1755,7 @@ def get_user_by_username(
 
 def get_all_users(dsn: str | None = None) -> list[dict[str, Any]]:
     """Returns list of all registered users."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -1454,7 +1779,7 @@ def update_user_password(
     dsn: str | None = None,
 ) -> bool:
     """Updates password for a user and optionally clears must_change_password flag."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     if len(new_password) < 8:
         raise ValueError("New password must be at least 8 characters long")
 
@@ -1481,7 +1806,7 @@ def update_user(
     user_id: int, full_name: str, role: str, is_active: int | bool, dsn: str | None = None
 ) -> bool:
     """Updates user full name, role, and active status."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     role = (role or "operator").strip().lower()
     if role not in ("admin", "operator", "audit"):
         raise ValueError("Role must be admin, operator, or audit")
@@ -1523,7 +1848,7 @@ def reset_user_password(
     dsn: str | None = None,
 ) -> bool:
     """Resets user password and sets must_change_password flag."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     if len(temp_password) < 8:
         raise ValueError("Temporary password must be at least 8 characters long")
 
@@ -1548,7 +1873,7 @@ def reset_user_password(
 
 def delete_user(user_id: int, dsn: str | None = None) -> bool:
     """Deletes a user account, preventing deletion of the last admin."""
-    init_db(dsn)
+    ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()

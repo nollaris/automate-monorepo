@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requestService } from "@/lib/api";
+import { requestKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
@@ -12,15 +14,15 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { ToggleSwitch } from "@/components/ui/toggle-switch";
 import { Alert } from "@/components/ui/Alert";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   generateAdScript,
   generateEmailScript,
   generateExchangeHybridScript,
-  shouldAssignProxyGroup,
+  isVpnRequest,
   shouldCreateAdAccount,
 } from "@/lib/adscript";
 import {
-  Loader2,
   AlertTriangle,
   ArrowLeft,
   Copy,
@@ -42,6 +44,7 @@ export interface RequestDetailViewProps {
   initialRecord?: RequestRecord | null;
   onStatusUpdated?: (refNo: string, newStatus: "pending" | "completed") => void;
   isInline?: boolean;
+  backHref?: string;
 }
 
 export function RequestDetailView({
@@ -49,16 +52,17 @@ export function RequestDetailView({
   initialRecord,
   onStatusUpdated,
   isInline = false,
+  backHref = "/requests",
 }: RequestDetailViewProps = {}) {
   const params = useParams();
   const rawRefNo = refNoOverride || (params?.ref_no as string | undefined);
   const ref_no = rawRefNo ? decodeURIComponent(rawRefNo) : "";
 
   const { user } = useAuth();
-  const [record, setRecord] = useState<RequestRecord | null>(
+  const queryClient = useQueryClient();
+  const [recordOverride, setRecordOverride] = useState<RequestRecord | null>(
     initialRecord || null,
   );
-  const [loading, setLoading] = useState(!initialRecord && !!ref_no);
   const [notification, setNotification] = useState<{
     type: "success" | "error" | "info";
     message: string;
@@ -67,90 +71,212 @@ export function RequestDetailView({
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
-  const [auditTrails, setAuditTrails] = useState<RequestAuditTrailItem[]>([]);
-  const [auditTrailsLoading, setAuditTrailsLoading] = useState(false);
   const [activeScriptTab, setActiveScriptTab] = useState<
     "ad" | "email" | "exchange"
   >("ad");
+  const initializedRefNo = useRef<string>("");
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
 
-  // When initialRecord changes or ref_no changes
+  const detailQuery = useQuery({
+    queryKey: requestKeys.detail(ref_no),
+    queryFn: ({ signal }) => requestService.getRequest(ref_no, signal),
+    enabled: !initialRecord && !!ref_no,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
+  });
+
+  const record = initialRecord
+    ? recordOverride || initialRecord
+    : (detailQuery.data?.record ?? null);
+  const loading = !initialRecord && !!ref_no && detailQuery.isLoading;
+  const targetAuditRef = record?.["Ref No"] || ref_no;
+
+  const auditTrailsQuery = useQuery({
+    queryKey: requestKeys.auditTrails(targetAuditRef),
+    queryFn: ({ signal }) =>
+      requestService.getAuditTrails(targetAuditRef, signal),
+    enabled: !!targetAuditRef,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
+  });
+
+  const auditTrails: RequestAuditTrailItem[] = Array.isArray(
+    auditTrailsQuery.data,
+  )
+    ? auditTrailsQuery.data
+    : [];
+  const auditTrailsLoading = auditTrailsQuery.isLoading;
+
   useEffect(() => {
-    let active = true;
+    setRecordOverride(initialRecord || null);
+  }, [initialRecord]);
 
-    const initRecordState = (rec: RequestRecord) => {
-      const cands = generateUsernameCandidates(
-        rec["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
-        rec["รหัสพนักงานผู้ขอ"],
-      );
-      setUsername(cands[0] || "");
-      setPassword((prev) => prev || generateRandomPassword(8));
-      const needsAd = shouldCreateAdAccount(rec);
-      const needsEmail =
-        (rec["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y";
-      setActiveScriptTab(needsAd ? "ad" : needsEmail ? "email" : "ad");
-    };
-
-    const loadAuditTrails = (targetRef: string) => {
-      if (!targetRef) return;
-      setAuditTrailsLoading(true);
-      requestService
-        .getAuditTrails(targetRef)
-        .then((trails) => {
-          if (active) setAuditTrails(trails);
-        })
-        .catch(() => {
-          if (active) setAuditTrails([]);
-        })
-        .finally(() => {
-          if (active) setAuditTrailsLoading(false);
-        });
-    };
-
-    if (initialRecord) {
-      setRecord(initialRecord);
-      initRecordState(initialRecord);
-      setLoading(false);
-      loadAuditTrails(initialRecord["Ref No"] || ref_no);
-      return () => {
-        active = false;
-      };
+  useEffect(() => {
+    if (detailQuery.isError && detailQuery.error) {
+      setNotification({
+        type: "error",
+        message:
+          detailQuery.error instanceof Error
+            ? detailQuery.error.message
+            : "Request record not found.",
+      });
     }
+  }, [detailQuery.isError, detailQuery.error]);
 
-    if (!ref_no) return;
-    setLoading(true);
-    requestService
-      .getRequest(ref_no)
-      .then((res) => {
-        if (!active) return;
-        setRecord(res.record);
-        initRecordState(res.record);
-        loadAuditTrails(res.record["Ref No"] || ref_no);
-      })
-      .catch((err) => {
-        if (active) {
-          setNotification({
-            type: "error",
-            message: err.message || "Request record not found.",
-          });
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+  useEffect(() => {
+    if (!record) return;
+    const recKey = record["Ref No"] || ref_no;
+    if (initializedRefNo.current === recKey) return;
+    initializedRefNo.current = recKey;
+
+    const cands = generateUsernameCandidates(
+      record["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
+      record["รหัสพนักงานผู้ขอ"],
+    );
+    setUsername(cands[0] || "");
+    setPassword((prev) => prev || generateRandomPassword(8));
+    const needsAd = shouldCreateAdAccount(record);
+    const needsVpn = isVpnRequest(record);
+    const needsEmail =
+      (record["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y" ||
+      needsVpn;
+    setActiveScriptTab(needsAd ? "ad" : needsEmail ? "email" : "ad");
+  }, [record, ref_no]);
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: (targetRefNo: string) =>
+      requestService.toggleStatus(targetRefNo),
+    onMutate: async (targetRefNo) => {
+      await queryClient.cancelQueries({
+        queryKey: requestKeys.detail(targetRefNo),
+      });
+      const previousDetail = queryClient.getQueryData<{
+        record: RequestRecord;
+        columns: string[];
+      }>(requestKeys.detail(targetRefNo));
+      const previousOverride = recordOverride;
+
+      const nextStatus: "pending" | "completed" =
+        record?.status === "completed" ? "pending" : "completed";
+      const applyOptimistic = (prev: RequestRecord): RequestRecord => ({
+        ...prev,
+        status: nextStatus,
+        completed_by: nextStatus === "completed" ? (user?.id ?? null) : null,
+        completed_by_username:
+          nextStatus === "completed" ? (user?.username ?? null) : null,
+        completed_at:
+          nextStatus === "completed" ? new Date().toISOString() : null,
       });
 
-    return () => {
-      active = false;
-    };
-  }, [ref_no, initialRecord]);
+      if (previousDetail?.record) {
+        queryClient.setQueryData(requestKeys.detail(targetRefNo), {
+          ...previousDetail,
+          record: applyOptimistic(previousDetail.record),
+        });
+      }
+      if (initialRecord) {
+        setRecordOverride((prev) =>
+          prev ? applyOptimistic(prev) : applyOptimistic(initialRecord),
+        );
+      }
+
+      return { previousDetail, previousOverride };
+    },
+    onError: (err: Error, targetRefNo, context) => {
+      if (context?.previousDetail) {
+        queryClient.setQueryData(
+          requestKeys.detail(targetRefNo),
+          context.previousDetail,
+        );
+      }
+      if (initialRecord && context?.previousOverride !== undefined) {
+        setRecordOverride(context.previousOverride);
+      }
+      setNotification({
+        type: "error",
+        message: err.message || "Failed to update status",
+      });
+    },
+    onSuccess: (res, targetRefNo) => {
+      const nextStatus = res.status as "pending" | "completed";
+      setNotification({
+        type: "success",
+        message: res.message || `Status updated to ${nextStatus}`,
+      });
+      if (onStatusUpdated) {
+        onStatusUpdated(targetRefNo, nextStatus);
+      }
+    },
+    onSettled: (_data, _error, targetRefNo) => {
+      queryClient.invalidateQueries({
+        queryKey: requestKeys.detail(targetRefNo),
+      });
+      queryClient.invalidateQueries({
+        queryKey: requestKeys.auditTrails(targetRefNo),
+      });
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+    },
+  });
 
   if (loading) {
     return (
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-12 flex items-center justify-center min-h-[300px]">
-        <div className="text-center text-[#667085]">
-          <Loader2 className="w-6 h-6 text-[#2f5bea] animate-spin mx-auto mb-2" />
-          <p className="text-xs font-medium">Loading provisioning profile...</p>
+      <div
+        aria-busy="true"
+        aria-label="Loading provisioning profile"
+        className="space-y-3.5 w-full"
+      >
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-4 w-32" />
+        </div>
+
+        {/* Profile & Identity Skeleton */}
+        <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-5 w-36" />
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-5 w-20" />
+            </div>
+            <Skeleton className="h-7 w-28" />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+            {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
+              <div key={idx} className="space-y-1.5">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-4 w-32" />
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Username & Password Skeleton */}
+        <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 space-y-3">
+          <Skeleton className="h-4 w-44" />
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-7 w-32" />
+            <Skeleton className="h-7 w-28" />
+            <Skeleton className="h-7 w-36" />
+          </div>
+          <Skeleton className="h-8 w-full max-w-md" />
+        </div>
+
+        {/* Terminal Script Panel Skeleton */}
+        <div className="bg-[#11151c] rounded-md border border-[#283244] overflow-hidden">
+          <div className="px-3.5 py-2.5 bg-[#181e28] border-b border-[#283244] flex items-center justify-between">
+            <div className="h-4 w-36 rounded bg-[#222a3a] motion-safe:animate-pulse" />
+            <div className="h-6 w-24 rounded bg-[#222a3a] motion-safe:animate-pulse" />
+          </div>
+          <div className="p-4 space-y-2.5 min-h-[180px]">
+            <div className="h-3.5 w-2/3 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+            <div className="h-3.5 w-1/2 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+            <div className="h-3.5 w-5/6 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+            <div className="h-3.5 w-3/4 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+            <div className="h-3.5 w-2/5 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+          </div>
         </div>
       </div>
     );
@@ -181,44 +307,9 @@ export function RequestDetailView({
 
   const isCompleted = record.status === "completed";
 
-  const handleToggle = async () => {
+  const handleToggle = () => {
     if (!record["Ref No"]) return;
-    try {
-      const res = await requestService.toggleStatus(record["Ref No"]);
-      const nextStatus = res.status as "pending" | "completed";
-      setNotification({
-        type: "success",
-        message: res.message || `Status updated to ${nextStatus}`,
-      });
-      setRecord((prev) =>
-        prev
-          ? {
-              ...prev,
-              status: nextStatus,
-              completed_by:
-                nextStatus === "completed"
-                  ? (res.completed_by ?? user?.id ?? null)
-                  : null,
-              completed_by_username:
-                nextStatus === "completed"
-                  ? (res.completed_by_username ?? user?.username ?? null)
-                  : null,
-              completed_at:
-                nextStatus === "completed"
-                  ? (res.completed_at ?? new Date().toISOString())
-                  : null,
-            }
-          : null,
-      );
-      if (onStatusUpdated) {
-        onStatusUpdated(record["Ref No"], nextStatus);
-      }
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to update status",
-      });
-    }
+    toggleStatusMutation.mutate(record["Ref No"]);
   };
 
   const copyToClipboard = (text: string, field: string) => {
@@ -230,12 +321,26 @@ export function RequestDetailView({
   const department = record["แผนก"] || record["ฝ่าย"];
   const displayName = record["ชื่อผู้ขอ (ภาษาอังกฤษ)"];
   const adRequested = shouldCreateAdAccount(record);
-  const proxyRequested = shouldAssignProxyGroup(record);
-  const emailRequested =
+  const vpnRequested = isVpnRequest(record);
+  const hasEmailFlag =
     (record["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y";
-  const additionalNotes = (record["ข้อมูลเพิ่มเติม"] || "").trim();
+  const emailRequested = hasEmailFlag || vpnRequested;
+  const exchangeHybridRequested = hasEmailFlag && !vpnRequested;
+  const submitterNameTh = (record["ชื่อผู้เขียน (ภาษาไทย)"] || "").trim();
+  const submitterNameEn = (record["ชื่อผู้เขียน (ภาษาอังกฤษ)"] || "").trim();
+  const submitterEmpId = (record["รหัสพนักงานผู้เขียน"] || "").trim();
+  const hasSubmitter = Boolean(
+    submitterNameTh || submitterNameEn || submitterEmpId,
+  );
+  const proxyParseWarning = (record.proxy_parse_warning || "").trim();
+
+  const rawAdditionalNotes = record["ข้อมูลเพิ่มเติม"] || "";
+  const trimmedAdditionalNotes = rawAdditionalNotes.trim();
+  const additionalNotes = rawAdditionalNotes;
   const hasAdditionalNotes = Boolean(
-    additionalNotes && additionalNotes !== "-" && additionalNotes !== "No Data",
+    trimmedAdditionalNotes &&
+    trimmedAdditionalNotes !== "-" &&
+    trimmedAdditionalNotes !== "No Data",
   );
 
   let standardScript = "";
@@ -281,11 +386,13 @@ export function RequestDetailView({
         emailScript = `# Unable to generate Email script: ${msg}`;
       }
 
-      try {
-        exchangeHybridScript = generateExchangeHybridScript(username);
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        exchangeHybridScript = `# Unable to generate Exchange Hybrid command: ${msg}`;
+      if (exchangeHybridRequested) {
+        try {
+          exchangeHybridScript = generateExchangeHybridScript(username);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          exchangeHybridScript = `# Unable to generate Exchange Hybrid command: ${msg}`;
+        }
       }
     }
   }
@@ -304,9 +411,9 @@ export function RequestDetailView({
       ? record.hospitals.map((h) => h.name_th || h.code).filter(Boolean)
       : record["โรงพยาบาล"]
         ? record["โรงพยาบาล"]
-            .split(",")
-            .map((h) => h.trim())
-            .filter(Boolean)
+          .split(",")
+          .map((h) => h.trim())
+          .filter(Boolean)
         : [];
 
   const rawCitizenId = (record["เลขที่บัตรประชาชน"] || "").trim();
@@ -359,7 +466,7 @@ export function RequestDetailView({
       {!isInline && (
         <div className="flex items-center justify-between gap-3 text-xs">
           <Link
-            href="/requests"
+            href={backHref}
             className="inline-flex items-center gap-1.5 font-medium text-[#667085] hover:text-[#2f5bea] transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -371,40 +478,33 @@ export function RequestDetailView({
         </div>
       )}
 
-      {/* Notification Toast */}
-      {notification && (
-        <Alert
-          type={notification.type}
-          message={notification.message}
-          onClose={() => setNotification(null)}
-        />
-      )}
-
       {/* Profile & Status Header */}
-      <div
-        className={`bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs ${
-          isCompleted
-            ? "status-indicator-completed"
-            : "status-indicator-pending"
-        }`}
-      >
+      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="font-mono text-base font-bold text-[#1d2330] dark:text-[#f3f4f6]">
-              {record["Ref No"]}
-            </span>
-            <Badge variant={isCompleted ? "success" : "warning"} dot>
-              {isCompleted ? "Provisioned" : "Pending action"}
-            </Badge>
-            {record["ประเภทการขอ"] && (
-              <Badge variant="neutral">{record["ประเภทการขอ"]}</Badge>
-            )}
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-base font-bold text-[#1d2330] dark:text-[#f3f4f6]">
+                {record["Ref No"]}
+              </span>
+              <Badge variant={isCompleted ? "success" : "warning"} dot>
+                {isCompleted ? "Provisioned" : "Pending action"}
+              </Badge>
+              {record["ประเภทการขอ"] && (
+                <Badge variant="neutral">{record["ประเภทการขอ"]}</Badge>
+              )}
+              {hasSubmitter && (
+                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium border border-[#2f5bea]/30 bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff]">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#2f5bea] shrink-0" />
+                  ขอแทน (On behalf)
+                </span>
+              )}
+            </div>
             {isCompleted &&
               (record.completed_by_username || record.completed_at) && (
-                <span className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
+                <p className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
                   Closed by {record.completed_by_username || "system"}
-                  {record.completed_at ? ` · ${record.completed_at}` : ""}
-                </span>
+                  {record.completed_at ? ` at ${record.completed_at}` : ""}
+                </p>
               )}
           </div>
 
@@ -435,8 +535,27 @@ export function RequestDetailView({
           </div>
         </div>
 
+        {/* Proxy parse warning */}
+        {proxyParseWarning && (
+          <div
+            role="status"
+            className="mt-3 px-3 py-2 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#d98a00]/5 text-xs text-[#1d2330] dark:text-[#f3f4f6] flex items-start gap-2"
+          >
+            <AlertTriangle className="w-3.5 h-3.5 text-[#d98a00] shrink-0 mt-0.5" />
+            <span>{proxyParseWarning}</span>
+          </div>
+        )}
+
         {/* Identity Details */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-3 text-xs">
+        {hasSubmitter && (
+          <div className="pt-3 text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+            เจ้าของบัญชีที่จะสร้าง (Account holder)
+          </div>
+        )}
+        <div
+          className={`grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-xs ${hasSubmitter ? "pt-1.5" : "pt-3"
+            }`}
+        >
           <div>
             <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
               Requester (EN)
@@ -534,6 +653,30 @@ export function RequestDetailView({
           </div>
         </div>
 
+        {/* Author / Submitter Banner (when submitted on behalf) */}
+        {hasSubmitter && (
+          <div className="mt-3 px-3 py-2.5 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3] dark:bg-[#11151c] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-[11px] font-medium text-[#2f5bea] dark:text-[#7ba1ff]">
+                ผู้เขียนคำขอ (ยื่นขอแทน):
+              </span>
+              <span className="font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                {submitterNameTh || submitterNameEn}
+              </span>
+              {submitterNameTh && submitterNameEn && (
+                <span className="text-[#667085] dark:text-[#94a3b8]">
+                  ({submitterNameEn})
+                </span>
+              )}
+            </div>
+            {submitterEmpId && (
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white dark:bg-[#181e28] border border-[#e2e2dc] dark:border-[#283244] text-[#1d2330] dark:text-[#f3f4f6]">
+                #{submitterEmpId}
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Entitlements requested strip */}
         <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] mr-1">
@@ -547,25 +690,18 @@ export function RequestDetailView({
             return (
               <span
                 key={i}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium border ${
-                  svc.color === "blue"
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium border ${svc.color === "blue"
                     ? "bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border-[#2f5bea]/30"
                     : svc.color === "violet"
                       ? "bg-[#f5f0fc] dark:bg-[#261f3d] text-[#7a4fd6] dark:text-[#aa8bf5] border-[#7a4fd6]/30"
                       : "bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] border-[#e2e2dc] dark:border-[#283244]"
-                }`}
+                  }`}
               >
                 <svc.icon className="w-3 h-3" />
                 <span>{svc.badge}</span>
               </span>
             );
           })}
-          {proxyRequested && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium border bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border-[#2f5bea]/30">
-              <Server className="w-3 h-3" />
-              <span>AD + Proxy-General</span>
-            </span>
-          )}
         </div>
 
         {/* Additional Notes (if present) */}
@@ -713,11 +849,10 @@ export function RequestDetailView({
               <button
                 type="button"
                 onClick={() => setActiveScriptTab("ad")}
-                className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
-                  activeScriptTab === "ad"
+                className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "ad"
                     ? "bg-[#2f5bea] text-white font-semibold"
                     : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                }`}
+                  }`}
               >
                 AD User
               </button>
@@ -727,25 +862,25 @@ export function RequestDetailView({
                 <button
                   type="button"
                   onClick={() => setActiveScriptTab("email")}
-                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
-                    activeScriptTab === "email"
+                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "email"
                       ? "bg-[#7a4fd6] text-white font-semibold"
                       : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                  }`}
+                    }`}
                 >
                   Mailbox Script
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveScriptTab("exchange")}
-                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${
-                    activeScriptTab === "exchange"
-                      ? "bg-[#7a4fd6] text-white font-semibold"
-                      : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                  }`}
-                >
-                  Exchange Hybrid
-                </button>
+                {exchangeHybridRequested && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveScriptTab("exchange")}
+                    className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "exchange"
+                        ? "bg-[#7a4fd6] text-white font-semibold"
+                        : "text-[#94a3b8] hover:text-[#f3f4f6]"
+                      }`}
+                  >
+                    Exchange Hybrid
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -776,8 +911,26 @@ export function RequestDetailView({
           </Button>
         </div>
 
+        {/* Terminal Context Strip */}
+        <div className="px-4 py-1.5 bg-[#151a23] border-b border-[#283244] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#94a3b8]">
+          <div className="flex items-center gap-2">
+            <span
+              className={`w-1.5 h-1.5 rounded-full ${activeScriptTab === "ad" ? "bg-[#2f5bea]" : "bg-[#7a4fd6]"
+                }`}
+            />
+            <span>
+              {activeScriptTab === "ad"
+                ? "Active Directory"
+                : activeScriptTab === "email"
+                  ? "Exchange / Mailbox"
+                  : "Exchange Hybrid"}
+            </span>
+          </div>
+          <span>Target: {username || "not selected"}</span>
+        </div>
+
         {/* Terminal Code Viewer */}
-        <div className="p-3.5 bg-[#11151c] overflow-x-auto min-h-[200px] max-h-[360px] font-mono text-xs text-[#d4d4ce] leading-relaxed selection:bg-[#2f5bea]/30">
+        <div className="p-4 bg-[#11151c] overflow-x-auto min-h-[200px] max-h-[380px] font-mono text-xs text-[#e5e7eb] leading-6 selection:bg-[#2f5bea]/30">
           <pre className="whitespace-pre">
             {activeScriptTab === "ad" &&
               (standardScript || "# No Active Directory assignment requested.")}
@@ -806,62 +959,83 @@ export function RequestDetailView({
         </div>
 
         {auditTrailsLoading ? (
-          <div className="py-6 flex items-center justify-center gap-2 text-xs text-[#667085] dark:text-[#94a3b8]">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2f5bea]" />
-            <span>Loading audit trails...</span>
+          <div
+            aria-busy="true"
+            aria-label="Loading audit trails"
+            className="mt-3 space-y-3"
+          >
+            {[0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className="pl-4 border-l border-[#e2e2dc] dark:border-[#283244] space-y-1.5"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-3.5 w-44" />
+                  <Skeleton className="h-3 w-28" />
+                </div>
+                <Skeleton className="h-3 w-36" />
+              </div>
+            ))}
           </div>
         ) : auditTrails.length === 0 ? (
           <p className="py-4 text-xs text-[#667085] dark:text-[#94a3b8]">
             No audit trails synced from Automate for this request.
           </p>
         ) : (
-          <div className="mt-2.5 overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[#e2e2dc] dark:border-[#283244] text-[11px] text-[#667085] dark:text-[#94a3b8]">
-                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
-                    Date / Time
-                  </th>
-                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
-                    Actor
-                  </th>
-                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
-                    Status
-                  </th>
-                  <th className="py-1.5 pr-3 font-medium whitespace-nowrap">
-                    Action
-                  </th>
-                  <th className="py-1.5 font-medium whitespace-nowrap">
-                    Details
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
-                {auditTrails.map((trail, idx) => (
-                  <tr
-                    key={trail.id ?? `${trail.seq}-${idx}`}
-                    className="hover:bg-[#f6f6f3] dark:hover:bg-[#11151c]/70"
-                  >
-                    <td className="py-2 pr-3 font-mono text-[11px] text-[#667085] dark:text-[#94a3b8] whitespace-nowrap">
+          <ol className="mt-3 space-y-2.5">
+            {auditTrails.map((trail, idx) => {
+              const statusText = `${trail.status || ""} ${trail.action || ""}`;
+              const isApproved = /อนุมัติ|completed|done|save/i.test(
+                statusText,
+              );
+              const isRejected = /ไม่อนุมัติ|reject|cancel|ยกเลิก/i.test(
+                statusText,
+              );
+              const dotColor = isRejected
+                ? "bg-[#dc2626]"
+                : isApproved
+                  ? "bg-[#1f8f5f]"
+                  : "bg-[#d98a00]";
+
+              return (
+                <li
+                  key={trail.id ?? `${trail.seq}-${idx}`}
+                  className="relative pl-4 border-l border-[#e2e2dc] dark:border-[#283244] pb-1 last:pb-0"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full ${dotColor}`}
+                  />
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                        {trail.action || trail.status || "Updated"}
+                      </span>
+                      {trail.status && trail.status !== trail.action && (
+                        <span className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                          {trail.status}
+                        </span>
+                      )}
+                    </div>
+                    <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
                       {trail.action_at || "-"}
-                    </td>
-                    <td className="py-2 pr-3 text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                    <span>By: </span>
+                    <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
                       {trail.action_by || "-"}
-                    </td>
-                    <td className="py-2 pr-3 text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
-                      {trail.status || "-"}
-                    </td>
-                    <td className="py-2 pr-3 text-[#1d2330] dark:text-[#f3f4f6] whitespace-nowrap">
-                      {trail.action || "-"}
-                    </td>
-                    <td className="py-2 text-[#667085] dark:text-[#94a3b8]">
-                      {trail.comment || "-"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    </span>
+                  </div>
+                  {trail.comment && trail.comment !== "-" && (
+                    <p className="mt-1 text-xs text-[#1d2330] dark:text-[#d4d4ce] bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] rounded px-2.5 py-1.5 max-w-[75ch] leading-relaxed">
+                      {trail.comment}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         )}
       </div>
     </div>

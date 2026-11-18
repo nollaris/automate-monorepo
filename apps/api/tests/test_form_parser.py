@@ -5,6 +5,7 @@ from app.form_parser import (
     COLUMNS,
     extract_person_fields_from_text,
     extract_selected_hospitals,
+    is_allowed_ref_no,
     is_empty_or_no_data,
     normalize_thai_text,
     parse_form_pdf,
@@ -275,15 +276,21 @@ def test_parse_form_pdf_acting_on_behalf_reads_proxy_section():
         assert record["รหัสพนักงานผู้ขอ"] == "780114"
         assert record["ตำแหน่ง"] == "เจ้าหน้าที่แผนกนิติการและติดตามหนี้อื่น 1"
 
-        # Missing fields in proxy section fallback to requester profile
+        # Missing fields in proxy section fallback to requester profile,
+        # except citizen ID which must never be copied from submitter.
         assert record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] == "Dr. Thana Baramee"
-        assert record["เลขที่บัตรประชาชน"] == "1100200345678"
+        assert record["เลขที่บัตรประชาชน"] == "No Data"
         assert record["สังกัด"] == "รพ. เปาโล เกษตร"
         assert record["ฝ่าย"] == "การแพทย์"
         assert record["แผนก"] == "ศัลยกรรม"
 
         assert record["Domain Phyathai (AD)"] == "Y"
         assert record["E-mail (มีค่าใช้จ่าย)"] == "Y"
+
+        # Structured submitter fields populated
+        assert record["ชื่อผู้เขียน (ภาษาไทย)"] == "นพ. ธนา บารมี"
+        assert record["ชื่อผู้เขียน (ภาษาอังกฤษ)"] == "Dr. Thana Baramee"
+        assert record["รหัสพนักงานผู้เขียน"] == "629995"
 
         # Submitter note included in ข้อมูลเพิ่มเติม
         assert "ยื่นคำขอแทนโดย" in record["ข้อมูลเพิ่มเติม"]
@@ -317,7 +324,106 @@ def test_parse_form_pdf_not_acting_on_behalf_reads_requester_profile():
         assert record["Ref No"] == "ITUPLK-26-09998"
         assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "นพ. ธนา บารมี"
         assert record["รหัสพนักงานผู้ขอ"] == "629995"
+        assert record["ชื่อผู้เขียน (ภาษาไทย)"] == ""
+        assert record["ชื่อผู้เขียน (ภาษาอังกฤษ)"] == ""
+        assert record["รหัสพนักงานผู้เขียน"] == ""
         assert "ยื่นคำขอแทนโดย" not in record["ข้อมูลเพิ่มเติม"]
+
+
+def test_parse_form_pdf_multiline_proxy_checkbox_and_section_header():
+    """Regression test for Automate.pdf layout:
+    - Page 1 has `ขอแทน\\n\\uf00c` (checkmark on next line) and `Code แผนก` before `แผนก / หน่วย`.
+    - Page 2 has `\\uf077ขอแทน` section with target user fields.
+    """
+    page1 = MagicMock()
+    page1.extract_text.return_value = """
+    \uf077รายละเอียดผู้ขอ (Requester Profile)
+    รหัสพนักงานผู้ขอ
+    750457
+    ชื่อผู้ขอ ( ภาษาไทย )
+    พิมพ์ลดา รวีเลิศกุลภัทร์
+    ชื่อผู้ขอ ( ภาษาอังกฤษ )
+    PIMLADA RAWEELOESKULLAPAT
+    ตำแหน่ง
+    ผู้จัดการแผนกผู้ป่วยวิกฤต
+    สังกัด
+    PYTN
+    Code แผนก
+    2602
+    แผนก / หน่วย
+    แผนกผู้ป่วยวิกฤต / -
+    ฝ่าย
+    ฝ่ายการพยาบาล / ส่วนบริการพยาบาล 1
+    ขอแทน
+    \uf00c
+    Ref No: ITUPYTN-26-00835
+    """
+
+    page2 = MagicMock()
+    page2.extract_text.return_value = """
+    \uf077ขอแทน
+    มี Account AD\uf00c ไม่มี Account AD
+    ชื่อผู้ขอ ( ภาษาไทย )
+    ปรียาพร จำรัสกุล
+    ชื่อผู้ขอ ( ภาษาอังกฤษ )
+    PREEYAPHON CHAMRATKUN
+    รหัสพนักงานผู้ขอ
+    597034
+    เลขที่บัตรประชาชน
+    1301701350578
+    ตำแหน่ง
+    พยาบาลวิชาชีพ
+    สังกัด
+    โรงพยาบาลพญาไท นวมินทร์
+    ฝ่าย
+    ฝ่ายการพยาบาล
+    แผนก
+    แผนกผู้ป่วยวิกฤต
+    """
+
+    with patch("app.form_parser.PdfReader") as MockReader:
+        instance = MockReader.return_value
+        instance.pages = [page1, page2]
+        instance.get_fields.return_value = None
+
+        record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
+        assert record["Ref No"] == "ITUPYTN-26-00835"
+        assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "ปรียาพร จำรัสกุล"
+        assert record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] == "PREEYAPHON CHAMRATKUN"
+        assert record["รหัสพนักงานผู้ขอ"] == "597034"
+        assert record["เลขที่บัตรประชาชน"] == "1301701350578"
+        assert record["ตำแหน่ง"] == "พยาบาลวิชาชีพ"
+        assert record["สังกัด"] == "โรงพยาบาลพญาไท นวมินทร์"
+        assert record["ฝ่าย"] == "ฝ่ายการพยาบาล"
+        assert record["แผนก"] == "แผนกผู้ป่วยวิกฤต"
+        assert record["ชื่อผู้เขียน (ภาษาไทย)"] == "พิมพ์ลดา รวีเลิศกุลภัทร์"
+        assert record["ชื่อผู้เขียน (ภาษาอังกฤษ)"] == "PIMLADA RAWEELOESKULLAPAT"
+        assert record["รหัสพนักงานผู้เขียน"] == "750457"
+        assert not record.get("proxy_parse_warning")
+
+
+def test_parse_form_pdf_proxy_checked_but_missing_proxy_section_sets_warning():
+    page1 = MagicMock()
+    page1.extract_text.return_value = """
+    Ref No: ITUPLK-26-09997
+    รายละเอียดผู้ขอ
+    รหัสพนักงานผู้ขอ: 629995
+    ชื่อผู้ขอ (ภาษาไทย): นพ. ธนา บารมี
+    ชื่อผู้ขอ (ภาษาอังกฤษ): Dr. Thana Baramee
+    ขอแทน
+    \uf00c
+    """
+
+    with patch("app.form_parser.PdfReader") as MockReader:
+        instance = MockReader.return_value
+        instance.pages = [page1]
+        instance.get_fields.return_value = None
+
+        record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
+        assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "นพ. ธนา บารมี"
+        assert record["ชื่อผู้เขียน (ภาษาไทย)"] == "นพ. ธนา บารมี"
+        assert record["รหัสพนักงานผู้เขียน"] == "629995"
+        assert record.get("proxy_parse_warning")
 
 
 def test_division_department_section_hierarchy():
@@ -392,3 +498,16 @@ def test_detect_request_type_all_categories():
         MockReader.return_value.get_fields.return_value = None
         record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
         assert record["ประเภทการขอ"] == "ขอยกเลิกผู้ใช้"
+
+
+def test_is_allowed_ref_no():
+    assert is_allowed_ref_no("ITUPYT-26-00123") is True
+    assert is_allowed_ref_no("ITUPTP-26-00499") is True
+    assert is_allowed_ref_no("  ituplk-26-01202 ") is True
+
+    assert is_allowed_ref_no("ITNPYT-26-00123") is False
+    assert is_allowed_ref_no("ITN-26-00001") is False
+    assert is_allowed_ref_no("REQ-2026-001") is False
+    assert is_allowed_ref_no("No Data") is False
+    assert is_allowed_ref_no("") is False
+    assert is_allowed_ref_no(None) is False

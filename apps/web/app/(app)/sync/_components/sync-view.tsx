@@ -1,8 +1,10 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
-import { syncService, type SyncJob, type SyncHistoryItem } from "@/lib/api";
+import { syncService, type SyncJob } from "@/lib/api";
+import { requestKeys } from "@/lib/query-keys";
 import { Alert } from "@/components/ui/Alert";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -12,7 +14,6 @@ import {
   Play,
   Terminal,
   AlertTriangle,
-  History,
   Copy,
   Check,
   Building,
@@ -30,8 +31,6 @@ export function SyncView() {
 
   // Job & Monitoring state
   const [currentJob, setCurrentJob] = useState<SyncJob | null>(null);
-  const [history, setHistory] = useState<SyncHistoryItem[]>([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
@@ -39,9 +38,6 @@ export function SyncView() {
   // Terminal & Log Viewer state
   const [autoScroll, setAutoScroll] = useState(true);
   const [copiedLogs, setCopiedLogs] = useState(false);
-  const [viewHistoryJob, setViewHistoryJob] = useState<SyncHistoryItem | null>(
-    null,
-  );
   const terminalContainerRef = useRef<HTMLDivElement>(null);
   const isFirstMount = useRef(true);
 
@@ -50,40 +46,60 @@ export function SyncView() {
     message: string;
   } | null>(null);
 
-  const loadHistory = useCallback(async () => {
-    try {
-      setLoadingHistory(true);
-      const data = await syncService.getHistory(20);
-      setHistory(data);
-    } catch {
-      // ignore non-critical
-    } finally {
-      setLoadingHistory(false);
-    }
-  }, []);
+  const queryClient = useQueryClient();
+  const logOffsetRef = useRef<number>(0);
 
-  // Load current job & history on mount
+  // Load current job on mount
   useEffect(() => {
-    loadHistory();
     syncService
       .getCurrentJob()
       .then((job) => {
-        if (job) setCurrentJob(job);
+        if (job) {
+          logOffsetRef.current = job.log_total ?? job.logs.length;
+          setCurrentJob(job);
+        }
       })
       .catch(() => {});
-  }, [loadHistory]);
+  }, []);
 
-  // Polling mechanism while a job is running
+  // Polling mechanism while a job is running (2.5s, pauses when tab hidden)
+  const runningJobId =
+    currentJob && currentJob.status === "running" ? currentJob.id : null;
+
   useEffect(() => {
-    if (!currentJob || currentJob.status !== "running") return;
+    if (!runningJobId) return;
 
-    const interval = setInterval(async () => {
+    let cancelled = false;
+    let inFlight = false;
+
+    const poll = async () => {
+      if (cancelled || inFlight) return;
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "hidden"
+      ) {
+        return;
+      }
+      inFlight = true;
       try {
-        const updated = await syncService.getJob(currentJob.id);
-        setCurrentJob(updated);
+        const updated = await syncService.getJob(runningJobId, {
+          logOffset: logOffsetRef.current,
+        });
+        if (cancelled) return;
+        logOffsetRef.current =
+          updated.log_total ?? logOffsetRef.current + updated.logs.length;
+        setCurrentJob((prev) => ({
+          ...updated,
+          logs:
+            prev && prev.id === updated.id
+              ? [...prev.logs, ...updated.logs]
+              : updated.logs,
+        }));
+
         if (updated.status !== "running") {
-          loadHistory();
           if (updated.status === "completed") {
+            queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+            queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
             setNotification({
               type: "success",
               message: `Sync completed: processed ${updated.result?.saved_count ?? 0} request records.`,
@@ -97,11 +113,26 @@ export function SyncView() {
         }
       } catch (err) {
         console.error("Polling error", err);
+      } finally {
+        inFlight = false;
       }
-    }, 1500);
+    };
 
-    return () => clearInterval(interval);
-  }, [currentJob, loadHistory]);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        poll();
+      }
+    };
+
+    const interval = setInterval(poll, 2500);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [runningJobId, queryClient]);
 
   // Terminal internal auto-scroll (keeps terminal container pinned to bottom on log stream without scrolling the window)
   useEffect(() => {
@@ -128,11 +159,13 @@ export function SyncView() {
     }
     try {
       setSubmitting(true);
+      logOffsetRef.current = 0;
       const job = await syncService.startJob({
         hospital: selectedScope,
         username: trimmedUser,
         password,
       });
+      logOffsetRef.current = job.log_total ?? job.logs.length;
       setCurrentJob(job);
       setNotification({
         type: "success",
@@ -159,7 +192,6 @@ export function SyncView() {
         type: "error",
         message: "Cancellation request dispatched to crawler.",
       });
-      loadHistory();
     } catch (err: any) {
       setNotification({
         type: "error",
@@ -197,19 +229,6 @@ export function SyncView() {
             Synchronize employee IT access requests from Paolo and Phyathai
             portals
           </p>
-        </div>
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={loadHistory}
-            disabled={loadingHistory}
-            className="gap-1.5"
-          >
-            <History className="w-3.5 h-3.5 text-[#667085]" />
-            <span>Refresh history</span>
-          </Button>
         </div>
       </div>
 
@@ -518,133 +537,6 @@ export function SyncView() {
         </div>
       </div>
 
-      {/* Recent Sync History Card */}
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
-          <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-[#7a4fd6]" />
-            <h3 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-              Synchronization History
-            </h3>
-          </div>
-          <span className="text-[11px] text-[#667085] font-mono">
-            {history.length} executions logged
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3]/80 dark:bg-[#11151c]/80 text-[#667085] dark:text-[#94a3b8] font-medium">
-                <th className="py-2 px-3 w-24 font-mono">Job ID</th>
-                <th className="py-2 px-3 w-28">Scope</th>
-                <th className="py-2 px-3 w-28 text-center">Status</th>
-                <th className="py-2 px-3 w-24 text-right font-mono">Records</th>
-                <th className="py-2 px-3 w-32">Operator</th>
-                <th className="py-2 px-3 font-mono">Started At</th>
-                <th className="py-2 px-3">Message</th>
-                <th className="py-2 px-3 text-right w-16">Log</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
-              {loadingHistory && history.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-8 text-center text-[#667085]">
-                    <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-1 text-[#2f5bea]" />
-                    <span>Loading history...</span>
-                  </td>
-                </tr>
-              ) : history.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="py-8 text-center text-[#667085]">
-                    No past synchronization jobs recorded.
-                  </td>
-                </tr>
-              ) : (
-                history.map((h) => {
-                  const isCompleted = h.status === "completed";
-                  const isFailed =
-                    h.status === "error" || h.status === "failed";
-                  return (
-                    <tr
-                      key={h.id}
-                      className={`hover:bg-[#f6f6f3]/60 dark:hover:bg-[#202735]/40 transition ${
-                        isCompleted
-                          ? "status-indicator-completed"
-                          : isFailed
-                            ? "border-l-[3px] border-l-[#dc2626]"
-                            : "status-indicator-pending"
-                      }`}
-                    >
-                      <td className="py-2 px-3 font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
-                        #{h.id}
-                      </td>
-                      <td className="py-2 px-3">
-                        <span className="px-1.5 py-0.5 rounded bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] uppercase font-mono text-[10px]">
-                          {h.scope}
-                        </span>
-                      </td>
-                      <td className="py-2 px-3 text-center">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium">
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              h.status === "completed"
-                                ? "bg-[#1f8f5f]"
-                                : h.status === "cancelled"
-                                  ? "bg-[#d98a00]"
-                                  : h.status === "running"
-                                    ? "bg-[#2f5bea] animate-ping"
-                                    : "bg-[#dc2626]"
-                            }`}
-                          />
-                          <span
-                            className={
-                              h.status === "completed"
-                                ? "text-[#1f8f5f]"
-                                : h.status === "cancelled"
-                                  ? "text-[#d98a00]"
-                                  : h.status === "running"
-                                    ? "text-[#2f5bea]"
-                                    : "text-[#dc2626]"
-                            }
-                          >
-                            {h.status}
-                          </span>
-                        </span>
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
-                        {h.records_count}
-                      </td>
-                      <td className="py-2 px-3 text-[#1d2330] dark:text-[#f3f4f6]">
-                        {h.triggered_by || "System"}
-                      </td>
-                      <td className="py-2 px-3 text-[#667085] font-mono text-[11px] whitespace-nowrap">
-                        {h.started_at}
-                      </td>
-                      <td
-                        className="py-2 px-3 text-[#667085] truncate max-w-xs"
-                        title={h.message}
-                      >
-                        {h.message || "—"}
-                      </td>
-                      <td className="py-2 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setViewHistoryJob(h)}
-                          className="text-xs font-medium text-[#2f5bea] hover:underline cursor-pointer"
-                        >
-                          View
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
       {/* Cancel Sync Confirmation Modal */}
       <Modal
         isOpen={isCancelConfirmOpen}
@@ -689,48 +581,6 @@ export function SyncView() {
         </div>
       </Modal>
 
-      {/* History Log Modal */}
-      <Modal
-        isOpen={viewHistoryJob !== null}
-        onClose={() => setViewHistoryJob(null)}
-        title={`Execution Logs: Job #${viewHistoryJob?.id}`}
-        maxWidth="lg"
-      >
-        {viewHistoryJob && (
-          <div className="space-y-3 text-xs">
-            <div className="flex items-center justify-between text-[11px] text-[#667085] border-b border-[#e2e2dc] dark:border-[#283244] pb-2 font-mono">
-              <span>
-                Scope:{" "}
-                <strong className="uppercase text-[#1d2330] dark:text-[#f3f4f6]">
-                  {viewHistoryJob.scope}
-                </strong>
-              </span>
-              <span>
-                Status:{" "}
-                <strong className="uppercase text-[#1d2330] dark:text-[#f3f4f6]">
-                  {viewHistoryJob.status}
-                </strong>
-              </span>
-              <span>Started: {viewHistoryJob.started_at}</span>
-            </div>
-
-            <pre className="p-3 rounded-md bg-[#11151c] text-[#f3f4f6] font-mono text-[11px] overflow-x-auto max-h-80 border border-[#283244] leading-relaxed whitespace-pre-wrap break-all">
-              {viewHistoryJob.logs || "(No log output recorded for this run)"}
-            </pre>
-
-            <div className="flex justify-end pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setViewHistoryJob(null)}
-              >
-                Close
-              </Button>
-            </div>
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }

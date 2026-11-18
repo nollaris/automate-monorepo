@@ -1,5 +1,5 @@
 import re
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
@@ -115,15 +115,29 @@ def get_requests(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=200),
     q: str | None = Query(default=""),
+    status_filter: Literal["all", "pending", "completed"] = Query(
+        default="all", alias="status"
+    ),
+    scope: Literal["all", "ad", "email", "internet", "webapp", "vpn"] = Query(
+        default="all"
+    ),
+    hospital: str | None = Query(default=None),
     sort_by: str = Query(default="ref_no"),
     order: str = Query(default="asc"),
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
     """
-    List user requests with server-side pagination, search filtering, and sorting.
+    List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.
     """
     paginated = db.get_paginated_records(
-        search_query=q or "", page=page, limit=limit, sort_by=sort_by, order=order
+        search_query=q or "",
+        status_filter=status_filter,
+        scope_filter=scope,
+        hospital_filter=hospital,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        order=order,
     )
     meta = ApiMeta(
         page=paginated["page"],
@@ -133,6 +147,28 @@ def get_requests(
         columns=COLUMNS,
     )
     return api_success(data=paginated["records"], meta=meta)
+
+
+@router.get("/summary", response_model=ApiResponse[dict[str, Any]])
+def get_requests_summary(
+    current_user: dict[str, Any] = Depends(get_current_user),
+):
+    """
+    Returns aggregate counts (total, completed, pending) and top 10 recent records.
+    """
+    summary = db.get_requests_summary()
+    return api_success(data=summary)
+
+
+@router.get("/filters", response_model=ApiResponse[dict[str, Any]])
+def get_request_filters(
+    current_user: dict[str, Any] = Depends(get_current_user),
+):
+    """
+    Returns available hospital and scope filter options from the database.
+    """
+    options = db.get_request_filter_options()
+    return api_success(data=options)
 
 
 @router.delete("", response_model=ApiResponse[MessageData])

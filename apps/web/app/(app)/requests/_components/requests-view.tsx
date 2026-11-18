@@ -1,24 +1,130 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { requestService } from "@/lib/api";
+import { requestKeys } from "@/lib/query-keys";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { RequestRecord } from "@/types";
 import { RequestsTable } from "./requests-table";
+import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
 import { Alert } from "@/components/ui/Alert";
-import { Clock, CheckCircle2 } from "lucide-react";
+
+const VALID_STATUSES = ["all", "pending", "completed"] as const;
+const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
+const ASCII_PRINTABLE_PATTERN = /^[\x20-\x7E]+$/;
+
+function encodeBase64Url(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  bytes.forEach((b) => {
+    binary += String.fromCharCode(b);
+  });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeBase64Url(encoded: string): string | null {
+  try {
+    const padded =
+      encoded.replace(/-/g, "+").replace(/_/g, "/") +
+      "=".repeat((4 - (encoded.length % 4)) % 4);
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+function buildRequestsQueryString(options: {
+  page: number;
+  search: string;
+  statusFilter: "all" | "pending" | "completed";
+  hospitalFilter: string;
+}): string {
+  const params = new URLSearchParams();
+  if (options.page > 1) params.set("page", String(options.page));
+  if (options.search) {
+    if (ASCII_PRINTABLE_PATTERN.test(options.search)) {
+      params.set("q", options.search);
+    } else {
+      params.set("qb", encodeBase64Url(options.search));
+    }
+  }
+  if (options.statusFilter !== "pending") {
+    params.set("status", options.statusFilter);
+  }
+  if (
+    options.hospitalFilter !== "all" &&
+    ASCII_CODE_PATTERN.test(options.hospitalFilter)
+  ) {
+    params.set("hospital", options.hospitalFilter);
+  }
+  const qs = params.toString();
+  return qs ? `/requests?${qs}` : "/requests";
+}
 
 export function RequestsView() {
   const { user } = useAuth();
   const router = useRouter();
-  const [records, setRecords] = useState<RequestRecord[]>([]);
-  const [_loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalRecords, setTotalRecords] = useState(0);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "pending" | "completed"
+  >("pending");
+  const [hospitalFilter, setHospitalFilter] = useState("all");
+  const [pendingStatusRecord, setPendingStatusRecord] =
+    useState<RequestRecord | null>(null);
+  const hasInitializedUrlRef = useRef(false);
+  const debouncedSearch = useDebouncedValue(search, 300);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlPage = Number(params.get("page"));
+    if (Number.isInteger(urlPage) && urlPage >= 1) {
+      setPage(urlPage);
+    }
+    const urlQb = params.get("qb");
+    const urlQ = params.get("q");
+    if (urlQb) {
+      const decoded = decodeBase64Url(urlQb);
+      if (decoded !== null) setSearch(decoded);
+    } else if (urlQ !== null) {
+      setSearch(urlQ);
+    }
+    const urlStatus = params.get("status");
+    if (
+      urlStatus &&
+      (VALID_STATUSES as readonly string[]).includes(urlStatus)
+    ) {
+      setStatusFilter(urlStatus as "all" | "pending" | "completed");
+    }
+    const urlHospital = params.get("hospital");
+    if (urlHospital && ASCII_CODE_PATTERN.test(urlHospital)) {
+      setHospitalFilter(urlHospital);
+    }
+    hasInitializedUrlRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!hasInitializedUrlRef.current) return;
+    const targetUrl = buildRequestsQueryString({
+      page,
+      search: debouncedSearch,
+      statusFilter,
+      hospitalFilter,
+    });
+    router.replace(targetUrl, { scroll: false });
+  }, [page, debouncedSearch, statusFilter, hospitalFilter, router]);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
     message: string;
@@ -30,149 +136,203 @@ export function RequestsView() {
   const canEdit = user?.role === "admin" || user?.role === "operator";
   const isAdmin = user?.role === "admin";
 
-  const loadData = useCallback(async (targetPage = 1, searchQuery = "") => {
-    try {
-      setLoading(true);
-      const res = await requestService.getData({
-        page: targetPage,
-        limit: 20,
-        q: searchQuery,
-      });
-      const fetchedRecords = res.records || [];
-      setRecords(fetchedRecords);
+  const queryParams = useMemo(
+    () => ({
+      page,
+      limit: 20,
+      q: debouncedSearch,
+      status: statusFilter,
+      hospital: hospitalFilter,
+    }),
+    [page, debouncedSearch, statusFilter, hospitalFilter],
+  );
 
-      if (res.meta) {
-        setTotalPages(res.meta.total_pages || 1);
-        setTotalRecords(res.meta.total || 0);
-        setPage(res.meta.page || 1);
-      } else {
-        const total = res.total || fetchedRecords.length;
-        setTotalRecords(total);
-        setTotalPages(Math.max(1, Math.ceil(total / 20)));
-      }
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to fetch access records",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const listQueryKey = useMemo(
+    () => requestKeys.list(queryParams),
+    [queryParams],
+  );
 
-  useEffect(() => {
-    loadData(1, "");
-  }, [loadData]);
+  const { data, isError, error } = useQuery(
+    {
+      queryKey: listQueryKey,
+      queryFn: ({ signal }) =>
+        requestService.getData({
+          ...queryParams,
+          signal,
+        }),
+      placeholderData: keepPreviousData,
+      staleTime: 20_000,
+      refetchOnWindowFocus: true,
+      refetchInterval: 45_000,
+      refetchIntervalInBackground: false,
+    },
+  );
 
-  const handlePageChange = (newPage: number) => {
-    setPage(newPage);
-    loadData(newPage, search);
-  };
+  const { data: filterOptions } = useQuery({
+    queryKey: requestKeys.filters(),
+    queryFn: ({ signal }) => requestService.getFilterOptions(signal),
+    staleTime: 5 * 60_000,
+  });
 
-  const handleSearchChange = (newSearch: string) => {
-    setSearch(newSearch);
-    loadData(1, newSearch);
-  };
+  const toggleStatusMutation = useMutation({
+    mutationFn: (ref_no: string) => requestService.toggleStatus(ref_no),
+    onMutate: async (ref_no) => {
+      await queryClient.cancelQueries({ queryKey: requestKeys.lists() });
+      const previousList = queryClient.getQueryData<{
+        records: RequestRecord[];
+        columns: string[];
+        total: number;
+        meta?: any;
+      }>(listQueryKey);
 
-  const handleToggleStatus = async (ref_no: string) => {
-    try {
-      const res = await requestService.toggleStatus(ref_no);
-      setNotification({ type: "success", message: res.message });
-      const nextStatus = res.status as "pending" | "completed";
-      setRecords((prev) =>
-        prev.map((r) => {
-          if (r["Ref No"] === ref_no) {
+      if (previousList) {
+        queryClient.setQueryData(listQueryKey, {
+          ...previousList,
+          records: previousList.records.map((r) => {
+            if (r["Ref No"] !== ref_no) return r;
+            const nextStatus: "pending" | "completed" =
+              r.status === "completed" ? "pending" : "completed";
             return {
               ...r,
               status: nextStatus,
-              completed_by:
-                nextStatus === "completed" ? (res.completed_by ?? null) : null,
+              completed_by: nextStatus === "completed" ? (user?.id ?? null) : null,
               completed_by_username:
-                nextStatus === "completed"
-                  ? (res.completed_by_username ?? null)
-                  : null,
+                nextStatus === "completed" ? (user?.username ?? null) : null,
               completed_at:
-                nextStatus === "completed" ? (res.completed_at ?? null) : null,
+                nextStatus === "completed" ? new Date().toISOString() : null,
             };
-          }
-          return r;
-        }),
-      );
-    } catch (err: any) {
+          }),
+        });
+      }
+
+      return { previousList };
+    },
+    onError: (err: Error, _ref_no, context) => {
+      if (context?.previousList) {
+        queryClient.setQueryData(listQueryKey, context.previousList);
+      }
       setNotification({
         type: "error",
         message: err.message || "Failed to update status",
       });
-    }
-  };
+    },
+    onSuccess: (res, ref_no) => {
+      setNotification({ type: "success", message: res.message });
+      queryClient.invalidateQueries({ queryKey: requestKeys.detail(ref_no) });
+      queryClient.invalidateQueries({
+        queryKey: requestKeys.auditTrails(ref_no),
+      });
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+    },
+  });
 
-  const handleDeleteRecord = async (ref_no: string) => {
-    if (!window.confirm(`Permanently remove request Ref: ${ref_no}?`)) return;
-    try {
-      const res = await requestService.deleteRecord(ref_no);
+  const deleteRecordMutation = useMutation({
+    mutationFn: (ref_no: string) => requestService.deleteRecord(ref_no),
+    onSuccess: (res, ref_no) => {
       setNotification({
         type: "success",
         message: res.message || "Request record removed successfully",
       });
-      loadData(page, search);
-    } catch (err: any) {
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+      queryClient.removeQueries({ queryKey: requestKeys.detail(ref_no) });
+    },
+    onError: (err: Error) => {
       setNotification({
         type: "error",
         message: err.message || "Failed to delete record",
       });
-    }
+    },
+  });
+
+  const records = useMemo(() => data?.records ?? [], [data]);
+  const totalPages = data?.meta?.total_pages || Math.max(1, Math.ceil((data?.total || records.length) / 20));
+  const totalRecords = data?.meta?.total ?? data?.total ?? records.length;
+
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
   };
+
+  const handleSearchChange = (newSearch: string) => {
+    setSearch(newSearch);
+    setPage(1);
+  };
+
+  const handleStatusFilterChange = (
+    nextStatus: "all" | "pending" | "completed",
+  ) => {
+    setStatusFilter(nextStatus);
+    setPage(1);
+  };
+
+  const handleHospitalFilterChange = (nextHospital: string) => {
+    setHospitalFilter(nextHospital);
+    setPage(1);
+  };
+
+  const handleToggleStatus = (ref_no: string) => {
+    toggleStatusMutation.mutate(ref_no, {
+      onSettled: () => {
+        setPendingStatusRecord(null);
+      },
+    });
+  };
+
+  const handleDeleteRecord = (ref_no: string) => {
+    if (!window.confirm(`Permanently remove request Ref: ${ref_no}?`)) return;
+    deleteRecordMutation.mutate(ref_no);
+  };
+
+  const currentRequestsUrl = useMemo(
+    () =>
+      buildRequestsQueryString({
+        page,
+        search,
+        statusFilter,
+        hospitalFilter,
+      }),
+    [page, search, statusFilter, hospitalFilter],
+  );
+
+  const getViewHref = useCallback(
+    (refNo: string) =>
+      `/requests/${encodeURIComponent(refNo)}/view?returnTo=${encodeURIComponent(currentRequestsUrl)}`,
+    [currentRequestsUrl],
+  );
 
   const handleRowClick = (record: RequestRecord) => {
     if (record["Ref No"]) {
-      router.push(`/requests/${encodeURIComponent(record["Ref No"])}/view`);
+      router.push(getViewHref(record["Ref No"]));
     }
   };
-
-  // Quick tally for items currently visible on this page
-  const pageStats = useMemo(() => {
-    const pendingOnPage = records.filter(
-      (r) => r.status !== "completed",
-    ).length;
-    const completedOnPage = records.filter(
-      (r) => r.status === "completed",
-    ).length;
-    return { pendingOnPage, completedOnPage };
-  }, [records]);
 
   return (
     <div className="space-y-4 w-full">
       {/* Header Strip */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
-              Provisioning Desk
-            </h1>
-            <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] font-medium border border-[#e2e2dc] dark:border-[#283244]">
-              {totalRecords} total
-            </span>
-          </div>
-          <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-            Active Directory & Exchange mailbox requests queue and provisioning
-            workbench
-          </p>
-        </div>
-
-        {/* Status Count Indicators */}
-        <div className="flex items-center gap-2 text-xs font-mono">
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30">
-            <Clock className="w-3.5 h-3.5" />
-            <span className="font-sans font-medium">Pending:</span>
-            <span className="font-bold">{pageStats.pendingOnPage}</span>
-          </div>
-          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] border border-[#1f8f5f]/30">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span className="font-sans font-medium">Provisioned:</span>
-            <span className="font-bold">{pageStats.completedOnPage}</span>
-          </div>
-        </div>
+      <div className="pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
+        <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+          Provisioning Desk
+        </h1>
+        <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
+          Active Directory & Exchange mailbox requests queue and provisioning
+          workbench
+        </p>
       </div>
+
+      {/* Query Error Banner */}
+      {isError && (
+        <Alert
+          type="error"
+          message={
+            error instanceof Error
+              ? error.message
+              : "Failed to fetch access records"
+          }
+        />
+      )}
 
       {/* Notification Toast/Banner */}
       {notification && (
@@ -188,11 +348,12 @@ export function RequestsView() {
         <RequestsTable
           records={records}
           onToggleStatus={handleToggleStatus}
+          onRequestStatusChange={(record) => setPendingStatusRecord(record)}
           onDeleteRecord={handleDeleteRecord}
           onOpenUpload={() => setIsUploadOpen(true)}
-          onOpenSync={() => router.push("/sync")}
           onOpenView={handleRowClick}
           onRowClick={handleRowClick}
+          getViewHref={getViewHref}
           canEdit={canEdit}
           isAdmin={isAdmin}
           exportUrl={requestService.getExportUrl()}
@@ -202,17 +363,35 @@ export function RequestsView() {
           onPageChange={handlePageChange}
           onSearchChange={handleSearchChange}
           searchValue={search}
+          statusFilter={statusFilter}
+          onStatusFilterChange={handleStatusFilterChange}
+          hospitalFilter={hospitalFilter}
+          onHospitalFilterChange={handleHospitalFilterChange}
+          hospitalOptions={filterOptions?.hospitals}
           compact={false}
         />
       </div>
+
+      {/* Status Confirmation Modal */}
+      <StatusConfirmModal
+        record={pendingStatusRecord}
+        isOpen={pendingStatusRecord !== null}
+        isLoading={toggleStatusMutation.isPending}
+        onClose={() => setPendingStatusRecord(null)}
+        onConfirm={handleToggleStatus}
+      />
 
       {/* Upload PDF Modal */}
       <UploadModal
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
-        onSuccess={(msg) => {
+        onSuccess={async (msg) => {
           setNotification({ type: "success", message: msg });
-          loadData(1, search);
+          setPage(1);
+          await Promise.all([
+            queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
+            queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),
+          ]);
         }}
       />
     </div>

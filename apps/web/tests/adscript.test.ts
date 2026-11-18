@@ -99,4 +99,79 @@ describe("AD & Email provisioning scripts", () => {
     expect(script).not.toContain("$user.Put('pwdLastSet', 0)");
     expect(script).toContain("$user.Put('employeeNumber', '1100100200300')");
   });
+
+  it("forces password change at next logon by default in AD script", () => {
+    const script = generateAdScript({
+      record: { ...baseRecord, "Domain Phyathai (AD)": "Y" },
+      username: "somchai.j",
+      displayName: "Somchai Jaidee",
+      department: "IT",
+      password: "Password#1",
+    });
+    expect(script).toContain("ChangePasswordAtLogon = $true");
+  });
+
+  it("resolves ITUPPCL prefix to Site PPG in phyathai domain and OU=PPG,OU=PHYATHAI,DC=g5,DC=local for email", () => {
+    const ppclRecord = {
+      ...baseRecord,
+      "Ref No": "ITUPPCL-26-00012",
+      "Domain Phyathai (AD)": "Y",
+      "E-mail (มีค่าใช้จ่าย)": "Y",
+    };
+
+    const adScript = generateAdScript({
+      record: ppclRecord,
+      username: "somchai.j",
+      displayName: "Somchai Jaidee",
+      department: "IT",
+      password: "Password#1",
+    });
+    expect(adScript).toContain("Office                = 'PPG'");
+    expect(adScript).toContain("UserPrincipalName     = 'somchai.j@phyathai.com'");
+    expect(adScript).toContain("Path                  = 'OU=Sites,DC=phyathai,DC=com'");
+    expect(adScript).toContain("ChangePasswordAtLogon = $true");
+
+    const emailScript = generateEmailScript({
+      record: ppclRecord,
+      username: "somchai.j",
+      displayName: "Somchai Jaidee",
+      department: "IT",
+      password: "Password#1",
+    });
+    expect(emailScript).toContain("OU=PPG,OU=PHYATHAI,DC=g5,DC=local");
+    expect(emailScript).toContain("$user.Put('physicalDeliveryOfficeName', 'PPG')");
+    expect(emailScript).toContain("DG-PhyathaiMember");
+  });
+
+  it("generates VPN email script in OU=PHYATHAI or OU=PAOLO without group membership", () => {
+    const phyathaiVpn = generateEmailScript({
+      record: {
+        ...baseRecord,
+        "Ref No": "ITUPYT1-26-00010",
+        "VPN (เฉพาะรังสีแพทย์)": "Y",
+      },
+      username: "somchai.j",
+      displayName: "Somchai Jaidee",
+      department: "Radiology",
+      password: "Password#1",
+    });
+    expect(phyathaiVpn).toContain("$ouDn   = 'OU=PHYATHAI,DC=g5,DC=local'");
+    expect(phyathaiVpn).not.toContain("$groupFilters");
+    expect(phyathaiVpn).not.toContain("DG-PhyathaiMember");
+
+    const paoloVpn = generateEmailScript({
+      record: {
+        ...baseRecord,
+        "Ref No": "ITUPLK-26-00010",
+        "VPN (เฉพาะรังสีแพทย์)": "Y",
+      },
+      username: "somchai.j",
+      displayName: "Somchai Jaidee",
+      department: "Radiology",
+      password: "Password#1",
+    });
+    expect(paoloVpn).toContain("$ouDn   = 'OU=PAOLO,DC=g5,DC=local'");
+    expect(paoloVpn).not.toContain("$groupFilters");
+    expect(paoloVpn).not.toContain("DG-PaoloMember");
+  });
 });

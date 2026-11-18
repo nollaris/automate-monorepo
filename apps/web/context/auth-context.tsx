@@ -75,11 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         localStorage.removeItem("user");
         const currentPath = window.location.pathname;
         if (!currentPath.startsWith("/login")) {
-          const fromParam =
-            currentPath !== "/"
-              ? `?from=${encodeURIComponent(currentPath)}`
-              : "";
-          window.location.href = `/login${fromParam}`;
+          window.location.href = "/login";
         }
       }
       setUser(null);
@@ -102,11 +98,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         localStorage.removeItem("user");
         const currentPath = window.location.pathname;
         if (!currentPath.startsWith("/login")) {
-          const fromParam =
-            currentPath !== "/"
-              ? `?from=${encodeURIComponent(currentPath)}`
-              : "";
-          window.location.href = `/login${fromParam}`;
+          window.location.href = "/login";
         }
       }
     };

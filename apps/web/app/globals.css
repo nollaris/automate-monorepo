@@ -128,15 +128,6 @@
   background: #3e4c66;
 }
 
-/* Status borders on items */
-.status-indicator-completed {
-  border-left: 3px solid #1f8f5f;
-}
-
-.status-indicator-pending {
-  border-left: 3px solid #d98a00;
-}
-
 .toggle-track {
   transition:
     background-color 0.2s ease,

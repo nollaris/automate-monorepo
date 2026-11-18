@@ -65,6 +65,10 @@ export interface RequestRecord {
   Internet?: string;
   "VPN (เฉพาะรังสีแพทย์)"?: string;
   ข้อมูลเพิ่มเติม?: string;
+  "ชื่อผู้เขียน (ภาษาไทย)"?: string;
+  "ชื่อผู้เขียน (ภาษาอังกฤษ)"?: string;
+  รหัสพนักงานผู้เขียน?: string;
+  proxy_parse_warning?: string;
   โรงพยาบาล?: string;
   hospitals?: RequestHospitalItem[];
   accounts?: RequestAccountItem[];
@@ -81,7 +85,7 @@ export interface KpiStats {
   total: number;
   completed: number;
   pending: number;
-  adCount: number;
+  adCount?: number;
 }
 
 export interface RequestAccount {

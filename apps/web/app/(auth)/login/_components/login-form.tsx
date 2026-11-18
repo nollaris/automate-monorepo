@@ -27,15 +27,7 @@ export function LoginForm() {
     try {
       setLoading(true);
       await login(username.trim(), password);
-      const fromParam =
-        typeof window !== "undefined"
-          ? new URLSearchParams(window.location.search).get("from")
-          : null;
-      const targetUrl =
-        fromParam && fromParam.startsWith("/") && !fromParam.startsWith("//")
-          ? fromParam
-          : "/";
-      router.replace(targetUrl);
+      router.replace("/");
     } catch (err: any) {
       const msg =
         err?.message ||
