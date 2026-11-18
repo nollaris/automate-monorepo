@@ -3,10 +3,7 @@
 import React, { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
-import type {
-  RequestHospitalFilterOption,
-  RequestScopeFilterOption,
-} from "@/lib/api";
+import type { RequestHospitalFilterOption } from "@/lib/api";
 import { Button } from "@/components/ui/Button";
 import {
   Trash2,
@@ -25,14 +22,6 @@ import {
   MoreVertical,
   ExternalLink,
 } from "lucide-react";
-
-export type ScopeFilterValue =
-  | "all"
-  | "ad"
-  | "email"
-  | "internet"
-  | "webapp"
-  | "vpn";
 
 interface RequestsTableProps {
   records: RequestRecord[];
@@ -56,12 +45,9 @@ interface RequestsTableProps {
   searchValue?: string;
   statusFilter?: "all" | "pending" | "completed";
   onStatusFilterChange?: (status: "all" | "pending" | "completed") => void;
-  scopeFilter?: ScopeFilterValue;
-  onScopeFilterChange?: (scope: ScopeFilterValue) => void;
   hospitalFilter?: string;
   onHospitalFilterChange?: (hospital: string) => void;
   hospitalOptions?: RequestHospitalFilterOption[];
-  scopeOptions?: RequestScopeFilterOption[];
   compact?: boolean;
 }
 
@@ -85,19 +71,14 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   searchValue = "",
   statusFilter: controlledStatusFilter,
   onStatusFilterChange,
-  scopeFilter: controlledScopeFilter,
-  onScopeFilterChange,
   hospitalFilter: controlledHospitalFilter,
   onHospitalFilterChange,
   hospitalOptions: apiHospitalOptions,
-  scopeOptions: apiScopeOptions,
 }) => {
   const [internalSearch, setInternalSearch] = useState("");
   const [internalStatusFilter, setInternalStatusFilter] = useState<
     "all" | "pending" | "completed"
   >("pending");
-  const [internalScopeFilter, setInternalScopeFilter] =
-    useState<ScopeFilterValue>("all");
   const [internalHospitalFilter, setInternalHospitalFilter] = useState("all");
   const [openMenuRefNo, setOpenMenuRefNo] = useState<string | null>(null);
   const openMenuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -133,10 +114,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     controlledStatusFilter !== undefined
       ? controlledStatusFilter
       : internalStatusFilter;
-  const scopeFilter =
-    controlledScopeFilter !== undefined
-      ? controlledScopeFilter
-      : internalScopeFilter;
   const hospitalFilter =
     controlledHospitalFilter !== undefined
       ? controlledHospitalFilter
@@ -147,14 +124,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       onStatusFilterChange(nextStatus);
     } else {
       setInternalStatusFilter(nextStatus);
-    }
-  };
-
-  const setScopeFilter = (nextScope: ScopeFilterValue) => {
-    if (onScopeFilterChange) {
-      onScopeFilterChange(nextScope);
-    } else {
-      setInternalScopeFilter(nextScope);
     }
   };
 
@@ -226,48 +195,6 @@ const getRecordHospitalEntries = (
   return [];
 };
 
-const ACCOUNT_CODE_TO_SCOPE: Record<string, ScopeFilterValue> = {
-  AD: "ad",
-  EMAIL: "email",
-  INTERNET: "internet",
-  EXT_WEB_APP: "webapp",
-  VPN: "vpn",
-};
-
-const DEFAULT_SCOPE_OPTIONS: { value: ScopeFilterValue; label: string }[] = [
-  { value: "ad", label: "Scope: AD" },
-  { value: "email", label: "Scope: Mailbox" },
-  { value: "internet", label: "Scope: Internet" },
-  { value: "webapp", label: "Scope: Web App" },
-  { value: "vpn", label: "Scope: VPN" },
-];
-
-const SCOPE_SHORT_LABELS: Record<ScopeFilterValue, string> = {
-  all: "All",
-  ad: "AD",
-  email: "Mailbox",
-  internet: "Internet",
-  webapp: "Web App",
-  vpn: "VPN",
-};
-
-  const scopeOptions = useMemo(() => {
-    if (!apiScopeOptions || apiScopeOptions.length === 0) {
-      return DEFAULT_SCOPE_OPTIONS;
-    }
-    const mapped: { value: ScopeFilterValue; label: string }[] = [];
-    apiScopeOptions.forEach((item) => {
-      const value = ACCOUNT_CODE_TO_SCOPE[item.code.toUpperCase()];
-      if (value && !mapped.some((m) => m.value === value)) {
-        mapped.push({
-          value,
-          label: `Scope: ${SCOPE_SHORT_LABELS[value] || item.name_th}`,
-        });
-      }
-    });
-    return mapped.length > 0 ? mapped : DEFAULT_SCOPE_OPTIONS;
-  }, [apiScopeOptions]);
-
   const hospitalOptions = useMemo(() => {
     const map = new Map<string, string>(
       apiHospitalOptions && apiHospitalOptions.length > 0
@@ -301,23 +228,6 @@ const SCOPE_SHORT_LABELS: Record<ScopeFilterValue, string> = {
       if (!onStatusFilterChange && statusFilter !== "all") {
         const itemStatus = r.status || "pending";
         if (itemStatus !== statusFilter) return false;
-      }
-
-      if (!onScopeFilterChange && scopeFilter !== "all") {
-        const hasAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
-        const hasEmail =
-          r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
-        const hasInternet = r["Internet"]?.trim().toUpperCase() === "Y";
-        const hasWebApp =
-          r["External Web App"]?.trim().toUpperCase() === "Y";
-        const hasVpn =
-          r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
-
-        if (scopeFilter === "ad" && !hasAd) return false;
-        if (scopeFilter === "email" && !hasEmail) return false;
-        if (scopeFilter === "internet" && !hasInternet) return false;
-        if (scopeFilter === "webapp" && !hasWebApp) return false;
-        if (scopeFilter === "vpn" && !hasVpn) return false;
       }
 
       if (!onHospitalFilterChange && hospitalFilter !== "all") {
@@ -358,11 +268,9 @@ const SCOPE_SHORT_LABELS: Record<ScopeFilterValue, string> = {
     records,
     search,
     statusFilter,
-    scopeFilter,
     hospitalFilter,
     onSearchChange,
     onStatusFilterChange,
-    onScopeFilterChange,
     onHospitalFilterChange,
   ]);
 
@@ -389,8 +297,7 @@ const SCOPE_SHORT_LABELS: Record<ScopeFilterValue, string> = {
     }
   };
 
-  const hasActiveFilters =
-    scopeFilter !== "all" || hospitalFilter !== "all" || Boolean(search);
+  const hasActiveFilters = hospitalFilter !== "all" || Boolean(search);
 
   return (
     <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] overflow-hidden flex flex-col w-full shadow-xs">
@@ -421,24 +328,8 @@ const SCOPE_SHORT_LABELS: Record<ScopeFilterValue, string> = {
               )}
             </div>
 
-            {/* Dropdown Filters: Scope, Hospital, Status */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <select
-                aria-label="Filter by scope"
-                value={scopeFilter}
-                onChange={(e) =>
-                  setScopeFilter(e.target.value as ScopeFilterValue)
-                }
-                className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer"
-              >
-                <option value="all">Scope: All</option>
-                {scopeOptions.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-
+            {/* Dropdown Filters: Hospital, Status */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <select
                 aria-label="Filter by hospital"
                 value={hospitalFilter}

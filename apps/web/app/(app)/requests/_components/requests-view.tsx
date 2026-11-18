@@ -13,20 +13,11 @@ import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { RequestRecord } from "@/types";
-import { RequestsTable, type ScopeFilterValue } from "./requests-table";
+import { RequestsTable } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
 import { Alert } from "@/components/ui/Alert";
 import { Clock, CheckCircle2 } from "lucide-react";
-
-const VALID_SCOPES: ScopeFilterValue[] = [
-  "all",
-  "ad",
-  "email",
-  "internet",
-  "webapp",
-  "vpn",
-];
 
 const VALID_STATUSES = ["all", "pending", "completed"] as const;
 const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -58,7 +49,6 @@ function buildRequestsQueryString(options: {
   page: number;
   search: string;
   statusFilter: "all" | "pending" | "completed";
-  scopeFilter: ScopeFilterValue;
   hospitalFilter: string;
 }): string {
   const params = new URLSearchParams();
@@ -72,9 +62,6 @@ function buildRequestsQueryString(options: {
   }
   if (options.statusFilter !== "pending") {
     params.set("status", options.statusFilter);
-  }
-  if (options.scopeFilter !== "all") {
-    params.set("scope", options.scopeFilter);
   }
   if (
     options.hospitalFilter !== "all" &&
@@ -95,7 +82,6 @@ export function RequestsView() {
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "completed"
   >("pending");
-  const [scopeFilter, setScopeFilter] = useState<ScopeFilterValue>("all");
   const [hospitalFilter, setHospitalFilter] = useState("all");
   const [pendingStatusRecord, setPendingStatusRecord] =
     useState<RequestRecord | null>(null);
@@ -123,10 +109,6 @@ export function RequestsView() {
     ) {
       setStatusFilter(urlStatus as "all" | "pending" | "completed");
     }
-    const urlScope = params.get("scope");
-    if (urlScope && VALID_SCOPES.includes(urlScope as ScopeFilterValue)) {
-      setScopeFilter(urlScope as ScopeFilterValue);
-    }
     const urlHospital = params.get("hospital");
     if (urlHospital && ASCII_CODE_PATTERN.test(urlHospital)) {
       setHospitalFilter(urlHospital);
@@ -140,11 +122,10 @@ export function RequestsView() {
       page,
       search: debouncedSearch,
       statusFilter,
-      scopeFilter,
       hospitalFilter,
     });
     router.replace(targetUrl, { scroll: false });
-  }, [page, debouncedSearch, statusFilter, scopeFilter, hospitalFilter, router]);
+  }, [page, debouncedSearch, statusFilter, hospitalFilter, router]);
   const [notification, setNotification] = useState<{
     type: "success" | "error";
     message: string;
@@ -162,10 +143,9 @@ export function RequestsView() {
       limit: 20,
       q: debouncedSearch,
       status: statusFilter,
-      scope: scopeFilter,
       hospital: hospitalFilter,
     }),
-    [page, debouncedSearch, statusFilter, scopeFilter, hospitalFilter],
+    [page, debouncedSearch, statusFilter, hospitalFilter],
   );
 
   const listQueryKey = useMemo(
@@ -289,11 +269,6 @@ export function RequestsView() {
     setPage(1);
   };
 
-  const handleScopeFilterChange = (nextScope: ScopeFilterValue) => {
-    setScopeFilter(nextScope);
-    setPage(1);
-  };
-
   const handleHospitalFilterChange = (nextHospital: string) => {
     setHospitalFilter(nextHospital);
     setPage(1);
@@ -318,10 +293,9 @@ export function RequestsView() {
         page,
         search,
         statusFilter,
-        scopeFilter,
         hospitalFilter,
       }),
-    [page, search, statusFilter, scopeFilter, hospitalFilter],
+    [page, search, statusFilter, hospitalFilter],
   );
 
   const getViewHref = useCallback(
@@ -424,12 +398,9 @@ export function RequestsView() {
           searchValue={search}
           statusFilter={statusFilter}
           onStatusFilterChange={handleStatusFilterChange}
-          scopeFilter={scopeFilter}
-          onScopeFilterChange={handleScopeFilterChange}
           hospitalFilter={hospitalFilter}
           onHospitalFilterChange={handleHospitalFilterChange}
           hospitalOptions={filterOptions?.hospitals}
-          scopeOptions={filterOptions?.scopes}
           compact={false}
         />
       </div>
