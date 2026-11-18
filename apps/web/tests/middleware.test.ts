@@ -10,13 +10,11 @@ function createMockJwt(expInSecondsFromNow: number): string {
 }
 
 describe("middleware auth guard", () => {
-  it("redirects unauthenticated users to /login with from param", () => {
+  it("redirects unauthenticated users to /login", () => {
     const req = new NextRequest("http://localhost:3000/requests");
     const res = middleware(req);
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toBe(
-      "http://localhost:3000/login?from=%2Frequests",
-    );
+    expect(res.headers.get("location")).toBe("http://localhost:3000/login");
   });
 
   it("redirects users with expired tokens to /login and clears cookies", () => {
@@ -27,9 +25,7 @@ describe("middleware auth guard", () => {
 
     const res = middleware(req);
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toBe(
-      "http://localhost:3000/login?from=%2Frequests",
-    );
+    expect(res.headers.get("location")).toBe("http://localhost:3000/login");
   });
 
   it("allows access if access_token is valid", () => {

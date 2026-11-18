@@ -62,9 +62,6 @@ export function middleware(request: NextRequest) {
   // (client AuthContext / authFetch will silently refresh expired access_token)
   if (!hasActiveSession) {
     const loginUrl = new URL("/login", request.url);
-    if (pathname && pathname !== "/") {
-      loginUrl.searchParams.set("from", pathname);
-    }
     const response = NextResponse.redirect(loginUrl);
     if (accessToken) {
       response.cookies.delete("access_token");

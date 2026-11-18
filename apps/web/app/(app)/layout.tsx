@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { SidebarProvider } from "@/context/sidebar-context";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
@@ -11,18 +11,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
-  const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
     if (!isLoading && !user) {
-      const fromParam =
-        pathname && pathname !== "/"
-          ? `?from=${encodeURIComponent(pathname)}`
-          : "";
-      router.replace(`/login${fromParam}`);
+      router.replace("/login");
     }
-  }, [user, isLoading, pathname, router]);
+  }, [user, isLoading, router]);
 
   if (isLoading || !user) {
     return (
