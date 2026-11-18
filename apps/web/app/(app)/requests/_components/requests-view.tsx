@@ -29,6 +29,62 @@ const VALID_SCOPES: ScopeFilterValue[] = [
 ];
 
 const VALID_STATUSES = ["all", "pending", "completed"] as const;
+const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
+const ASCII_PRINTABLE_PATTERN = /^[\x20-\x7E]+$/;
+
+function encodeBase64Url(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  bytes.forEach((b) => {
+    binary += String.fromCharCode(b);
+  });
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodeBase64Url(encoded: string): string | null {
+  try {
+    const padded =
+      encoded.replace(/-/g, "+").replace(/_/g, "/") +
+      "=".repeat((4 - (encoded.length % 4)) % 4);
+    const binary = atob(padded);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+function buildRequestsQueryString(options: {
+  page: number;
+  search: string;
+  statusFilter: "all" | "pending" | "completed";
+  scopeFilter: ScopeFilterValue;
+  hospitalFilter: string;
+}): string {
+  const params = new URLSearchParams();
+  if (options.page > 1) params.set("page", String(options.page));
+  if (options.search) {
+    if (ASCII_PRINTABLE_PATTERN.test(options.search)) {
+      params.set("q", options.search);
+    } else {
+      params.set("qb", encodeBase64Url(options.search));
+    }
+  }
+  if (options.statusFilter !== "pending") {
+    params.set("status", options.statusFilter);
+  }
+  if (options.scopeFilter !== "all") {
+    params.set("scope", options.scopeFilter);
+  }
+  if (
+    options.hospitalFilter !== "all" &&
+    ASCII_CODE_PATTERN.test(options.hospitalFilter)
+  ) {
+    params.set("hospital", options.hospitalFilter);
+  }
+  const qs = params.toString();
+  return qs ? `/requests?${qs}` : "/requests";
+}
 
 export function RequestsView() {
   const { user } = useAuth();
@@ -52,8 +108,12 @@ export function RequestsView() {
     if (Number.isInteger(urlPage) && urlPage >= 1) {
       setPage(urlPage);
     }
+    const urlQb = params.get("qb");
     const urlQ = params.get("q");
-    if (urlQ !== null) {
+    if (urlQb) {
+      const decoded = decodeBase64Url(urlQb);
+      if (decoded !== null) setSearch(decoded);
+    } else if (urlQ !== null) {
       setSearch(urlQ);
     }
     const urlStatus = params.get("status");
@@ -68,7 +128,7 @@ export function RequestsView() {
       setScopeFilter(urlScope as ScopeFilterValue);
     }
     const urlHospital = params.get("hospital");
-    if (urlHospital) {
+    if (urlHospital && ASCII_CODE_PATTERN.test(urlHospital)) {
       setHospitalFilter(urlHospital);
     }
     hasInitializedUrlRef.current = true;
@@ -76,15 +136,13 @@ export function RequestsView() {
 
   useEffect(() => {
     if (!hasInitializedUrlRef.current) return;
-    const params = new URLSearchParams();
-    if (page > 1) params.set("page", String(page));
-    if (debouncedSearch) params.set("q", debouncedSearch);
-    if (statusFilter !== "pending") params.set("status", statusFilter);
-    if (scopeFilter !== "all") params.set("scope", scopeFilter);
-    if (hospitalFilter !== "all") params.set("hospital", hospitalFilter);
-
-    const qs = params.toString();
-    const targetUrl = qs ? `/requests?${qs}` : "/requests";
+    const targetUrl = buildRequestsQueryString({
+      page,
+      search: debouncedSearch,
+      statusFilter,
+      scopeFilter,
+      hospitalFilter,
+    });
     router.replace(targetUrl, { scroll: false });
   }, [page, debouncedSearch, statusFilter, scopeFilter, hospitalFilter, router]);
   const [notification, setNotification] = useState<{
@@ -236,16 +294,17 @@ export function RequestsView() {
     deleteRecordMutation.mutate(ref_no);
   };
 
-  const currentRequestsUrl = useMemo(() => {
-    const params = new URLSearchParams();
-    if (page > 1) params.set("page", String(page));
-    if (search) params.set("q", search);
-    if (statusFilter !== "pending") params.set("status", statusFilter);
-    if (scopeFilter !== "all") params.set("scope", scopeFilter);
-    if (hospitalFilter !== "all") params.set("hospital", hospitalFilter);
-    const qs = params.toString();
-    return qs ? `/requests?${qs}` : "/requests";
-  }, [page, search, statusFilter, scopeFilter, hospitalFilter]);
+  const currentRequestsUrl = useMemo(
+    () =>
+      buildRequestsQueryString({
+        page,
+        search,
+        statusFilter,
+        scopeFilter,
+        hospitalFilter,
+      }),
+    [page, search, statusFilter, scopeFilter, hospitalFilter],
+  );
 
   const getViewHref = useCallback(
     (refNo: string) =>

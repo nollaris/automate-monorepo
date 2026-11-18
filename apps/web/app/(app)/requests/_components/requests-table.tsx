@@ -174,28 +174,67 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     }
   };
 
-  const getRecordHospitals = (r: RequestRecord): string[] => {
-    if (r.hospitals && r.hospitals.length > 0) {
-      return r.hospitals.map((h) => h.name_th || h.code).filter(Boolean);
-    }
-    if (r["โรงพยาบาล"]) {
-      return r["โรงพยาบาล"]
-        .split(",")
-        .map((h) => h.trim())
-        .filter(Boolean);
-    }
-    return [];
-  };
+const HOSPITAL_CODE_TO_NAME: Record<string, string> = {
+  PTP: "โรงพยาบาลพญาไท พหลโยธิน",
+  PY1: "โรงพยาบาลพญาไท 1",
+  PY2: "โรงพยาบาลพญาไท 2",
+  PY3: "โรงพยาบาลพญาไท 3",
+  PYN: "โรงพยาบาลพญาไท นวมินทร์",
+  PYS: "โรงพยาบาลพญาไท ศรีราชา",
+  PAOLO: "โรงพยาบาลเปาโล พหลโยธิน",
+  PLK: "โรงพยาบาลเปาโล เกษตร",
+  PLS: "โรงพยาบาลเปาโล สมุทรปราการ",
+  PLR: "โรงพยาบาลเปาโล รังสิต",
+  PLC: "โรงพยาบาลเปาโล โชคชัย 4",
+  PLP: "โรงพยาบาลเปาโล พระประแดง",
+};
+
+const HOSPITAL_NAME_TO_CODE: Record<string, string> = Object.fromEntries(
+  Object.entries(HOSPITAL_CODE_TO_NAME).map(([code, name]) => [name, code]),
+);
+
+const getRecordHospitalEntries = (
+  r: RequestRecord,
+): { code: string; label: string }[] => {
+  if (r.hospitals && r.hospitals.length > 0) {
+    return r.hospitals
+      .filter((h) => Boolean(h.code || h.name_th))
+      .map((h) => ({
+        code: h.code || HOSPITAL_NAME_TO_CODE[h.name_th] || h.name_th,
+        label: h.name_th || h.code,
+      }));
+  }
+  if (r["โรงพยาบาล"]) {
+    return r["โรงพยาบาล"]
+      .split(",")
+      .map((h) => h.trim())
+      .filter(Boolean)
+      .map((name) => ({
+        code: HOSPITAL_NAME_TO_CODE[name] || name,
+        label: name,
+      }));
+  }
+  return [];
+};
 
   const hospitalOptions = useMemo(() => {
-    const set = new Set<string>();
+    const map = new Map<string, string>();
     records.forEach((r) => {
-      getRecordHospitals(r).forEach((h) => set.add(h));
+      getRecordHospitalEntries(r).forEach((h) => {
+        if (!map.has(h.code)) {
+          map.set(h.code, h.label);
+        }
+      });
     });
-    if (hospitalFilter !== "all") {
-      set.add(hospitalFilter);
+    if (hospitalFilter !== "all" && !map.has(hospitalFilter)) {
+      map.set(
+        hospitalFilter,
+        HOSPITAL_CODE_TO_NAME[hospitalFilter] || hospitalFilter,
+      );
     }
-    return Array.from(set).sort((a, b) => a.localeCompare(b, "th"));
+    return Array.from(map.entries())
+      .map(([code, label]) => ({ code, label }))
+      .sort((a, b) => a.label.localeCompare(b.label, "th"));
   }, [records, hospitalFilter]);
 
   const filteredRecords = useMemo(() => {
@@ -223,8 +262,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       }
 
       if (hospitalFilter !== "all") {
-        const hospList = getRecordHospitals(r);
-        if (!hospList.includes(hospitalFilter)) return false;
+        const hospEntries = getRecordHospitalEntries(r);
+        if (!hospEntries.some((h) => h.code === hospitalFilter)) return false;
       }
 
       if (!onSearchChange && search.trim()) {
@@ -347,8 +386,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               >
                 <option value="all">โรงพยาบาล: ทั้งหมด</option>
                 {hospitalOptions.map((hosp) => (
-                  <option key={hosp} value={hosp}>
-                    {hosp}
+                  <option key={hosp.code} value={hosp.code}>
+                    {hosp.label}
                   </option>
                 ))}
               </select>
