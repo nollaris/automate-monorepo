@@ -5,7 +5,11 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from .. import database as db
-from ..config import ACCESS_TOKEN_EXPIRE_MINUTES, REFRESH_TOKEN_EXPIRE_DAYS
+from ..config import (
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    COOKIE_SECURE,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+)
 from ..dependencies import (
     create_access_token,
     create_refresh_token,
@@ -23,6 +27,42 @@ from ..schemas.auth import (
 from ..schemas.common import ApiResponse, MessageData, api_success
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+
+def _set_auth_cookies(
+    response: Response, access_token: str, refresh_token: str
+) -> None:
+    """Set httpOnly auth cookies with environment-aware Secure flag."""
+    common = {
+        "httponly": True,
+        "samesite": "lax",
+        "secure": COOKIE_SECURE,
+        "path": "/",
+    }
+    response.set_cookie(
+        key="access_token",
+        value=access_token,
+        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        **common,
+    )
+    response.set_cookie(
+        key="refresh_token",
+        value=refresh_token,
+        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+        **common,
+    )
+
+
+def _clear_auth_cookies(response: Response) -> None:
+    """Clear auth cookies using matching attributes."""
+    common = {
+        "path": "/",
+        "httponly": True,
+        "samesite": "lax",
+        "secure": COOKIE_SECURE,
+    }
+    response.delete_cookie(key="access_token", **common)
+    response.delete_cookie(key="refresh_token", **common)
 
 
 @router.post("/login", response_model=ApiResponse[TokenData])
@@ -80,22 +120,7 @@ def login(request: Request, payload: LoginRequest, response: Response):
     )
 
     # Set httpOnly cookies for security
-    response.set_cookie(
-        key="access_token",
-        value=token,
-        httponly=True,
-        samesite="lax",
-        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        path="/",
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=refresh_token,
-        httponly=True,
-        samesite="lax",
-        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 86400,
-        path="/",
-    )
+    _set_auth_cookies(response, token, refresh_token)
 
     db.record_audit_log(
         action="AUTH_LOGIN",
@@ -166,12 +191,7 @@ def refresh(
         target_sid = sid or (stored_rt["session_id"] if stored_rt else None)
         if target_sid:
             db.revoke_session(target_sid)
-        response.delete_cookie(
-            key="access_token", path="/", httponly=True, samesite="lax"
-        )
-        response.delete_cookie(
-            key="refresh_token", path="/", httponly=True, samesite="lax"
-        )
+        _clear_auth_cookies(response)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or revoked refresh token. Session has been revoked.",
@@ -180,12 +200,7 @@ def refresh(
     session_id = stored_rt["session_id"]
     session = db.get_session(session_id)
     if not session or session.get("status") != "active" or session.get("revoked_at"):
-        response.delete_cookie(
-            key="access_token", path="/", httponly=True, samesite="lax"
-        )
-        response.delete_cookie(
-            key="refresh_token", path="/", httponly=True, samesite="lax"
-        )
+        _clear_auth_cookies(response)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Session has been revoked or expired. Please sign in again.",
@@ -193,12 +208,7 @@ def refresh(
 
     user = db.get_user_by_id(user_id)
     if not user or not user.get("is_active"):
-        response.delete_cookie(
-            key="access_token", path="/", httponly=True, samesite="lax"
-        )
-        response.delete_cookie(
-            key="refresh_token", path="/", httponly=True, samesite="lax"
-        )
+        _clear_auth_cookies(response)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Account is disabled or user not found",
@@ -232,22 +242,7 @@ def refresh(
     )
     db.revoke_refresh_token(stored_rt["id"], replaced_by_token_id=new_rt_id)
 
-    response.set_cookie(
-        key="access_token",
-        value=new_access_token,
-        httponly=True,
-        samesite="lax",
-        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        path="/",
-    )
-    response.set_cookie(
-        key="refresh_token",
-        value=new_refresh_token,
-        httponly=True,
-        samesite="lax",
-        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 86400,
-        path="/",
-    )
+    _set_auth_cookies(response, new_access_token, new_refresh_token)
 
     user_info = UserInfo(
         id=user["id"],
@@ -322,8 +317,7 @@ def logout(
         status="success",
     )
 
-    response.delete_cookie(key="access_token", path="/", httponly=True, samesite="lax")
-    response.delete_cookie(key="refresh_token", path="/", httponly=True, samesite="lax")
+    _clear_auth_cookies(response)
     return api_success(data=MessageData(message="Successfully signed out"))
 
 

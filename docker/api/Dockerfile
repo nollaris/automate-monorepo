@@ -6,12 +6,12 @@ WORKDIR /app
 # Enable bytecode compilation
 ENV UV_COMPILE_BYTECODE=1
 
-# Copy dependency definition
-COPY pyproject.toml uv.lock* ./
+# Copy locked dependency definition
+COPY pyproject.toml uv.lock ./
 
-# Install dependencies into virtualenv without copying full project yet
+# Install production dependencies deterministically without dev dependencies
 RUN --mount=type=cache,target=/root/.cache/uv \
-    uv sync --frozen --no-install-project --no-dev || uv sync --no-install-project --no-dev
+    uv sync --frozen --no-install-project --no-dev
 
 # Production stage
 FROM python:3.12-slim-bookworm AS runner
@@ -44,4 +44,8 @@ USER appuser
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $(python -c \"import os, urllib.parse; raw = os.environ.get('API_PORT') or os.environ.get('API_URL') or os.environ.get('NEXT_PUBLIC_API_URL') or os.environ.get('NEXT_PUBLIC_API') or ''; print(raw if str(raw).isdigit() else (urllib.parse.urlparse(raw).port or 8000))\")"]
+HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import os, urllib.parse, urllib.request; raw = os.environ.get('API_PORT') or os.environ.get('API_URL') or os.environ.get('NEXT_PUBLIC_API_URL') or os.environ.get('NEXT_PUBLIC_API') or ''; p = raw if str(raw).isdigit() else (urllib.parse.urlparse(raw).port or 8000); urllib.request.urlopen(f'http://127.0.0.1:{p}/health')"]
+
+# Single worker is required because sync job state (job_manager) is stored in-memory
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $(python -c \"import os, urllib.parse; raw = os.environ.get('API_PORT') or os.environ.get('API_URL') or os.environ.get('NEXT_PUBLIC_API_URL') or os.environ.get('NEXT_PUBLIC_API') or ''; print(raw if str(raw).isdigit() else (urllib.parse.urlparse(raw).port or 8000))\") --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-*}\" --workers 1"]

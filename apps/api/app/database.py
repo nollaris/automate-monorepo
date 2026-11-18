@@ -737,25 +737,7 @@ def _init_db_locked(dsn: str) -> None:
             ON CONFLICT (code) DO NOTHING
             """
         )
-        # Migrate legacy hospital codes to AD office codes before seeding
-        cursor.execute(
-            """
-            UPDATE public.hospitals
-            SET code = 'PPG'
-            WHERE name_th = 'โรงพยาบาลพญาไท พหลโยธิน'
-              AND code <> 'PPG'
-              AND NOT EXISTS (SELECT 1 FROM public.hospitals WHERE code = 'PPG')
-            """
-        )
-        cursor.execute(
-            """
-            UPDATE public.hospitals
-            SET code = 'PTP'
-            WHERE name_th = 'โรงพยาบาลเปาโล พหลโยธิน'
-              AND code <> 'PTP'
-              AND NOT EXISTS (SELECT 1 FROM public.hospitals WHERE code = 'PTP')
-            """
-        )
+        # Migrate legacy hospital codes before seeding
         for old_code, new_code in (
             ("PY1", "PT1"),
             ("PY2", "PT2"),
@@ -773,25 +755,46 @@ def _init_db_locked(dsn: str) -> None:
                 """,
                 (new_code, old_code, new_code),
             )
+        cursor.execute(
+            """
+            UPDATE public.hospitals
+            SET is_active = FALSE
+            WHERE code = 'PPG'
+              AND is_active = TRUE
+            """
+        )
 
         cursor.execute(
             """
-            INSERT INTO public.hospitals (code, name_th, name_en, hospital_group)
+            INSERT INTO public.hospitals (id, code, name_th, name_en, hospital_group, is_active)
+            OVERRIDING SYSTEM VALUE
             VALUES
-                ('PPG', 'โรงพยาบาลพญาไท พหลโยธิน', 'Phyathai Phaholyothin Hospital', 'prasit'),
-                ('PT1', 'โรงพยาบาลพญาไท 1',        'Phyathai 1 Hospital',            'phyathai'),
-                ('PT2', 'โรงพยาบาลพญาไท 2',        'Phyathai 2 Hospital',            'phyathai'),
-                ('PT3', 'โรงพยาบาลพญาไท 3',        'Phyathai 3 Hospital',            'phyathai'),
-                ('PTN', 'โรงพยาบาลพญาไท นวมินทร์',  'Phyathai Nawamin Hospital',      'phyathai'),
-                ('PTS', 'โรงพยาบาลพญาไท ศรีราชา',   'Phyathai Sriracha Hospital',     'phyathai'),
-                ('PTW', 'โรงพยาบาลพญาไท บ่อวิน',    'Phyathai Bowin Hospital',        'phyathai'),
-                ('PTP', 'โรงพยาบาลเปาโล พหลโยธิน',  'Paolo Phaholyothin Hospital',    'paolo'),
-                ('PLK', 'โรงพยาบาลเปาโล เกษตร',     'Paolo Kaset Hospital',           'paolo'),
-                ('PLS', 'โรงพยาบาลเปาโล สมุทรปราการ','Paolo Samutprakarn Hospital',   'paolo'),
-                ('PLR', 'โรงพยาบาลเปาโล รังสิต',    'Paolo Rangsit Hospital',         'paolo'),
-                ('PLC', 'โรงพยาบาลเปาโล โชคชัย 4',  'Paolo Chokchai 4 Hospital',      'paolo'),
-                ('PLD', 'โรงพยาบาลเปาโล พระประแดง', 'Paolo Phrapradaeng Hospital',    'paolo')
-            ON CONFLICT (code) DO NOTHING
+                (37,  'PTN', 'รพ. พญาไท นวมินทร์',    'Phyathai Nawamin Hospital',      'phyathai', TRUE),
+                (50,  'PLK', 'รพ. เปาโล เกษตร',       'Paolo Kaset Hospital',           'paolo',    TRUE),
+                (51,  'PLD', 'รพ. เปาโล พระประแดง',   'Paolo Phrapradaeng Hospital',    'paolo',    TRUE),
+                (52,  'PLS', 'รพ. เปาโล สมุทรปราการ', 'Paolo Samutprakarn Hospital',    'paolo',    TRUE),
+                (53,  'PLR', 'รพ. เปาโล รังสิต',      'Paolo Rangsit Hospital',         'paolo',    TRUE),
+                (54,  'PLC', 'รพ. เปาโล โชคชัยสี่',    'Paolo Chokchai 4 Hospital',      'paolo',    TRUE),
+                (115, 'PT2', 'รพ. พญาไท 2',           'Phyathai 2 Hospital',            'phyathai', TRUE),
+                (116, 'PTS', 'รพ. พญาไท ศรีราชา',    'Phyathai Sriracha Hospital',     'phyathai', TRUE),
+                (117, 'PTW', 'รพ. พญาไท บ่อวิน',      'Phyathai Bowin Hospital',        'phyathai', TRUE),
+                (118, 'PTP', 'รพ. พญาไท พหลโยธิน',    'Phyathai Phaholyothin Hospital', 'prasit',   TRUE),
+                (119, 'PT1', 'รพ. พญาไท 1',           'Phyathai 1 Hospital',            'phyathai', TRUE),
+                (120, 'PT3', 'รพ. พญาไท 3',           'Phyathai 3 Hospital',            'phyathai', TRUE)
+            ON CONFLICT (code) DO UPDATE SET
+                name_th        = EXCLUDED.name_th,
+                name_en        = EXCLUDED.name_en,
+                hospital_group = EXCLUDED.hospital_group,
+                is_active      = EXCLUDED.is_active
+            """
+        )
+        cursor.execute(
+            """
+            SELECT setval(
+                pg_get_serial_sequence('public.hospitals', 'id'),
+                GREATEST((SELECT COALESCE(MAX(id), 1) FROM public.hospitals), 1),
+                TRUE
+            )
             """
         )
 
@@ -870,6 +873,21 @@ def _infer_hospital_group(label: str) -> str:
     if "เปาโล" in label or "paolo" in low:
         return "paolo"
     return "other"
+
+
+def _hospital_lookup_candidates(label: str) -> list[str]:
+    """Returns normalized Thai hospital name variants (โรงพยาบาล <-> รพ.) for lookup."""
+    clean = label.strip()
+    candidates = [clean]
+    if clean.startswith("โรงพยาบาล"):
+        rest = clean.removeprefix("โรงพยาบาล").lstrip()
+        if rest:
+            candidates.extend([f"รพ. {rest}", f"รพ.{rest}"])
+    elif clean.startswith("รพ."):
+        rest = clean.removeprefix("รพ.").lstrip()
+        if rest:
+            candidates.extend([f"รพ. {rest}", f"โรงพยาบาล{rest}", f"โรงพยาบาล {rest}"])
+    return list(dict.fromkeys(candidates))
 
 
 def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> bool:
@@ -972,13 +990,14 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
         # Sync M:N hospitals
         cursor.execute("DELETE FROM public.request_hospitals WHERE request_id = %s", (request_id,))
         for label in dict.fromkeys(hosp_labels):
+            candidates = _hospital_lookup_candidates(label)
             cursor.execute(
                 """
                 SELECT id FROM public.hospitals
-                WHERE name_th = %s OR code = upper(%s)
+                WHERE name_th = ANY(%s) OR code = upper(%s)
                 LIMIT 1
                 """,
-                (label, label),
+                (candidates, label),
             )
             hosp_row = cursor.fetchone()
             if not hosp_row:

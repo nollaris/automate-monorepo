@@ -1,18 +1,27 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   postgres:
     image: postgres:16-alpine
     container_name: automate-postgres
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - "${DATABASE_PORT:-5432}:5432"
+      - "127.0.0.1:${DATABASE_PORT:-5432}:5432"
     environment:
-      POSTGRES_USER: ${DATABASE_USER}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
-      POSTGRES_DB: ${DATABASE_NAME}
-    env_file:
-      - ../../.env
+      POSTGRES_USER: ${DATABASE_USER:-automate}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD is required}
+      POSTGRES_DB: ${DATABASE_NAME:-automate}
+      TZ: ${TZ:-Asia/Bangkok}
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    logging: *default-logging
     healthcheck:
       test:
         [
@@ -31,22 +40,45 @@ services:
     image: ${API_IMAGE:-automate-api}:${IMAGE_TAG:-latest}
     container_name: automate-api
     restart: unless-stopped
-    env_file:
-      - ../../.env
+    init: true
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-5}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-1}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DATABASE_HOST: postgres
+      DATABASE_PORT: ${DATABASE_PORT:-5432}
+      DATABASE_USER: ${DATABASE_USER:-automate}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD is required}
+      DATABASE_NAME: ${DATABASE_NAME:-automate}
+      DATABASE_URL: ${DATABASE_URL:-}
+      NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:-http://localhost:3000}
+      API_PORT: ${API_PORT:-8000}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-*}
+      PAOLO_BASE_URL: ${PAOLO_BASE_URL:-https://automate.paolohospital.com}
+      PAOLO_AUTH_URL: ${PAOLO_AUTH_URL:-https://automate-auth.phyathai.com}
+      PAOLO_SKIP_EXISTING: ${PAOLO_SKIP_EXISTING:-true}
+      TZ: ${TZ:-Asia/Bangkok}
     shm_size: "1gb"
     depends_on:
       postgres:
         condition: service_healthy
+    logging: *default-logging
     healthcheck:
       test:
         [
           "CMD-SHELL",
-          'python -c ''import os, urllib.parse, urllib.request; raw = os.environ.get("API_PORT") or os.environ.get("API_URL") or os.environ.get("NEXT_PUBLIC_API_URL") or os.environ.get("NEXT_PUBLIC_API") or ""; p = raw if str(raw).isdigit() else (urllib.parse.urlparse(raw).port or 8000); urllib.request.urlopen(f"http://localhost:{p}/health")''',
+          'python -c ''import os, urllib.parse, urllib.request; raw = os.environ.get("API_PORT") or os.environ.get("API_URL") or os.environ.get("NEXT_PUBLIC_API_URL") or os.environ.get("NEXT_PUBLIC_API") or ""; p = raw if str(raw).isdigit() else (urllib.parse.urlparse(raw).port or 8000); urllib.request.urlopen(f"http://127.0.0.1:{p}/health")''',
         ]
       interval: 10s
       timeout: 5s
       retries: 5
-      start_period: 5s
+      start_period: 10s
 
   web:
     build:
@@ -55,13 +87,20 @@ services:
     image: ${WEB_IMAGE:-automate-web}:${IMAGE_TAG:-latest}
     container_name: automate-web
     restart: unless-stopped
+    init: true
+    security_opt:
+      - no-new-privileges:true
     ports:
-      - "3000:3000"
-    env_file:
-      - ../../.env
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      API_URL: http://api:${API_PORT:-8000}
+      NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:-http://localhost:3000}
+      PORT: 3000
+      TZ: ${TZ:-Asia/Bangkok}
     depends_on:
       api:
         condition: service_healthy
+    logging: *default-logging
     healthcheck:
       test:
         [

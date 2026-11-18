@@ -5,7 +5,7 @@ ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
 RUN corepack enable
 
 FROM base AS builder
-RUN apk update && apk add --no-cache libc6-compat
+RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 # Install turbo globally
@@ -18,7 +18,7 @@ COPY . .
 RUN turbo prune @repo/web --docker
 
 FROM base AS installer
-RUN apk update && apk add --no-cache libc6-compat
+RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
 # Copy locked dependencies and prune output
@@ -34,13 +34,13 @@ RUN mkdir -p /app/apps/web/public && pnpm turbo run build --filter=@repo/web...
 FROM base AS runner
 WORKDIR /app
 
-ENV NODE_ENV=production
-ENV NEXT_TELEMETRY_DISABLED=1
-ENV NEXT_PUBLIC_URL=http://localhost:3000
-ENV NEXT_PUBLIC_API_URL=http://api:8000
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    PORT=3000 \
+    HOSTNAME="0.0.0.0"
 
-RUN addgroup --system --gid 1001 nodejs
-RUN adduser --system --uid 1001 nextjs
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs
 
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/standalone ./
 COPY --from=installer --chown=nextjs:nodejs /app/apps/web/.next/static ./apps/web/.next/static
@@ -50,7 +50,7 @@ USER nextjs
 
 EXPOSE 3000
 
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
+HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
+    CMD ["node", "-e", "require('http').get('http://127.0.0.1:' + (process.env.PORT || 3000), (res) => { process.exit(res.statusCode < 400 ? 0 : 1); }).on('error', () => process.exit(1));"]
 
 CMD ["node", "apps/web/server.js"]
