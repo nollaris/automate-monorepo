@@ -1,7 +1,17 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RequestDetailView } from "../app/(app)/requests/[ref_no]/_components/request-detail-view";
 import type { RequestRecord } from "@/types";
+
+function renderWithQuery(ui: React.ReactElement) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
 
 vi.mock("next/navigation", () => ({
   useParams: () => ({ ref_no: "ITUPYTN-26-00835" }),
@@ -46,7 +56,7 @@ const baseRecord: RequestRecord = {
 
 describe("RequestDetailView submitter & proxy warning", () => {
   it("renders submitter details and strips duplicated submitter note from remarks", () => {
-    render(<RequestDetailView initialRecord={baseRecord} />);
+    renderWithQuery(<RequestDetailView initialRecord={baseRecord} />);
 
     expect(screen.getByText("ขอแทน (On behalf)")).toBeInTheDocument();
     expect(screen.getByText("ผู้เขียนคำขอ (ยื่นขอแทน):")).toBeInTheDocument();
@@ -70,7 +80,7 @@ describe("RequestDetailView submitter & proxy warning", () => {
       ข้อมูลเพิ่มเติม: "ขอสิทธิ์ระบบ e-MAR",
     };
 
-    render(<RequestDetailView initialRecord={directRecord} />);
+    renderWithQuery(<RequestDetailView initialRecord={directRecord} />);
     expect(
       screen.queryByText("ผู้เขียนคำขอ (ยื่นขอแทน):"),
     ).not.toBeInTheDocument();
@@ -85,7 +95,7 @@ describe("RequestDetailView submitter & proxy warning", () => {
         "ตรวจพบการติ๊ก 'ขอแทน' แต่ไม่พบข้อมูลผู้ขอแทนใน PDF",
     };
 
-    render(<RequestDetailView initialRecord={warnRecord} />);
+    renderWithQuery(<RequestDetailView initialRecord={warnRecord} />);
     expect(
       screen.getByText("ตรวจพบการติ๊ก 'ขอแทน' แต่ไม่พบข้อมูลผู้ขอแทนใน PDF"),
     ).toBeInTheDocument();
@@ -100,7 +110,7 @@ describe("RequestDetailView submitter & proxy warning", () => {
       "VPN (เฉพาะรังสีแพทย์)": "Y",
     };
 
-    render(<RequestDetailView initialRecord={vpnRecord} />);
+    renderWithQuery(<RequestDetailView initialRecord={vpnRecord} />);
     expect(screen.getByText("Mailbox Script")).toBeInTheDocument();
     expect(screen.queryByText("Exchange Hybrid")).not.toBeInTheDocument();
     expect(screen.queryByText("AD User")).not.toBeInTheDocument();

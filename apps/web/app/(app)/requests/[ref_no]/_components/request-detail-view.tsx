@@ -1,9 +1,11 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requestService } from "@/lib/api";
+import { requestKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
@@ -55,10 +57,10 @@ export function RequestDetailView({
   const ref_no = rawRefNo ? decodeURIComponent(rawRefNo) : "";
 
   const { user } = useAuth();
-  const [record, setRecord] = useState<RequestRecord | null>(
+  const queryClient = useQueryClient();
+  const [recordOverride, setRecordOverride] = useState<RequestRecord | null>(
     initialRecord || null,
   );
-  const [loading, setLoading] = useState(!initialRecord && !!ref_no);
   const [notification, setNotification] = useState<{
     type: "success" | "error" | "info";
     message: string;
@@ -67,85 +69,154 @@ export function RequestDetailView({
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
-  const [auditTrails, setAuditTrails] = useState<RequestAuditTrailItem[]>([]);
-  const [auditTrailsLoading, setAuditTrailsLoading] = useState(false);
   const [activeScriptTab, setActiveScriptTab] = useState<
     "ad" | "email" | "exchange"
   >("ad");
+  const initializedRefNo = useRef<string>("");
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
 
-  // When initialRecord changes or ref_no changes
+  const detailQuery = useQuery({
+    queryKey: requestKeys.detail(ref_no),
+    queryFn: ({ signal }) => requestService.getRequest(ref_no, signal),
+    enabled: !initialRecord && !!ref_no,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
+  });
+
+  const record = initialRecord
+    ? recordOverride || initialRecord
+    : (detailQuery.data?.record ?? null);
+  const loading = !initialRecord && !!ref_no && detailQuery.isLoading;
+  const targetAuditRef = record?.["Ref No"] || ref_no;
+
+  const auditTrailsQuery = useQuery({
+    queryKey: requestKeys.auditTrails(targetAuditRef),
+    queryFn: ({ signal }) =>
+      requestService.getAuditTrails(targetAuditRef, signal),
+    enabled: !!targetAuditRef,
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
+  });
+
+  const auditTrails: RequestAuditTrailItem[] = Array.isArray(
+    auditTrailsQuery.data,
+  )
+    ? auditTrailsQuery.data
+    : [];
+  const auditTrailsLoading = auditTrailsQuery.isLoading;
+
   useEffect(() => {
-    let active = true;
+    setRecordOverride(initialRecord || null);
+  }, [initialRecord]);
 
-    const initRecordState = (rec: RequestRecord) => {
-      const cands = generateUsernameCandidates(
-        rec["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
-        rec["รหัสพนักงานผู้ขอ"],
-      );
-      setUsername(cands[0] || "");
-      setPassword((prev) => prev || generateRandomPassword(8));
-      const needsAd = shouldCreateAdAccount(rec);
-      const needsVpn = isVpnRequest(rec);
-      const needsEmail =
-        (rec["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y" ||
-        needsVpn;
-      setActiveScriptTab(needsAd ? "ad" : needsEmail ? "email" : "ad");
-    };
-
-    const loadAuditTrails = (targetRef: string) => {
-      if (!targetRef) return;
-      setAuditTrailsLoading(true);
-      requestService
-        .getAuditTrails(targetRef)
-        .then((trails) => {
-          if (active) setAuditTrails(trails);
-        })
-        .catch(() => {
-          if (active) setAuditTrails([]);
-        })
-        .finally(() => {
-          if (active) setAuditTrailsLoading(false);
-        });
-    };
-
-    if (initialRecord) {
-      setRecord(initialRecord);
-      initRecordState(initialRecord);
-      setLoading(false);
-      loadAuditTrails(initialRecord["Ref No"] || ref_no);
-      return () => {
-        active = false;
-      };
+  useEffect(() => {
+    if (detailQuery.isError && detailQuery.error) {
+      setNotification({
+        type: "error",
+        message:
+          detailQuery.error instanceof Error
+            ? detailQuery.error.message
+            : "Request record not found.",
+      });
     }
+  }, [detailQuery.isError, detailQuery.error]);
 
-    if (!ref_no) return;
-    setLoading(true);
-    requestService
-      .getRequest(ref_no)
-      .then((res) => {
-        if (!active) return;
-        setRecord(res.record);
-        initRecordState(res.record);
-        loadAuditTrails(res.record["Ref No"] || ref_no);
-      })
-      .catch((err) => {
-        if (active) {
-          setNotification({
-            type: "error",
-            message: err.message || "Request record not found.",
-          });
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+  useEffect(() => {
+    if (!record) return;
+    const recKey = record["Ref No"] || ref_no;
+    if (initializedRefNo.current === recKey) return;
+    initializedRefNo.current = recKey;
+
+    const cands = generateUsernameCandidates(
+      record["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
+      record["รหัสพนักงานผู้ขอ"],
+    );
+    setUsername(cands[0] || "");
+    setPassword((prev) => prev || generateRandomPassword(8));
+    const needsAd = shouldCreateAdAccount(record);
+    const needsVpn = isVpnRequest(record);
+    const needsEmail =
+      (record["E-mail (มีค่าใช้จ่าย)"] || "").trim().toUpperCase() === "Y" ||
+      needsVpn;
+    setActiveScriptTab(needsAd ? "ad" : needsEmail ? "email" : "ad");
+  }, [record, ref_no]);
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: (targetRefNo: string) =>
+      requestService.toggleStatus(targetRefNo),
+    onMutate: async (targetRefNo) => {
+      await queryClient.cancelQueries({
+        queryKey: requestKeys.detail(targetRefNo),
+      });
+      const previousDetail = queryClient.getQueryData<{
+        record: RequestRecord;
+        columns: string[];
+      }>(requestKeys.detail(targetRefNo));
+      const previousOverride = recordOverride;
+
+      const nextStatus: "pending" | "completed" =
+        record?.status === "completed" ? "pending" : "completed";
+      const applyOptimistic = (prev: RequestRecord): RequestRecord => ({
+        ...prev,
+        status: nextStatus,
+        completed_by: nextStatus === "completed" ? (user?.id ?? null) : null,
+        completed_by_username:
+          nextStatus === "completed" ? (user?.username ?? null) : null,
+        completed_at:
+          nextStatus === "completed" ? new Date().toISOString() : null,
       });
 
-    return () => {
-      active = false;
-    };
-  }, [ref_no, initialRecord]);
+      if (previousDetail?.record) {
+        queryClient.setQueryData(requestKeys.detail(targetRefNo), {
+          ...previousDetail,
+          record: applyOptimistic(previousDetail.record),
+        });
+      }
+      if (initialRecord) {
+        setRecordOverride((prev) =>
+          prev ? applyOptimistic(prev) : applyOptimistic(initialRecord),
+        );
+      }
+
+      return { previousDetail, previousOverride };
+    },
+    onError: (err: Error, targetRefNo, context) => {
+      if (context?.previousDetail) {
+        queryClient.setQueryData(
+          requestKeys.detail(targetRefNo),
+          context.previousDetail,
+        );
+      }
+      if (initialRecord && context?.previousOverride !== undefined) {
+        setRecordOverride(context.previousOverride);
+      }
+      setNotification({
+        type: "error",
+        message: err.message || "Failed to update status",
+      });
+    },
+    onSuccess: (res, targetRefNo) => {
+      const nextStatus = res.status as "pending" | "completed";
+      setNotification({
+        type: "success",
+        message: res.message || `Status updated to ${nextStatus}`,
+      });
+      if (onStatusUpdated) {
+        onStatusUpdated(targetRefNo, nextStatus);
+      }
+    },
+    onSettled: (_data, _error, targetRefNo) => {
+      queryClient.invalidateQueries({
+        queryKey: requestKeys.detail(targetRefNo),
+      });
+      queryClient.invalidateQueries({
+        queryKey: requestKeys.auditTrails(targetRefNo),
+      });
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+    },
+  });
 
   if (loading) {
     return (
@@ -234,44 +305,9 @@ export function RequestDetailView({
 
   const isCompleted = record.status === "completed";
 
-  const handleToggle = async () => {
+  const handleToggle = () => {
     if (!record["Ref No"]) return;
-    try {
-      const res = await requestService.toggleStatus(record["Ref No"]);
-      const nextStatus = res.status as "pending" | "completed";
-      setNotification({
-        type: "success",
-        message: res.message || `Status updated to ${nextStatus}`,
-      });
-      setRecord((prev) =>
-        prev
-          ? {
-              ...prev,
-              status: nextStatus,
-              completed_by:
-                nextStatus === "completed"
-                  ? (res.completed_by ?? user?.id ?? null)
-                  : null,
-              completed_by_username:
-                nextStatus === "completed"
-                  ? (res.completed_by_username ?? user?.username ?? null)
-                  : null,
-              completed_at:
-                nextStatus === "completed"
-                  ? (res.completed_at ?? new Date().toISOString())
-                  : null,
-            }
-          : null,
-      );
-      if (onStatusUpdated) {
-        onStatusUpdated(record["Ref No"], nextStatus);
-      }
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to update status",
-      });
-    }
+    toggleStatusMutation.mutate(record["Ref No"]);
   };
 
   const copyToClipboard = (text: string, field: string) => {

@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Modal } from "./ui/Modal";
 import { Button } from "./ui/Button";
 import { requestService } from "@/lib/api";
+import { requestKeys } from "@/lib/query-keys";
 import { UploadCloud, AlertCircle, FileText, X } from "lucide-react";
 
 interface UploadModalProps {
@@ -17,11 +19,31 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   onClose,
   onSuccess,
 }) => {
+  const queryClient = useQueryClient();
   const [files, setFiles] = useState<File[]>([]);
   const [isDragging, setIsDragging] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const uploadMutation = useMutation({
+    mutationFn: (selectedFiles: File[]) =>
+      requestService.uploadPdfs(selectedFiles),
+    onSuccess: (res) => {
+      if (res.success) {
+        queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+        queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+        onSuccess(res.message);
+        setFiles([]);
+        onClose();
+      } else {
+        setErrorMsg(res.message || "An error occurred while processing files.");
+      }
+    },
+    onError: (err: Error) => {
+      setErrorMsg(err.message || "Failed to upload file(s).");
+    },
+  });
+  const isLoading = uploadMutation.isPending;
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -66,27 +88,13 @@ export const UploadModal: React.FC<UploadModalProps> = ({
     setFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = () => {
     if (files.length === 0) {
       setErrorMsg("Please select at least 1 PDF file.");
       return;
     }
-    setIsLoading(true);
     setErrorMsg("");
-    try {
-      const res = await requestService.uploadPdfs(files);
-      if (res.success) {
-        onSuccess(res.message);
-        setFiles([]);
-        onClose();
-      } else {
-        setErrorMsg(res.message || "An error occurred while processing files.");
-      }
-    } catch (err: any) {
-      setErrorMsg(err.message || "Failed to upload file(s).");
-    } finally {
-      setIsLoading(false);
-    }
+    uploadMutation.mutate(files);
   };
 
   return (

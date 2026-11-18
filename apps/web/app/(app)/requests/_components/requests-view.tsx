@@ -4,6 +4,7 @@ import React, { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
+  useMutation,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -49,9 +50,14 @@ export function RequestsView() {
     [page, debouncedSearch, statusFilter],
   );
 
+  const listQueryKey = useMemo(
+    () => requestKeys.list(queryParams),
+    [queryParams],
+  );
+
   const { data, isFetching, isError, error, dataUpdatedAt, refetch } = useQuery(
     {
-      queryKey: requestKeys.list(queryParams),
+      queryKey: listQueryKey,
       queryFn: ({ signal }) =>
         requestService.getData({
           ...queryParams,
@@ -64,6 +70,80 @@ export function RequestsView() {
       refetchIntervalInBackground: false,
     },
   );
+
+  const toggleStatusMutation = useMutation({
+    mutationFn: (ref_no: string) => requestService.toggleStatus(ref_no),
+    onMutate: async (ref_no) => {
+      await queryClient.cancelQueries({ queryKey: requestKeys.lists() });
+      const previousList = queryClient.getQueryData<{
+        records: RequestRecord[];
+        columns: string[];
+        total: number;
+        meta?: any;
+      }>(listQueryKey);
+
+      if (previousList) {
+        queryClient.setQueryData(listQueryKey, {
+          ...previousList,
+          records: previousList.records.map((r) => {
+            if (r["Ref No"] !== ref_no) return r;
+            const nextStatus: "pending" | "completed" =
+              r.status === "completed" ? "pending" : "completed";
+            return {
+              ...r,
+              status: nextStatus,
+              completed_by: nextStatus === "completed" ? (user?.id ?? null) : null,
+              completed_by_username:
+                nextStatus === "completed" ? (user?.username ?? null) : null,
+              completed_at:
+                nextStatus === "completed" ? new Date().toISOString() : null,
+            };
+          }),
+        });
+      }
+
+      return { previousList };
+    },
+    onError: (err: Error, _ref_no, context) => {
+      if (context?.previousList) {
+        queryClient.setQueryData(listQueryKey, context.previousList);
+      }
+      setNotification({
+        type: "error",
+        message: err.message || "Failed to update status",
+      });
+    },
+    onSuccess: (res, ref_no) => {
+      setNotification({ type: "success", message: res.message });
+      queryClient.invalidateQueries({ queryKey: requestKeys.detail(ref_no) });
+      queryClient.invalidateQueries({
+        queryKey: requestKeys.auditTrails(ref_no),
+      });
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+    },
+  });
+
+  const deleteRecordMutation = useMutation({
+    mutationFn: (ref_no: string) => requestService.deleteRecord(ref_no),
+    onSuccess: (res, ref_no) => {
+      setNotification({
+        type: "success",
+        message: res.message || "Request record removed successfully",
+      });
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+      queryClient.removeQueries({ queryKey: requestKeys.detail(ref_no) });
+    },
+    onError: (err: Error) => {
+      setNotification({
+        type: "error",
+        message: err.message || "Failed to delete record",
+      });
+    },
+  });
 
   const records = useMemo(() => data?.records ?? [], [data]);
   const totalPages = data?.meta?.total_pages || Math.max(1, Math.ceil((data?.total || records.length) / 20));
@@ -85,40 +165,13 @@ export function RequestsView() {
     setPage(1);
   };
 
-  const handleToggleStatus = async (ref_no: string) => {
-    try {
-      const res = await requestService.toggleStatus(ref_no);
-      setNotification({ type: "success", message: res.message });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),
-      ]);
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to update status",
-      });
-    }
+  const handleToggleStatus = (ref_no: string) => {
+    toggleStatusMutation.mutate(ref_no);
   };
 
-  const handleDeleteRecord = async (ref_no: string) => {
+  const handleDeleteRecord = (ref_no: string) => {
     if (!window.confirm(`Permanently remove request Ref: ${ref_no}?`)) return;
-    try {
-      const res = await requestService.deleteRecord(ref_no);
-      setNotification({
-        type: "success",
-        message: res.message || "Request record removed successfully",
-      });
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
-        queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),
-      ]);
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to delete record",
-      });
-    }
+    deleteRecordMutation.mutate(ref_no);
   };
 
   const handleRowClick = (record: RequestRecord) => {
