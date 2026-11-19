@@ -4,6 +4,7 @@ import React from "react";
 import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
 import type { RequestRecord } from "@/types";
+import { formatThaiDateTime } from "@/lib/date";
 import {
   ExternalLink,
   Check,
@@ -185,9 +186,11 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
         <div className="flex items-center gap-4 text-xs text-muted-foreground pt-2 border-t border-border">
           <div className="flex items-center gap-1">
             <Calendar className="w-3 h-3" />
-            <span>Created: {record.created_at || "-"}</span>
+            <span>Created: {formatThaiDateTime(record.created_at)}</span>
           </div>
-          {record.updated_at && <div>Updated: {record.updated_at}</div>}
+          {record.updated_at && (
+            <div>Updated: {formatThaiDateTime(record.updated_at)}</div>
+          )}
         </div>
 
         {/* Action footer */}

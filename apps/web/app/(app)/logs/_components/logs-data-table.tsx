@@ -6,9 +6,11 @@ import { useAuth } from "@/context/auth-context";
 import { auditService, type AuditLog } from "@/lib/api";
 import { logKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { formatThaiDateTime } from "@/lib/date";
 import { Alert } from "@repo/ui/components/alert";
 import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
+import { toast } from "@repo/ui/components/sonner";
 import {
   Select,
   SelectContent,
@@ -51,11 +53,6 @@ export function LogsDataTable() {
 
   const debouncedSearch = useDebouncedValue(search, 300);
   const debouncedUser = useDebouncedValue(selectedUser, 300);
-
-  const [notification, setNotification] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
 
   // Detail Modal
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
@@ -139,6 +136,7 @@ export function LogsDataTable() {
     const text = serializeDetails(val);
     navigator.clipboard.writeText(text);
     setCopied(true);
+    toast.success("Log details copied to clipboard.");
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -176,7 +174,7 @@ export function LogsDataTable() {
         header: () => <span className="font-mono">Timestamp</span>,
         cell: ({ row }) => (
           <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-            {row.original.timestamp}
+            {formatThaiDateTime(row.original.timestamp, { includeSeconds: true })}
           </span>
         ),
       },
@@ -282,12 +280,12 @@ export function LogsDataTable() {
 
   if (!canViewLogs) {
     return (
-      <div className="p-8 text-center bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs max-w-md mx-auto my-12">
-        <ShieldAlert className="w-10 h-10 text-[#dc2626] mx-auto mb-2" />
-        <h2 className="text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+      <div className="p-8 text-center bg-card rounded-md border border-border shadow-xs max-w-md mx-auto my-12">
+        <ShieldAlert className="w-10 h-10 text-destructive mx-auto mb-2" />
+        <h2 className="text-sm font-semibold text-foreground">
           Access restricted
         </h2>
-        <p className="text-xs text-[#667085] mt-1">
+        <p className="text-xs text-muted-foreground mt-1">
           Audit logs are strictly restricted to administrators and audit roles.
         </p>
       </div>
@@ -311,17 +309,8 @@ export function LogsDataTable() {
         />
       )}
 
-      {/* Alert Notification */}
-      {notification && (
-        <Alert
-          type={notification.type}
-          message={notification.message}
-          onClose={() => setNotification(null)}
-        />
-      )}
-
       {/* Filter Toolbar */}
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-3 shadow-xs space-y-2.5">
+      <div className="bg-card rounded-md border border-border p-3 shadow-xs space-y-2.5">
         <form
           onSubmit={handleSearchSubmit}
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 text-xs"
@@ -531,7 +520,9 @@ export function LogsDataTable() {
                   Timestamp
                 </span>
                 <span className="font-mono text-[11px] text-[#1d2330] dark:text-[#f3f4f6]">
-                  {selectedLog.timestamp}
+                  {formatThaiDateTime(selectedLog.timestamp, {
+                    includeSeconds: true,
+                  })}
                 </span>
               </div>
               <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">

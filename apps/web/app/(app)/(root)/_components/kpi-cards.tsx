@@ -8,40 +8,33 @@ interface KpiCardsProps {
 
 export const KpiCards: React.FC<KpiCardsProps> = ({ stats }) => {
   return (
-    <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] px-4 py-3">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 divide-y sm:divide-y-0 sm:divide-x divide-[#e2e2dc] dark:divide-[#283244]">
-        {/* Total in Desk */}
-        <div className="pt-2 sm:pt-0 sm:px-3 first:px-0">
-          <div className="flex items-center gap-1.5 text-xs text-[#667085] dark:text-[#94a3b8] font-medium">
-            <Layers className="w-3.5 h-3.5" />
-            <span>Total Requests</span>
-          </div>
-          <div className="text-xl sm:text-2xl font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-1">
-            {stats.total}
-          </div>
-        </div>
+    <div className="bg-card rounded-md border border-border px-4 py-2.5 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
+      <div className="flex items-center gap-2">
+        <Layers className="w-3.5 h-3.5 text-muted-foreground" />
+        <span className="text-muted-foreground font-medium">Total requests</span>
+        <span className="font-mono font-semibold text-foreground tabular-nums">
+          {stats.total}
+        </span>
+      </div>
 
-        {/* Needs Action / Pending */}
-        <div className="pt-2 sm:pt-0 sm:px-4">
-          <div className="flex items-center gap-1.5 text-xs text-[#d98a00] font-medium">
-            <Clock className="w-3.5 h-3.5" />
-            <span>Needs Action</span>
-          </div>
-          <div className="text-xl sm:text-2xl font-semibold font-mono text-[#d98a00] mt-1">
-            {stats.pending}
-          </div>
-        </div>
+      <span className="hidden xs:inline-block h-3.5 w-px bg-border" aria-hidden="true" />
 
-        {/* Provisioned */}
-        <div className="pt-2 sm:pt-0 sm:px-4">
-          <div className="flex items-center gap-1.5 text-xs text-[#1f8f5f] font-medium">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Provisioned</span>
-          </div>
-          <div className="text-xl sm:text-2xl font-semibold font-mono text-[#1f8f5f] mt-1">
-            {stats.completed}
-          </div>
-        </div>
+      <div className="flex items-center gap-2">
+        <Clock className="w-3.5 h-3.5 text-pending" />
+        <span className="text-pending font-medium">Needs action</span>
+        <span className="font-mono font-semibold text-pending tabular-nums">
+          {stats.pending}
+        </span>
+      </div>
+
+      <span className="hidden xs:inline-block h-3.5 w-px bg-border" aria-hidden="true" />
+
+      <div className="flex items-center gap-2">
+        <CheckCircle2 className="w-3.5 h-3.5 text-done" />
+        <span className="text-done font-medium">Provisioned</span>
+        <span className="font-mono font-semibold text-done tabular-nums">
+          {stats.completed}
+        </span>
       </div>
     </div>
   );

@@ -131,11 +131,16 @@ def reset_password(
 ):
     try:
         must_change = 1 if payload.must_change_password else 0
-        db.reset_user_password(
+        updated = db.reset_user_password(
             user_id=user_id,
-            new_password=payload.new_password,
+            temp_password=payload.new_password,
             must_change_password=must_change,
         )
+        if not updated:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
+            )
         db.record_audit_log(
             action="USER_RESET_PASSWORD",
             user_id=admin.get("id"),
@@ -147,6 +152,8 @@ def reset_password(
             status="success",
         )
         return api_success(data=MessageData(message="Password reset successfully"))
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     except Exception as e:

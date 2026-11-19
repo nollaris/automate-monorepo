@@ -2,8 +2,20 @@
 
 import React, { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "next-themes";
+import { ThemeProvider, useTheme } from "next-themes";
 import { AuthProvider } from "@/context/auth-context";
+import { Toaster } from "@repo/ui/components/sonner";
+import { GlobalLoadingBar } from "./global-loading-bar";
+
+function ThemedToaster() {
+  const { resolvedTheme } = useTheme();
+  return (
+    <Toaster
+      position="top-right"
+      theme={resolvedTheme === "dark" ? "dark" : "light"}
+    />
+  );
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -27,7 +39,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
         enableSystem
         disableTransitionOnChange
       >
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <GlobalLoadingBar />
+          {children}
+          <ThemedToaster />
+        </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

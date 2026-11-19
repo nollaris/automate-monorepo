@@ -41,7 +41,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${jetbrainsMono.variable} ${notoSansThai.variable}`}
     >
-      <body className="min-h-screen text-[#1d2330] dark:text-[#f3f4f6] flex selection:bg-[#2f5bea]/15 selection:text-[#2f5bea] antialiased bg-[#f6f6f3] dark:bg-[#11151c]">
+      <body className="min-h-screen bg-background text-foreground flex selection:bg-primary/15 selection:text-primary antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

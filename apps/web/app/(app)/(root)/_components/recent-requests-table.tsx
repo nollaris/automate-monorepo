@@ -3,6 +3,7 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
+import { formatThaiDateTime } from "@/lib/date";
 import {
   DataTable,
   DataTableColumnHeader,
@@ -16,19 +17,7 @@ interface RecentRequestsTableProps {
 }
 
 function formatDate(isoString?: string) {
-  if (!isoString) return "-";
-  try {
-    const d = new Date(isoString);
-    return d.toLocaleDateString("th-TH", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-  } catch {
-    return isoString;
-  }
+  return formatThaiDateTime(isoString);
 }
 
 export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({

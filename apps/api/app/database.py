@@ -179,8 +179,12 @@ def _pg_dict_row(cursor: psycopg.Cursor[Any]):
         row = base_maker(values)
         for key, value in row.items():
             if isinstance(value, datetime):
-                dt = value.astimezone() if value.tzinfo is not None else value
-                row[key] = dt.strftime("%Y-%m-%d %H:%M:%S")
+                dt = (
+                    value.astimezone(UTC)
+                    if value.tzinfo is not None
+                    else value.replace(tzinfo=UTC)
+                )
+                row[key] = dt.isoformat()
             elif isinstance(value, uuid.UUID):
                 row[key] = str(value)
             elif isinstance(value, (ipaddress.IPv4Address, ipaddress.IPv6Address)):

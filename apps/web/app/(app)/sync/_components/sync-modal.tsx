@@ -4,6 +4,9 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
+import { Input } from "@repo/ui/components/input";
+import { Progress } from "@repo/ui/components/progress";
+import { toast } from "@repo/ui/components/sonner";
 import { syncService, type SyncScope, type SyncJob } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import {
@@ -40,13 +43,11 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [isDone, setIsDone] = useState<boolean>(false);
 
-  // Required portal credentials (never loaded from .env)
   const [customUsername, setCustomUsername] = useState<string>("");
   const [customPassword, setCustomPassword] = useState<string>("");
 
   const logContainerRef = useRef<HTMLDivElement>(null);
 
-  // Auto-scroll logs to bottom
   useEffect(() => {
     if (logContainerRef.current) {
       logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight;
@@ -60,7 +61,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   const onSuccessRef = useRef(onSuccess);
   onSuccessRef.current = onSuccess;
 
-  // Mirror server-side job into UI
   const applyJob = useCallback(
     (job: SyncJob, isIncremental = false) => {
       setProgress(job.progress);
@@ -79,15 +79,16 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           notifiedRef.current = job.id;
           queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
           queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
-          onSuccessRef.current(
-            job.message || "Portal synchronization completed.",
-          );
+          const msg = job.message || "Portal synchronization completed.";
+          toast.success(msg, { id: `sync-job-${job.id}` });
+          onSuccessRef.current(msg);
         }
       } else if (job.status === "error") {
         setIsSyncing(false);
-        setErrorMsg(
-          job.error || job.message || "Synchronization error encountered.",
-        );
+        const msg =
+          job.error || job.message || "Synchronization error encountered.";
+        setErrorMsg(msg);
+        toast.error(msg, { id: `sync-job-${job.id}` });
       } else {
         setIsSyncing(true);
       }
@@ -95,7 +96,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     [queryClient],
   );
 
-  // On open: load scopes and re-attach to existing running job if any
   useEffect(() => {
     if (!isOpen) return;
     syncService
@@ -123,7 +123,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
       .catch(() => {});
   }, [isOpen, applyJob]);
 
-  // Polling loop (2.5s, pauses when tab hidden, incremental logs via log_offset)
   useEffect(() => {
     if (!isOpen || !jobId || !isSyncing) return;
     let stopped = false;
@@ -185,10 +184,15 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         password: customPassword,
       });
       setJobId(job.id);
+      toast.loading(`Sync job #${job.id} running...`, {
+        id: `sync-job-${job.id}`,
+      });
       applyJob(job, false);
-    } catch (err: any) {
-      const msg = err.message || "Unable to start synchronization job.";
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Unable to start synchronization job.";
       setErrorMsg(msg);
+      toast.error(msg);
       setLogs((prev) => [...prev, `[ERROR] ${msg}`]);
       const current = await syncService.getCurrentJob().catch(() => null);
       if (current && current.status === "running") {
@@ -198,17 +202,13 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     }
   };
 
-  const handleClose = () => {
-    onClose();
-  };
-
   return (
     <Modal
       isOpen={isOpen}
-      onClose={handleClose}
+      onClose={onClose}
       title={
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded bg-[#2f5bea]/10 text-[#2f5bea] flex items-center justify-center text-xs">
+          <div className="w-6 h-6 rounded bg-primary/10 text-primary flex items-center justify-center text-xs">
             <RefreshCw className="w-3.5 h-3.5" />
           </div>
           <span>Portal Synchronization</span>
@@ -219,8 +219,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
       <div className="space-y-4">
         {/* Scope Selector */}
         <div>
-          <label className="block text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6] mb-1.5">
-            Target Hospital Network
+          <label className="block text-xs font-semibold text-foreground mb-1.5">
+            Target hospital network
           </label>
           <div className="space-y-1.5">
             {scopes.map((scope) => {
@@ -231,23 +231,21 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                   type="button"
                   disabled={isSyncing}
                   onClick={() => setSelectedScope(scope.key)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-md border text-left text-xs transition cursor-pointer ${
+                  className={`w-full flex items-center justify-between px-3 py-2 rounded-md border text-left text-xs transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${
                     isSelected
-                      ? "border-[#2f5bea] bg-[#2f5bea]/10 text-[#1d2330] dark:text-[#f3f4f6] font-semibold"
-                      : "border-[#e2e2dc] dark:border-[#283244] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6]"
+                      ? "border-primary bg-primary/10 text-foreground font-semibold"
+                      : "border-border hover:bg-muted text-foreground"
                   } ${isSyncing ? "opacity-50 cursor-not-allowed" : ""}`}
                 >
                   <div className="flex items-center gap-2">
                     <span
                       className={`w-2 h-2 rounded-full ${
-                        isSelected
-                          ? "bg-[#2f5bea]"
-                          : "bg-[#e2e2dc] dark:bg-[#283244]"
+                        isSelected ? "bg-primary" : "bg-border"
                       }`}
                     />
                     <span>{scope.name}</span>
                   </div>
-                  <span className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8] uppercase">
+                  <span className="font-mono text-[11px] text-muted-foreground">
                     {scope.key}
                   </span>
                 </button>
@@ -257,41 +255,31 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         </div>
 
         {/* Required Portal Credentials */}
-        <div className="rounded-md border border-[#e2e2dc] dark:border-[#283244] p-2.5 bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6] mb-2">
-            <KeyRound className="w-3.5 h-3.5 text-[#2f5bea]" />
-            <span>Portal Credentials (Required)</span>
+        <div className="rounded-md border border-border p-2.5 bg-background/60">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-foreground mb-2">
+            <KeyRound className="w-3.5 h-3.5 text-primary" />
+            <span>Portal credentials (required)</span>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div>
-              <label className="block text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] mb-1">
-                Portal Username
-              </label>
-              <input
-                type="text"
-                required
-                disabled={isSyncing}
-                value={customUsername}
-                onChange={(e) => setCustomUsername(e.target.value)}
-                placeholder="Enter portal username or employee ID"
-                className="w-full text-xs px-2.5 py-1 rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] mb-1">
-                Portal Password
-              </label>
-              <input
-                type="password"
-                required
-                disabled={isSyncing}
-                value={customPassword}
-                onChange={(e) => setCustomPassword(e.target.value)}
-                placeholder="Enter portal password"
-                className="w-full text-xs px-2.5 py-1 rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-              />
-            </div>
+            <Input
+              label="Portal Username"
+              type="text"
+              required
+              disabled={isSyncing}
+              value={customUsername}
+              onChange={(e) => setCustomUsername(e.target.value)}
+              placeholder="Enter username or ID"
+            />
+            <Input
+              label="Portal Password"
+              type="password"
+              required
+              disabled={isSyncing}
+              value={customPassword}
+              onChange={(e) => setCustomPassword(e.target.value)}
+              placeholder="Enter portal password"
+            />
           </div>
         </div>
 
@@ -299,56 +287,45 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         {(isSyncing || progress > 0 || isDone || errorMsg) && (
           <div className="space-y-2">
             <div className="flex justify-between items-center text-xs">
-              <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6] flex items-center gap-1.5 truncate max-w-sm">
+              <span className="font-medium text-foreground flex items-center gap-1.5 truncate max-w-sm">
                 {isSyncing && (
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#2f5bea]" />
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-primary" />
                 )}
-                {isDone && (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#1f8f5f]" />
-                )}
+                {isDone && <CheckCircle2 className="w-3.5 h-3.5 text-done" />}
                 {errorMsg && (
-                  <AlertTriangle className="w-3.5 h-3.5 text-[#dc2626]" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-destructive" />
                 )}
                 <span>{statusMessage || "Progress"}</span>
               </span>
-              <span className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+              <span className="font-mono font-semibold text-foreground tabular-nums">
                 {progress}%
               </span>
             </div>
 
-            {/* Slim progress bar with status dot */}
-            <div className="w-full h-1.5 bg-[#e2e2dc] dark:bg-[#283244] rounded-full overflow-hidden">
-              <div
-                className={`h-full transition-all duration-200 ${
-                  errorMsg
-                    ? "bg-[#dc2626]"
-                    : isDone
-                      ? "bg-[#1f8f5f]"
-                      : "bg-[#2f5bea]"
-                }`}
-                style={{ width: `${progress}%` }}
-              />
-            </div>
+            <Progress
+              value={progress}
+              indicatorClassName={
+                errorMsg ? "bg-destructive" : isDone ? "bg-done" : "bg-primary"
+              }
+            />
 
-            {/* Error Message */}
             {errorMsg && (
-              <div className="p-2.5 bg-[#fef2f2] dark:bg-[#2e1313] border border-[#dc2626]/30 rounded-md text-xs text-[#dc2626] dark:text-[#f87171]">
+              <div className="p-2.5 bg-destructive-surface border border-destructive/30 rounded-md text-xs text-destructive">
                 {errorMsg}
               </div>
             )}
 
-            {/* Terminal Live Log */}
             <div className="mt-2.5">
-              <div className="flex items-center gap-1 text-[11px] font-mono text-[#667085] dark:text-[#94a3b8] mb-1">
-                <Terminal className="w-3 h-3 text-[#1f8f5f]" />
-                <span>Live Crawler Log</span>
+              <div className="flex items-center gap-1 text-[11px] font-mono text-muted-foreground mb-1">
+                <Terminal className="w-3 h-3 text-done" />
+                <span>Live crawler log</span>
               </div>
               <div
                 ref={logContainerRef}
-                className="h-28 overflow-y-auto p-2 bg-[#11151c] text-[#f3f4f6] font-mono text-[11px] rounded-md border border-[#283244] space-y-0.5 leading-relaxed"
+                className="h-28 overflow-y-auto p-2 bg-terminal text-terminal-foreground font-mono text-[11px] rounded-md border border-terminal-border space-y-0.5 leading-relaxed"
               >
                 {logs.length === 0 ? (
-                  <span className="text-[#667085]">
+                  <span className="text-terminal-muted-foreground">
                     Awaiting crawler events...
                   </span>
                 ) : (
@@ -357,10 +334,10 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                       key={index}
                       className={
                         log.includes("ERROR")
-                          ? "text-[#dc2626]"
+                          ? "text-destructive"
                           : log.includes("100%") || log.includes("completed")
-                            ? "text-[#1f8f5f]"
-                            : "text-[#d4d4ce]"
+                            ? "text-done"
+                            : "text-terminal-foreground"
                       }
                     >
                       {log}
@@ -373,13 +350,8 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         )}
 
         {/* Modal Actions */}
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleClose}
-          >
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+          <Button type="button" variant="secondary" size="sm" onClick={onClose}>
             {isSyncing
               ? "Close (keeps running in background)"
               : isDone

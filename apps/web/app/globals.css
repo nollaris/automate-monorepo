@@ -17,11 +17,6 @@
     color: var(--color-foreground);
     letter-spacing: -0.011em;
   }
-
-  .dark body {
-    background-color: #11151c;
-    color: #f3f4f6;
-  }
 }
 
 /* Precision Code, Terminal & Telemetry Typography */
@@ -37,13 +32,8 @@
 
 /* Drag & Drop Highlight */
 .drag-active {
-  border-color: #2f5bea !important;
-  background-color: rgba(47, 91, 234, 0.04) !important;
-}
-
-.dark .drag-active {
-  border-color: #5c82ff !important;
-  background-color: rgba(92, 130, 255, 0.08) !important;
+  border-color: var(--color-primary) !important;
+  background-color: color-mix(in srgb, var(--color-primary) 6%, transparent) !important;
 }
 
 /* Hairline Scrollbars */
@@ -55,18 +45,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d4d4ce;
+  background: var(--color-border);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a89f;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #2b3548;
-}
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #3e4c66;
+  background: var(--color-muted-foreground);
 }
 
 .toggle-track {

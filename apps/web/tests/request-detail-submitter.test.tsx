@@ -128,8 +128,8 @@ describe("RequestDetailView submitter & proxy warning", () => {
     };
 
     renderWithQuery(<RequestDetailView initialRecord={vpnRecord} />);
-    expect(screen.getByText("Mailbox Script")).toBeInTheDocument();
+    expect(screen.getByText("Mailbox")).toBeInTheDocument();
     expect(screen.queryByText("Exchange Hybrid")).not.toBeInTheDocument();
-    expect(screen.queryByText("AD User")).not.toBeInTheDocument();
+    expect(screen.queryByText("AD account")).not.toBeInTheDocument();
   });
 });

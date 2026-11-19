@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
 import type { RequestHospitalFilterOption } from "@/lib/api";
+import { formatThaiDateTime } from "@/lib/date";
 import { Button } from "@repo/ui/components/button";
 import { Badge } from "@repo/ui/components/badge";
 import {
@@ -264,20 +265,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     onHospitalFilterChange,
   ]);
 
-  const formatDate = (isoString?: string) => {
-    if (!isoString) return "-";
-    try {
-      return new Date(isoString).toLocaleString("en-GB", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
-    } catch {
-      return isoString;
-    }
-  };
+  const formatDate = (isoString?: string) => formatThaiDateTime(isoString);
 
   const handleRowClickAction = useCallback(
     (record: RequestRecord) => {

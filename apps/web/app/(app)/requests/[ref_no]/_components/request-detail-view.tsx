@@ -8,12 +8,14 @@ import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
+import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@repo/ui/components/button";
 import { Badge } from "@repo/ui/components/badge";
 import { Switch } from "@repo/ui/components/switch";
 import { Skeleton } from "@repo/ui/components/skeleton";
+import { toast } from "@repo/ui/components/sonner";
 import {
   Tabs,
   TabsContent,
@@ -68,11 +70,6 @@ export function RequestDetailView({
   const [recordOverride, setRecordOverride] = useState<RequestRecord | null>(
     initialRecord || null,
   );
-  const [notification, setNotification] = useState<{
-    type: "success" | "error" | "info";
-    message: string;
-  } | null>(null);
-
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
@@ -119,13 +116,11 @@ export function RequestDetailView({
 
   useEffect(() => {
     if (detailQuery.isError && detailQuery.error) {
-      setNotification({
-        type: "error",
-        message:
-          detailQuery.error instanceof Error
-            ? detailQuery.error.message
-            : "Request record not found.",
-      });
+      toast.error(
+        detailQuery.error instanceof Error
+          ? detailQuery.error.message
+          : "Request record not found.",
+      );
     }
   }, [detailQuery.isError, detailQuery.error]);
 
@@ -198,17 +193,11 @@ export function RequestDetailView({
       if (initialRecord && context?.previousOverride !== undefined) {
         setRecordOverride(context.previousOverride);
       }
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to update status",
-      });
+      toast.error(err.message || "Failed to update status");
     },
     onSuccess: (res, targetRefNo) => {
       const nextStatus = res.status as "pending" | "completed";
-      setNotification({
-        type: "success",
-        message: res.message || `Status updated to ${nextStatus}`,
-      });
+      toast.success(res.message || `Status updated to ${nextStatus}`);
       if (onStatusUpdated) {
         onStatusUpdated(targetRefNo, nextStatus);
       }
@@ -320,6 +309,14 @@ export function RequestDetailView({
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
     setCopiedField(field);
+    const labelMap: Record<string, string> = {
+      user: "Username copied to clipboard.",
+      pass: "Temporary password copied to clipboard.",
+      ad: "AD script copied to clipboard.",
+      email: "Mailbox script copied to clipboard.",
+      exchange: "Exchange Hybrid script copied to clipboard.",
+    };
+    toast.success(labelMap[field] || "Copied to clipboard.");
     setTimeout(() => setCopiedField(null), 2000);
   };
 
@@ -405,10 +402,7 @@ export function RequestDetailView({
   const handleRegeneratePassword = () => {
     const newPass = generateRandomPassword(8);
     setPassword(newPass);
-    setNotification({
-      type: "success",
-      message: "Generated compliant temporary password.",
-    });
+    toast.success("Generated compliant temporary password.");
   };
 
   const hospitalsList =
@@ -508,7 +502,9 @@ export function RequestDetailView({
               (record.completed_by_username || record.completed_at) && (
                 <p className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
                   Closed by {record.completed_by_username || "system"}
-                  {record.completed_at ? ` at ${record.completed_at}` : ""}
+                  {record.completed_at
+                    ? ` at ${formatThaiDateTime(record.completed_at)}`
+                    : ""}
                 </p>
               )}
           </div>
@@ -637,7 +633,7 @@ export function RequestDetailView({
               Created timestamp
             </span>
             <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
-              {record.created_at || "-"}
+              {formatThaiDateTime(record.created_at)}
             </span>
           </div>
 
@@ -650,7 +646,7 @@ export function RequestDetailView({
                 <span>{record.completed_by_username || "Completed"}</span>
                 {record.completed_at && (
                   <span className="block text-[10px] text-[#667085] dark:text-[#94a3b8]">
-                    {record.completed_at}
+                    {formatThaiDateTime(record.completed_at)}
                   </span>
                 )}
               </div>
@@ -847,39 +843,39 @@ export function RequestDetailView({
         onValueChange={(val) => {
           if (val) setActiveScriptTab(val as "ad" | "email" | "exchange");
         }}
-        className="bg-[#11151c] rounded-md border border-[#283244] overflow-hidden shadow-sm flex flex-col"
+        className="bg-terminal rounded-md border border-terminal-border overflow-hidden shadow-sm flex flex-col"
       >
         {/* Terminal Header & Mode Bar */}
-        <div className="px-3.5 py-2.5 bg-[#181e28] border-b border-[#283244] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-3.5 py-2.5 bg-terminal-surface border-b border-terminal-border flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-[#1f8f5f]" />
-            <span className="text-xs font-mono font-semibold text-[#f3f4f6]">
+            <Terminal className="w-4 h-4 text-done" />
+            <span className="text-xs font-mono font-semibold text-terminal-foreground">
               PowerShell Script Desk
             </span>
           </div>
 
           {/* Script Mode Tabs */}
-          <TabsList className="bg-[#11151c] p-0.5 rounded border border-[#283244] text-xs gap-1">
+          <TabsList className="bg-terminal p-0.5 rounded border border-terminal-border text-xs gap-1">
             {adRequested && (
               <TabsTrigger
                 value="ad"
-                className="px-2.5 py-0.5 rounded font-mono text-[11px] text-[#94a3b8] hover:text-[#f3f4f6] data-[selected]:bg-[#2f5bea] data-[selected]:text-white data-[selected]:font-semibold"
+                className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:font-semibold"
               >
-                AD User
+                AD account
               </TabsTrigger>
             )}
             {emailRequested && (
               <>
                 <TabsTrigger
                   value="email"
-                  className="px-2.5 py-0.5 rounded font-mono text-[11px] text-[#94a3b8] hover:text-[#f3f4f6] data-[selected]:bg-[#7a4fd6] data-[selected]:text-white data-[selected]:font-semibold"
+                  className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-[selected]:bg-mail-violet data-[selected]:text-white data-[selected]:font-semibold"
                 >
-                  Mailbox Script
+                  Mailbox
                 </TabsTrigger>
                 {exchangeHybridRequested && (
                   <TabsTrigger
                     value="exchange"
-                    className="px-2.5 py-0.5 rounded font-mono text-[11px] text-[#94a3b8] hover:text-[#f3f4f6] data-[selected]:bg-[#7a4fd6] data-[selected]:text-white data-[selected]:font-semibold"
+                    className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-[selected]:bg-mail-violet data-[selected]:text-white data-[selected]:font-semibold"
                   >
                     Exchange Hybrid
                   </TabsTrigger>

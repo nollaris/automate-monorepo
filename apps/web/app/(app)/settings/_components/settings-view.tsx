@@ -3,9 +3,11 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/auth-context";
 import { settingsService, type DatabaseStats } from "@/lib/api";
-import { Alert } from "@repo/ui/components/alert";
 import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
+import { Badge } from "@repo/ui/components/badge";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import { toast } from "@repo/ui/components/sonner";
 import {
   Database,
   Trash2,
@@ -26,15 +28,11 @@ export function SettingsView() {
   const [stats, setStats] = useState<DatabaseStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
-  const [notification, setNotification] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
 
   // Modals state
   const [isClearRequestsOpen, setIsClearRequestsOpen] = useState(false);
   const [isClearLogsOpen, setIsClearLogsOpen] = useState(false);
-  const [logsRetention, setLogsRetention] = useState<number | null>(30); // 30, 90, or null (all)
+  const [logsRetention, setLogsRetention] = useState<number | null>(30);
   const [isClearSyncOpen, setIsClearSyncOpen] = useState(false);
   const [isResetDbOpen, setIsResetDbOpen] = useState(false);
   const [resetConfirmInput, setResetConfirmInput] = useState("");
@@ -45,11 +43,10 @@ export function SettingsView() {
       setLoading(true);
       const data = await settingsService.getDbStats();
       setStats(data);
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to load database stats",
-      });
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to load database stats",
+      );
     } finally {
       setLoading(false);
     }
@@ -71,17 +68,13 @@ export function SettingsView() {
     try {
       setActionLoading(true);
       const res = await settingsService.clearRequests();
-      setNotification({
-        type: "success",
-        message: res.message || "All user requests cleared successfully",
-      });
+      toast.success(res.message || "All user requests cleared successfully");
       setIsClearRequestsOpen(false);
       loadStats();
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to clear requests",
-      });
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to clear requests",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -91,17 +84,13 @@ export function SettingsView() {
     try {
       setActionLoading(true);
       const res = await settingsService.clearLogs(logsRetention ?? undefined);
-      setNotification({
-        type: "success",
-        message: res.message || "Audit logs cleared successfully",
-      });
+      toast.success(res.message || "Audit logs cleared successfully");
       setIsClearLogsOpen(false);
       loadStats();
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to clear audit logs",
-      });
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to clear audit logs",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -111,17 +100,13 @@ export function SettingsView() {
     try {
       setActionLoading(true);
       const res = await settingsService.clearSyncHistory();
-      setNotification({
-        type: "success",
-        message: res.message || "Sync history cleared successfully",
-      });
+      toast.success(res.message || "Sync history cleared successfully");
       setIsClearSyncOpen(false);
       loadStats();
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to clear sync history",
-      });
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to clear sync history",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -132,18 +117,14 @@ export function SettingsView() {
     try {
       setActionLoading(true);
       const res = await settingsService.resetDatabase();
-      setNotification({
-        type: "success",
-        message: res.message || "Database reset successfully",
-      });
+      toast.success(res.message || "Database reset successfully");
       setIsResetDbOpen(false);
       setResetConfirmInput("");
       loadStats();
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to reset database",
-      });
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to reset database",
+      );
     } finally {
       setActionLoading(false);
     }
@@ -151,12 +132,12 @@ export function SettingsView() {
 
   if (!isAdmin) {
     return (
-      <div className="p-8 text-center bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs">
-        <ShieldAlert className="w-10 h-10 text-[#dc2626] mx-auto mb-2" />
-        <h2 className="text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+      <div className="p-8 text-center bg-card rounded-md border border-border shadow-xs">
+        <ShieldAlert className="w-10 h-10 text-destructive mx-auto mb-2" />
+        <h2 className="text-sm font-semibold text-foreground">
           Access restricted
         </h2>
-        <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-1">
+        <p className="text-xs text-muted-foreground mt-1">
           System settings and database management are only available to
           administrators.
         </p>
@@ -167,12 +148,12 @@ export function SettingsView() {
   return (
     <div className="space-y-4 w-full">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
         <div>
-          <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+          <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
             System Settings
           </h1>
-          <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Database maintenance, storage telemetry, and log retention
           </p>
         </div>
@@ -191,125 +172,136 @@ export function SettingsView() {
         </Button>
       </div>
 
-      {/* Notifications */}
-      {notification && (
-        <Alert
-          type={notification.type}
-          message={notification.message}
-          onClose={() => setNotification(null)}
-        />
-      )}
-
       {/* Database Diagnostic KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="bg-white dark:bg-[#181e28] rounded-md p-3.5 border border-[#e2e2dc] dark:border-[#283244] shadow-xs">
+        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-[#2f5bea]/10 text-[#2f5bea] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-md bg-ad-blue-surface text-primary flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4" />
             </div>
-            <div>
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-muted-foreground">
                 Access Requests
               </p>
-              <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
-                {stats?.requests_count.toLocaleString() ?? "—"}
-              </h3>
+              {loading ? (
+                <Skeleton className="h-5 w-14 mt-1" />
+              ) : (
+                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5">
+                  {stats?.requests_count.toLocaleString() ?? "—"}
+                </h3>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#181e28] rounded-md p-3.5 border border-[#e2e2dc] dark:border-[#283244] shadow-xs">
+        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-[#1f8f5f]/10 text-[#1f8f5f] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-md bg-done-surface text-done flex items-center justify-center shrink-0">
               <Database className="w-4 h-4" />
             </div>
-            <div>
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-muted-foreground">
                 Audit Logs
               </p>
-              <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
-                {stats?.logs_count.toLocaleString() ?? "—"}
-              </h3>
+              {loading ? (
+                <Skeleton className="h-5 w-14 mt-1" />
+              ) : (
+                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5">
+                  {stats?.logs_count.toLocaleString() ?? "—"}
+                </h3>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#181e28] rounded-md p-3.5 border border-[#e2e2dc] dark:border-[#283244] shadow-xs">
+        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-[#7a4fd6]/10 text-[#7a4fd6] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-md bg-mail-violet-surface text-mail-violet flex items-center justify-center shrink-0">
               <RefreshCw className="w-4 h-4" />
             </div>
-            <div>
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-muted-foreground">
                 Sync History
               </p>
-              <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
-                {stats?.sync_history_count.toLocaleString() ?? "—"}
-              </h3>
+              {loading ? (
+                <Skeleton className="h-5 w-14 mt-1" />
+              ) : (
+                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5">
+                  {stats?.sync_history_count.toLocaleString() ?? "—"}
+                </h3>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#181e28] rounded-md p-3.5 border border-[#e2e2dc] dark:border-[#283244] shadow-xs">
+        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-[#d98a00]/10 text-[#d98a00] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-md bg-pending-surface text-pending flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </div>
-            <div>
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+            <div className="min-w-0">
+              <p className="text-[11px] font-medium text-muted-foreground">
                 System Users
               </p>
-              <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
-                {stats?.users_count.toLocaleString() ?? "—"}
-              </h3>
+              {loading ? (
+                <Skeleton className="h-5 w-14 mt-1" />
+              ) : (
+                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5">
+                  {stats?.users_count.toLocaleString() ?? "—"}
+                </h3>
+              )}
             </div>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#181e28] rounded-md p-3.5 border border-[#e2e2dc] dark:border-[#283244] shadow-xs col-span-2 lg:col-span-1">
+        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs col-span-2 lg:col-span-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] flex items-center justify-center shrink-0">
+            <div className="w-8 h-8 rounded-md bg-muted text-muted-foreground flex items-center justify-center shrink-0">
               <HardDrive className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+              <p className="text-[11px] font-medium text-muted-foreground">
                 DB Size
               </p>
-              <h3 className="text-base sm:text-lg font-semibold font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5 truncate">
-                {stats ? formatBytes(stats.db_size_bytes) : "—"}
-              </h3>
+              {loading ? (
+                <Skeleton className="h-5 w-16 mt-1" />
+              ) : (
+                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5 truncate">
+                  {stats ? formatBytes(stats.db_size_bytes) : "—"}
+                </h3>
+              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Database Management / Danger Zone Actions as rows with red left edge */}
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs overflow-hidden">
-        <div className="px-4 py-3 border-b border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
+      {/* Danger Zone Operations */}
+      <div className="bg-card rounded-md border border-border shadow-xs overflow-hidden">
+        <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-background/60">
           <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-[#dc2626]" />
-            <h2 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+            <Database className="w-4 h-4 text-destructive" />
+            <h2 className="text-xs sm:text-sm font-semibold text-foreground">
               Controlled Operations & Danger Zone
             </h2>
           </div>
-          <span className="text-[11px] text-[#667085] font-mono">
+          <span className="text-[11px] text-muted-foreground font-mono">
             Admin authorization required
           </span>
         </div>
 
-        <div className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
+        <div className="divide-y divide-border/70">
           {/* Action 1: Clear All Requests */}
-          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[#f6f6f3]/40 dark:hover:bg-[#202735]/30 transition">
-            <div className="space-y-0.5 max-w-xl">
+          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-2 border-l-destructive hover:bg-muted/30 transition">
+            <div className="space-y-0.5 max-w-prose">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                <h3 className="text-xs font-semibold text-foreground">
                   Clear Access Requests
                 </h3>
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] border border-[#dc2626]/20">
+                <Badge variant="danger" className="text-[10px] font-mono">
                   Destructive
-                </span>
+                </Badge>
               </div>
-              <p className="text-xs text-[#667085] dark:text-[#94a3b8] leading-relaxed">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 Permanently removes all imported and synchronized access request
                 entries from the database. Recorded in audit log.
               </p>
@@ -319,7 +311,7 @@ export function SettingsView() {
               variant="outline"
               size="sm"
               onClick={() => setIsClearRequestsOpen(true)}
-              className="text-[#dc2626] hover:bg-[#dc2626]/10 border-[#dc2626]/30 self-start sm:self-auto shrink-0 gap-1.5"
+              className="text-destructive hover:bg-destructive/10 border-destructive/30 self-start sm:self-auto shrink-0 gap-1.5"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Clear ({stats?.requests_count.toLocaleString() ?? 0})</span>
@@ -327,17 +319,17 @@ export function SettingsView() {
           </div>
 
           {/* Action 2: Clean Audit Logs */}
-          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-[3px] border-l-[#d98a00] hover:bg-[#f6f6f3]/40 dark:hover:bg-[#202735]/30 transition">
-            <div className="space-y-0.5 max-w-xl">
+          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-2 border-l-pending hover:bg-muted/30 transition">
+            <div className="space-y-0.5 max-w-prose">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                <h3 className="text-xs font-semibold text-foreground">
                   Prune Audit Logs
                 </h3>
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/20">
+                <Badge variant="warning" className="text-[10px] font-mono">
                   Maintenance
-                </span>
+                </Badge>
               </div>
-              <p className="text-xs text-[#667085] dark:text-[#94a3b8] leading-relaxed">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 Prune old audit records by retention window (30 days, 90 days,
                 or complete wipe) to optimize database storage.
               </p>
@@ -347,7 +339,7 @@ export function SettingsView() {
               variant="outline"
               size="sm"
               onClick={() => setIsClearLogsOpen(true)}
-              className="text-[#d98a00] hover:bg-[#d98a00]/10 border-[#d98a00]/30 self-start sm:self-auto shrink-0 gap-1.5"
+              className="text-pending hover:bg-pending/10 border-pending/30 self-start sm:self-auto shrink-0 gap-1.5"
             >
               <Calendar className="w-3.5 h-3.5" />
               <span>Prune ({stats?.logs_count.toLocaleString() ?? 0})</span>
@@ -355,17 +347,17 @@ export function SettingsView() {
           </div>
 
           {/* Action 3: Clean Sync History */}
-          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-[3px] border-l-[#7a4fd6] hover:bg-[#f6f6f3]/40 dark:hover:bg-[#202735]/30 transition">
-            <div className="space-y-0.5 max-w-xl">
+          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-2 border-l-mail-violet hover:bg-muted/30 transition">
+            <div className="space-y-0.5 max-w-prose">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                <h3 className="text-xs font-semibold text-foreground">
                   Clear Sync History
                 </h3>
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-medium bg-[#f5f0fc] dark:bg-[#261f3d] text-[#7a4fd6] border border-[#7a4fd6]/20">
+                <Badge variant="violet" className="text-[10px] font-mono">
                   Maintenance
-                </span>
+                </Badge>
               </div>
-              <p className="text-xs text-[#667085] dark:text-[#94a3b8] leading-relaxed">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 Clears crawler execution history runs and logged status messages
                 without removing ingested access requests.
               </p>
@@ -375,7 +367,7 @@ export function SettingsView() {
               variant="outline"
               size="sm"
               onClick={() => setIsClearSyncOpen(true)}
-              className="text-[#7a4fd6] hover:bg-[#7a4fd6]/10 border-[#7a4fd6]/30 self-start sm:self-auto shrink-0 gap-1.5"
+              className="text-mail-violet hover:bg-mail-violet/10 border-mail-violet/30 self-start sm:self-auto shrink-0 gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>
@@ -386,17 +378,17 @@ export function SettingsView() {
           </div>
 
           {/* Action 4: Full Database Reset */}
-          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-[3px] border-l-[#dc2626] bg-[#fef2f2]/40 dark:bg-[#2e1313]/20 hover:bg-[#fef2f2]/60 dark:hover:bg-[#2e1313]/30 transition">
-            <div className="space-y-0.5 max-w-xl">
+          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-2 border-l-destructive bg-destructive-surface/40 hover:bg-destructive-surface/60 transition">
+            <div className="space-y-0.5 max-w-prose">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-[#dc2626]">
+                <h3 className="text-xs font-semibold text-destructive">
                   Factory Database Reset
                 </h3>
-                <span className="px-1.5 py-0.2 rounded text-[10px] font-mono font-bold bg-[#dc2626] text-white">
+                <Badge variant="danger" className="text-[10px] font-mono">
                   High Impact
-                </span>
+                </Badge>
               </div>
-              <p className="text-xs text-[#667085] dark:text-[#94a3b8] leading-relaxed">
+              <p className="text-xs text-muted-foreground leading-relaxed">
                 Resets requests and sync histories to zero. Administrator
                 accounts and security audit logs are preserved. Requires typed
                 confirmation.
@@ -420,35 +412,35 @@ export function SettingsView() {
       </div>
 
       {/* System Technical Specifications */}
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4">
-        <h3 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6] mb-2.5">
+      <div className="bg-card rounded-md border border-border shadow-xs p-4">
+        <h3 className="text-xs sm:text-sm font-semibold text-foreground mb-2.5">
           System & Storage Specification
         </h3>
         <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-            <dt className="text-[11px] text-[#667085] font-medium">
+          <div className="p-2.5 rounded-md bg-background border border-border">
+            <dt className="text-[11px] text-muted-foreground font-medium">
               Database Engine
             </dt>
-            <dd className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
+            <dd className="font-mono font-semibold text-foreground mt-0.5">
               PostgreSQL (psycopg v3)
             </dd>
           </div>
-          <div className="p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-            <dt className="text-[11px] text-[#667085] font-medium">
+          <div className="p-2.5 rounded-md bg-background border border-border">
+            <dt className="text-[11px] text-muted-foreground font-medium">
               Database DSN
             </dt>
             <dd
-              className="font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5 truncate"
+              className="font-mono text-foreground mt-0.5 truncate"
               title={stats?.db_dsn || "postgresql://***"}
             >
               {stats?.db_dsn || "postgresql://***"}
             </dd>
           </div>
-          <div className="p-2.5 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-            <dt className="text-[11px] text-[#667085] font-medium">
+          <div className="p-2.5 rounded-md bg-background border border-border">
+            <dt className="text-[11px] text-muted-foreground font-medium">
               Architecture Contract
             </dt>
-            <dd className="font-mono text-[#1d2330] dark:text-[#f3f4f6] mt-0.5">
+            <dd className="font-mono text-foreground mt-0.5">
               FastAPI OpenAPI 3.1 Envelope
             </dd>
           </div>
@@ -463,10 +455,10 @@ export function SettingsView() {
         maxWidth="md"
       >
         <div className="space-y-3.5 text-xs">
-          <div className="p-3 rounded-md bg-[#fef2f2] dark:bg-[#2e1313] border border-[#dc2626]/30 text-[#dc2626] flex gap-2.5">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-[#dc2626] mt-0.5" />
+          <div className="p-3 rounded-md bg-destructive-surface border border-destructive/30 text-destructive flex gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <div>
-              <p className="font-semibold text-xs text-[#1d2330] dark:text-[#f3f4f6]">
+              <p className="font-semibold text-xs text-foreground">
                 Delete all {stats?.requests_count.toLocaleString() ?? 0} request
                 records?
               </p>
@@ -476,7 +468,7 @@ export function SettingsView() {
               </p>
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-border">
             <Button
               type="button"
               variant="secondary"
@@ -499,7 +491,7 @@ export function SettingsView() {
         </div>
       </Modal>
 
-      {/* MODAL: Clean Audit Logs with Segmented Retention Control */}
+      {/* MODAL: Clean Audit Logs */}
       <Modal
         isOpen={isClearLogsOpen}
         onClose={() => !actionLoading && setIsClearLogsOpen(false)}
@@ -507,11 +499,10 @@ export function SettingsView() {
         maxWidth="md"
       >
         <div className="space-y-3.5 text-xs">
-          <p className="text-xs text-[#667085]">
+          <p className="text-xs text-muted-foreground">
             Select the retention period for security and activity audit logs:
           </p>
 
-          {/* Compact segmented control */}
           <div className="space-y-1.5">
             {[
               {
@@ -537,9 +528,9 @@ export function SettingsView() {
                   className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${
                     isSelected
                       ? opt.days === null
-                        ? "border-[#dc2626] bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626]"
-                        : "border-[#2f5bea] bg-[#2f5bea]/10 text-[#1d2330] dark:text-[#f3f4f6] font-semibold"
-                      : "border-[#e2e2dc] dark:border-[#283244] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6]"
+                        ? "border-destructive bg-destructive-surface text-destructive"
+                        : "border-primary bg-primary/10 text-foreground font-semibold"
+                      : "border-border hover:bg-muted text-foreground"
                   }`}
                 >
                   <div className="flex items-center gap-2.5">
@@ -549,12 +540,14 @@ export function SettingsView() {
                       checked={isSelected}
                       onChange={() => setLogsRetention(opt.days)}
                       className={
-                        opt.days === null ? "text-[#dc2626]" : "text-[#2f5bea]"
+                        opt.days === null
+                          ? "accent-destructive"
+                          : "accent-primary"
                       }
                     />
                     <div>
                       <span className="block font-medium">{opt.label}</span>
-                      <span className="text-[10px] text-[#667085] block">
+                      <span className="text-[11px] text-muted-foreground block">
                         {opt.desc}
                       </span>
                     </div>
@@ -564,7 +557,7 @@ export function SettingsView() {
             })}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-border">
             <Button
               type="button"
               variant="secondary"
@@ -595,13 +588,13 @@ export function SettingsView() {
         maxWidth="md"
       >
         <div className="space-y-3.5 text-xs">
-          <p className="text-xs text-[#667085] leading-relaxed">
+          <p className="text-xs text-muted-foreground leading-relaxed">
             Are you sure you want to clear all{" "}
             {stats?.sync_history_count.toLocaleString() ?? 0} sync execution
             logs? This will wipe past crawler run entries from the history
             table. Active requests will remain untouched.
           </p>
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-border">
             <Button
               type="button"
               variant="secondary"
@@ -618,13 +611,13 @@ export function SettingsView() {
               disabled={actionLoading}
               onClick={handleClearSyncHistory}
             >
-              {actionLoading ? "Clearing..." : "Clear history"}
+              {actionLoading ? "Clearing..." : "Clear sync history"}
             </Button>
           </div>
         </div>
       </Modal>
 
-      {/* MODAL: Full Database Reset */}
+      {/* MODAL: Factory Database Reset */}
       <Modal
         isOpen={isResetDbOpen}
         onClose={() => !actionLoading && setIsResetDbOpen(false)}
@@ -632,9 +625,9 @@ export function SettingsView() {
         maxWidth="md"
       >
         <div className="space-y-3.5 text-xs">
-          <div className="p-3 rounded-md bg-[#fef2f2] dark:bg-[#2e1313] border border-[#dc2626]/30 text-[#dc2626] space-y-1.5">
+          <div className="p-3 rounded-md bg-destructive-surface border border-destructive/30 text-destructive space-y-1.5">
             <div className="flex items-center gap-1.5 font-bold text-xs">
-              <AlertTriangle className="w-4 h-4 text-[#dc2626] shrink-0" />
+              <AlertTriangle className="w-4 h-4 shrink-0" />
               <span>Extreme Impact Operation</span>
             </div>
             <p className="text-xs leading-relaxed">
@@ -644,7 +637,7 @@ export function SettingsView() {
             </p>
             <p className="text-[11px] font-medium">
               To proceed, please type{" "}
-              <span className="font-mono font-bold bg-[#dc2626]/20 px-1 py-0.2 rounded">
+              <span className="font-mono font-bold bg-destructive/20 px-1 py-0.5 rounded">
                 RESET
               </span>{" "}
               below:
@@ -657,11 +650,11 @@ export function SettingsView() {
               value={resetConfirmInput}
               onChange={(e) => setResetConfirmInput(e.target.value)}
               placeholder="Type RESET to confirm"
-              className="w-full px-3 py-1.5 rounded-md border border-[#dc2626]/50 bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] text-xs font-mono focus:outline-none focus:ring-1 focus:ring-[#dc2626]"
+              className="w-full px-3 py-1.5 rounded-md border border-destructive/50 bg-card text-foreground text-xs font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
             />
           </div>
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
+          <div className="flex justify-end gap-2 pt-2 border-t border-border">
             <Button
               type="button"
               variant="secondary"
