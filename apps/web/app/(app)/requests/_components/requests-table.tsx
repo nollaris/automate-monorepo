@@ -528,7 +528,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
           const r = row.original;
           const viewHref = getViewHref
             ? getViewHref(r["Ref No"])
-            : `/requests/${encodeURIComponent(r["Ref No"])}/view`;
+            : `/requests/${encodeURIComponent(r["Ref No"])}`;
           return (
             <div onClick={(e) => e.stopPropagation()} className="inline-block">
               <DropdownMenu>

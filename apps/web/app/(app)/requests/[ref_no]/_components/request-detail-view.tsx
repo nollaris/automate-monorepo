@@ -15,7 +15,8 @@ import { Button } from "@repo/ui/components/button";
 import { Badge } from "@repo/ui/components/badge";
 import { Switch } from "@repo/ui/components/switch";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/components/sonner";
+import { notify as toast } from "@/lib/notify";
+import { StatusConfirmModal } from "../../_components/status-confirm-modal";
 import {
   Tabs,
   TabsContent,
@@ -76,6 +77,7 @@ export function RequestDetailView({
   const [activeScriptTab, setActiveScriptTab] = useState<
     "ad" | "email" | "exchange"
   >("ad");
+  const [isStatusConfirmOpen, setIsStatusConfirmOpen] = useState(false);
   const initializedRefNo = useRef<string>("");
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
@@ -303,7 +305,15 @@ export function RequestDetailView({
 
   const handleToggle = () => {
     if (!record["Ref No"]) return;
-    toggleStatusMutation.mutate(record["Ref No"]);
+    setIsStatusConfirmOpen(true);
+  };
+
+  const handleConfirmToggle = (targetRefNo: string) => {
+    toggleStatusMutation.mutate(targetRefNo, {
+      onSettled: () => {
+        setIsStatusConfirmOpen(false);
+      },
+    });
   };
 
   const copyToClipboard = (text: string, field: string) => {
@@ -337,12 +347,14 @@ export function RequestDetailView({
   const proxyParseWarning = (record.proxy_parse_warning || "").trim();
 
   const rawAdditionalNotes = record["ข้อมูลเพิ่มเติม"] || "";
-  const trimmedAdditionalNotes = rawAdditionalNotes.trim();
-  const additionalNotes = rawAdditionalNotes;
+  const additionalNotes = rawAdditionalNotes
+    .replace(/\s*\(\s*ยื่นคำขอแทนโดย\s*:[\s\S]*$/u, "")
+    .replace(/^\s*ยื่นคำขอแทนโดย\s*:[^\n]*\n?/gmu, "")
+    .trim();
   const hasAdditionalNotes = Boolean(
-    trimmedAdditionalNotes &&
-    trimmedAdditionalNotes !== "-" &&
-    trimmedAdditionalNotes !== "No Data",
+    additionalNotes &&
+      additionalNotes !== "-" &&
+      additionalNotes !== "No Data",
   );
 
   let standardScript = "";
@@ -530,8 +542,8 @@ export function RequestDetailView({
             )}
             {isInline && (
               <Link
-                href={`/requests/${encodeURIComponent(record["Ref No"])}/view`}
-                className="p-1 rounded text-[#667085] hover:text-[#2f5bea] transition"
+                href={`/requests/${encodeURIComponent(record["Ref No"])}`}
+                className="p-1 rounded text-muted-foreground hover:text-primary transition"
                 title="Open full page"
               >
                 <ExternalLink className="w-4 h-4" />
@@ -544,16 +556,40 @@ export function RequestDetailView({
         {proxyParseWarning && (
           <div
             role="status"
-            className="mt-3 px-3 py-2 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#d98a00]/5 text-xs text-[#1d2330] dark:text-[#f3f4f6] flex items-start gap-2"
+            className="mt-3 px-3 py-2 rounded border border-border bg-pending-surface/60 text-xs text-foreground flex items-start gap-2"
           >
-            <AlertTriangle className="w-3.5 h-3.5 text-[#d98a00] shrink-0 mt-0.5" />
+            <AlertTriangle className="w-3.5 h-3.5 text-pending shrink-0 mt-0.5" />
             <span>{proxyParseWarning}</span>
+          </div>
+        )}
+
+        {/* Submitter Block (when submitted on behalf — placed above Requester) */}
+        {hasSubmitter && (
+          <div className="mt-3 px-3 py-2.5 rounded-md border border-border bg-background flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-[11px] font-medium text-primary">
+                ผู้เขียนคำขอ (ยื่นขอแทน):
+              </span>
+              <span className="font-semibold text-foreground">
+                {submitterNameTh || submitterNameEn}
+              </span>
+              {submitterNameTh && submitterNameEn && (
+                <span className="text-muted-foreground">
+                  ({submitterNameEn})
+                </span>
+              )}
+            </div>
+            {submitterEmpId && (
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-card border border-border text-foreground">
+                #{submitterEmpId}
+              </span>
+            )}
           </div>
         )}
 
         {/* Identity Details */}
         {hasSubmitter && (
-          <div className="pt-3 text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+          <div className="pt-3 text-[11px] font-medium text-muted-foreground">
             เจ้าของบัญชีที่จะสร้าง (Account holder)
           </div>
         )}
@@ -658,32 +694,8 @@ export function RequestDetailView({
           </div>
         </div>
 
-        {/* Author / Submitter Banner (when submitted on behalf) */}
-        {hasSubmitter && (
-          <div className="mt-3 px-3 py-2.5 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3] dark:bg-[#11151c] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-[11px] font-medium text-[#2f5bea] dark:text-[#7ba1ff]">
-                ผู้เขียนคำขอ (ยื่นขอแทน):
-              </span>
-              <span className="font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-                {submitterNameTh || submitterNameEn}
-              </span>
-              {submitterNameTh && submitterNameEn && (
-                <span className="text-[#667085] dark:text-[#94a3b8]">
-                  ({submitterNameEn})
-                </span>
-              )}
-            </div>
-            {submitterEmpId && (
-              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white dark:bg-[#181e28] border border-[#e2e2dc] dark:border-[#283244] text-[#1d2330] dark:text-[#f3f4f6]">
-                #{submitterEmpId}
-              </span>
-            )}
-          </div>
-        )}
-
         {/* Entitlements requested strip */}
-        <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center gap-1.5">
+        <div className="mt-3 pt-3 border-t border-border flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] mr-1">
             Entitlements:
           </span>
@@ -724,47 +736,60 @@ export function RequestDetailView({
 
         {/* Status Transition History */}
         {record.status_history && record.status_history.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244]">
-            <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] block mb-1.5">
+          <div className="mt-3 pt-3 border-t border-border">
+            <span className="text-[11px] font-medium text-muted-foreground block mb-2">
               Status history
             </span>
-            <div className="space-y-1">
-              {record.status_history.map((item, idx) => (
-                <div
-                  key={`${item.changed_at}-${idx}`}
-                  className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-2 py-1 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc]/80 dark:border-[#283244]/80"
-                >
-                  <div className="flex items-center gap-1.5 font-mono">
-                    <span className="text-[#667085] dark:text-[#94a3b8]">
-                      {item.from_status || "new"}
-                    </span>
-                    <span className="text-[#667085]">→</span>
+            <ol className="space-y-2.5">
+              {record.status_history.map((item, idx) => {
+                const isToCompleted = item.to_status === "completed";
+                return (
+                  <li
+                    key={`${item.changed_at}-${idx}`}
+                    className="relative pl-4 border-l border-border pb-1 last:pb-0"
+                  >
                     <span
-                      className={
-                        item.to_status === "completed"
-                          ? "font-semibold text-[#1f8f5f]"
-                          : "font-semibold text-[#d98a00]"
-                      }
-                    >
-                      {item.to_status}
-                    </span>
-                    {item.changed_by_username && (
-                      <span className="text-[#1d2330] dark:text-[#f3f4f6]">
-                        by {item.changed_by_username}
+                      aria-hidden="true"
+                      className={`absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full ${
+                        isToCompleted ? "bg-done" : "bg-pending"
+                      }`}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="neutral" className="font-mono text-[10px]">
+                          {item.from_status || "new"}
+                        </Badge>
+                        <span className="text-muted-foreground text-[11px]">→</span>
+                        <Badge
+                          variant={isToCompleted ? "success" : "warning"}
+                          className="font-mono text-[10px]"
+                        >
+                          {item.to_status}
+                        </Badge>
+                        {item.changed_by_username && (
+                          <span className="text-[11px] text-muted-foreground">
+                            by{" "}
+                            <span className="font-medium text-foreground">
+                              {item.changed_by_username}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {formatThaiDateTime(item.changed_at, {
+                          includeSeconds: true,
+                        })}
                       </span>
-                    )}
+                    </div>
                     {item.note && (
-                      <span className="font-sans text-[#667085] dark:text-[#94a3b8]">
-                        ({item.note})
-                      </span>
+                      <p className="mt-1 text-xs text-muted-foreground bg-background border border-border rounded px-2.5 py-1 max-w-prose">
+                        {item.note}
+                      </p>
                     )}
-                  </div>
-                  <span className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8]">
-                    {item.changed_at}
-                  </span>
-                </div>
-              ))}
-            </div>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         )}
       </div>
@@ -1044,6 +1069,16 @@ export function RequestDetailView({
           </ol>
         )}
       </div>
+
+      <StatusConfirmModal
+        record={record}
+        isOpen={isStatusConfirmOpen}
+        isLoading={toggleStatusMutation.isPending}
+        onClose={() =>
+          !toggleStatusMutation.isPending && setIsStatusConfirmOpen(false)
+        }
+        onConfirm={handleConfirmToggle}
+      />
     </div>
   );
 }

@@ -17,7 +17,7 @@ import { RequestsTable } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
 import { Alert } from "@repo/ui/components/alert";
-import { toast } from "@repo/ui/components/sonner";
+import { notify as toast } from "@/lib/notify";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -297,7 +297,7 @@ export function RequestsView() {
 
   const getViewHref = useCallback(
     (refNo: string) =>
-      `/requests/${encodeURIComponent(refNo)}/view?returnTo=${encodeURIComponent(currentRequestsUrl)}`,
+      `/requests/${encodeURIComponent(refNo)}?returnTo=${encodeURIComponent(currentRequestsUrl)}`,
     [currentRequestsUrl],
   );
 

@@ -10,7 +10,7 @@ import { formatThaiDateTime } from "@/lib/date";
 import { Alert } from "@repo/ui/components/alert";
 import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
-import { toast } from "@repo/ui/components/sonner";
+import { notify as toast } from "@/lib/notify";
 import {
   Select,
   SelectContent,

@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider, useTheme } from "next-themes";
 import { AuthProvider } from "@/context/auth-context";
+import { NotificationProvider } from "@/context/notification-context";
 import { Toaster } from "@repo/ui/components/sonner";
 import { GlobalLoadingBar } from "./global-loading-bar";
 
@@ -40,9 +41,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
         disableTransitionOnChange
       >
         <AuthProvider>
-          <GlobalLoadingBar />
-          {children}
-          <ThemedToaster />
+          <NotificationProvider>
+            <GlobalLoadingBar />
+            {children}
+            <ThemedToaster />
+          </NotificationProvider>
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

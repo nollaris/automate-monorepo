@@ -1,11 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { syncService, type SyncJob } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
-import { toast } from "@repo/ui/components/sonner";
+import { syncJobSchema, type SyncJobFormValues } from "@/lib/schemas/sync";
+import { notify as toast } from "@/lib/notify";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,9 +40,21 @@ export function SyncView() {
   const { user } = useAuth();
   const canSync = user?.role === "admin" || user?.role === "operator";
 
-  const [selectedScope, setSelectedScope] = useState("all");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<SyncJobFormValues>({
+    resolver: zodResolver(syncJobSchema),
+    defaultValues: {
+      scope: "all",
+      username: "",
+      password: "",
+    },
+  });
+
+  const selectedScope = watch("scope");
 
   const [currentJob, setCurrentJob] = useState<SyncJob | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -153,21 +168,15 @@ export function SyncView() {
     }
   }, [currentJob?.logs, autoScroll]);
 
-  const handleStartSync = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onStartSync = async (values: SyncJobFormValues) => {
     if (!canSync) return;
-    const trimmedUser = username.trim();
-    if (!trimmedUser || !password) {
-      toast.error("Portal username and password are required.");
-      return;
-    }
     try {
       setSubmitting(true);
       logOffsetRef.current = 0;
       const job = await syncService.startJob({
-        hospital: selectedScope,
-        username: trimmedUser,
-        password,
+        hospital: values.scope,
+        username: values.username.trim(),
+        password: values.password,
       });
       logOffsetRef.current = job.log_total ?? job.logs.length;
       setCurrentJob(job);
@@ -245,7 +254,7 @@ export function SyncView() {
       {/* Trigger Control Card */}
       <Card>
         <CardContent className="p-4">
-          <form onSubmit={handleStartSync} className="space-y-4">
+          <form onSubmit={handleSubmit(onStartSync)} className="space-y-4" noValidate>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h2 className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-2">
@@ -292,12 +301,10 @@ export function SyncView() {
                       <div className="flex items-center gap-2.5">
                         <input
                           type="radio"
-                          name="hospital_scope"
                           value={item.key}
-                          checked={isSelected}
-                          onChange={(e) => setSelectedScope(e.target.value)}
                           disabled={isRunning}
                           className="accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                          {...register("scope")}
                         />
                         <div>
                           <span className="block">{item.name}</span>
@@ -324,20 +331,18 @@ export function SyncView() {
                   <Input
                     label="Portal Username / ID"
                     type="text"
-                    required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
                     disabled={isRunning}
                     placeholder="Enter username or ID"
+                    error={errors.username?.message}
+                    {...register("username")}
                   />
                   <Input
                     label="Portal Password"
                     type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
                     disabled={isRunning}
                     placeholder="Enter portal password"
+                    error={errors.password?.message}
+                    {...register("password")}
                   />
                 </div>
               </div>
@@ -347,9 +352,7 @@ export function SyncView() {
               <Button
                 type="submit"
                 variant="primary"
-                disabled={
-                  isRunning || submitting || !username.trim() || !password
-                }
+                disabled={isRunning || submitting}
                 className="gap-2"
               >
                 {submitting ? (

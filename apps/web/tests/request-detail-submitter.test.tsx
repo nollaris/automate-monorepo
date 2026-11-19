@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RequestDetailView } from "../app/(app)/requests/[ref_no]/_components/request-detail-view";
+import { requestService } from "@/lib/api";
 import type { RequestRecord } from "@/types";
 
 function renderWithQuery(ui: React.ReactElement) {
@@ -29,7 +30,7 @@ vi.mock("@/lib/api", () => ({
     getAccounts: vi.fn().mockResolvedValue({ accounts: [] }),
     getAuditTrails: vi.fn().mockResolvedValue({ audit_trails: [] }),
     checkUsername: vi.fn().mockResolvedValue({ available: true }),
-    updateStatus: vi.fn().mockResolvedValue({}),
+    toggleStatus: vi.fn().mockResolvedValue({ status: "completed", message: "Status updated" }),
     createAccount: vi.fn().mockResolvedValue({}),
   },
 }));
@@ -55,7 +56,7 @@ const baseRecord: RequestRecord = {
 };
 
 describe("RequestDetailView submitter & proxy warning", () => {
-  it("renders submitter details above Entitlements and preserves original remarks with newlines", () => {
+  it("renders submitter details above Account holder and shows only additional notes in Notes / Remarks", () => {
     const multilineRecord: RequestRecord = {
       ...baseRecord,
       ข้อมูลเพิ่มเติม:
@@ -76,16 +77,44 @@ describe("RequestDetailView submitter & proxy warning", () => {
     ).toBeGreaterThan(0);
     expect(screen.getByText("#750457")).toBeInTheDocument();
 
-    // Preserves verbatim remarks including newlines and submitter text
+    // Preserves multi-line additional notes while stripping trailing proxy text
     expect(screen.getByText(/ขอสิทธิ์ระบบ e-MAR/)).toBeInTheDocument();
     expect(screen.getByText(/บรรทัดที่ 2/)).toBeInTheDocument();
-    expect(screen.getByText(/ยื่นคำขอแทนโดย:/)).toBeInTheDocument();
+    expect(screen.queryByText(/ยื่นคำขอแทนโดย:/)).not.toBeInTheDocument();
 
-    // Submitter banner appears above Entitlements
+    // Submitter block appears above Account holder & Entitlements
     const text = container.textContent || "";
+    expect(text.indexOf("ผู้เขียนคำขอ (ยื่นขอแทน):")).toBeLessThan(
+      text.indexOf("เจ้าของบัญชีที่จะสร้าง (Account holder)"),
+    );
     expect(text.indexOf("ผู้เขียนคำขอ (ยื่นขอแทน):")).toBeLessThan(
       text.indexOf("Entitlements:"),
     );
+  });
+
+  it("opens status confirmation modal before toggling status", async () => {
+    if (typeof window !== "undefined" && !window.PointerEvent) {
+      window.PointerEvent = window.MouseEvent as typeof PointerEvent;
+    }
+    renderWithQuery(<RequestDetailView initialRecord={baseRecord} />);
+
+    const statusSwitch = screen.getByRole("switch", {
+      name: "Provisioning status",
+    });
+    fireEvent.click(statusSwitch);
+
+    expect(
+      await screen.findByText("Mark request as Provisioned"),
+    ).toBeInTheDocument();
+    expect(requestService.toggleStatus).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark Provisioned" }));
+
+    await waitFor(() => {
+      expect(requestService.toggleStatus).toHaveBeenCalledWith(
+        "ITUPYTN-26-00835",
+      );
+    });
   });
 
   it("does not render submitter row when request is not on behalf", () => {

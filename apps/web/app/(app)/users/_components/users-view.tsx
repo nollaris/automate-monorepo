@@ -7,7 +7,7 @@ import type { User } from "@/types";
 import { Button } from "@repo/ui/components/button";
 import { Badge } from "@repo/ui/components/badge";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { toast } from "@repo/ui/components/sonner";
+import { notify as toast } from "@/lib/notify";
 import {
   AlertDialog,
   AlertDialogAction,

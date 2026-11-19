@@ -2,40 +2,46 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/context/auth-context";
+import { loginSchema, type LoginFormValues } from "@/lib/schemas/auth";
 import { Input } from "@repo/ui/components/input";
 import { Button } from "@repo/ui/components/button";
 import { Server, AlertCircle, User, Lock, ArrowRight } from "lucide-react";
 
 export function LoginForm() {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [serverError, setServerError] = useState("");
   const { login } = useAuth();
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      username: "",
+      password: "",
+    },
+  });
 
-    if (!username.trim() || !password) {
-      setError("Please enter both username and password.");
-      return;
-    }
-
+  const onSubmit = async (values: LoginFormValues) => {
+    setServerError("");
     try {
-      setLoading(true);
-      await login(username.trim(), password);
+      await login(values.username.trim(), values.password);
       router.replace("/");
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as {
+        message?: string;
+        response?: { data?: { detail?: string } };
+      };
       const msg =
-        err?.message ||
-        err?.response?.data?.detail ||
+        apiErr?.message ||
+        apiErr?.response?.data?.detail ||
         "Invalid credentials. Please verify your username and password.";
-      setError(msg);
-    } finally {
-      setLoading(false);
+      setServerError(msg);
     }
   };
 
@@ -65,34 +71,32 @@ export function LoginForm() {
       </div>
 
       {/* Error Alert */}
-      {error && (
+      {serverError && (
         <div className="mb-4 p-3 rounded-md bg-destructive-surface border border-destructive/30 text-destructive text-xs flex items-center gap-2.5">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span className="font-medium leading-snug">{error}</span>
+          <span className="font-medium leading-snug">{serverError}</span>
         </div>
       )}
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
         <Input
           label="Username"
           type="text"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
           placeholder="e.g. operator"
           icon={<User className="w-3.5 h-3.5" />}
+          error={errors.username?.message}
           autoFocus
-          required
+          {...register("username")}
         />
 
         <Input
           label="Password"
           type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"
           icon={<Lock className="w-3.5 h-3.5" />}
-          required
+          error={errors.password?.message}
+          {...register("password")}
         />
 
         <div className="pt-2">
@@ -100,7 +104,7 @@ export function LoginForm() {
             variant="primary"
             size="md"
             type="submit"
-            isLoading={loading}
+            isLoading={isSubmitting}
             className="w-full"
           >
             <span>Sign in</span>

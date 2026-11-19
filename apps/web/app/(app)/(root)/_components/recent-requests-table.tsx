@@ -34,7 +34,7 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
           const refNo = row.original["Ref No"];
           return (
             <Link
-              href={`/requests/${encodeURIComponent(refNo)}/view`}
+              href={`/requests/${encodeURIComponent(refNo)}`}
               className="font-mono font-medium text-foreground hover:text-primary hover:underline whitespace-nowrap"
             >
               {refNo}
@@ -155,7 +155,7 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
           const isCompleted = r.status === "completed";
           return (
             <Link
-              href={`/requests/${encodeURIComponent(r["Ref No"])}/view`}
+              href={`/requests/${encodeURIComponent(r["Ref No"])}`}
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-secondary hover:bg-muted/80 text-secondary-foreground transition"
             >
               <span>{isCompleted ? "View" : "Provision"}</span>

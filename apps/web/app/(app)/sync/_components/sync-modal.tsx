@@ -1,14 +1,17 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Progress } from "@repo/ui/components/progress";
-import { toast } from "@repo/ui/components/sonner";
+import { notify as toast } from "@/lib/notify";
 import { syncService, type SyncScope, type SyncJob } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
+import { syncJobSchema, type SyncJobFormValues } from "@/lib/schemas/sync";
 import {
   RefreshCw,
   CheckCircle2,
@@ -35,7 +38,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   onSuccess,
 }) => {
   const [scopes, setScopes] = useState<SyncScope[]>(DEFAULT_SCOPES);
-  const [selectedScope, setSelectedScope] = useState<string>("paolo");
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const [progress, setProgress] = useState<number>(0);
   const [statusMessage, setStatusMessage] = useState<string>("");
@@ -43,8 +45,22 @@ export const SyncModal: React.FC<SyncModalProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [isDone, setIsDone] = useState<boolean>(false);
 
-  const [customUsername, setCustomUsername] = useState<string>("");
-  const [customPassword, setCustomPassword] = useState<string>("");
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    watch,
+    formState: { errors },
+  } = useForm<SyncJobFormValues>({
+    resolver: zodResolver(syncJobSchema),
+    defaultValues: {
+      scope: "paolo",
+      username: "",
+      password: "",
+    },
+  });
+
+  const selectedScope = watch("scope");
 
   const logContainerRef = useRef<HTMLDivElement>(null);
 
@@ -165,12 +181,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     };
   }, [isOpen, jobId, isSyncing, applyJob]);
 
-  const handleStartSync = async () => {
-    const trimmedUser = customUsername.trim();
-    if (!trimmedUser || !customPassword) {
-      setErrorMsg("Portal username and password are required.");
-      return;
-    }
+  const onStartSync = async (values: SyncJobFormValues) => {
     setErrorMsg("");
     setIsDone(false);
     setProgress(0);
@@ -179,9 +190,9 @@ export const SyncModal: React.FC<SyncModalProps> = ({
     logOffsetRef.current = 0;
     try {
       const job = await syncService.startJob({
-        hospital: selectedScope,
-        username: trimmedUser,
-        password: customPassword,
+        hospital: values.scope,
+        username: values.username.trim(),
+        password: values.password,
       });
       setJobId(job.id);
       toast.loading(`Sync job #${job.id} running...`, {
@@ -230,7 +241,9 @@ export const SyncModal: React.FC<SyncModalProps> = ({
                   key={scope.key}
                   type="button"
                   disabled={isSyncing}
-                  onClick={() => setSelectedScope(scope.key)}
+                  onClick={() =>
+                    setValue("scope", scope.key, { shouldValidate: true })
+                  }
                   className={`w-full flex items-center justify-between px-3 py-2 rounded-md border text-left text-xs transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 ${
                     isSelected
                       ? "border-primary bg-primary/10 text-foreground font-semibold"
@@ -265,20 +278,18 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             <Input
               label="Portal Username"
               type="text"
-              required
               disabled={isSyncing}
-              value={customUsername}
-              onChange={(e) => setCustomUsername(e.target.value)}
               placeholder="Enter username or ID"
+              error={errors.username?.message}
+              {...register("username")}
             />
             <Input
               label="Portal Password"
               type="password"
-              required
               disabled={isSyncing}
-              value={customPassword}
-              onChange={(e) => setCustomPassword(e.target.value)}
               placeholder="Enter portal password"
+              error={errors.password?.message}
+              {...register("password")}
             />
           </div>
         </div>
@@ -364,7 +375,7 @@ export const SyncModal: React.FC<SyncModalProps> = ({
             variant="primary"
             size="sm"
             disabled={isSyncing}
-            onClick={handleStartSync}
+            onClick={handleSubmit(onStartSync)}
             className="gap-1.5"
           >
             <RefreshCw

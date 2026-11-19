@@ -13,6 +13,7 @@ import {
   BreadcrumbSeparator,
 } from "@repo/ui/components/breadcrumb";
 import { ThemeToggle } from "./theme-toggle";
+import { NotificationBell } from "./notification-bell";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -53,6 +54,7 @@ export function SiteHeader() {
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
+        <NotificationBell />
         <ThemeToggle />
       </div>
     </header>
