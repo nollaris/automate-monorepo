@@ -15,6 +15,12 @@ import { Badge } from "@repo/ui/components/badge";
 import { Switch } from "@repo/ui/components/switch";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui/components/tabs";
+import {
   generateAdScript,
   generateEmailScript,
   generateExchangeHybridScript,
@@ -836,7 +842,13 @@ export function RequestDetailView({
       </div>
 
       {/* Script Panel — The Memorable Element */}
-      <div className="bg-[#11151c] rounded-md border border-[#283244] overflow-hidden shadow-sm flex flex-col">
+      <Tabs
+        value={activeScriptTab}
+        onValueChange={(val) => {
+          if (val) setActiveScriptTab(val as "ad" | "email" | "exchange");
+        }}
+        className="bg-[#11151c] rounded-md border border-[#283244] overflow-hidden shadow-sm flex flex-col"
+      >
         {/* Terminal Header & Mode Bar */}
         <div className="px-3.5 py-2.5 bg-[#181e28] border-b border-[#283244] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -847,46 +859,34 @@ export function RequestDetailView({
           </div>
 
           {/* Script Mode Tabs */}
-          <div className="flex items-center gap-1 bg-[#11151c] p-0.5 rounded border border-[#283244] text-xs">
+          <TabsList className="bg-[#11151c] p-0.5 rounded border border-[#283244] text-xs gap-1">
             {adRequested && (
-              <button
-                type="button"
-                onClick={() => setActiveScriptTab("ad")}
-                className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "ad"
-                    ? "bg-[#2f5bea] text-white font-semibold"
-                    : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                  }`}
+              <TabsTrigger
+                value="ad"
+                className="px-2.5 py-0.5 rounded font-mono text-[11px] text-[#94a3b8] hover:text-[#f3f4f6] data-[selected]:bg-[#2f5bea] data-[selected]:text-white data-[selected]:font-semibold"
               >
                 AD User
-              </button>
+              </TabsTrigger>
             )}
             {emailRequested && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setActiveScriptTab("email")}
-                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "email"
-                      ? "bg-[#7a4fd6] text-white font-semibold"
-                      : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                    }`}
+                <TabsTrigger
+                  value="email"
+                  className="px-2.5 py-0.5 rounded font-mono text-[11px] text-[#94a3b8] hover:text-[#f3f4f6] data-[selected]:bg-[#7a4fd6] data-[selected]:text-white data-[selected]:font-semibold"
                 >
                   Mailbox Script
-                </button>
+                </TabsTrigger>
                 {exchangeHybridRequested && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveScriptTab("exchange")}
-                    className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "exchange"
-                        ? "bg-[#7a4fd6] text-white font-semibold"
-                        : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                      }`}
+                  <TabsTrigger
+                    value="exchange"
+                    className="px-2.5 py-0.5 rounded font-mono text-[11px] text-[#94a3b8] hover:text-[#f3f4f6] data-[selected]:bg-[#7a4fd6] data-[selected]:text-white data-[selected]:font-semibold"
                   >
                     Exchange Hybrid
-                  </button>
+                  </TabsTrigger>
                 )}
               </>
             )}
-          </div>
+          </TabsList>
 
           {/* Primary Copy Script Button */}
           <Button
@@ -934,17 +934,24 @@ export function RequestDetailView({
 
         {/* Terminal Code Viewer */}
         <div className="p-4 bg-[#11151c] overflow-x-auto min-h-[200px] max-h-[380px] font-mono text-xs text-[#e5e7eb] leading-6 selection:bg-[#2f5bea]/30">
-          <pre className="whitespace-pre">
-            {activeScriptTab === "ad" &&
-              (standardScript || "# No Active Directory assignment requested.")}
-            {activeScriptTab === "email" &&
-              (emailScript || "# No Exchange email assignment requested.")}
-            {activeScriptTab === "exchange" &&
-              (exchangeHybridScript ||
-                "# No Exchange Hybrid command requested.")}
-          </pre>
+          <TabsContent value="ad" className="mt-0">
+            <pre className="whitespace-pre">
+              {standardScript || "# No Active Directory assignment requested."}
+            </pre>
+          </TabsContent>
+          <TabsContent value="email" className="mt-0">
+            <pre className="whitespace-pre">
+              {emailScript || "# No Exchange email assignment requested."}
+            </pre>
+          </TabsContent>
+          <TabsContent value="exchange" className="mt-0">
+            <pre className="whitespace-pre">
+              {exchangeHybridScript ||
+                "# No Exchange Hybrid command requested."}
+            </pre>
+          </TabsContent>
         </div>
-      </div>
+      </Tabs>
 
       {/* Automate Audit Trails */}
       <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs">
