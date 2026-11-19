@@ -151,49 +151,49 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     }
   };
 
-const HOSPITAL_CODE_TO_NAME: Record<string, string> = {
-  PPG: "โรงพยาบาลพญาไท พหลโยธิน",
-  PT1: "โรงพยาบาลพญาไท 1",
-  PT2: "โรงพยาบาลพญาไท 2",
-  PT3: "โรงพยาบาลพญาไท 3",
-  PTN: "โรงพยาบาลพญาไท นวมินทร์",
-  PTS: "โรงพยาบาลพญาไท ศรีราชา",
-  PTW: "โรงพยาบาลพญาไท บ่อวิน",
-  PTP: "โรงพยาบาลเปาโล พหลโยธิน",
-  PLK: "โรงพยาบาลเปาโล เกษตร",
-  PLS: "โรงพยาบาลเปาโล สมุทรปราการ",
-  PLR: "โรงพยาบาลเปาโล รังสิต",
-  PLC: "โรงพยาบาลเปาโล โชคชัย 4",
-  PLD: "โรงพยาบาลเปาโล พระประแดง",
-};
+  const HOSPITAL_CODE_TO_NAME: Record<string, string> = {
+    PPG: "เครือโรงพยาบาลพญาไท และเปาโล",
+    PT1: "โรงพยาบาลพญาไท 1",
+    PT2: "โรงพยาบาลพญาไท 2",
+    PT3: "โรงพยาบาลพญาไท 3",
+    PTN: "โรงพยาบาลพญาไท นวมินทร์",
+    PTS: "โรงพยาบาลพญาไท ศรีราชา",
+    PTW: "โรงพยาบาลพญาไท บ่อวิน",
+    PTP: "โรงพยาบาลเปาโล พหลโยธิน",
+    PLK: "โรงพยาบาลเปาโล เกษตร",
+    PLS: "โรงพยาบาลเปาโล สมุทรปราการ",
+    PLR: "โรงพยาบาลเปาโล รังสิต",
+    PLC: "โรงพยาบาลเปาโล โชคชัย 4",
+    PLD: "โรงพยาบาลเปาโล พระประแดง",
+  };
 
-const HOSPITAL_NAME_TO_CODE: Record<string, string> = Object.fromEntries(
-  Object.entries(HOSPITAL_CODE_TO_NAME).map(([code, name]) => [name, code]),
-);
+  const HOSPITAL_NAME_TO_CODE: Record<string, string> = Object.fromEntries(
+    Object.entries(HOSPITAL_CODE_TO_NAME).map(([code, name]) => [name, code]),
+  );
 
-const getRecordHospitalEntries = (
-  r: RequestRecord,
-): { code: string; label: string }[] => {
-  if (r.hospitals && r.hospitals.length > 0) {
-    return r.hospitals
-      .filter((h) => Boolean(h.code || h.name_th))
-      .map((h) => ({
-        code: h.code || HOSPITAL_NAME_TO_CODE[h.name_th] || h.name_th,
-        label: h.name_th || h.code,
-      }));
-  }
-  if (r["โรงพยาบาล"]) {
-    return r["โรงพยาบาล"]
-      .split(",")
-      .map((h) => h.trim())
-      .filter(Boolean)
-      .map((name) => ({
-        code: HOSPITAL_NAME_TO_CODE[name] || name,
-        label: name,
-      }));
-  }
-  return [];
-};
+  const getRecordHospitalEntries = (
+    r: RequestRecord,
+  ): { code: string; label: string }[] => {
+    if (r.hospitals && r.hospitals.length > 0) {
+      return r.hospitals
+        .filter((h) => Boolean(h.code || h.name_th))
+        .map((h) => ({
+          code: h.code || HOSPITAL_NAME_TO_CODE[h.name_th] || h.name_th,
+          label: h.name_th || h.code,
+        }));
+    }
+    if (r["โรงพยาบาล"]) {
+      return r["โรงพยาบาล"]
+        .split(",")
+        .map((h) => h.trim())
+        .filter(Boolean)
+        .map((name) => ({
+          code: HOSPITAL_NAME_TO_CODE[name] || name,
+          label: name,
+        }));
+    }
+    return [];
+  };
 
   const hospitalOptions = useMemo(() => {
     const map = new Map<string, string>(
@@ -406,9 +406,9 @@ const getRecordHospitalEntries = (
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3]/80 dark:bg-[#11151c]/80 text-[#667085] dark:text-[#94a3b8] font-medium select-none">
-                <th className="px-3.5 py-2.5 whitespace-nowrap">Reference</th>
+                <th className="px-3.5 py-2.5 whitespace-nowrap">Request No.</th>
+                <th className="px-3.5 py-2.5 whitespace-nowrap">Type</th>
                 <th className="px-3.5 py-2.5 whitespace-nowrap">Requester</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Department</th>
                 <th className="px-3 py-2.5 whitespace-nowrap">Hospital</th>
                 <th className="px-3 py-2.5 whitespace-nowrap">Scope</th>
                 <th className="px-3 py-2.5 text-center whitespace-nowrap">
@@ -446,13 +446,13 @@ const getRecordHospitalEntries = (
                 const hospitalsList =
                   r.hospitals && r.hospitals.length > 0
                     ? r.hospitals
-                        .map((h) => h.name_th || h.code)
-                        .filter(Boolean)
+                      .map((h) => h.name_th || h.code)
+                      .filter(Boolean)
                     : r["โรงพยาบาล"]
                       ? r["โรงพยาบาล"]
-                          .split(",")
-                          .map((h) => h.trim())
-                          .filter(Boolean)
+                        .split(",")
+                        .map((h) => h.trim())
+                        .filter(Boolean)
                       : [];
 
                 return (
@@ -461,23 +461,18 @@ const getRecordHospitalEntries = (
                     onClick={() => handleRowClickAction(r)}
                     className="transition-colors cursor-pointer hover:bg-[#f6f6f3]/80 dark:hover:bg-[#202735]/50"
                   >
-                    {/* Reference & Employee ID */}
+                    {/* Request No */}
                     <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-                          {r["Ref No"]}
-                        </span>
-                        {r["ประเภทการขอ"] && (
-                          <span className="px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]">
-                            {r["ประเภทการขอ"]}
-                          </span>
-                        )}
-                      </div>
-                      {r["รหัสพนักงานผู้ขอ"] && (
-                        <div className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
-                          ID: #{r["รหัสพนักงานผู้ขอ"]}
-                        </div>
-                      )}
+                      <span className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                        {r["Ref No"]}
+                      </span>
+                    </td>
+
+                    {/* Type */}
+                    <td className="px-3.5 py-2.5 whitespace-nowrap">
+                      <span className="px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]">
+                        {r["ประเภทการขอ"]}
+                      </span>
                     </td>
 
                     {/* Requester Identity */}
@@ -488,32 +483,23 @@ const getRecordHospitalEntries = (
                         </span>
                         {(r["ชื่อผู้เขียน (ภาษาไทย)"] ||
                           r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]) && (
-                          <span
-                            title={`Submitted by: ${
-                              r["ชื่อผู้เขียน (ภาษาไทย)"] ||
-                              r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]
-                            }${
-                              r["รหัสพนักงานผู้เขียน"]
-                                ? ` (#${r["รหัสพนักงานผู้เขียน"]})`
-                                : ""
-                            }`}
-                            className="px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]"
-                          >
-                            ขอแทน
-                          </span>
-                        )}
+                            <span
+                              title={`Submitted by: ${r["ชื่อผู้เขียน (ภาษาไทย)"] ||
+                                r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]
+                                }${r["รหัสพนักงานผู้เขียน"]
+                                  ? ` (#${r["รหัสพนักงานผู้เขียน"]})`
+                                  : ""
+                                }`}
+                              className="px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]"
+                            >
+                              ขอแทน
+                            </span>
+                          )}
                       </div>
                       <div className="flex items-center gap-1 text-[10px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
                         {secondaryName && <span>{secondaryName}</span>}
                         {secondaryName && r["ตำแหน่ง"] && <span>•</span>}
                         {r["ตำแหน่ง"] && <span>{r["ตำแหน่ง"]}</span>}
-                      </div>
-                    </td>
-
-                    {/* Department */}
-                    <td className="px-3 py-2.5">
-                      <div className="text-[#1d2330] dark:text-[#f3f4f6] font-medium truncate max-w-[200px]">
-                        {deptInfo}
                       </div>
                     </td>
 
@@ -618,25 +604,22 @@ const getRecordHospitalEntries = (
                               ? `Status Provisioned for ${r["Ref No"]}, click to reopen`
                               : `Status Pending for ${r["Ref No"]}, click to confirm completion`
                           }
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea] ${
-                            isCompleted
-                              ? "border-[#1f8f5f]/30 bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] hover:bg-[#1f8f5f]/15"
-                              : "border-[#d98a00]/40 bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] hover:bg-[#d98a00]/15"
-                          }`}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea] ${isCompleted
+                            ? "border-[#1f8f5f]/30 bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] hover:bg-[#1f8f5f]/15"
+                            : "border-[#d98a00]/40 bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] hover:bg-[#d98a00]/15"
+                            }`}
                         >
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
-                            }`}
+                            className={`w-1.5 h-1.5 rounded-full ${isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
+                              }`}
                           />
                           <span>{isCompleted ? "Provisioned" : "Pending"}</span>
                         </button>
                       ) : (
                         <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
                           <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
-                            }`}
+                            className={`w-1.5 h-1.5 rounded-full ${isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
+                              }`}
                           />
                           <span
                             className={
@@ -687,12 +670,11 @@ const getRecordHospitalEntries = (
                           <div
                             role="menu"
                             aria-label={`Row actions for ${r["Ref No"]}`}
-                            className={`absolute right-0 z-30 w-44 rounded-md border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] shadow-md py-1 ${
-                              filteredRecords.length > 3 &&
+                            className={`absolute right-0 z-30 w-44 rounded-md border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] shadow-md py-1 ${filteredRecords.length > 3 &&
                               idx >= filteredRecords.length - 2
-                                ? "bottom-full mb-1"
-                                : "top-full mt-1"
-                            }`}
+                              ? "bottom-full mb-1"
+                              : "top-full mt-1"
+                              }`}
                           >
                             <Link
                               href={

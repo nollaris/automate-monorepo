@@ -583,7 +583,7 @@
           "requests"
         ],
         "summary": "Get Requests",
-        "description": "List user requests with server-side pagination, search filtering, and sorting.",
+        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests__get",
         "security": [
           {
@@ -629,6 +629,55 @@
               ],
               "default": "",
               "title": "Q"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "pending",
+                "completed"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "ad",
+                "email",
+                "internet",
+                "webapp",
+                "vpn"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "hospital",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hospital"
             }
           },
           {
@@ -707,7 +756,7 @@
           "requests"
         ],
         "summary": "Get Requests",
-        "description": "List user requests with server-side pagination, search filtering, and sorting.",
+        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests_get",
         "security": [
           {
@@ -753,6 +802,55 @@
               ],
               "default": "",
               "title": "Q"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "pending",
+                "completed"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "ad",
+                "email",
+                "internet",
+                "webapp",
+                "vpn"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Scope"
+            }
+          },
+          {
+            "name": "hospital",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hospital"
             }
           },
           {
@@ -823,6 +921,60 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/requests/summary": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Get Requests Summary",
+        "description": "Returns aggregate counts (total, completed, pending) and top 10 recent records.",
+        "operationId": "get_requests_summary_api_v1_requests_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_dict_str__Any__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/requests/filters": {
+      "get": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Get Request Filters",
+        "description": "Returns available hospital and scope filter options from the database.",
+        "operationId": "get_request_filters_api_v1_requests_filters_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_dict_str__Any__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/requests/{ref_no}/candidates": {
@@ -1331,6 +1483,23 @@
             "schema": {
               "type": "string",
               "title": "Job Id"
+            }
+          },
+          {
+            "name": "log_offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Log Offset"
             }
           }
         ],
