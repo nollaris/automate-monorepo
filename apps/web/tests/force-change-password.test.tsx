@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-vi.mock("@/context/AuthContext", () => ({
+vi.mock("@/context/auth-context", () => ({
   useAuth: () => ({
     user: mockUser,
     token: mockUser ? "mock-token" : null,
@@ -42,8 +42,8 @@ vi.mock("@/lib/api", () => ({
   },
 }));
 
-vi.mock("@/components/sidebar", () => ({
-  Sidebar: () => <aside data-testid="sidebar">Sidebar</aside>,
+vi.mock("@/components/app-sidebar", () => ({
+  AppSidebar: () => <aside data-testid="sidebar">Sidebar</aside>,
 }));
 
 vi.mock("@/components/site-header", () => ({
