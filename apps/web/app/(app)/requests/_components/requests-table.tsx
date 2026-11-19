@@ -21,7 +21,6 @@ import {
 } from "@repo/ui/components/dropdown-menu";
 import {
   DataTable,
-  DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
 import {
@@ -295,9 +294,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     () => [
       {
         accessorKey: "Ref No",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Request No." />
-        ),
+        header: "Request No.",
         cell: ({ row }) => (
           <span className="font-mono font-semibold text-foreground whitespace-nowrap">
             {row.original["Ref No"]}
@@ -319,9 +316,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
           row["ชื่อผู้ขอ (ภาษาอังกฤษ)"] ||
           row["ชื่อผู้ขอ (ภาษาไทย)"] ||
           "Unknown Requester",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Requester" />
-        ),
+        header: "Requester",
         cell: ({ row }) => {
           const r = row.original;
           const primaryName =
@@ -529,9 +524,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       },
       {
         accessorKey: "created_at",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Logged At" />
-        ),
+        header: "Logged At",
         cell: ({ row }) => (
           <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
             {formatDate(row.original.created_at)}
@@ -695,6 +688,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
         columns={columns}
         data={filteredRecords}
         getRowId={(r, idx) => r["Ref No"] || String(idx)}
+        enableSorting={false}
         onRowClick={handleRowClickAction}
         emptyState={
           <div className="px-6 py-16 text-center text-muted-foreground">

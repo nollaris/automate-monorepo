@@ -9,7 +9,6 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { Alert } from "@repo/ui/components/alert";
 import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import {
   Select,
   SelectContent,
@@ -19,7 +18,6 @@ import {
 } from "@repo/ui/components/select";
 import {
   DataTable,
-  DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
 import { LogsHeader } from "./logs-header";
@@ -175,13 +173,7 @@ export function LogsDataTable() {
     () => [
       {
         accessorKey: "timestamp",
-        header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title="Timestamp"
-            className="font-mono"
-          />
-        ),
+        header: () => <span className="font-mono">Timestamp</span>,
         cell: ({ row }) => (
           <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
             {row.original.timestamp}
@@ -190,9 +182,7 @@ export function LogsDataTable() {
       },
       {
         accessorKey: "action",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Action" />
-        ),
+        header: "Action",
         cell: ({ row }) => {
           const action = row.original.action;
           return (
@@ -207,9 +197,7 @@ export function LogsDataTable() {
       },
       {
         accessorKey: "username",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Actor" />
-        ),
+        header: "Actor",
         cell: ({ row }) => {
           const log = row.original;
           return (
@@ -477,33 +465,20 @@ export function LogsDataTable() {
         ref={tableContainerRef}
         className="bg-card rounded-md border border-border overflow-hidden shadow-xs"
       >
-        {loading ? (
-          <div className="p-4 space-y-2.5" aria-hidden="true">
-            {[0, 1, 2, 3, 4, 5].map((row) => (
-              <div key={row} className="flex items-center justify-between gap-3">
-                <Skeleton className="h-4 w-28" />
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-20" />
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-24" />
-                <Skeleton className="h-4 w-16" />
-                <Skeleton className="h-4 w-14" />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <DataTable
-            columns={columns}
-            data={logs}
-            getRowId={(log) => String(log.id)}
-            emptyState={
-              <div className="py-10 text-center text-muted-foreground">
-                <Logs className="w-6 h-6 mx-auto mb-1 opacity-40" />
-                <span>No audit records match active criteria.</span>
-              </div>
-            }
-          />
-        )}
+        <DataTable
+          columns={columns}
+          data={logs}
+          getRowId={(log) => String(log.id)}
+          enableSorting={false}
+          isLoading={loading}
+          loadingRows={6}
+          emptyState={
+            <div className="py-10 text-center text-muted-foreground">
+              <Logs className="w-6 h-6 mx-auto mb-1 opacity-40" />
+              <span>No audit records match active criteria.</span>
+            </div>
+          }
+        />
 
         {/* Pagination Toolbar matching requests table */}
         <div className="px-3 py-2 border-t border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between text-xs bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
