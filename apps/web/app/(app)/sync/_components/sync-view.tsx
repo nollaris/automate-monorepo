@@ -5,9 +5,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { syncService, type SyncJob } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
-import { Alert } from "@/components/ui/Alert";
-import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { Alert } from "@repo/ui/components/alert";
+import { Modal } from "@repo/ui/components/dialog";
+import { Button } from "@repo/ui/components/button";
 import {
   RefreshCw,
   XCircle,

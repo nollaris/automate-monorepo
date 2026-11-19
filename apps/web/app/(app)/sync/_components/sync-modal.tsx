@@ -2,8 +2,8 @@
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { Modal } from "@repo/ui/components/dialog";
+import { Button } from "@repo/ui/components/button";
 import { syncService, type SyncScope, type SyncJob } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import {

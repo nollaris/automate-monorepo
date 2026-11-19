@@ -7,8 +7,8 @@ import { requestKeys } from "@/lib/query-keys";
 import type { KpiStats } from "@/types";
 import { KpiCards } from "./kpi-cards";
 import { RecentRequestsTable } from "./recent-requests-table";
-import { Alert } from "@/components/ui/Alert";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Alert } from "@repo/ui/components/alert";
+import { Skeleton } from "@repo/ui/components/skeleton";
 
 export function Dashboard() {
   const {

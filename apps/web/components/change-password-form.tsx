@@ -6,9 +6,9 @@ import Link from "next/link";
 import { useAuth } from "@/context/auth-context";
 import { authService } from "@/lib/api";
 import { generateRandomPassword, validatePasswordPolicy } from "@/lib/password";
-import { Input } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
-import { Alert } from "@/components/ui/Alert";
+import { Input } from "@repo/ui/components/input";
+import { Button } from "@repo/ui/components/button";
+import { Alert } from "@repo/ui/components/alert";
 import {
   Server,
   Sparkles,

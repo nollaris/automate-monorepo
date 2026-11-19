@@ -1,8 +1,8 @@
 "use client";
 
 import React from "react";
-import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { Modal } from "@repo/ui/components/dialog";
+import { Button } from "@repo/ui/components/button";
 import type { RequestRecord } from "@/types";
 import {
   ExternalLink,

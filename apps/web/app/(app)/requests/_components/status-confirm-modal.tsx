@@ -2,8 +2,8 @@
 
 import React from "react";
 import type { RequestRecord } from "@/types";
-import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { Modal } from "@repo/ui/components/dialog";
+import { Button } from "@repo/ui/components/button";
 import { ArrowRight, CheckCircle2, Clock } from "lucide-react";
 
 export interface StatusConfirmModalProps {

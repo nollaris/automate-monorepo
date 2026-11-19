@@ -10,11 +10,10 @@ import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
 import { useAuth } from "@/context/auth-context";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { Alert } from "@/components/ui/Alert";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@repo/ui/components/button";
+import { Badge } from "@repo/ui/components/badge";
+import { Switch } from "@repo/ui/components/switch";
+import { Skeleton } from "@repo/ui/components/skeleton";
 import {
   generateAdScript,
   generateEmailScript,
@@ -514,13 +513,17 @@ export function RequestDetailView({
                 <span className="text-xs text-[#667085] dark:text-[#94a3b8]">
                   Status:
                 </span>
-                <ToggleSwitch
-                  checked={isCompleted}
-                  onChange={handleToggle}
-                  size="sm"
-                  activeLabel="Done"
-                  inactiveLabel="Pending"
-                />
+                <div className="inline-flex items-center gap-2">
+                  <Switch
+                    checked={isCompleted}
+                    onCheckedChange={() => handleToggle()}
+                    size="sm"
+                    aria-label="Provisioning status"
+                  />
+                  <span className="text-xs font-medium text-foreground select-none">
+                    {isCompleted ? "Done" : "Pending"}
+                  </span>
+                </div>
               </div>
             )}
             {isInline && (

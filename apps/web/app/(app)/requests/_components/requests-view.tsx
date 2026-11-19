@@ -16,7 +16,7 @@ import type { RequestRecord } from "@/types";
 import { RequestsTable } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
-import { Alert } from "@/components/ui/Alert";
+import { Alert } from "@repo/ui/components/alert";
 
 const VALID_STATUSES = ["all", "pending", "completed"] as const;
 const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;

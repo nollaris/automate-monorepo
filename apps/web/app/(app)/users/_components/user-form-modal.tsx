@@ -1,9 +1,16 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { Input } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
+import { Modal } from "@repo/ui/components/dialog";
+import { Input } from "@repo/ui/components/input";
+import { Button } from "@repo/ui/components/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/select";
 import type { User } from "@/types";
 import { generateRandomPassword, validatePasswordPolicy } from "@/lib/password";
 import {
@@ -223,22 +230,28 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
         />
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          <label className="block text-xs font-medium text-foreground mb-1.5">
             Role
           </label>
-          <select
+          <Select
             value={role}
-            onChange={(e) => setRole(e.target.value as any)}
-            className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition"
+            onValueChange={(val) => {
+              if (val) setRole(val as "admin" | "operator" | "audit");
+            }}
           >
-            <option value="operator">
-              Operator (Upload, view, toggle status)
-            </option>
-            <option value="admin">
-              Administrator (Manage users, full privileges)
-            </option>
-            <option value="audit">Auditor (Read-only access)</option>
-          </select>
+            <SelectTrigger className="w-full h-9 text-xs sm:text-sm" aria-label="Role">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="operator">
+                Operator (Upload, view, toggle status)
+              </SelectItem>
+              <SelectItem value="admin">
+                Administrator (Manage users, full privileges)
+              </SelectItem>
+              <SelectItem value="audit">Auditor (Read-only access)</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
 
         {isEdit ? (

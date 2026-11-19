@@ -3,9 +3,9 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { useAuth } from "@/context/auth-context";
 import { settingsService, type DatabaseStats } from "@/lib/api";
-import { Alert } from "@/components/ui/Alert";
-import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { Alert } from "@repo/ui/components/alert";
+import { Modal } from "@repo/ui/components/dialog";
+import { Button } from "@repo/ui/components/button";
 import {
   Database,
   Trash2,
