@@ -34,17 +34,17 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
     const isYes =
       value === "Yes" || value === "ขอ" || value === "✓" || value === "true";
     return (
-      <div className="flex items-center justify-between p-2.5 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40">
-        <span className="text-xs text-slate-600 dark:text-slate-400 font-medium">
+      <div className="flex items-center justify-between p-2.5 rounded-md border border-border bg-muted/40">
+        <span className="text-xs text-muted-foreground font-medium">
           {label}
         </span>
         {isYes ? (
-          <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
+          <span className="inline-flex items-center gap-1 text-done text-xs font-semibold">
             <Check className="w-3.5 h-3.5" />
             <span>Requested</span>
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-slate-400 dark:text-slate-500 text-xs font-medium">
+          <span className="inline-flex items-center gap-1 text-muted-foreground text-xs font-medium">
             <Minus className="w-3.5 h-3.5" />
             <span>None</span>
           </span>
@@ -59,14 +59,14 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
       onClose={onClose}
       title={
         <div className="flex items-center gap-2">
-          <span className="font-mono text-blue-600 dark:text-blue-400">
+          <span className="font-mono text-primary">
             {record["Ref No"]}
           </span>
           <span
             className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
               isCompleted
-                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800"
-                : "bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800"
+                ? "bg-done-surface text-done border border-done/30"
+                : "bg-pending-surface text-pending border border-pending/30"
             }`}
           >
             {isCompleted ? "Completed" : "Pending"}
@@ -77,41 +77,41 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
     >
       <div className="space-y-5">
         {/* Basic requester details */}
-        <div className="p-4 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+        <div className="p-4 rounded-md border border-border bg-muted/40 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground tracking-tight">
             <User className="w-3.5 h-3.5" />
             <span>Requester Profile</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">
+              <span className="text-muted-foreground block">
                 Name (Thai):
               </span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
+              <span className="font-medium text-foreground">
                 {record["ชื่อผู้ขอ (ภาษาไทย)"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">
+              <span className="text-muted-foreground block">
                 Name (English):
               </span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
+              <span className="font-medium text-foreground">
                 {record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">
+              <span className="text-muted-foreground block">
                 Employee ID:
               </span>
-              <span className="font-mono font-medium text-slate-800 dark:text-slate-200">
+              <span className="font-mono font-medium text-foreground">
                 {record["รหัสพนักงานผู้ขอ"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">
+              <span className="text-muted-foreground block">
                 Position:
               </span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
+              <span className="font-medium text-foreground">
                 {record["ตำแหน่ง"] || "-"}
               </span>
             </div>
@@ -119,41 +119,41 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
         </div>
 
         {/* Organization & Department */}
-        <div className="p-4 rounded-xl border border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/50 space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+        <div className="p-4 rounded-md border border-border bg-muted/40 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground tracking-tight">
             <Building className="w-3.5 h-3.5" />
             <span>Department & Organization</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">
+              <span className="text-muted-foreground block">
                 Company / Hospital:
               </span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
+              <span className="font-medium text-foreground">
                 {record["โรงพยาบาล"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">
+              <span className="text-muted-foreground block">
                 Department:
               </span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
+              <span className="font-medium text-foreground">
                 {record["แผนก"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">
+              <span className="text-muted-foreground block">
                 Request Type:
               </span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
+              <span className="font-medium text-foreground">
                 {record["ประเภทการขอ"] || "-"}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 dark:text-slate-500 block">
+              <span className="text-muted-foreground block">
                 Staff Type:
               </span>
-              <span className="font-medium text-slate-800 dark:text-slate-200">
+              <span className="font-medium text-foreground">
                 {record["สังกัด"] || "-"}
               </span>
             </div>
@@ -162,7 +162,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
 
         {/* Requested Services */}
         <div className="space-y-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+          <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground tracking-tight">
             <Shield className="w-3.5 h-3.5" />
             <span>Requested Access Rights</span>
           </div>
@@ -182,7 +182,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
         </div>
 
         {/* Timestamps */}
-        <div className="flex items-center gap-4 text-2xs sm:text-xs text-slate-400 dark:text-slate-500 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex items-center gap-4 text-xs text-muted-foreground pt-2 border-t border-border">
           <div className="flex items-center gap-1">
             <Calendar className="w-3 h-3" />
             <span>Created: {record.created_at || "-"}</span>
@@ -191,7 +191,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
         </div>
 
         {/* Action footer */}
-        <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-between pt-3 border-t border-border">
           <Button variant="ghost" size="sm" onClick={onClose}>
             Close
           </Button>
@@ -199,7 +199,7 @@ export const RequestDetailModal: React.FC<RequestDetailModalProps> = ({
           {record["Ref No"] && (
             <Link
               href={`/requests/${encodeURIComponent(record["Ref No"])}`}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 rounded-xl transition shadow-xs"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-primary-foreground bg-primary hover:bg-ad-blue-hover rounded-md transition shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <span>Open Full Detail & Script</span>
               <ExternalLink className="w-3.5 h-3.5" />

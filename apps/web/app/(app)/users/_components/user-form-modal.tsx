@@ -143,7 +143,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-400 text-xs">
+          <div className="p-3 rounded-md bg-destructive/10 border border-destructive/30 text-destructive text-xs">
             {error}
           </div>
         )}
@@ -162,14 +162,14 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
         {!isEdit && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="block text-xs font-medium text-foreground">
                 Default Password (at least 8 characters)
               </label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleGeneratePassword}
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700 dark:hover:text-blue-400 flex items-center gap-1 transition cursor-pointer"
+                  className="text-xs font-medium text-primary hover:underline flex items-center gap-1 transition cursor-pointer"
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>Generate Secure Password</span>
@@ -178,11 +178,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 flex items-center gap-1 transition cursor-pointer"
+                    className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition cursor-pointer"
                     title="Copy password"
                   >
                     {copied ? (
-                      <Check className="w-3 h-3 text-emerald-500" />
+                      <Check className="w-3 h-3 text-done" />
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
@@ -204,7 +204,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+                className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition cursor-pointer"
                 tabIndex={-1}
               >
                 {showPassword ? (
@@ -215,7 +215,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               </button>
             </div>
 
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+            <p className="text-[11px] text-muted-foreground mt-1">
               Password must be at least 8 characters.
             </p>
           </div>
@@ -261,11 +261,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               id="isActiveCheck"
               checked={isActive}
               onChange={(e) => setIsActive(e.target.checked)}
-              className="rounded text-blue-600 focus:ring-blue-500"
+              className="rounded text-primary focus:ring-ring"
             />
             <label
               htmlFor="isActiveCheck"
-              className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
+              className="text-xs font-medium text-foreground cursor-pointer"
             >
               Active Account
             </label>
@@ -277,18 +277,18 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               id="mustChangeCheck"
               checked={mustChangePassword}
               onChange={(e) => setMustChangePassword(e.target.checked)}
-              className="rounded text-blue-600 focus:ring-blue-500"
+              className="rounded text-primary focus:ring-ring"
             />
             <label
               htmlFor="mustChangeCheck"
-              className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
+              className="text-xs font-medium text-foreground cursor-pointer"
             >
               Require password change on first sign in
             </label>
           </div>
         )}
 
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-border">
           <Button
             variant="secondary"
             onClick={onClose}
