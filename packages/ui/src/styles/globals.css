@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Provisioning Desk Tokens */
+  --color-paper: #f6f6f3;
+  --color-graphite: #1d2330;
+
+  --color-ad-blue: #2f5bea;
+  --color-ad-blue-hover: #2449bf;
+  --color-ad-blue-surface: #eff3fe;
+
+  --color-mail-violet: #7a4fd6;
+  --color-mail-violet-hover: #653bbd;
+  --color-mail-violet-surface: #f5f0fc;
+
+  --color-done: #1f8f5f;
+  --color-done-surface: #edf8f3;
+  --color-pending: #d98a00;
+  --color-pending-surface: #fdf6ea;
+  --color-destructive-token: #dc2626;
+
+  /* ShadCN Semantic Variables mapped to Provisioning Desk */
+  --background: #f6f6f3;
+  --foreground: #1d2330;
+  --card: #ffffff;
+  --card-foreground: #1d2330;
+  --popover: #ffffff;
+  --popover-foreground: #1d2330;
+  --primary: #2f5bea;
+  --primary-foreground: #ffffff;
+  --secondary: #eeeee9;
+  --secondary-foreground: #1d2330;
+  --muted: #eeeee9;
+  --muted-foreground: #667085;
+  --accent: #eeeee9;
+  --accent-foreground: #1d2330;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e2e2dc;
+  --input: #e2e2dc;
+  --ring: #2f5bea;
+  --radius: 0.375rem;
+
+  /* Legacy surface aliases */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-primary: var(--primary);
+  --color-primary-hover: #2449bf;
+  --color-accent: #7a4fd6;
+
+  /* Density & Precision Spacing */
+  --space-2xs: 2px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+}
+
+.dark {
+  --background: #11151c;
+  --foreground: #f3f4f6;
+  --card: #181e28;
+  --card-foreground: #f3f4f6;
+  --popover: #181e28;
+  --popover-foreground: #f3f4f6;
+  --primary: #2f5bea;
+  --primary-foreground: #ffffff;
+  --secondary: #202735;
+  --secondary-foreground: #f3f4f6;
+  --muted: #202735;
+  --muted-foreground: #94a3b8;
+  --accent: #202735;
+  --accent-foreground: #f3f4f6;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #283244;
+  --input: #283244;
+  --ring: #2f5bea;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+
+  --color-ad-blue-surface: #1e2844;
+  --color-mail-violet-surface: #261f3d;
+  --color-done-surface: #142a22;
+  --color-pending-surface: #2b2210;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-ad-blue: var(--color-ad-blue);
+  --color-ad-blue-hover: var(--color-ad-blue-hover);
+  --color-ad-blue-surface: var(--color-ad-blue-surface);
+  --color-mail-violet: var(--color-mail-violet);
+  --color-mail-violet-hover: var(--color-mail-violet-hover);
+  --color-mail-violet-surface: var(--color-mail-violet-surface);
+  --color-done: var(--color-done);
+  --color-done-surface: var(--color-done-surface);
+  --color-pending: var(--color-pending);
+  --color-pending-surface: var(--color-pending-surface);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+}
