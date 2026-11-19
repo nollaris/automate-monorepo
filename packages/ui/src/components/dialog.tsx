@@ -64,6 +64,7 @@ export const DialogContent = React.forwardRef<
         <BaseDialog.Popup
           ref={ref}
           data-slot="dialog-content"
+          aria-modal="true"
           className={cn(
             "pointer-events-auto relative w-full max-h-[92dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden rounded-t-lg sm:rounded-lg bg-card text-card-foreground border border-border shadow-xl text-left focus:outline-none",
             maxWidthClasses[maxWidth],

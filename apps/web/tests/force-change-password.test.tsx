@@ -84,7 +84,7 @@ describe("First-login force change password modal", () => {
       ),
     ).toBeInTheDocument();
 
-    const backdrop = dialog.querySelector(".backdrop-blur-sm");
+    const backdrop = document.querySelector(".backdrop-blur-sm");
     expect(backdrop).not.toBeNull();
   });
 
@@ -96,7 +96,7 @@ describe("First-login force change password modal", () => {
     );
 
     const dialog = screen.getByRole("dialog");
-    const backdrop = dialog.querySelector(".backdrop-blur-sm") as HTMLElement;
+    const backdrop = document.querySelector(".backdrop-blur-sm") as HTMLElement;
 
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.click(backdrop);
