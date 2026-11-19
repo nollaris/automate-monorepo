@@ -1,10 +1,29 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
 import type { RequestHospitalFilterOption } from "@/lib/api";
-import { Button } from "@/components/ui/Button";
+import { Button } from "@repo/ui/components/button";
+import { Badge } from "@repo/ui/components/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/select";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@repo/ui/components/dropdown-menu";
+import {
+  DataTable,
+  DataTableColumnHeader,
+  type ColumnDef,
+} from "@repo/ui/components/data-table";
 import {
   Trash2,
   Search,
@@ -80,34 +99,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     "all" | "pending" | "completed"
   >("pending");
   const [internalHospitalFilter, setInternalHospitalFilter] = useState("all");
-  const [openMenuRefNo, setOpenMenuRefNo] = useState<string | null>(null);
-  const openMenuContainerRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    if (!openMenuRefNo) return;
-
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        openMenuContainerRef.current &&
-        !openMenuContainerRef.current.contains(event.target as Node)
-      ) {
-        setOpenMenuRefNo(null);
-      }
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpenMenuRefNo(null);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [openMenuRefNo]);
 
   const search = onSearchChange !== undefined ? searchValue : internalSearch;
   const statusFilter =
@@ -289,13 +280,314 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     }
   };
 
-  const handleRowClickAction = (record: RequestRecord) => {
-    if (onRowClick) {
-      onRowClick(record);
-    } else if (onOpenView) {
-      onOpenView(record);
-    }
-  };
+  const handleRowClickAction = useCallback(
+    (record: RequestRecord) => {
+      if (onRowClick) {
+        onRowClick(record);
+      } else if (onOpenView) {
+        onOpenView(record);
+      }
+    },
+    [onRowClick, onOpenView],
+  );
+
+  const columns = useMemo<ColumnDef<RequestRecord>[]>(
+    () => [
+      {
+        accessorKey: "Ref No",
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title="Request No." />
+        ),
+        cell: ({ row }) => (
+          <span className="font-mono font-semibold text-foreground whitespace-nowrap">
+            {row.original["Ref No"]}
+          </span>
+        ),
+      },
+      {
+        accessorKey: "ประเภทการขอ",
+        header: "Type",
+        cell: ({ row }) => (
+          <Badge variant="neutral" className="px-1.5 py-0 text-[10px] whitespace-nowrap">
+            {row.original["ประเภทการขอ"]}
+          </Badge>
+        ),
+      },
+      {
+        id: "requester",
+        accessorFn: (row) =>
+          row["ชื่อผู้ขอ (ภาษาอังกฤษ)"] ||
+          row["ชื่อผู้ขอ (ภาษาไทย)"] ||
+          "Unknown Requester",
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title="Requester" />
+        ),
+        cell: ({ row }) => {
+          const r = row.original;
+          const primaryName =
+            r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] ||
+            r["ชื่อผู้ขอ (ภาษาไทย)"] ||
+            "Unknown Requester";
+          const secondaryName =
+            r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] && r["ชื่อผู้ขอ (ภาษาไทย)"]
+              ? r["ชื่อผู้ขอ (ภาษาไทย)"]
+              : null;
+          return (
+            <div className="whitespace-nowrap">
+              <div className="flex items-center gap-1.5">
+                <span className="font-medium text-foreground">
+                  {primaryName}
+                </span>
+                {(r["ชื่อผู้เขียน (ภาษาไทย)"] ||
+                  r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]) && (
+                  <Badge
+                    variant="neutral"
+                    title={`Submitted by: ${
+                      r["ชื่อผู้เขียน (ภาษาไทย)"] ||
+                      r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]
+                    }${
+                      r["รหัสพนักงานผู้เขียน"]
+                        ? ` (#${r["รหัสพนักงานผู้เขียน"]})`
+                        : ""
+                    }`}
+                    className="px-1.5 py-0 text-[10px]"
+                  >
+                    ขอแทน
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
+                {secondaryName && <span>{secondaryName}</span>}
+                {secondaryName && r["ตำแหน่ง"] && <span>•</span>}
+                {r["ตำแหน่ง"] && <span>{r["ตำแหน่ง"]}</span>}
+              </div>
+            </div>
+          );
+        },
+      },
+      {
+        id: "hospital",
+        enableSorting: false,
+        header: "Hospital",
+        cell: ({ row }) => {
+          const r = row.original;
+          const hospitalsList =
+            r.hospitals && r.hospitals.length > 0
+              ? r.hospitals.map((h) => h.name_th || h.code).filter(Boolean)
+              : r["โรงพยาบาล"]
+                ? r["โรงพยาบาล"]
+                    .split(",")
+                    .map((h) => h.trim())
+                    .filter(Boolean)
+                : [];
+          return hospitalsList.length > 0 ? (
+            <div className="flex flex-wrap items-center gap-1 max-w-[220px]">
+              {hospitalsList.map((hosp, hIdx) => (
+                <Badge
+                  key={`${hosp}-${hIdx}`}
+                  variant="neutral"
+                  className="px-1.5 py-0 text-[10px] whitespace-nowrap"
+                >
+                  {hosp}
+                </Badge>
+              ))}
+            </div>
+          ) : (
+            <span className="text-muted-foreground text-[11px]">-</span>
+          );
+        },
+      },
+      {
+        id: "scope",
+        enableSorting: false,
+        header: "Scope",
+        cell: ({ row }) => {
+          const r = row.original;
+          const hasAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
+          const hasEmail =
+            r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
+          const hasInternet = r["Internet"]?.trim().toUpperCase() === "Y";
+          const hasWebApp =
+            r["External Web App"]?.trim().toUpperCase() === "Y";
+          const hasVpn =
+            r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
+
+          return (
+            <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
+              {hasAd && (
+                <Badge
+                  variant="cobalt"
+                  className="px-1.5 py-0.5 text-[10px] font-mono"
+                  title="Active Directory Domain Account"
+                  icon={<Server className="w-3 h-3" />}
+                >
+                  AD
+                </Badge>
+              )}
+              {hasEmail && (
+                <Badge
+                  variant="violet"
+                  className="px-1.5 py-0.5 text-[10px] font-mono"
+                  title="Exchange Online / O365 Mailbox"
+                  icon={<Mail className="w-3 h-3" />}
+                >
+                  Mailbox
+                </Badge>
+              )}
+              {hasInternet && (
+                <Badge
+                  variant="neutral"
+                  className="px-1.5 py-0.5 text-[10px] font-mono"
+                  title="Internet Access"
+                  icon={<Wifi className="w-2.5 h-2.5" />}
+                >
+                  Net
+                </Badge>
+              )}
+              {hasWebApp && (
+                <Badge
+                  variant="neutral"
+                  className="px-1.5 py-0.5 text-[10px] font-mono"
+                  title="External Web App"
+                  icon={<Globe className="w-2.5 h-2.5" />}
+                >
+                  Web
+                </Badge>
+              )}
+              {hasVpn && (
+                <Badge
+                  variant="neutral"
+                  className="px-1.5 py-0.5 text-[10px] font-mono"
+                  title="Radiology VPN"
+                  icon={<Shield className="w-2.5 h-2.5" />}
+                >
+                  VPN
+                </Badge>
+              )}
+              {!hasAd && !hasEmail && !hasInternet && !hasWebApp && !hasVpn && (
+                <span className="text-muted-foreground text-[10px]">-</span>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "status",
+        header: "Status",
+        meta: { headerClassName: "text-center", cellClassName: "text-center whitespace-nowrap" },
+        cell: ({ row }) => {
+          const r = row.original;
+          const isCompleted = r.status === "completed";
+          return (
+            <div onClick={(e) => e.stopPropagation()}>
+              {canEdit ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onRequestStatusChange
+                      ? onRequestStatusChange(r)
+                      : onToggleStatus(r["Ref No"])
+                  }
+                  title={
+                    isCompleted
+                      ? "Click to reopen as Pending"
+                      : "Click to mark as Provisioned"
+                  }
+                  aria-label={
+                    isCompleted
+                      ? `Status Provisioned for ${r["Ref No"]}, click to reopen`
+                      : `Status Pending for ${r["Ref No"]}, click to confirm completion`
+                  }
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    isCompleted
+                      ? "border-done/30 bg-done-surface text-done hover:bg-done/15"
+                      : "border-pending/40 bg-pending-surface text-pending hover:bg-pending/15"
+                  }`}
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isCompleted ? "bg-done" : "bg-pending"
+                    }`}
+                  />
+                  <span>{isCompleted ? "Provisioned" : "Pending"}</span>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      isCompleted ? "bg-done" : "bg-pending"
+                    }`}
+                  />
+                  <span className={isCompleted ? "text-done" : "text-pending"}>
+                    {isCompleted ? "Provisioned" : "Pending"}
+                  </span>
+                </span>
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: "created_at",
+        header: ({ column }) => (
+          <DataTableColumnHeader column={column} title="Logged At" />
+        ),
+        cell: ({ row }) => (
+          <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+            {formatDate(row.original.created_at)}
+          </span>
+        ),
+      },
+      {
+        id: "actions",
+        enableSorting: false,
+        header: "Actions",
+        meta: { headerClassName: "text-right", cellClassName: "text-right whitespace-nowrap" },
+        cell: ({ row }) => {
+          const r = row.original;
+          const viewHref = getViewHref
+            ? getViewHref(r["Ref No"])
+            : `/requests/${encodeURIComponent(r["Ref No"])}/view`;
+          return (
+            <div onClick={(e) => e.stopPropagation()} className="inline-block">
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  aria-label={`Actions for ${r["Ref No"]}`}
+                  title="Actions"
+                  className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <MoreVertical className="w-4 h-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  aria-label={`Row actions for ${r["Ref No"]}`}
+                >
+                  <DropdownMenuItem
+                    render={
+                      <Link href={viewHref} className="w-full" />
+                    }
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-primary" />
+                    <span>Open workspace</span>
+                  </DropdownMenuItem>
+                  {isAdmin && (
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => onDeleteRecord(r["Ref No"])}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete request</span>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          );
+        },
+      },
+    ],
+    [canEdit, getViewHref, isAdmin, onDeleteRecord, onRequestStatusChange, onToggleStatus],
+  );
 
   const hasActiveFilters = hospitalFilter !== "all" || Boolean(search);
 
@@ -330,34 +622,45 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
 
             {/* Dropdown Filters: Hospital, Status */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <select
-                aria-label="Filter by hospital"
+              <Select
                 value={hospitalFilter}
-                onChange={(e) => setHospitalFilter(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer max-w-full sm:max-w-[180px]"
+                onValueChange={(val) => {
+                  if (val) setHospitalFilter(val);
+                }}
               >
-                <option value="all">โรงพยาบาล: ทั้งหมด</option>
-                {hospitalOptions.map((hosp) => (
-                  <option key={hosp.code} value={hosp.code}>
-                    {hosp.label}
-                  </option>
-                ))}
-              </select>
+                <SelectTrigger
+                  aria-label="Filter by hospital"
+                  className="max-w-full sm:max-w-[180px]"
+                >
+                  <SelectValue placeholder="โรงพยาบาล: ทั้งหมด" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">โรงพยาบาล: ทั้งหมด</SelectItem>
+                  {hospitalOptions.map((hosp) => (
+                    <SelectItem key={hosp.code} value={hosp.code}>
+                      {hosp.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
 
-              <select
-                aria-label="Filter by status"
+              <Select
                 value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(
-                    e.target.value as "all" | "pending" | "completed",
-                  )
-                }
-                className="px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea] focus:border-[#2f5bea] cursor-pointer"
+                onValueChange={(val) => {
+                  if (val) {
+                    setStatusFilter(val as "all" | "pending" | "completed");
+                  }
+                }}
               >
-                <option value="all">สถานะ: ทั้งหมด</option>
-                <option value="pending">สถานะ: Pending</option>
-                <option value="completed">สถานะ: Provisioned</option>
-              </select>
+                <SelectTrigger aria-label="Filter by status">
+                  <SelectValue placeholder="สถานะ: ทั้งหมด" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">สถานะ: ทั้งหมด</SelectItem>
+                  <SelectItem value="pending">สถานะ: Pending</SelectItem>
+                  <SelectItem value="completed">สถานะ: Provisioned</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
@@ -388,333 +691,25 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
         </div>
       </div>
 
-      {/* Empty State */}
-      {filteredRecords.length === 0 ? (
-        <div className="px-6 py-16 text-center text-[#667085]">
-          <Inbox className="w-6 h-6 mx-auto mb-2 text-[#667085]" />
-          <p className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-            No access requests found
-          </p>
-          <p className="text-[11px] text-[#667085] mt-1 max-w-sm mx-auto">
-            {hasActiveFilters
-              ? "No requests match the current search or filter criteria."
-              : "The requests queue is currently clear."}
-          </p>
-        </div>
-      ) : (
-        <div className="overflow-x-auto w-full">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3]/80 dark:bg-[#11151c]/80 text-[#667085] dark:text-[#94a3b8] font-medium select-none">
-                <th className="px-3.5 py-2.5 whitespace-nowrap">Request No.</th>
-                <th className="px-3.5 py-2.5 whitespace-nowrap">Type</th>
-                <th className="px-3.5 py-2.5 whitespace-nowrap">Requester</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Hospital</th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Scope</th>
-                <th className="px-3 py-2.5 text-center whitespace-nowrap">
-                  Status
-                </th>
-                <th className="px-3 py-2.5 whitespace-nowrap">Logged At</th>
-                <th className="px-3.5 py-2.5 text-right whitespace-nowrap">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
-              {filteredRecords.map((r, idx) => {
-                const isCompleted = r.status === "completed";
-                const hasAd =
-                  r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
-                const hasEmail =
-                  r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
-                const hasInternet = r["Internet"]?.trim().toUpperCase() === "Y";
-                const hasWebApp =
-                  r["External Web App"]?.trim().toUpperCase() === "Y";
-                const hasVpn =
-                  r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
-
-                const primaryName =
-                  r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] ||
-                  r["ชื่อผู้ขอ (ภาษาไทย)"] ||
-                  "Unknown Requester";
-                const secondaryName =
-                  r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] && r["ชื่อผู้ขอ (ภาษาไทย)"]
-                    ? r["ชื่อผู้ขอ (ภาษาไทย)"]
-                    : null;
-
-                const deptInfo = r["แผนก"] || r["ฝ่าย"] || r["สังกัด"] || "-";
-                const hospitalsList =
-                  r.hospitals && r.hospitals.length > 0
-                    ? r.hospitals
-                      .map((h) => h.name_th || h.code)
-                      .filter(Boolean)
-                    : r["โรงพยาบาล"]
-                      ? r["โรงพยาบาล"]
-                        .split(",")
-                        .map((h) => h.trim())
-                        .filter(Boolean)
-                      : [];
-
-                return (
-                  <tr
-                    key={r["Ref No"] || idx}
-                    onClick={() => handleRowClickAction(r)}
-                    className="transition-colors cursor-pointer hover:bg-[#f6f6f3]/80 dark:hover:bg-[#202735]/50"
-                  >
-                    {/* Request No */}
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <span className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-                        {r["Ref No"]}
-                      </span>
-                    </td>
-
-                    {/* Type */}
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <span className="px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]">
-                        {r["ประเภทการขอ"]}
-                      </span>
-                    </td>
-
-                    {/* Requester Identity */}
-                    <td className="px-3.5 py-2.5 whitespace-nowrap">
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
-                          {primaryName}
-                        </span>
-                        {(r["ชื่อผู้เขียน (ภาษาไทย)"] ||
-                          r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]) && (
-                            <span
-                              title={`Submitted by: ${r["ชื่อผู้เขียน (ภาษาไทย)"] ||
-                                r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]
-                                }${r["รหัสพนักงานผู้เขียน"]
-                                  ? ` (#${r["รหัสพนักงานผู้เขียน"]})`
-                                  : ""
-                                }`}
-                              className="px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]"
-                            >
-                              ขอแทน
-                            </span>
-                          )}
-                      </div>
-                      <div className="flex items-center gap-1 text-[10px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
-                        {secondaryName && <span>{secondaryName}</span>}
-                        {secondaryName && r["ตำแหน่ง"] && <span>•</span>}
-                        {r["ตำแหน่ง"] && <span>{r["ตำแหน่ง"]}</span>}
-                      </div>
-                    </td>
-
-                    {/* Hospital */}
-                    <td className="px-3 py-2.5">
-                      {hospitalsList.length > 0 ? (
-                        <div className="flex flex-wrap items-center gap-1 max-w-[220px]">
-                          {hospitalsList.map((hosp, hIdx) => (
-                            <span
-                              key={`${hosp}-${hIdx}`}
-                              className="inline-flex items-center px-1.5 py-0.2 rounded text-[10px] bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244] whitespace-nowrap"
-                            >
-                              {hosp}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-[#667085] text-[11px]">-</span>
-                      )}
-                    </td>
-
-                    {/* Provisioning Scope Badges */}
-                    <td className="px-3 py-2.5 whitespace-nowrap">
-                      <div className="flex flex-wrap items-center gap-1">
-                        {hasAd && (
-                          <span
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border border-[#2f5bea]/20"
-                            title="Active Directory Domain Account"
-                          >
-                            <Server className="w-3 h-3" />
-                            AD
-                          </span>
-                        )}
-                        {hasEmail && (
-                          <span
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono font-medium bg-[#f5f0fc] dark:bg-[#261f3d] text-[#7a4fd6] dark:text-[#aa8bf5] border border-[#7a4fd6]/20"
-                            title="Exchange Online / O365 Mailbox"
-                          >
-                            <Mail className="w-3 h-3" />
-                            Mailbox
-                          </span>
-                        )}
-                        {hasInternet && (
-                          <span
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]"
-                            title="Internet Access"
-                          >
-                            <Wifi className="w-2.5 h-2.5" />
-                            Net
-                          </span>
-                        )}
-                        {hasWebApp && (
-                          <span
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]"
-                            title="External Web App"
-                          >
-                            <Globe className="w-2.5 h-2.5" />
-                            Web
-                          </span>
-                        )}
-                        {hasVpn && (
-                          <span
-                            className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono bg-[#eeeee9] dark:bg-[#202735] text-[#667085] dark:text-[#94a3b8] border border-[#e2e2dc] dark:border-[#283244]"
-                            title="Radiology VPN"
-                          >
-                            <Shield className="w-2.5 h-2.5" />
-                            VPN
-                          </span>
-                        )}
-                        {!hasAd &&
-                          !hasEmail &&
-                          !hasInternet &&
-                          !hasWebApp &&
-                          !hasVpn && (
-                            <span className="text-[#667085] text-[10px]">
-                              -
-                            </span>
-                          )}
-                      </div>
-                    </td>
-
-                    {/* Status Interactive Button */}
-                    <td
-                      className="px-3 py-2.5 text-center whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      {canEdit ? (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onRequestStatusChange
-                              ? onRequestStatusChange(r)
-                              : onToggleStatus(r["Ref No"])
-                          }
-                          title={
-                            isCompleted
-                              ? "Click to reopen as Pending"
-                              : "Click to mark as Provisioned"
-                          }
-                          aria-label={
-                            isCompleted
-                              ? `Status Provisioned for ${r["Ref No"]}, click to reopen`
-                              : `Status Pending for ${r["Ref No"]}, click to confirm completion`
-                          }
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea] ${isCompleted
-                            ? "border-[#1f8f5f]/30 bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] hover:bg-[#1f8f5f]/15"
-                            : "border-[#d98a00]/40 bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] hover:bg-[#d98a00]/15"
-                            }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
-                              }`}
-                          />
-                          <span>{isCompleted ? "Provisioned" : "Pending"}</span>
-                        </button>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${isCompleted ? "bg-[#1f8f5f]" : "bg-[#d98a00]"
-                              }`}
-                          />
-                          <span
-                            className={
-                              isCompleted ? "text-[#1f8f5f]" : "text-[#d98a00]"
-                            }
-                          >
-                            {isCompleted ? "Provisioned" : "Pending"}
-                          </span>
-                        </span>
-                      )}
-                    </td>
-
-                    {/* Created Date */}
-                    <td className="px-3 py-2.5 font-mono text-[11px] text-[#667085] dark:text-[#94a3b8] whitespace-nowrap">
-                      {formatDate(r.created_at)}
-                    </td>
-
-                    {/* Actions 3-Dot Dropdown */}
-                    <td
-                      className="px-3.5 py-2.5 text-right whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div
-                        className="relative inline-block text-left"
-                        ref={
-                          openMenuRefNo === r["Ref No"]
-                            ? openMenuContainerRef
-                            : undefined
-                        }
-                      >
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setOpenMenuRefNo((prev) =>
-                              prev === r["Ref No"] ? null : r["Ref No"],
-                            )
-                          }
-                          aria-haspopup="menu"
-                          aria-expanded={openMenuRefNo === r["Ref No"]}
-                          aria-label={`Actions for ${r["Ref No"]}`}
-                          title="Actions"
-                          className="p-1.5 rounded text-[#667085] dark:text-[#94a3b8] hover:text-[#1d2330] dark:hover:text-[#f3f4f6] hover:bg-[#eeeee9] dark:hover:bg-[#202735] transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2f5bea]"
-                        >
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
-
-                        {openMenuRefNo === r["Ref No"] && (
-                          <div
-                            role="menu"
-                            aria-label={`Row actions for ${r["Ref No"]}`}
-                            className={`absolute right-0 z-30 w-44 rounded-md border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] shadow-md py-1 ${filteredRecords.length > 3 &&
-                              idx >= filteredRecords.length - 2
-                              ? "bottom-full mb-1"
-                              : "top-full mt-1"
-                              }`}
-                          >
-                            <Link
-                              href={
-                                getViewHref
-                                  ? getViewHref(r["Ref No"])
-                                  : `/requests/${encodeURIComponent(r["Ref No"])}/view`
-                              }
-                              role="menuitem"
-                              onClick={() => setOpenMenuRefNo(null)}
-                              className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] transition cursor-pointer"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5 text-[#2f5bea]" />
-                              <span>Open workspace</span>
-                            </Link>
-
-                            {isAdmin && (
-                              <button
-                                type="button"
-                                role="menuitem"
-                                onClick={() => {
-                                  setOpenMenuRefNo(null);
-                                  onDeleteRecord(r["Ref No"]);
-                                }}
-                                className="w-full flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-[#dc2626] hover:bg-[#dc2626]/10 transition cursor-pointer text-left"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Delete request</span>
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <DataTable
+        columns={columns}
+        data={filteredRecords}
+        getRowId={(r, idx) => r["Ref No"] || String(idx)}
+        onRowClick={handleRowClickAction}
+        emptyState={
+          <div className="px-6 py-16 text-center text-muted-foreground">
+            <Inbox className="w-6 h-6 mx-auto mb-2 text-muted-foreground" />
+            <p className="text-xs font-semibold text-foreground">
+              No access requests found
+            </p>
+            <p className="text-[11px] text-muted-foreground mt-1 max-w-sm mx-auto">
+              {hasActiveFilters
+                ? "No requests match the current search or filter criteria."
+                : "The requests queue is currently clear."}
+            </p>
+          </div>
+        }
+      />
 
       {/* Pagination Footer */}
       <div className="px-3.5 py-2.5 border-t border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between text-xs bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
