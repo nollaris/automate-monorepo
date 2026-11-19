@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import type { User } from "@/types";
+import type { RequestHospitalFilterOption } from "@/lib/api";
 import { generateRandomPassword } from "@/lib/password";
 import {
   createUserSchema,
@@ -39,12 +40,14 @@ type UserModalValues = {
   role: UserRole;
   must_change_password?: boolean;
   is_active?: boolean;
+  hospital_codes?: string[];
 };
 
 interface UserFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   user?: User | null;
+  hospitals?: RequestHospitalFilterOption[];
   onSubmit: (payload: any) => Promise<void>;
 }
 
@@ -52,6 +55,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   isOpen,
   onClose,
   user,
+  hospitals = [],
   onSubmit,
 }) => {
   const isEdit = Boolean(user);
@@ -76,10 +80,12 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
       role: "operator",
       must_change_password: true,
       is_active: true,
+      hospital_codes: [],
     },
   });
 
   const passwordValue = watch("password") || "";
+  const selectedHospitalCodes = watch("hospital_codes") || [];
 
   useEffect(() => {
     if (isOpen) {
@@ -91,6 +97,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           role: user.role,
           must_change_password: true,
           is_active: Boolean(user.is_active),
+          hospital_codes: user.hospital_codes || [],
         });
       } else {
         reset({
@@ -100,6 +107,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           role: "operator",
           must_change_password: true,
           is_active: true,
+          hospital_codes: [],
         });
       }
       setShowPassword(false);
@@ -130,6 +138,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           full_name: (values.full_name || "").trim(),
           role: values.role,
           is_active: Boolean(values.is_active),
+          hospital_codes: values.hospital_codes || [],
         });
       } else {
         await onSubmit({
@@ -138,6 +147,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           full_name: (values.full_name || "").trim(),
           role: values.role,
           must_change_password: Boolean(values.must_change_password),
+          hospital_codes: values.hospital_codes || [],
         });
       }
       onClose();
@@ -286,6 +296,54 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             </p>
           )}
         </div>
+
+        {hospitals.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-medium text-foreground">
+                Responsible Hospitals
+              </label>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                {selectedHospitalCodes.length} selected
+              </span>
+            </div>
+            <div className="max-h-36 overflow-y-auto rounded-md border border-border bg-muted/20 p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {hospitals.map((h) => {
+                const checked = selectedHospitalCodes.includes(h.code);
+                const inputId = `hosp-${h.code}`;
+                return (
+                  <label
+                    key={h.code}
+                    htmlFor={inputId}
+                    className="flex items-center gap-2 rounded px-2 py-1 text-xs cursor-pointer hover:bg-muted/60 transition"
+                  >
+                    <input
+                      id={inputId}
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        const next = e.target.checked
+                          ? [...selectedHospitalCodes, h.code]
+                          : selectedHospitalCodes.filter((c) => c !== h.code);
+                        setValue("hospital_codes", next, { shouldDirty: true });
+                      }}
+                      className="rounded accent-primary focus:ring-ring"
+                    />
+                    <span className="font-mono font-semibold text-foreground shrink-0">
+                      {h.code}
+                    </span>
+                    <span className="text-muted-foreground truncate">
+                      {h.name_th}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Incoming requests from selected hospitals are auto-assigned to this user.
+            </p>
+          </div>
+        )}
 
         {isEdit ? (
           <div className="flex items-center gap-2 pt-1">

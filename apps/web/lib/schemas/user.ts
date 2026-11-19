@@ -13,6 +13,7 @@ export const createUserSchema = z
     full_name: z.string().trim().optional().default(""),
     role: userRoleSchema,
     must_change_password: z.boolean().default(true),
+    hospital_codes: z.array(z.string()).optional().default([]),
   })
   .superRefine((data, ctx) => {
     const policy = validatePasswordPolicy(data.password, 8);
@@ -32,6 +33,7 @@ export const updateUserSchema = z.object({
   full_name: z.string().trim().optional().default(""),
   role: userRoleSchema,
   is_active: z.boolean().default(true),
+  hospital_codes: z.array(z.string()).optional().default([]),
 });
 
 export type UpdateUserFormValues = z.infer<typeof updateUserSchema>;

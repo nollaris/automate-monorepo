@@ -93,6 +93,7 @@ export function RequestsView() {
     "all" | "pending" | "completed"
   >("pending");
   const [hospitalFilter, setHospitalFilter] = useState("all");
+  const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [pendingStatusRecord, setPendingStatusRecord] =
     useState<RequestRecord | null>(null);
   const hasInitializedUrlRef = useRef(false);
@@ -142,6 +143,7 @@ export function RequestsView() {
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
   const isAdmin = user?.role === "admin";
+  const isOperator = user?.role === "operator";
 
   const queryParams = useMemo(
     () => ({
@@ -150,8 +152,9 @@ export function RequestsView() {
       q: debouncedSearch,
       status: statusFilter,
       hospital: hospitalFilter,
+      assignee: isOperator ? undefined : assigneeFilter,
     }),
-    [page, debouncedSearch, statusFilter, hospitalFilter],
+    [page, debouncedSearch, statusFilter, hospitalFilter, assigneeFilter, isOperator],
   );
 
   const listQueryKey = useMemo(
@@ -247,6 +250,18 @@ export function RequestsView() {
     },
   });
 
+  const autoAssignMutation = useMutation({
+    mutationFn: () => requestService.autoAssignUnassigned(),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to auto-assign unassigned requests");
+    },
+  });
+
   const records = useMemo(() => data?.records ?? [], [data]);
   const totalPages = data?.meta?.total_pages || Math.max(1, Math.ceil((data?.total || records.length) / 20));
   const totalRecords = data?.meta?.total ?? data?.total ?? records.length;
@@ -315,8 +330,9 @@ export function RequestsView() {
           Provisioning Desk
         </h1>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Active Directory & Exchange mailbox requests queue and provisioning
-          workbench
+          {isOperator
+            ? "Showing access requests assigned to your responsible hospitals"
+            : "Active Directory & Exchange mailbox requests queue and provisioning workbench"}
         </p>
       </div>
 
@@ -357,6 +373,15 @@ export function RequestsView() {
           hospitalFilter={hospitalFilter}
           onHospitalFilterChange={handleHospitalFilterChange}
           hospitalOptions={filterOptions?.hospitals}
+          assigneeFilter={assigneeFilter}
+          onAssigneeFilterChange={(val) => {
+            setAssigneeFilter(val);
+            setPage(1);
+          }}
+          assigneeOptions={filterOptions?.assignees}
+          isOperator={isOperator}
+          onAutoAssign={isAdmin ? () => autoAssignMutation.mutate() : undefined}
+          isAutoAssigning={autoAssignMutation.isPending}
           compact={false}
         />
       </div>

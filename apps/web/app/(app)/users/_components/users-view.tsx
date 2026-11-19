@@ -2,7 +2,11 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/context/auth-context";
-import { userService } from "@/lib/api";
+import {
+  requestService,
+  userService,
+  type RequestHospitalFilterOption,
+} from "@/lib/api";
 import type { User } from "@/types";
 import { Button } from "@repo/ui/components/button";
 import { Badge } from "@repo/ui/components/badge";
@@ -45,6 +49,7 @@ import {
 export function UsersView() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
+  const [hospitals, setHospitals] = useState<RequestHospitalFilterOption[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Modal states
@@ -57,8 +62,12 @@ export function UsersView() {
   const loadUsers = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await userService.listUsers();
-      setUsers(res.users);
+      const [usersRes, filterRes] = await Promise.all([
+        userService.listUsers(),
+        requestService.getFilterOptions().catch(() => ({ hospitals: [], scopes: [] })),
+      ]);
+      setUsers(usersRes.users);
+      setHospitals(filterRes.hospitals || []);
     } catch (err: unknown) {
       toast.error(
         err instanceof Error ? err.message : "Failed to load user accounts",
@@ -197,6 +206,26 @@ export function UsersView() {
         header: "Role",
         meta: { headerClassName: "text-center", cellClassName: "text-center" },
         cell: ({ row }) => getRoleBadge(row.original.role),
+      },
+      {
+        id: "hospitals",
+        enableSorting: false,
+        header: "Hospitals",
+        cell: ({ row }) => {
+          const codes = row.original.hospital_codes || [];
+          if (codes.length === 0) {
+            return <span className="text-[11px] text-muted-foreground">-</span>;
+          }
+          return (
+            <div className="flex flex-wrap gap-1">
+              {codes.map((code) => (
+                <Badge key={code} variant="neutral" className="font-mono text-[10px]">
+                  {code}
+                </Badge>
+              ))}
+            </div>
+          );
+        },
       },
       {
         accessorKey: "is_active",
@@ -433,6 +462,7 @@ export function UsersView() {
         isOpen={isAddOpen}
         onClose={() => setIsAddOpen(false)}
         onSubmit={handleCreateUser}
+        hospitals={hospitals}
       />
 
       <UserFormModal
@@ -440,6 +470,7 @@ export function UsersView() {
         onClose={() => setEditingUser(null)}
         onSubmit={handleUpdateUser}
         user={editingUser}
+        hospitals={hospitals}
       />
 
       <ResetPasswordModal

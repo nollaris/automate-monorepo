@@ -75,3 +75,42 @@ def test_non_admin_cannot_reset_password():
         json={"new_password": "NewTemp@Password1", "must_change_password": True},
     )
     assert res.status_code == 403, res.text
+
+
+def test_admin_can_assign_hospitals_on_create_and_update():
+    admin_client = TestClient(app)
+    _login(admin_client, "admin", os.environ["ADMIN_PASSWORD"])
+
+    create_res = admin_client.post(
+        "/api/v1/users",
+        json={
+            "username": "pt1_owner",
+            "password": "Strong@Password1",
+            "full_name": "PT1 Owner",
+            "role": "operator",
+            "must_change_password": False,
+            "hospital_codes": ["PT1", "PT2"],
+        },
+    )
+    assert create_res.status_code == 201, create_res.text
+    user_id = create_res.json()["data"]["user_id"]
+
+    list_res = admin_client.get("/api/v1/users")
+    assert list_res.status_code == 200, list_res.text
+    created = next(u for u in list_res.json()["data"] if u["id"] == user_id)
+    assert created["hospital_codes"] == ["PT1", "PT2"]
+
+    update_res = admin_client.put(
+        f"/api/v1/users/{user_id}",
+        json={
+            "full_name": "PT1 Owner Updated",
+            "role": "operator",
+            "is_active": True,
+            "hospital_codes": ["PT1"],
+        },
+    )
+    assert update_res.status_code == 200, update_res.text
+
+    list_res_2 = admin_client.get("/api/v1/users")
+    updated = next(u for u in list_res_2.json()["data"] if u["id"] == user_id)
+    assert updated["hospital_codes"] == ["PT1"]

@@ -28,6 +28,8 @@ def list_users(admin: dict[str, Any] = Depends(require_role("admin"))):
             role=u["role"],
             must_change_password=bool(u["must_change_password"]),
             is_active=bool(u["is_active"]),
+            hospital_codes=u.get("hospital_codes", []),
+            hospitals=u.get("hospitals", []),
             created_at=u.get("created_at"),
             updated_at=u.get("updated_at"),
         )
@@ -57,6 +59,7 @@ def create_user(
             full_name=payload.full_name.strip() if payload.full_name else "",
             role=payload.role.strip(),
             must_change_password=must_change,
+            hospital_codes=payload.hospital_codes,
         )
         db.record_audit_log(
             action="USER_CREATE",
@@ -68,6 +71,7 @@ def create_user(
             details={
                 "username": payload.username.strip(),
                 "role": payload.role.strip(),
+                "hospital_codes": payload.hospital_codes,
             },
             status="success",
         )
@@ -100,6 +104,7 @@ def update_user(
             full_name=payload.full_name.strip() if payload.full_name else "",
             role=payload.role.strip(),
             is_active=is_active,
+            hospital_codes=payload.hospital_codes,
         )
         db.record_audit_log(
             action="USER_UPDATE",
@@ -108,7 +113,11 @@ def update_user(
             role=admin.get("role", "admin"),
             target_type="user",
             target_id=str(user_id),
-            details={"role": payload.role.strip(), "is_active": is_active},
+            details={
+                "role": payload.role.strip(),
+                "is_active": is_active,
+                "hospital_codes": payload.hospital_codes,
+            },
             status="success",
         )
         return api_success(

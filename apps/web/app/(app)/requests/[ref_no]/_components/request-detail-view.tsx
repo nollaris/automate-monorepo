@@ -509,6 +509,21 @@ export function RequestDetailView({
                   ขอแทน (On behalf)
                 </span>
               )}
+              {record.assignees && record.assignees.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span>Assigned to:</span>
+                  {record.assignees.map((asg) => (
+                    <Badge
+                      key={asg.user_id}
+                      variant="neutral"
+                      title={asg.full_name || asg.username}
+                      className="font-mono text-[10px]"
+                    >
+                      {asg.username}
+                    </Badge>
+                  ))}
+                </span>
+              )}
             </div>
             {isCompleted &&
               (record.completed_by_username || record.completed_at) && (

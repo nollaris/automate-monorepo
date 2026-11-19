@@ -3,7 +3,10 @@
 import React, { useState, useMemo, useCallback } from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
-import type { RequestHospitalFilterOption } from "@/lib/api";
+import type {
+  RequestAssigneeFilterOption,
+  RequestHospitalFilterOption,
+} from "@/lib/api";
 import { formatThaiDateTime } from "@/lib/date";
 import { Button } from "@repo/ui/components/button";
 import { Badge } from "@repo/ui/components/badge";
@@ -40,6 +43,7 @@ import {
   X,
   MoreVertical,
   ExternalLink,
+  UserCheck,
 } from "lucide-react";
 
 interface RequestsTableProps {
@@ -67,6 +71,12 @@ interface RequestsTableProps {
   hospitalFilter?: string;
   onHospitalFilterChange?: (hospital: string) => void;
   hospitalOptions?: RequestHospitalFilterOption[];
+  assigneeFilter?: string;
+  onAssigneeFilterChange?: (assignee: string) => void;
+  assigneeOptions?: RequestAssigneeFilterOption[];
+  isOperator?: boolean;
+  onAutoAssign?: () => void;
+  isAutoAssigning?: boolean;
   compact?: boolean;
 }
 
@@ -93,6 +103,12 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   hospitalFilter: controlledHospitalFilter,
   onHospitalFilterChange,
   hospitalOptions: apiHospitalOptions,
+  assigneeFilter = "all",
+  onAssigneeFilterChange,
+  assigneeOptions = [],
+  isOperator = false,
+  onAutoAssign,
+  isAutoAssigning = false,
 }) => {
   const [internalSearch, setInternalSearch] = useState("");
   const [internalStatusFilter, setInternalStatusFilter] = useState<
@@ -455,6 +471,34 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
         },
       },
       {
+        id: "assignees",
+        header: "Assignees",
+        cell: ({ row }) => {
+          const assignees = row.original.assignees || [];
+          if (assignees.length === 0) {
+            return (
+              <span className="text-[11px] text-muted-foreground">
+                Unassigned
+              </span>
+            );
+          }
+          return (
+            <div className="flex flex-wrap gap-1">
+              {assignees.map((asg) => (
+                <Badge
+                  key={asg.user_id}
+                  variant="neutral"
+                  title={asg.full_name || asg.username}
+                  className="font-mono text-[10px]"
+                >
+                  {asg.username}
+                </Badge>
+              ))}
+            </div>
+          );
+        },
+      },
+      {
         accessorKey: "status",
         header: "Status",
         meta: { headerClassName: "text-center", cellClassName: "text-center whitespace-nowrap" },
@@ -642,11 +686,49 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                   <SelectItem value="completed">สถานะ: Provisioned</SelectItem>
                 </SelectContent>
               </Select>
+
+              {!isOperator && onAssigneeFilterChange && (
+                <Select
+                  value={assigneeFilter}
+                  onValueChange={(val) => {
+                    if (val) onAssigneeFilterChange(val);
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label="Filter by assignee"
+                    className="max-w-full sm:max-w-[180px]"
+                  >
+                    <SelectValue placeholder="ผู้รับผิดชอบ: ทั้งหมด" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">ผู้รับผิดชอบ: ทั้งหมด</SelectItem>
+                    <SelectItem value="me">งานของฉัน</SelectItem>
+                    {assigneeOptions.map((opt) => (
+                      <SelectItem key={opt.id} value={String(opt.id)}>
+                        {opt.username}
+                        {opt.full_name ? ` (${opt.full_name})` : ""}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
             </div>
           </div>
 
-          {/* Right: Import & Export Buttons */}
+          {/* Right: Auto-assign, Import & Export Buttons */}
           <div className="flex items-center gap-1.5 shrink-0 self-end xl:self-auto">
+            {isAdmin && onAutoAssign && (
+              <Button
+                variant="secondary"
+                size="xs"
+                onClick={onAutoAssign}
+                isLoading={isAutoAssigning}
+                title="Auto-assign unassigned requests based on hospital responsibilities"
+              >
+                <UserCheck className="w-3 h-3" />
+                <span>Auto-assign</span>
+              </Button>
+            )}
             {canEdit && (
               <Button
                 variant="secondary"

@@ -1,4 +1,7 @@
+from fastapi.testclient import TestClient
+
 from app import database as db
+from app.main import app
 from app.routers.requests import (
     clean_english_name,
     generate_username_candidates,
@@ -126,4 +129,92 @@ def test_get_paginated_records_scope_and_hospital_filters():
     ptn_refs = [r["Ref No"] for r in ptn_results["records"]]
     assert "REQ-FILTER-002" in ptn_refs
     assert "REQ-FILTER-001" not in ptn_refs
+
+
+def test_auto_assign_by_hospital_and_operator_scoped_visibility():
+    db.init_db()
+    pt1_user_id = db.create_user(
+        username="op_pt1",
+        password="Strong@Password1",
+        full_name="Operator PT1",
+        role="operator",
+        must_change_password=False,
+        hospital_codes=["PT1"],
+    )
+    pt2_user_id = db.create_user(
+        username="op_pt2",
+        password="Strong@Password1",
+        full_name="Operator PT2",
+        role="operator",
+        must_change_password=False,
+        hospital_codes=["PT2"],
+    )
+
+    db.save_or_update_record(
+        {
+            "Ref No": "ITU-PT1-001",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": "PT1 User",
+            "Domain Phyathai (AD)": "Y",
+            "โรงพยาบาล": "PT1",
+        }
+    )
+    db.save_or_update_record(
+        {
+            "Ref No": "ITU-PT2-001",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": "PT2 User",
+            "Domain Phyathai (AD)": "Y",
+            "โรงพยาบาล": "PT2",
+        }
+    )
+
+    pt1_records = db.get_all_records(assigned_user_id=pt1_user_id)
+    assert [r["Ref No"] for r in pt1_records] == ["ITU-PT1-001"]
+    assert [a["username"] for a in pt1_records[0]["assignees"]] == ["op_pt1"]
+
+    pt2_records = db.get_all_records(assigned_user_id=pt2_user_id)
+    assert [r["Ref No"] for r in pt2_records] == ["ITU-PT2-001"]
+
+    op1_client = TestClient(app)
+    login_res = op1_client.post(
+        "/api/v1/auth/login",
+        json={"username": "op_pt1", "password": "Strong@Password1"},
+    )
+    assert login_res.status_code == 200, login_res.text
+
+    list_res = op1_client.get("/api/v1/requests")
+    assert list_res.status_code == 200, list_res.text
+    assert [r["Ref No"] for r in list_res.json()["data"]] == ["ITU-PT1-001"]
+
+    forbidden_detail = op1_client.get("/api/v1/requests/ITU-PT2-001")
+    assert forbidden_detail.status_code == 403
+
+    allowed_detail = op1_client.get("/api/v1/requests/ITU-PT1-001")
+    assert allowed_detail.status_code == 200
+
+
+def test_backfill_unassigned_requests():
+    db.init_db()
+    db.save_or_update_record(
+        {
+            "Ref No": "ITU-BACKFILL-001",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": "Backfill User",
+            "Domain Phyathai (AD)": "Y",
+            "โรงพยาบาล": "PT1",
+        }
+    )
+    pt1_user_id = db.create_user(
+        username="op_pt1_backfill",
+        password="Strong@Password1",
+        full_name="Operator PT1 Backfill",
+        role="operator",
+        must_change_password=False,
+        hospital_codes=["PT1"],
+    )
+    assert db.get_all_records(assigned_user_id=pt1_user_id) == []
+
+    assigned_count = db.backfill_unassigned_requests()
+    assert assigned_count >= 1
+    assert [r["Ref No"] for r in db.get_all_records(assigned_user_id=pt1_user_id)] == [
+        "ITU-BACKFILL-001"
+    ]
 
