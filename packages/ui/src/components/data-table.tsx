@@ -13,6 +13,7 @@ import {
 } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { cn } from "../lib/utils";
+import { Skeleton } from "./skeleton";
 import {
   Table,
   TableBody,
@@ -32,7 +33,10 @@ export interface DataTableProps<TData, TValue> {
   rowClassName?: (row: TData) => string | undefined;
   emptyState?: React.ReactNode;
   initialSorting?: SortingState;
+  enableSorting?: boolean;
   manualSorting?: boolean;
+  isLoading?: boolean;
+  loadingRows?: number;
   className?: string;
   tableClassName?: string;
   headerClassName?: string;
@@ -46,7 +50,10 @@ export function DataTable<TData, TValue>({
   rowClassName,
   emptyState,
   initialSorting = [],
+  enableSorting = true,
   manualSorting = false,
+  isLoading = false,
+  loadingRows = 5,
   className,
   tableClassName,
   headerClassName,
@@ -61,14 +68,16 @@ export function DataTable<TData, TValue>({
       sorting,
     },
     onSortingChange: setSorting,
+    enableSorting,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: manualSorting ? undefined : getSortedRowModel(),
+    getSortedRowModel:
+      enableSorting && !manualSorting ? getSortedRowModel() : undefined,
     manualSorting,
   });
 
   const rows = table.getRowModel().rows;
 
-  if (rows.length === 0 && emptyState) {
+  if (!isLoading && rows.length === 0 && emptyState) {
     return <div className={className}>{emptyState}</div>;
   }
 
@@ -103,7 +112,26 @@ export function DataTable<TData, TValue>({
           ))}
         </TableHeader>
         <TableBody>
-          {rows.length > 0 ? (
+          {isLoading ? (
+            Array.from({ length: loadingRows }).map((_, rowIdx) => (
+              <TableRow
+                key={`skeleton-${rowIdx}`}
+                aria-hidden="true"
+                className="hover:bg-transparent"
+              >
+                {table.getVisibleLeafColumns().map((col) => {
+                  const meta = col.columnDef.meta as
+                    | { cellClassName?: string }
+                    | undefined;
+                  return (
+                    <TableCell key={col.id} className={meta?.cellClassName}>
+                      <Skeleton className="h-4 w-full max-w-28" />
+                    </TableCell>
+                  );
+                })}
+              </TableRow>
+            ))
+          ) : rows.length > 0 ? (
             rows.map((row) => (
               <TableRow
                 key={row.id}

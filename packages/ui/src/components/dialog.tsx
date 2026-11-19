@@ -167,6 +167,7 @@ export interface ModalProps {
   title?: React.ReactNode;
   children: React.ReactNode;
   maxWidth?: keyof typeof maxWidthClasses;
+  dismissible?: boolean;
 }
 
 /**
@@ -178,19 +179,26 @@ export function Modal({
   title,
   children,
   maxWidth = "2xl",
+  dismissible = true,
 }: ModalProps) {
   return (
     <Dialog
       open={isOpen}
+      disablePointerDismissal={!dismissible}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && dismissible) onClose();
       }}
     >
-      <DialogContent maxWidth={maxWidth} showCloseButton={Boolean(title)}>
-        {title && (
+      <DialogContent
+        maxWidth={maxWidth}
+        showCloseButton={dismissible && Boolean(title)}
+      >
+        {title ? (
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
           </DialogHeader>
+        ) : (
+          <DialogTitle className="sr-only">Dialog</DialogTitle>
         )}
         <DialogBody>{children}</DialogBody>
       </DialogContent>
