@@ -9,7 +9,7 @@ import {
   type ColumnDef,
 } from "@repo/ui/components/data-table";
 import { StatusBadge } from "@/components/status-badge";
-import { Globe, Mail, Server } from "lucide-react";
+import { Globe, Mail, Server, Shield, Wifi } from "lucide-react";
 
 export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
   {
@@ -56,15 +56,19 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
       const hasEmail =
         r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
       const hasInternet = r["Internet"]?.trim().toUpperCase() === "Y";
+      const hasWebApp =
+        r["External Web App"]?.trim().toUpperCase() === "Y";
+      const hasVpn =
+        r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
 
       return (
-        <div className="flex items-center gap-1.5 whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
           {hasAd && (
             <StatusBadge
               tone="ad"
               className="px-1.5 py-0.5 text-[10px] font-mono"
-              title="Active Directory Account"
-              icon={<Server className="w-2.5 h-2.5" />}
+              title="Active Directory Domain Account"
+              icon={<Server className="w-3 h-3" />}
             >
               AD
             </StatusBadge>
@@ -73,10 +77,10 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
             <StatusBadge
               tone="mailbox"
               className="px-1.5 py-0.5 text-[10px] font-mono"
-              title="Exchange Mailbox"
-              icon={<Mail className="w-2.5 h-2.5" />}
+              title="Exchange Online / O365 Mailbox"
+              icon={<Mail className="w-3 h-3" />}
             >
-              Mail
+              Mailbox
             </StatusBadge>
           )}
           {hasInternet && (
@@ -84,10 +88,33 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
               tone="neutral"
               className="px-1.5 py-0.5 text-[10px] font-mono"
               title="Internet Access"
-              icon={<Globe className="w-2.5 h-2.5" />}
+              icon={<Wifi className="w-2.5 h-2.5" />}
             >
               Net
             </StatusBadge>
+          )}
+          {hasWebApp && (
+            <StatusBadge
+              tone="neutral"
+              className="px-1.5 py-0.5 text-[10px] font-mono"
+              title="External Web App"
+              icon={<Globe className="w-2.5 h-2.5" />}
+            >
+              Web
+            </StatusBadge>
+          )}
+          {hasVpn && (
+            <StatusBadge
+              tone="neutral"
+              className="px-1.5 py-0.5 text-[10px] font-mono"
+              title="Radiology VPN"
+              icon={<Shield className="w-2.5 h-2.5" />}
+            >
+              VPN
+            </StatusBadge>
+          )}
+          {!hasAd && !hasEmail && !hasInternet && !hasWebApp && !hasVpn && (
+            <span className="text-muted-foreground text-[10px]">-</span>
           )}
         </div>
       );
