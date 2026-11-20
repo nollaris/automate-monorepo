@@ -111,6 +111,26 @@ Color meaning:
   - Confirmations state exactly what is deleted and how many records.
   - Reset keeps the typed `RESET` confirmation.
 
+### Responsive
+
+Tailwind v4, mobile-first.
+
+- Write the 375px layout as the base. Add `sm:`, `md:`, `lg:`, `xl:` only to
+  enhance for wider screens. `sm:` means "640px and up", not "mobile".
+- Use the default breakpoints (sm 640, md 768, lg 1024, xl 1280, 2xl 1536) and
+  the project `xs` (480). Add new breakpoints only in `@theme` in
+  `packages/ui/src/styles/globals.css` with `--breakpoint-*`.
+- Use `max-*` only to limit a style to small screens. Avoid `md:max-xl:` ranges
+  unless there is no simpler way. Do not repeat `min-[..px]` or `max-[..px]`;
+  if you need one, add a short comment.
+- Shared components in `packages/ui` that sit in containers of different widths
+  (data table toolbars, cards) use container queries (`@container`, `@md:`)
+  instead of viewport breakpoints.
+- Tables switch from table to card list at `md` (768px). A dense table that
+  must stay a table scrolls horizontally inside its own container only.
+- Do not set fixed pixel widths on text. Use `max-w-prose`, `rem`, or `%`.
+- Check both themes at each width listed in the Quality floor.
+
 ### Motion
 
 - No motion on page load.
@@ -140,7 +160,8 @@ Color meaning:
 
 A change is not done until all of these hold:
 
-- Responsive down to a mobile width (check about 375px).
+- Responsive at 375px, 768px, 1024px and 1280px. No page-level horizontal
+  scroll at any of them.
 - Visible keyboard focus on every interactive element.
 - AA contrast (4.5:1 for text) in both light and dark themes.
 - Light and dark themes both checked.
