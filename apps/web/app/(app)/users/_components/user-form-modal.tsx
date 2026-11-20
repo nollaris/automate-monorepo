@@ -3,9 +3,12 @@
 import React, { useState, useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Modal } from "@repo/ui/components/dialog";
-import { Input } from "@repo/ui/components/input";
 import { Button } from "@repo/ui/components/button";
+import { Label } from "@repo/ui/components/label";
+import { AppDialog } from "@/components/app-dialog";
+import { FormField } from "@/components/form-field";
+import { LoadingButton } from "@/components/loading-button";
+import { StatusAlert } from "@/components/status-alert";
 import {
   Select,
   SelectContent,
@@ -159,9 +162,11 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
+    <AppDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
       title={isEdit ? "Edit User" : "Add New User"}
       maxWidth="md"
     >
@@ -170,14 +175,10 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
         className="space-y-4"
         noValidate
       >
-        {serverError && (
-          <div className="p-3 rounded-md bg-destructive/10 border border-destructive/30 text-destructive text-xs">
-            {serverError}
-          </div>
-        )}
+        {serverError && <StatusAlert tone="error" message={serverError} />}
 
         {!isEdit && (
-          <Input
+          <FormField
             label="Username"
             placeholder="e.g. john.doe"
             icon={<UserIcon className="w-3.5 h-3.5" />}
@@ -189,23 +190,27 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
         {!isEdit && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium text-foreground">
+              <Label className="text-xs font-medium text-foreground">
                 Default Password (at least 8 characters)
-              </label>
-              <div className="flex items-center gap-2">
-                <button
+              </Label>
+              <div className="flex items-center gap-1">
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="xs"
                   onClick={handleGeneratePassword}
-                  className="text-xs font-medium text-primary hover:underline flex items-center gap-1 transition cursor-pointer"
+                  className="text-xs text-primary hover:text-primary px-1.5"
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>Generate Secure Password</span>
-                </button>
+                </Button>
                 {passwordValue && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="xs"
                     onClick={handleCopy}
-                    className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition cursor-pointer"
+                    className="text-xs text-muted-foreground px-1.5"
                     title="Copy password"
                   >
                     {copied ? (
@@ -214,33 +219,34 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                       <Copy className="w-3 h-3" />
                     )}
                     <span>{copied ? "Copied" : "Copy"}</span>
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>
 
-            <div className="relative">
-              <Input
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                icon={<Lock className="w-3.5 h-3.5" />}
-                error={errors.password?.message}
-                {...register("password")}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition cursor-pointer"
-                tabIndex={-1}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? (
-                  <EyeOff className="w-3.5 h-3.5" />
-                ) : (
-                  <Eye className="w-3.5 h-3.5" />
-                )}
-              </button>
-            </div>
+            <FormField
+              type={showPassword ? "text" : "password"}
+              placeholder="••••••••"
+              icon={<Lock className="w-3.5 h-3.5" />}
+              endAdornment={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setShowPassword(!showPassword)}
+                  tabIndex={-1}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  ) : (
+                    <Eye className="w-3.5 h-3.5" />
+                  )}
+                </Button>
+              }
+              error={errors.password?.message}
+              {...register("password")}
+            />
 
             <p className="text-[11px] text-muted-foreground mt-1">
               Password must be at least 8 characters.
@@ -248,7 +254,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           </div>
         )}
 
-        <Input
+        <FormField
           label="Full Name"
           placeholder="e.g. John Doe"
           icon={<Contact className="w-3.5 h-3.5" />}
@@ -387,16 +393,16 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           >
             Cancel
           </Button>
-          <Button
-            variant="primary"
+          <LoadingButton
+            variant="default"
             type="submit"
             isLoading={isSubmitting}
             className="justify-center"
           >
             {isEdit ? "Save Changes" : "Create User"}
-          </Button>
+          </LoadingButton>
         </div>
       </form>
-    </Modal>
+    </AppDialog>
   );
 };

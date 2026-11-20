@@ -2,7 +2,7 @@
 
 import React from "react";
 import type { User } from "@/types";
-import { Badge } from "@repo/ui/components/badge";
+import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@repo/ui/components/button";
 import {
   DataTableColumnHeader,
@@ -98,9 +98,9 @@ export function getUserColumns({
         return (
           <div className="flex flex-wrap gap-1">
             {codes.map((code) => (
-              <Badge key={code} variant="neutral" className="font-mono text-[10px]">
+              <StatusBadge key={code} tone="neutral" className="font-mono text-[10px]">
                 {code}
-              </Badge>
+              </StatusBadge>
             ))}
           </div>
         );
@@ -112,9 +112,9 @@ export function getUserColumns({
       meta: { headerClassName: "text-center", cellClassName: "text-center" },
       cell: ({ row }) =>
         row.original.is_active ? (
-          <Badge variant="success">Active</Badge>
+          <StatusBadge tone="done">Active</StatusBadge>
         ) : (
-          <Badge variant="neutral">Disabled</Badge>
+          <StatusBadge tone="neutral">Disabled</StatusBadge>
         ),
     },
     {

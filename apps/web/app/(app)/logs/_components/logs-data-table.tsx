@@ -7,8 +7,9 @@ import { auditService, type AuditLog } from "@/lib/api";
 import { logKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { formatThaiDateTime } from "@/lib/date";
-import { Alert } from "@repo/ui/components/alert";
-import { Modal } from "@repo/ui/components/dialog";
+import { AppDialog } from "@/components/app-dialog";
+import { FormField } from "@/components/form-field";
+import { StatusAlert } from "@/components/status-alert";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import {
@@ -176,8 +177,8 @@ export function LogsDataTable() {
 
       {/* Query Error Banner */}
       {isError && (
-        <Alert
-          type="error"
+        <StatusAlert
+          tone="error"
           message={
             error instanceof Error ? error.message : "Failed to load audit logs"
           }
@@ -360,9 +361,11 @@ export function LogsDataTable() {
       </div>
 
       {/* Audit Log Detail Modal */}
-      <Modal
-        isOpen={selectedLog !== null}
-        onClose={() => setSelectedLog(null)}
+      <AppDialog
+        open={selectedLog !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedLog(null);
+        }}
         title="Audit Event Detail"
         maxWidth="lg"
       >
@@ -432,10 +435,12 @@ export function LogsDataTable() {
                 <span className="text-xs font-semibold text-foreground">
                   Event Payload
                 </span>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="xs"
                   onClick={() => handleCopyDetails(selectedLog.details)}
-                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+                  className="text-[11px] text-muted-foreground hover:text-foreground"
                 >
                   {copied ? (
                     <>
@@ -448,7 +453,7 @@ export function LogsDataTable() {
                       <span>Copy payload</span>
                     </>
                   )}
-                </button>
+                </Button>
               </div>
               <pre className="p-3 rounded-md bg-terminal text-terminal-foreground font-mono text-[11px] overflow-x-auto max-h-72 border border-terminal-border leading-relaxed whitespace-pre-wrap break-all">
                 {selectedLog.details
@@ -469,7 +474,7 @@ export function LogsDataTable() {
             </div>
           </div>
         )}
-      </Modal>
+      </AppDialog>
     </div>
   );
 }

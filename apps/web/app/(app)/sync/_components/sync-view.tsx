@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { syncService, type SyncJob } from "@/lib/api";
-import { requestKeys } from "@/lib/query-keys";
+import { requestKeys, syncKeys } from "@/lib/query-keys";
 import { syncJobSchema, type SyncJobFormValues } from "@/lib/schemas/sync";
 import {
   AlertDialog,
@@ -18,26 +18,29 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
-import { Input } from "@repo/ui/components/input";
 import { Progress } from "@repo/ui/components/progress";
+import { FormField } from "@/components/form-field";
+import { LoadingButton } from "@/components/loading-button";
+import { StatusAlert } from "@/components/status-alert";
+import { StatusBadge, type StatusBadgeTone } from "@/components/status-badge";
 import {
-  RefreshCw,
-  XCircle,
-  Play,
-  Terminal,
   AlertTriangle,
-  Copy,
-  Check,
   Building,
+  Check,
+  Copy,
   KeyRound,
+  Play,
+  RefreshCw,
+  Terminal,
+  XCircle,
 } from "lucide-react";
 
 export function SyncView() {
   const { user } = useAuth();
   const canSync = user?.role === "admin" || user?.role === "operator";
+  const queryClient = useQueryClient();
 
   const {
     register,
@@ -55,90 +58,56 @@ export function SyncView() {
 
   const selectedScope = watch("scope");
 
-  const [currentJob, setCurrentJob] = useState<SyncJob | null>(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [cancelling, setCancelling] = useState(false);
+  const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
-
+  const [actionError, setActionError] = useState("");
   const [autoScroll, setAutoScroll] = useState(true);
   const [copiedLogs, setCopiedLogs] = useState(false);
   const terminalContainerRef = useRef<HTMLDivElement>(null);
   const isFirstMount = useRef(true);
+  const invalidatedJobRef = useRef<string | null>(null);
 
-  const queryClient = useQueryClient();
-  const logOffsetRef = useRef<number>(0);
+  const currentJobQuery = useQuery({
+    queryKey: syncKeys.current(),
+    queryFn: ({ signal }) => syncService.getCurrentJob(signal),
+    enabled: canSync,
+  });
 
-  useEffect(() => {
-    syncService
-      .getCurrentJob()
-      .then((job) => {
-        if (job) {
-          logOffsetRef.current = job.log_total ?? job.logs.length;
-          setCurrentJob(job);
-        }
-      })
-      .catch(() => { });
-  }, []);
+  const resolvedJobId = activeJobId ?? currentJobQuery.data?.id ?? null;
 
-  const runningJobId =
-    currentJob && currentJob.status === "running" ? currentJob.id : null;
-
-  useEffect(() => {
-    if (!runningJobId) return;
-
-    let cancelled = false;
-    let inFlight = false;
-
-    const poll = async () => {
-      if (cancelled || inFlight) return;
+  const jobQuery = useQuery({
+    queryKey: syncKeys.job(resolvedJobId ?? "none"),
+    queryFn: ({ signal }) => syncService.getJob(resolvedJobId!, { signal }),
+    enabled: canSync && Boolean(resolvedJobId),
+    initialData: () => {
       if (
-        typeof document !== "undefined" &&
-        document.visibilityState === "hidden"
+        resolvedJobId &&
+        currentJobQuery.data &&
+        currentJobQuery.data.id === resolvedJobId
       ) {
-        return;
+        return currentJobQuery.data;
       }
-      inFlight = true;
-      try {
-        const updated = await syncService.getJob(runningJobId, {
-          logOffset: logOffsetRef.current,
-        });
-        if (cancelled) return;
-        logOffsetRef.current =
-          updated.log_total ?? logOffsetRef.current + updated.logs.length;
-        setCurrentJob((prev) => ({
-          ...updated,
-          logs:
-            prev && prev.id === updated.id
-              ? [...prev.logs, ...updated.logs]
-              : updated.logs,
-        }));
+      return undefined;
+    },
+    refetchInterval: (query) =>
+      query.state.data?.status === "running" ? 2500 : false,
+    refetchIntervalInBackground: false,
+  });
 
-        if (updated.status === "completed") {
-          queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
-          queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
-        }
-      } catch (err) {
-        console.error("Polling error", err);
-      } finally {
-        inFlight = false;
-      }
-    };
+  const currentJob: SyncJob | null =
+    jobQuery.data ?? currentJobQuery.data ?? null;
 
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible") {
-        poll();
-      }
-    };
-
-    const interval = setInterval(poll, 2500);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-    };
-  }, [runningJobId, queryClient]);
+  useEffect(() => {
+    if (
+      currentJob?.status === "completed" &&
+      currentJob.id &&
+      invalidatedJobRef.current !== currentJob.id
+    ) {
+      invalidatedJobRef.current = currentJob.id;
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+    }
+  }, [currentJob?.id, currentJob?.status, queryClient]);
 
   useEffect(() => {
     if (isFirstMount.current) {
@@ -151,35 +120,50 @@ export function SyncView() {
     }
   }, [currentJob?.logs, autoScroll]);
 
-  const onStartSync = async (values: SyncJobFormValues) => {
-    if (!canSync) return;
-    try {
-      setSubmitting(true);
-      logOffsetRef.current = 0;
-      const job = await syncService.startJob({
+  const startSyncMutation = useMutation({
+    mutationFn: (values: SyncJobFormValues) =>
+      syncService.startJob({
         hospital: values.scope,
         username: values.username.trim(),
         password: values.password,
-      });
-      logOffsetRef.current = job.log_total ?? job.logs.length;
-      setCurrentJob(job);
-    } catch {
-      // handled by job state
-    } finally {
-      setSubmitting(false);
-    }
+      }),
+    onSuccess: (job) => {
+      setActionError("");
+      setActiveJobId(job.id);
+      queryClient.setQueryData(syncKeys.current(), job);
+      queryClient.setQueryData(syncKeys.job(job.id), job);
+    },
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to start sync job.",
+      );
+    },
+  });
+
+  const cancelSyncMutation = useMutation({
+    mutationFn: (id: string) => syncService.cancelJob(id),
+    onSuccess: (updated) => {
+      setActionError("");
+      setIsCancelConfirmOpen(false);
+      queryClient.setQueryData(syncKeys.current(), updated);
+      queryClient.setQueryData(syncKeys.job(updated.id), updated);
+    },
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to cancel sync job.",
+      );
+    },
+  });
+
+  const onStartSync = (values: SyncJobFormValues) => {
+    if (!canSync) return;
+    setActionError("");
+    startSyncMutation.mutate(values);
   };
 
-  const handleCancelSync = async () => {
+  const handleCancelSync = () => {
     if (!currentJob) return;
-    try {
-      setCancelling(true);
-      const updated = await syncService.cancelJob(currentJob.id);
-      setCurrentJob(updated);
-      setIsCancelConfirmOpen(false);
-    } finally {
-      setCancelling(false);
-    }
+    cancelSyncMutation.mutate(currentJob.id);
   };
 
   const handleCopyLogs = (logs: string[]) => {
@@ -189,14 +173,24 @@ export function SyncView() {
   };
 
   const isRunning = currentJob?.status === "running";
+  const submitting = startSyncMutation.isPending;
+  const cancelling = cancelSyncMutation.isPending;
 
-  const progressIndicatorClass = isRunning
-    ? "bg-primary"
+  const statusTone: StatusBadgeTone = isRunning
+    ? "ad"
     : currentJob?.status === "completed"
-      ? "bg-done"
+      ? "done"
       : currentJob?.status === "cancelled"
-        ? "bg-pending"
-        : "bg-destructive";
+        ? "pending"
+        : "destructive";
+
+  const progressClassName = isRunning
+    ? "[&_[data-slot=progress-indicator]]:bg-primary"
+    : currentJob?.status === "completed"
+      ? "[&_[data-slot=progress-indicator]]:bg-done"
+      : currentJob?.status === "cancelled"
+        ? "[&_[data-slot=progress-indicator]]:bg-pending"
+        : "[&_[data-slot=progress-indicator]]:bg-destructive";
 
   return (
     <div className="space-y-4 w-full">
@@ -208,10 +202,13 @@ export function SyncView() {
               Portal Synchronization
             </h1>
             {isRunning && (
-              <Badge variant="cobalt" className="font-mono text-[10px] gap-1">
-                <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+              <StatusBadge
+                tone="ad"
+                icon={<RefreshCw className="w-2.5 h-2.5 animate-spin" />}
+                className="font-mono text-[10px]"
+              >
                 Running
-              </Badge>
+              </StatusBadge>
             )}
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
@@ -220,6 +217,14 @@ export function SyncView() {
           </p>
         </div>
       </div>
+
+      {actionError && (
+        <StatusAlert
+          tone="error"
+          message={actionError}
+          onClose={() => setActionError("")}
+        />
+      )}
 
       {/* Trigger Control Card */}
       <Card>
@@ -262,10 +267,11 @@ export function SyncView() {
                   return (
                     <label
                       key={item.key}
-                      className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${isSelected
-                        ? "border-primary bg-primary/10 text-foreground font-semibold"
-                        : "border-border hover:bg-muted text-foreground"
-                        }`}
+                      className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${
+                        isSelected
+                          ? "border-primary bg-primary/10 text-foreground font-semibold"
+                          : "border-border hover:bg-muted text-foreground"
+                      }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <input
@@ -297,7 +303,7 @@ export function SyncView() {
                   <span>Portal credentials (required)</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <Input
+                  <FormField
                     label="Portal Username / ID"
                     type="text"
                     disabled={isRunning}
@@ -305,7 +311,7 @@ export function SyncView() {
                     error={errors.username?.message}
                     {...register("username")}
                   />
-                  <Input
+                  <FormField
                     label="Portal Password"
                     type="password"
                     disabled={isRunning}
@@ -318,18 +324,15 @@ export function SyncView() {
             </div>
 
             <div className="flex justify-end">
-              <Button
+              <LoadingButton
                 type="submit"
-                variant="primary"
-                disabled={isRunning || submitting}
+                variant="default"
+                isLoading={submitting}
+                loadingText="Starting job..."
+                disabled={isRunning}
                 className="gap-2"
               >
-                {submitting ? (
-                  <>
-                    <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Starting job...</span>
-                  </>
-                ) : isRunning ? (
+                {isRunning ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
                     <span>Sync currently running...</span>
@@ -340,7 +343,7 @@ export function SyncView() {
                     <span>Start portal synchronization</span>
                   </>
                 )}
-              </Button>
+              </LoadingButton>
             </div>
           </form>
         </CardContent>
@@ -367,30 +370,13 @@ export function SyncView() {
 
           <div className="flex items-center gap-2">
             {currentJob && (
-              <Badge
-                variant={
-                  isRunning
-                    ? "cobalt"
-                    : currentJob.status === "completed"
-                      ? "success"
-                      : currentJob.status === "cancelled"
-                        ? "warning"
-                        : "danger"
-                }
+              <StatusBadge
+                tone={statusTone}
+                dot
                 className="font-mono text-[11px] gap-1.5"
               >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${isRunning
-                    ? "bg-primary"
-                    : currentJob.status === "completed"
-                      ? "bg-done"
-                      : currentJob.status === "cancelled"
-                        ? "bg-pending"
-                        : "bg-destructive"
-                    }`}
-                />
-                <span>{currentJob.status}</span>
-              </Badge>
+                {currentJob.status}
+              </StatusBadge>
             )}
 
             {isRunning && (
@@ -420,7 +406,7 @@ export function SyncView() {
             </div>
             <Progress
               value={currentJob?.progress ?? 0}
-              indicatorClassName={progressIndicatorClass}
+              className={progressClassName}
             />
           </div>
 
@@ -442,10 +428,12 @@ export function SyncView() {
                   <span>Auto-scroll</span>
                 </label>
                 {currentJob?.logs && currentJob.logs.length > 0 && (
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="xs"
                     onClick={() => handleCopyLogs(currentJob.logs)}
-                    className="hover:text-terminal-foreground inline-flex items-center gap-1 text-[11px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded"
+                    className="text-terminal-muted-foreground hover:text-terminal-foreground hover:bg-transparent h-auto px-1 py-0 text-[11px]"
                   >
                     {copiedLogs ? (
                       <Check className="w-3 h-3 text-done" />
@@ -453,7 +441,7 @@ export function SyncView() {
                       <Copy className="w-3 h-3" />
                     )}
                     <span>{copiedLogs ? "Copied" : "Copy"}</span>
-                  </button>
+                  </Button>
                 )}
               </div>
             </div>

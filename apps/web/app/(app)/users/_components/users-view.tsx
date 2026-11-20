@@ -1,15 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
-import {
-  requestService,
-  userService,
-  type RequestHospitalFilterOption,
-} from "@/lib/api";
+import { requestService, userService } from "@/lib/api";
+import { requestKeys, userKeys } from "@/lib/query-keys";
 import type { User } from "@/types";
 import { Button } from "@repo/ui/components/button";
-import { Badge } from "@repo/ui/components/badge";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import {
   AlertDialog,
@@ -31,117 +28,163 @@ import {
   DataTable,
   DataTableViewOptions,
 } from "@repo/ui/components/data-table";
+import { StatusAlert } from "@/components/status-alert";
+import { StatusBadge } from "@/components/status-badge";
 import { getUserColumns, USER_COLUMN_LABELS } from "./columns";
 import { UserFormModal } from "./user-form-modal";
 import { ResetPasswordModal } from "./reset-password-modal";
 import {
-  Shield,
-  UserCog,
   ClipboardCheck,
-  UserPlus,
-  Pencil,
   KeyRound,
+  Pencil,
+  Shield,
   Trash2,
+  UserCog,
+  UserPlus,
   Users,
 } from "lucide-react";
 
 export function UsersView() {
   const { user: currentUser } = useAuth();
-  const [users, setUsers] = useState<User[]>([]);
-  const [hospitals, setHospitals] = useState<RequestHospitalFilterOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   // Modal states
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [resettingUser, setResettingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [actionError, setActionError] = useState("");
 
-  const loadUsers = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [usersRes, filterRes] = await Promise.all([
-        userService.listUsers(),
-        requestService.getFilterOptions().catch(() => ({ hospitals: [], scopes: [] })),
-      ]);
-      setUsers(usersRes.users);
-      setHospitals(filterRes.hospitals || []);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const usersQuery = useQuery({
+    queryKey: userKeys.list(),
+    queryFn: () => userService.listUsers(),
+  });
 
-  useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
+  const filtersQuery = useQuery({
+    queryKey: requestKeys.filters(),
+    queryFn: () =>
+      requestService
+        .getFilterOptions()
+        .catch(() => ({ hospitals: [], scopes: [] })),
+  });
 
-  const handleCreateUser = async (data: Parameters<typeof userService.createUser>[0]) => {
-    await userService.createUser(data);
-    loadUsers();
+  const users = usersQuery.data?.users ?? [];
+  const hospitals = filtersQuery.data?.hospitals ?? [];
+  const loading = usersQuery.isLoading;
+
+  const createUserMutation = useMutation({
+    mutationFn: (data: Parameters<typeof userService.createUser>[0]) =>
+      userService.createUser(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+
+  const updateUserMutation = useMutation({
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: number;
+      data: Parameters<typeof userService.updateUser>[1];
+    }) => userService.updateUser(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: ({
+      userId,
+      payload,
+    }: {
+      userId: number;
+      payload: Parameters<typeof userService.resetPassword>[1];
+    }) => userService.resetPassword(userId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+
+  const deleteUserMutation = useMutation({
+    mutationFn: (userId: number) => userService.deleteUser(userId),
+    onSuccess: (_res, userId) => {
+      setDeletingUser(null);
+      setActionError("");
+      queryClient.setQueryData<{ users: User[] }>(userKeys.list(), (prev) =>
+        prev ? { users: prev.users.filter((u) => u.id !== userId) } : prev,
+      );
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete user account.",
+      );
+    },
+  });
+
+  const handleCreateUser = async (
+    data: Parameters<typeof userService.createUser>[0],
+  ) => {
+    await createUserMutation.mutateAsync(data);
   };
 
-  const handleUpdateUser = async (data: Parameters<typeof userService.updateUser>[1]) => {
+  const handleUpdateUser = async (
+    data: Parameters<typeof userService.updateUser>[1],
+  ) => {
     if (!editingUser) return;
-    await userService.updateUser(editingUser.id, data);
-    loadUsers();
+    await updateUserMutation.mutateAsync({ id: editingUser.id, data });
   };
 
   const handleResetPassword = async (
     userId: number,
     payload: Parameters<typeof userService.resetPassword>[1],
   ) => {
-    await userService.resetPassword(userId, payload);
-    loadUsers();
+    await resetPasswordMutation.mutateAsync({ userId, payload });
   };
 
   const requestDeleteUser = useCallback(
     (userToDelete: User) => {
       if (userToDelete.id === currentUser?.id) {
+        setActionError("You cannot delete your own account.");
         return;
       }
+      setActionError("");
       setDeletingUser(userToDelete);
     },
     [currentUser?.id],
   );
 
-  const confirmDeleteUser = async () => {
+  const confirmDeleteUser = () => {
     if (!deletingUser) return;
-    try {
-      setDeleting(true);
-      await userService.deleteUser(deletingUser.id);
-      setUsers((prev) => prev.filter((u) => u.id !== deletingUser.id));
-      setDeletingUser(null);
-    } finally {
-      setDeleting(false);
-    }
+    deleteUserMutation.mutate(deletingUser.id);
   };
 
   const getRoleBadge = useCallback((role: string) => {
     switch (role) {
       case "admin":
         return (
-          <Badge variant="danger" icon={<Shield className="w-3 h-3" />}>
+          <StatusBadge tone="destructive" icon={<Shield className="w-3 h-3" />}>
             Admin
-          </Badge>
+          </StatusBadge>
         );
       case "operator":
         return (
-          <Badge variant="info" icon={<UserCog className="w-3 h-3" />}>
+          <StatusBadge tone="ad" icon={<UserCog className="w-3 h-3" />}>
             Operator
-          </Badge>
+          </StatusBadge>
         );
       case "audit":
         return (
-          <Badge
-            variant="neutral"
+          <StatusBadge
+            tone="neutral"
             icon={<ClipboardCheck className="w-3 h-3" />}
           >
             Audit
-          </Badge>
+          </StatusBadge>
         );
       default:
-        return <Badge variant="neutral">{role}</Badge>;
+        return <StatusBadge tone="neutral">{role}</StatusBadge>;
     }
   }, []);
 
@@ -160,7 +203,7 @@ export function UsersView() {
   return (
     <div className="space-y-4 w-full">
       {/* Header toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gader">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
         <div>
           <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
             IAM Directory
@@ -170,7 +213,7 @@ export function UsersView() {
           </p>
         </div>
         <Button
-          variant="primary"
+          variant="default"
           size="sm"
           onClick={() => setIsAddOpen(true)}
           className="self-start sm:self-auto gap-1.5"
@@ -179,6 +222,19 @@ export function UsersView() {
           <span>Add user</span>
         </Button>
       </div>
+
+      {(usersQuery.isError || actionError) && (
+        <StatusAlert
+          tone="error"
+          message={
+            actionError ||
+            (usersQuery.error instanceof Error
+              ? usersQuery.error.message
+              : "Failed to load user accounts")
+          }
+          onClose={actionError ? () => setActionError("") : undefined}
+        />
+      )}
 
       {/* Users List / Table */}
       {loading ? (
@@ -245,9 +301,9 @@ export function UsersView() {
                   </span>
                   <div>
                     {u.is_active ? (
-                      <Badge variant="success">Active</Badge>
+                      <StatusBadge tone="done">Active</StatusBadge>
                     ) : (
-                      <Badge variant="neutral">Disabled</Badge>
+                      <StatusBadge tone="neutral">Disabled</StatusBadge>
                     )}
                   </div>
                 </div>
@@ -349,7 +405,9 @@ export function UsersView() {
 
       <AlertDialog
         open={!!deletingUser}
-        onOpenChange={(open) => !deleting && !open && setDeletingUser(null)}
+        onOpenChange={(open) =>
+          !deleteUserMutation.isPending && !open && setDeletingUser(null)
+        }
       >
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -363,9 +421,14 @@ export function UsersView() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={deleting} onClick={confirmDeleteUser}>
-              {deleting ? "Deleting..." : "Delete user"}
+            <AlertDialogCancel disabled={deleteUserMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteUserMutation.isPending}
+              onClick={confirmDeleteUser}
+            >
+              {deleteUserMutation.isPending ? "Deleting..." : "Delete user"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
