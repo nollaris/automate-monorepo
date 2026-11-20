@@ -11,7 +11,6 @@ import type { User } from "@/types";
 import { Button } from "@repo/ui/components/button";
 import { Badge } from "@repo/ui/components/badge";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { notify as toast } from "@/lib/notify";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,10 +67,6 @@ export function UsersView() {
       ]);
       setUsers(usersRes.users);
       setHospitals(filterRes.hospitals || []);
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to load user accounts",
-      );
     } finally {
       setLoading(false);
     }
@@ -82,15 +77,13 @@ export function UsersView() {
   }, [loadUsers]);
 
   const handleCreateUser = async (data: Parameters<typeof userService.createUser>[0]) => {
-    const res = await userService.createUser(data);
-    toast.success(res.message);
+    await userService.createUser(data);
     loadUsers();
   };
 
   const handleUpdateUser = async (data: Parameters<typeof userService.updateUser>[1]) => {
     if (!editingUser) return;
-    const res = await userService.updateUser(editingUser.id, data);
-    toast.success(res.message);
+    await userService.updateUser(editingUser.id, data);
     loadUsers();
   };
 
@@ -98,15 +91,13 @@ export function UsersView() {
     userId: number,
     payload: Parameters<typeof userService.resetPassword>[1],
   ) => {
-    const res = await userService.resetPassword(userId, payload);
-    toast.success(res.message);
+    await userService.resetPassword(userId, payload);
     loadUsers();
   };
 
   const requestDeleteUser = useCallback(
     (userToDelete: User) => {
       if (userToDelete.id === currentUser?.id) {
-        toast.error("You cannot delete your own account.");
         return;
       }
       setDeletingUser(userToDelete);
@@ -118,14 +109,9 @@ export function UsersView() {
     if (!deletingUser) return;
     try {
       setDeleting(true);
-      const res = await userService.deleteUser(deletingUser.id);
-      toast.success(res.message);
+      await userService.deleteUser(deletingUser.id);
       setUsers((prev) => prev.filter((u) => u.id !== deletingUser.id));
       setDeletingUser(null);
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to delete user account.",
-      );
     } finally {
       setDeleting(false);
     }
@@ -174,7 +160,7 @@ export function UsersView() {
   return (
     <div className="space-y-4 w-full">
       {/* Header toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gader">
         <div>
           <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
             IAM Directory
@@ -234,109 +220,109 @@ export function UsersView() {
         <>
           {/* Mobile Card Stack */}
           <div className="block md:hidden bg-card rounded-md border border-border shadow-xs overflow-hidden divide-y divide-border">
-              {users.map((u, idx) => (
-                <div key={u.id} className="p-3.5 space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-muted-foreground">
-                        #{idx + 1}
-                      </span>
-                      <span className="font-mono font-semibold text-foreground truncate">
-                        {u.username}
-                      </span>
-                      {u.id === currentUser?.id && (
-                        <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-mono">
-                          (You)
-                        </span>
-                      )}
-                    </div>
-                    {getRoleBadge(u.role)}
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">
-                      {u.full_name || "-"}
+            {users.map((u, idx) => (
+              <div key={u.id} className="p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-muted-foreground">
+                      #{idx + 1}
                     </span>
-                    <div>
-                      {u.is_active ? (
-                        <Badge variant="success">Active</Badge>
-                      ) : (
-                        <Badge variant="neutral">Disabled</Badge>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border">
-                    <span>
-                      Password:{" "}
-                      {u.must_change_password ? (
-                        <span className="text-pending font-medium">
-                          Must change
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">Normal</span>
-                      )}
+                    <span className="font-mono font-semibold text-foreground truncate">
+                      {u.username}
                     </span>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => setEditingUser(u)}
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span>Edit</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => setResettingUser(u)}
-                        className="border-pending/30 bg-pending-surface text-pending"
-                      >
-                        <KeyRound className="w-3 h-3" />
-                        <span>Reset</span>
-                      </Button>
-                      {u.id !== currentUser?.id && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="xs"
-                          onClick={() => requestDeleteUser(u)}
-                          aria-label={`Delete ${u.username}`}
-                          className="border-destructive/30 bg-destructive-surface text-destructive"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </Button>
-                      )}
-                    </div>
+                    {u.id === currentUser?.id && (
+                      <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-mono">
+                        (You)
+                      </span>
+                    )}
+                  </div>
+                  {getRoleBadge(u.role)}
+                </div>
+
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">
+                    {u.full_name || "-"}
+                  </span>
+                  <div>
+                    {u.is_active ? (
+                      <Badge variant="success">Active</Badge>
+                    ) : (
+                      <Badge variant="neutral">Disabled</Badge>
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
 
-            {/* Desktop Table View */}
-            <div className="hidden md:block">
-              <DataTable
-                columns={columns}
-                data={users}
-                getRowId={(u) => String(u.id)}
-                features={{ enableSorting: true, enableHiding: true }}
-                toolbar={(table) => (
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs text-muted-foreground font-mono">
-                      {users.length} accounts
-                    </span>
-                    <DataTableViewOptions
-                      table={table}
-                      columnLabels={USER_COLUMN_LABELS}
-                    />
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border">
+                  <span>
+                    Password:{" "}
+                    {u.must_change_password ? (
+                      <span className="text-pending font-medium">
+                        Must change
+                      </span>
+                    ) : (
+                      <span className="text-muted-foreground">Normal</span>
+                    )}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setEditingUser(u)}
+                    >
+                      <Pencil className="w-3 h-3" />
+                      <span>Edit</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={() => setResettingUser(u)}
+                      className="border-pending/30 bg-pending-surface text-pending"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      <span>Reset</span>
+                    </Button>
+                    {u.id !== currentUser?.id && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => requestDeleteUser(u)}
+                        aria-label={`Delete ${u.username}`}
+                        className="border-destructive/30 bg-destructive-surface text-destructive"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    )}
                   </div>
-                )}
-              />
-            </div>
-          </>
-        )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table View */}
+          <div className="hidden md:block">
+            <DataTable
+              columns={columns}
+              data={users}
+              getRowId={(u) => String(u.id)}
+              features={{ enableSorting: true, enableHiding: true }}
+              toolbar={(table) => (
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-muted-foreground font-mono">
+                    {users.length} accounts
+                  </span>
+                  <DataTableViewOptions
+                    table={table}
+                    columnLabels={USER_COLUMN_LABELS}
+                  />
+                </div>
+              )}
+            />
+          </div>
+        </>
+      )}
 
       {/* Modals */}
       <UserFormModal

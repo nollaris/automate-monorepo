@@ -15,7 +15,6 @@ import { Button } from "@repo/ui/components/button";
 import { Badge } from "@repo/ui/components/badge";
 import { Switch } from "@repo/ui/components/switch";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { notify as toast } from "@/lib/notify";
 import { StatusConfirmModal } from "../../_components/status-confirm-modal";
 import {
   Tabs,
@@ -117,16 +116,6 @@ export function RequestDetailView({
   }, [initialRecord]);
 
   useEffect(() => {
-    if (detailQuery.isError && detailQuery.error) {
-      toast.error(
-        detailQuery.error instanceof Error
-          ? detailQuery.error.message
-          : "Request record not found.",
-      );
-    }
-  }, [detailQuery.isError, detailQuery.error]);
-
-  useEffect(() => {
     if (!record) return;
     const recKey = record["Ref No"] || ref_no;
     if (initializedRefNo.current === recKey) return;
@@ -185,7 +174,7 @@ export function RequestDetailView({
 
       return { previousDetail, previousOverride };
     },
-    onError: (err: Error, targetRefNo, context) => {
+    onError: (_err: Error, targetRefNo, context) => {
       if (context?.previousDetail) {
         queryClient.setQueryData(
           requestKeys.detail(targetRefNo),
@@ -195,11 +184,9 @@ export function RequestDetailView({
       if (initialRecord && context?.previousOverride !== undefined) {
         setRecordOverride(context.previousOverride);
       }
-      toast.error(err.message || "Failed to update status");
     },
     onSuccess: (res, targetRefNo) => {
       const nextStatus = res.status as "pending" | "completed";
-      toast.success(res.message || `Status updated to ${nextStatus}`);
       if (onStatusUpdated) {
         onStatusUpdated(targetRefNo, nextStatus);
       }
@@ -319,14 +306,6 @@ export function RequestDetailView({
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
     setCopiedField(field);
-    const labelMap: Record<string, string> = {
-      user: "Username copied to clipboard.",
-      pass: "Temporary password copied to clipboard.",
-      ad: "AD script copied to clipboard.",
-      email: "Mailbox script copied to clipboard.",
-      exchange: "Exchange Hybrid script copied to clipboard.",
-    };
-    toast.success(labelMap[field] || "Copied to clipboard.");
     setTimeout(() => setCopiedField(null), 2000);
   };
 
@@ -414,7 +393,6 @@ export function RequestDetailView({
   const handleRegeneratePassword = () => {
     const newPass = generateRandomPassword(8);
     setPassword(newPass);
-    toast.success("Generated compliant temporary password.");
   };
 
   const hospitalsList =

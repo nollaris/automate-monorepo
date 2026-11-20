@@ -8,7 +8,6 @@ import { useAuth } from "@/context/auth-context";
 import { syncService, type SyncJob } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { syncJobSchema, type SyncJobFormValues } from "@/lib/schemas/sync";
-import { notify as toast } from "@/lib/notify";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -78,7 +77,7 @@ export function SyncView() {
           setCurrentJob(job);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   const runningJobId =
@@ -114,25 +113,9 @@ export function SyncView() {
               : updated.logs,
         }));
 
-        if (updated.status !== "running") {
-          const toastId = `sync-job-${updated.id}`;
-          if (updated.status === "completed") {
-            queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
-            queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
-            toast.success(
-              `Sync completed: processed ${updated.result?.saved_count ?? 0} request records.`,
-              { id: toastId },
-            );
-          } else if (updated.status === "cancelled") {
-            toast.warning("Sync operation cancelled by operator.", {
-              id: toastId,
-            });
-          } else if (updated.status === "error") {
-            toast.error(
-              updated.error || updated.message || "Sync job failed.",
-              { id: toastId },
-            );
-          }
+        if (updated.status === "completed") {
+          queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+          queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
         }
       } catch (err) {
         console.error("Polling error", err);
@@ -180,13 +163,8 @@ export function SyncView() {
       });
       logOffsetRef.current = job.log_total ?? job.logs.length;
       setCurrentJob(job);
-      toast.loading(`Sync job #${job.id} running in background...`, {
-        id: `sync-job-${job.id}`,
-      });
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to start sync job.";
-      toast.error(msg);
+    } catch {
+      // handled by job state
     } finally {
       setSubmitting(false);
     }
@@ -199,13 +177,6 @@ export function SyncView() {
       const updated = await syncService.cancelJob(currentJob.id);
       setCurrentJob(updated);
       setIsCancelConfirmOpen(false);
-      toast.warning("Cancellation request dispatched to crawler.", {
-        id: `sync-job-${currentJob.id}`,
-      });
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to cancel sync job.";
-      toast.error(msg);
     } finally {
       setCancelling(false);
     }
@@ -214,7 +185,6 @@ export function SyncView() {
   const handleCopyLogs = (logs: string[]) => {
     navigator.clipboard.writeText(logs.join("\n"));
     setCopiedLogs(true);
-    toast.success("Crawler logs copied to clipboard.");
     setTimeout(() => setCopiedLogs(false), 2000);
   };
 
@@ -231,7 +201,7 @@ export function SyncView() {
   return (
     <div className="space-y-4 w-full">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
+      <div className="flex flex-col">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
@@ -292,11 +262,10 @@ export function SyncView() {
                   return (
                     <label
                       key={item.key}
-                      className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${
-                        isSelected
-                          ? "border-primary bg-primary/10 text-foreground font-semibold"
-                          : "border-border hover:bg-muted text-foreground"
-                      }`}
+                      className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${isSelected
+                        ? "border-primary bg-primary/10 text-foreground font-semibold"
+                        : "border-border hover:bg-muted text-foreground"
+                        }`}
                     >
                       <div className="flex items-center gap-2.5">
                         <input
@@ -411,15 +380,14 @@ export function SyncView() {
                 className="font-mono text-[11px] gap-1.5"
               >
                 <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isRunning
-                      ? "bg-primary"
-                      : currentJob.status === "completed"
-                        ? "bg-done"
-                        : currentJob.status === "cancelled"
-                          ? "bg-pending"
-                          : "bg-destructive"
-                  }`}
+                  className={`w-1.5 h-1.5 rounded-full ${isRunning
+                    ? "bg-primary"
+                    : currentJob.status === "completed"
+                      ? "bg-done"
+                      : currentJob.status === "cancelled"
+                        ? "bg-pending"
+                        : "bg-destructive"
+                    }`}
                 />
                 <span>{currentJob.status}</span>
               </Badge>

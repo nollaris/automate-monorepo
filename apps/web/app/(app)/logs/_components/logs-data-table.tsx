@@ -11,7 +11,6 @@ import { Alert } from "@repo/ui/components/alert";
 import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
-import { notify as toast } from "@/lib/notify";
 import {
   Select,
   SelectContent,
@@ -136,7 +135,6 @@ export function LogsDataTable() {
     const text = serializeDetails(val);
     navigator.clipboard.writeText(text);
     setCopied(true);
-    toast.success("Log details copied to clipboard.");
     setTimeout(() => setCopied(false), 2000);
   };
 

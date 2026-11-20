@@ -8,7 +8,6 @@ import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Progress } from "@repo/ui/components/progress";
-import { notify as toast } from "@/lib/notify";
 import { syncService, type SyncScope, type SyncJob } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { syncJobSchema, type SyncJobFormValues } from "@/lib/schemas/sync";
@@ -96,7 +95,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
           queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
           queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
           const msg = job.message || "Portal synchronization completed.";
-          toast.success(msg, { id: `sync-job-${job.id}` });
           onSuccessRef.current(msg);
         }
       } else if (job.status === "error") {
@@ -104,7 +102,6 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         const msg =
           job.error || job.message || "Synchronization error encountered.";
         setErrorMsg(msg);
-        toast.error(msg, { id: `sync-job-${job.id}` });
       } else {
         setIsSyncing(true);
       }
@@ -195,15 +192,11 @@ export const SyncModal: React.FC<SyncModalProps> = ({
         password: values.password,
       });
       setJobId(job.id);
-      toast.loading(`Sync job #${job.id} running...`, {
-        id: `sync-job-${job.id}`,
-      });
       applyJob(job, false);
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Unable to start synchronization job.";
       setErrorMsg(msg);
-      toast.error(msg);
       setLogs((prev) => [...prev, `[ERROR] ${msg}`]);
       const current = await syncService.getCurrentJob().catch(() => null);
       if (current && current.status === "running") {

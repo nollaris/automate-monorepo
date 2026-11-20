@@ -7,7 +7,6 @@ import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
 import { Badge } from "@repo/ui/components/badge";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { notify as toast } from "@/lib/notify";
 import {
   Database,
   Trash2,
@@ -43,10 +42,8 @@ export function SettingsView() {
       setLoading(true);
       const data = await settingsService.getDbStats();
       setStats(data);
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to load database stats",
-      );
+    } catch {
+      // handled by stats state
     } finally {
       setLoading(false);
     }
@@ -67,14 +64,9 @@ export function SettingsView() {
   const handleClearRequests = async () => {
     try {
       setActionLoading(true);
-      const res = await settingsService.clearRequests();
-      toast.success(res.message || "All user requests cleared successfully");
+      await settingsService.clearRequests();
       setIsClearRequestsOpen(false);
       loadStats();
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to clear requests",
-      );
     } finally {
       setActionLoading(false);
     }
@@ -83,14 +75,9 @@ export function SettingsView() {
   const handleClearLogs = async () => {
     try {
       setActionLoading(true);
-      const res = await settingsService.clearLogs(logsRetention ?? undefined);
-      toast.success(res.message || "Audit logs cleared successfully");
+      await settingsService.clearLogs(logsRetention ?? undefined);
       setIsClearLogsOpen(false);
       loadStats();
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to clear audit logs",
-      );
     } finally {
       setActionLoading(false);
     }
@@ -99,14 +86,9 @@ export function SettingsView() {
   const handleClearSyncHistory = async () => {
     try {
       setActionLoading(true);
-      const res = await settingsService.clearSyncHistory();
-      toast.success(res.message || "Sync history cleared successfully");
+      await settingsService.clearSyncHistory();
       setIsClearSyncOpen(false);
       loadStats();
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to clear sync history",
-      );
     } finally {
       setActionLoading(false);
     }
@@ -116,15 +98,10 @@ export function SettingsView() {
     if (resetConfirmInput.trim().toUpperCase() !== "RESET") return;
     try {
       setActionLoading(true);
-      const res = await settingsService.resetDatabase();
-      toast.success(res.message || "Database reset successfully");
+      await settingsService.resetDatabase();
       setIsResetDbOpen(false);
       setResetConfirmInput("");
       loadStats();
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to reset database",
-      );
     } finally {
       setActionLoading(false);
     }
@@ -148,7 +125,7 @@ export function SettingsView() {
   return (
     <div className="space-y-4 w-full">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
             System Settings
@@ -525,13 +502,12 @@ export function SettingsView() {
               return (
                 <label
                   key={idx}
-                  className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${
-                    isSelected
+                  className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${isSelected
                       ? opt.days === null
                         ? "border-destructive bg-destructive-surface text-destructive"
                         : "border-primary bg-primary/10 text-foreground font-semibold"
                       : "border-border hover:bg-muted text-foreground"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <input

@@ -17,7 +17,6 @@ import { RequestsTable } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
 import { Alert } from "@repo/ui/components/alert";
-import { notify as toast } from "@/lib/notify";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -217,14 +216,12 @@ export function RequestsView() {
 
       return { previousList };
     },
-    onError: (err: Error, _ref_no, context) => {
+    onError: (_err: Error, _ref_no, context) => {
       if (context?.previousList) {
         queryClient.setQueryData(listQueryKey, context.previousList);
       }
-      toast.error(err.message || "Failed to update status");
     },
-    onSuccess: (res, ref_no) => {
-      toast.success(res.message);
+    onSuccess: (_res, ref_no) => {
       queryClient.invalidateQueries({ queryKey: requestKeys.detail(ref_no) });
       queryClient.invalidateQueries({
         queryKey: requestKeys.auditTrails(ref_no),
@@ -238,27 +235,19 @@ export function RequestsView() {
 
   const deleteRecordMutation = useMutation({
     mutationFn: (ref_no: string) => requestService.deleteRecord(ref_no),
-    onSuccess: (res, ref_no) => {
-      toast.success(res.message || "Request record removed successfully");
+    onSuccess: (_res, ref_no) => {
       setDeletingRefNo(null);
       queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
       queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
       queryClient.removeQueries({ queryKey: requestKeys.detail(ref_no) });
     },
-    onError: (err: Error) => {
-      toast.error(err.message || "Failed to delete record");
-    },
   });
 
   const autoAssignMutation = useMutation({
     mutationFn: () => requestService.autoAssignUnassigned(),
-    onSuccess: (res) => {
-      toast.success(res.message);
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
       queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || "Failed to auto-assign unassigned requests");
     },
   });
 
@@ -325,7 +314,7 @@ export function RequestsView() {
   return (
     <div className="space-y-4 w-full">
       {/* Header Strip */}
-      <div className="pb-3 border-b border-border">
+      <div>
         <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
           Provisioning Desk
         </h1>
@@ -399,8 +388,7 @@ export function RequestsView() {
       <UploadModal
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
-        onSuccess={async (msg) => {
-          toast.success(msg);
+        onSuccess={async () => {
           setPage(1);
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
