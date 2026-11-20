@@ -55,17 +55,6 @@ export function Dashboard() {
 
   return (
     <div className="space-y-4 w-full min-w-0">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
-            Dashboard Overview
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Directory and mailbox provisioning queue status
-          </p>
-        </div>
-      </div>
 
       {/* Alert Notification */}
       {isError && (
@@ -131,8 +120,6 @@ export function Dashboard() {
         </div>
       ) : (
         <>
-          <KpiCards stats={stats} />
-
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <div className={canViewLogs ? "lg:col-span-7" : "lg:col-span-12"}>
               <ProvisioningChart stats={stats} records={recentRecords} />
