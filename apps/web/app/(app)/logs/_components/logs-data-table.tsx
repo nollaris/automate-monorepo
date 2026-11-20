@@ -193,7 +193,7 @@ export function LogsDataTable() {
         >
           {/* Free-text Search (4 cols) */}
           <div className="lg:col-span-4">
-            <Input
+            <FormField
               type="text"
               value={search}
               onChange={(e) => {
