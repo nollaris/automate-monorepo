@@ -8,7 +8,7 @@ import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
-import { Badge } from "@repo/ui/components/badge";
+import { StatusBadge } from "@/components/status-badge";
 import { Globe, Mail, Server } from "lucide-react";
 
 export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
@@ -60,34 +60,34 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
       return (
         <div className="flex items-center gap-1.5 whitespace-nowrap">
           {hasAd && (
-            <Badge
-              variant="cobalt"
+            <StatusBadge
+              tone="ad"
               className="px-1.5 py-0.5 text-[10px] font-mono"
               title="Active Directory Account"
               icon={<Server className="w-2.5 h-2.5" />}
             >
               AD
-            </Badge>
+            </StatusBadge>
           )}
           {hasEmail && (
-            <Badge
-              variant="violet"
+            <StatusBadge
+              tone="mailbox"
               className="px-1.5 py-0.5 text-[10px] font-mono"
               title="Exchange Mailbox"
               icon={<Mail className="w-2.5 h-2.5" />}
             >
               Mail
-            </Badge>
+            </StatusBadge>
           )}
           {hasInternet && (
-            <Badge
-              variant="neutral"
+            <StatusBadge
+              tone="neutral"
               className="px-1.5 py-0.5 text-[10px] font-mono"
               title="Internet Access"
               icon={<Globe className="w-2.5 h-2.5" />}
             >
               Net
-            </Badge>
+            </StatusBadge>
           )}
         </div>
       );

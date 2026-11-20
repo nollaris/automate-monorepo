@@ -1,6 +1,7 @@
 import React from "react";
 import type { KpiStats } from "@/types";
-import { Layers, CheckCircle2, Clock } from "lucide-react";
+import { Separator } from "@repo/ui/components/separator";
+import { CheckCircle2, Clock, Layers } from "lucide-react";
 
 interface KpiCardsProps {
   stats: KpiStats;
@@ -17,7 +18,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ stats }) => {
         </span>
       </div>
 
-      <span className="hidden xs:inline-block h-3.5 w-px bg-border" aria-hidden="true" />
+      <Separator orientation="vertical" className="hidden xs:block h-3.5" />
 
       <div className="flex items-center gap-2">
         <Clock className="w-3.5 h-3.5 text-pending" />
@@ -27,7 +28,7 @@ export const KpiCards: React.FC<KpiCardsProps> = ({ stats }) => {
         </span>
       </div>
 
-      <span className="hidden xs:inline-block h-3.5 w-px bg-border" aria-hidden="true" />
+      <Separator orientation="vertical" className="hidden xs:block h-3.5" />
 
       <div className="flex items-center gap-2">
         <CheckCircle2 className="w-3.5 h-3.5 text-done" />

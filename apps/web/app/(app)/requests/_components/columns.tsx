@@ -4,7 +4,7 @@ import React from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
 import { formatThaiDateTime } from "@/lib/date";
-import { Badge } from "@repo/ui/components/badge";
+import { StatusBadge } from "@/components/status-badge";
 import {
   DataTableColumnHeader,
   type ColumnDef,
@@ -74,9 +74,9 @@ export function getRequestColumns({
         <DataTableColumnHeader column={column} title="Type" />
       ),
       cell: ({ row }) => (
-        <Badge variant="neutral" className="px-1.5 py-0 text-[10px] whitespace-nowrap">
+        <StatusBadge tone="neutral" className="px-1.5 py-0 text-[10px] whitespace-nowrap">
           {row.original["ประเภทการขอ"]}
-        </Badge>
+        </StatusBadge>
       ),
     },
     {
@@ -106,8 +106,8 @@ export function getRequestColumns({
               </span>
               {(r["ชื่อผู้เขียน (ภาษาไทย)"] ||
                 r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]) && (
-                <Badge
-                  variant="neutral"
+                <StatusBadge
+                  tone="neutral"
                   title={`Submitted by: ${
                     r["ชื่อผู้เขียน (ภาษาไทย)"] ||
                     r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]
@@ -119,7 +119,7 @@ export function getRequestColumns({
                   className="px-1.5 py-0 text-[10px]"
                 >
                   ขอแทน
-                </Badge>
+                </StatusBadge>
               )}
             </div>
             <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
@@ -149,13 +149,13 @@ export function getRequestColumns({
         return hospitalsList.length > 0 ? (
           <div className="flex flex-wrap items-center gap-1 max-w-[220px]">
             {hospitalsList.map((hosp, hIdx) => (
-              <Badge
+              <StatusBadge
                 key={`${hosp}-${hIdx}`}
-                variant="neutral"
+                tone="neutral"
                 className="px-1.5 py-0 text-[10px] whitespace-nowrap"
               >
                 {hosp}
-              </Badge>
+              </StatusBadge>
             ))}
           </div>
         ) : (
@@ -181,54 +181,54 @@ export function getRequestColumns({
         return (
           <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
             {hasAd && (
-              <Badge
-                variant="cobalt"
+              <StatusBadge
+                tone="ad"
                 className="px-1.5 py-0.5 text-[10px] font-mono"
                 title="Active Directory Domain Account"
                 icon={<Server className="w-3 h-3" />}
               >
                 AD
-              </Badge>
+              </StatusBadge>
             )}
             {hasEmail && (
-              <Badge
-                variant="violet"
+              <StatusBadge
+                tone="mailbox"
                 className="px-1.5 py-0.5 text-[10px] font-mono"
                 title="Exchange Online / O365 Mailbox"
                 icon={<Mail className="w-3 h-3" />}
               >
                 Mailbox
-              </Badge>
+              </StatusBadge>
             )}
             {hasInternet && (
-              <Badge
-                variant="neutral"
+              <StatusBadge
+                tone="neutral"
                 className="px-1.5 py-0.5 text-[10px] font-mono"
                 title="Internet Access"
                 icon={<Wifi className="w-2.5 h-2.5" />}
               >
                 Net
-              </Badge>
+              </StatusBadge>
             )}
             {hasWebApp && (
-              <Badge
-                variant="neutral"
+              <StatusBadge
+                tone="neutral"
                 className="px-1.5 py-0.5 text-[10px] font-mono"
                 title="External Web App"
                 icon={<Globe className="w-2.5 h-2.5" />}
               >
                 Web
-              </Badge>
+              </StatusBadge>
             )}
             {hasVpn && (
-              <Badge
-                variant="neutral"
+              <StatusBadge
+                tone="neutral"
                 className="px-1.5 py-0.5 text-[10px] font-mono"
                 title="Radiology VPN"
                 icon={<Shield className="w-2.5 h-2.5" />}
               >
                 VPN
-              </Badge>
+              </StatusBadge>
             )}
             {!hasAd && !hasEmail && !hasInternet && !hasWebApp && !hasVpn && (
               <span className="text-muted-foreground text-[10px]">-</span>
@@ -253,14 +253,14 @@ export function getRequestColumns({
         return (
           <div className="flex flex-wrap gap-1">
             {assignees.map((asg) => (
-              <Badge
+              <StatusBadge
                 key={asg.user_id}
-                variant="neutral"
+                tone="neutral"
                 title={asg.full_name || asg.username}
                 className="font-mono text-[10px]"
               >
                 {asg.username}
-              </Badge>
+              </StatusBadge>
             ))}
           </div>
         );

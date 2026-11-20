@@ -16,7 +16,7 @@ import type { RequestRecord } from "@/types";
 import { RequestsTable } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
-import { Alert } from "@repo/ui/components/alert";
+import { StatusAlert } from "@/components/status-alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -327,13 +327,31 @@ export function RequestsView() {
 
       {/* Query Error Banner */}
       {isError && (
-        <Alert
-          type="error"
+        <StatusAlert
+          tone="error"
           message={
             error instanceof Error
               ? error.message
               : "Failed to fetch access records"
           }
+        />
+      )}
+      {(toggleStatusMutation.error ||
+        deleteRecordMutation.error ||
+        autoAssignMutation.error) && (
+        <StatusAlert
+          tone="error"
+          message={
+            toggleStatusMutation.error?.message ||
+            deleteRecordMutation.error?.message ||
+            autoAssignMutation.error?.message ||
+            "Request action failed"
+          }
+          onClose={() => {
+            toggleStatusMutation.reset();
+            deleteRecordMutation.reset();
+            autoAssignMutation.reset();
+          }}
         />
       )}
 

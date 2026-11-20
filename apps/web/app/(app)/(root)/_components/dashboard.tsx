@@ -7,7 +7,7 @@ import { requestKeys } from "@/lib/query-keys";
 import type { KpiStats } from "@/types";
 import { KpiCards } from "./kpi-cards";
 import { RecentRequestsTable } from "./recent-requests-table";
-import { Alert } from "@repo/ui/components/alert";
+import { StatusAlert } from "@/components/status-alert";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 export function Dashboard() {
@@ -55,8 +55,8 @@ export function Dashboard() {
 
       {/* Alert Notification */}
       {isError && (
-        <Alert
-          type="error"
+        <StatusAlert
+          tone="error"
           message={
             error instanceof Error
               ? error.message
