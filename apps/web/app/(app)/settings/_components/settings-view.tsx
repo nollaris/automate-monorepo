@@ -149,7 +149,7 @@ export function SettingsView() {
   return (
     <div className="space-y-4 w-full">
       {/* Header Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
             System Settings
@@ -432,44 +432,6 @@ export function SettingsView() {
         </div>
       </Card>
 
-      {/* System Technical Specifications */}
-      <Card className="py-0 shadow-xs">
-        <CardContent className="p-4">
-          <h3 className="text-xs sm:text-sm font-semibold text-foreground mb-2.5">
-            System & Storage Specification
-          </h3>
-          <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-            <div className="p-2.5 rounded-md bg-background border border-border">
-              <dt className="text-[11px] text-muted-foreground font-medium">
-                Database Engine
-              </dt>
-              <dd className="font-mono font-semibold text-foreground mt-0.5">
-                PostgreSQL (psycopg v3)
-              </dd>
-            </div>
-            <div className="p-2.5 rounded-md bg-background border border-border">
-              <dt className="text-[11px] text-muted-foreground font-medium">
-                Database DSN
-              </dt>
-              <dd
-                className="font-mono text-foreground mt-0.5 truncate"
-                title={stats?.db_dsn || "postgresql://***"}
-              >
-                {stats?.db_dsn || "postgresql://***"}
-              </dd>
-            </div>
-            <div className="p-2.5 rounded-md bg-background border border-border">
-              <dt className="text-[11px] text-muted-foreground font-medium">
-                Architecture Contract
-              </dt>
-              <dd className="font-mono text-foreground mt-0.5">
-                FastAPI OpenAPI 3.1 Envelope
-              </dd>
-            </div>
-          </dl>
-        </CardContent>
-      </Card>
-
       {/* MODAL: Clear Requests Confirmation */}
       <AppDialog
         open={isClearRequestsOpen}
@@ -555,13 +517,12 @@ export function SettingsView() {
               return (
                 <label
                   key={idx}
-                  className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${
-                    isSelected
-                      ? opt.days === null
-                        ? "border-destructive bg-destructive-surface text-destructive"
-                        : "border-primary bg-primary/10 text-foreground font-semibold"
-                      : "border-border hover:bg-muted text-foreground"
-                  }`}
+                  className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${isSelected
+                    ? opt.days === null
+                      ? "border-destructive bg-destructive-surface text-destructive"
+                      : "border-primary bg-primary/10 text-foreground font-semibold"
+                    : "border-border hover:bg-muted text-foreground"
+                    }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <input

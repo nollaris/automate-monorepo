@@ -54,7 +54,7 @@ export function SiteHeader() {
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        <ThemeToggle />
+        <ThemeToggle className="bg-card" />
       </div>
     </header>
   );

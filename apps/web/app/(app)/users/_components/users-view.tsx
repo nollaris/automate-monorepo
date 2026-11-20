@@ -212,15 +212,7 @@ export function UsersView() {
             Configure operator and administrator account permissions
           </p>
         </div>
-        <Button
-          variant="default"
-          size="sm"
-          onClick={() => setIsAddOpen(true)}
-          className="self-start sm:self-auto gap-1.5"
-        >
-          <UserPlus className="w-3.5 h-3.5" />
-          <span>Add user</span>
-        </Button>
+
       </div>
 
       {(usersQuery.isError || actionError) && (
@@ -369,10 +361,21 @@ export function UsersView() {
                   <span className="text-xs text-muted-foreground font-mono">
                     {users.length} accounts
                   </span>
-                  <DataTableViewOptions
-                    table={table}
-                    columnLabels={USER_COLUMN_LABELS}
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => setIsAddOpen(true)}
+                      className="self-start sm:self-auto gap-1.5"
+                    >
+                      <UserPlus className="w-3.5 h-3.5" />
+                      <span>Add user</span>
+                    </Button>
+                    <DataTableViewOptions
+                      table={table}
+                      columnLabels={USER_COLUMN_LABELS}
+                    />
+                  </div>
                 </div>
               )}
             />

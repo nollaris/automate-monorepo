@@ -1,10 +1,10 @@
 import { Metadata } from "next";
-import { LogsView } from "./_components/logs-view";
+import { LogsDataTable } from "./_components/logs-data-table";
 
 export const metadata: Metadata = {
   title: "Audit Logs",
 };
 
 export default function LogsPage() {
-  return <LogsView />;
+  return <LogsDataTable />;
 }

@@ -239,88 +239,8 @@ export function LogsDataTable() {
               </SelectContent>
             </Select>
           </div>
-
-          {/* Username Filter (2 cols) */}
-          <div className="lg:col-span-2">
-            <Input
-              type="text"
-              value={selectedUser}
-              onChange={(e) => {
-                setSelectedUser(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Filter by user..."
-              className="py-1 text-xs sm:text-xs h-8"
-            />
-          </div>
-
-          {/* Date range (4 cols: 2 cols each) */}
-          <div className="lg:col-span-2">
-            <Input
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                setPage(1);
-              }}
-              className="py-1 text-xs sm:text-xs h-8"
-              title="Start date"
-            />
-          </div>
-          <div className="lg:col-span-2">
-            <Input
-              type="date"
-              value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
-                setPage(1);
-              }}
-              className="py-1 text-xs sm:text-xs h-8"
-              title="End date"
-            />
-          </div>
         </form>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground text-[11px]">Page size:</span>
-            <Select
-              value={String(limit)}
-              onValueChange={(val) => {
-                if (!val) return;
-                setLimit(Number(val));
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="h-7 min-h-7 px-2 py-0.5" aria-label="Page size">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LIMIT_OPTIONS.map((opt) => (
-                  <SelectItem key={opt} value={String(opt)}>
-                    {opt} per page
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {(search ||
-            selectedAction ||
-            selectedUser ||
-            startDate ||
-            endDate) && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={handleResetFilters}
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Reset filters</span>
-            </Button>
-          )}
-        </div>
       </div>
 
       {/* Logs Table */}
@@ -332,14 +252,6 @@ export function LogsDataTable() {
           features={{ enableSorting: false, enableHiding: true }}
           isLoading={loading}
           loadingRows={6}
-          toolbar={(table) => (
-            <div className="flex items-center justify-end">
-              <DataTableViewOptions
-                table={table}
-                columnLabels={LOG_COLUMN_LABELS}
-              />
-            </div>
-          )}
           emptyState={
             <div className="py-10 text-center text-muted-foreground">
               <Logs className="w-6 h-6 mx-auto mb-1 opacity-40" />
@@ -401,11 +313,10 @@ export function LogsDataTable() {
               <div className="p-2 rounded bg-background border border-border">
                 <span className="text-[10px] text-muted-foreground block">Status</span>
                 <span
-                  className={`font-semibold ${
-                    selectedLog.status === "success"
-                      ? "text-done"
-                      : "text-destructive"
-                  }`}
+                  className={`font-semibold ${selectedLog.status === "success"
+                    ? "text-done"
+                    : "text-destructive"
+                    }`}
                 >
                   {selectedLog.status.toUpperCase()}
                 </span>

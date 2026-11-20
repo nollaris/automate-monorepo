@@ -6,7 +6,7 @@ import type {
   RequestAssigneeFilterOption,
   RequestHospitalFilterOption,
 } from "@/lib/api";
-import { buttonVariants } from "@repo/ui/components/button";
+import { Button, buttonVariants } from "@repo/ui/components/button";
 import { FormField } from "@/components/form-field";
 import { LoadingButton } from "@/components/loading-button";
 import {
@@ -307,7 +307,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       features={{ enableSorting: false, enableHiding: true }}
       onRowClick={handleRowClickAction}
       toolbar={(table) => (
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+        // <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between">
           {/* Left: Search & Dropdown Filters */}
           <div className="flex flex-col lg:flex-row lg:items-center gap-2 flex-1 min-w-0">
             <div className="w-full lg:w-72 shrink-0">
@@ -315,26 +316,28 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 type="text"
                 value={search}
                 onChange={(e) => handleSearchInputChange(e.target.value)}
-                placeholder="Search ref, name, ID, hospital..."
+                placeholder="Search..."
                 aria-label="Search requests"
                 icon={<Search className="w-3.5 h-3.5" />}
                 endAdornment={
                   search ? (
-                    <button
-                      type="button"
+                    <Button
+                      size='icon-xs'
+                      variant='ghost'
                       onClick={handleClearSearch}
                       aria-label="Clear search"
-                      className="text-muted-foreground hover:text-foreground p-0.5 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className='p-0'
                     >
                       <X className="w-3.5 h-3.5" />
-                    </button>
+                    </Button>
+
                   ) : undefined
                 }
                 className="py-1 text-xs h-8"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2">
+            {/* <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2">
               <Select
                 value={hospitalFilter}
                 onValueChange={(val) => {
@@ -400,7 +403,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                   </SelectContent>
                 </Select>
               )}
-            </div>
+            </div> */}
           </div>
 
           {/* Right: Column Visibility, Auto-assign, Import & Export */}
@@ -412,7 +415,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             {isAdmin && onAutoAssign && (
               <LoadingButton
                 variant="secondary"
-                size="xs"
                 onClick={onAutoAssign}
                 isLoading={isAutoAssigning}
                 title="Auto-assign unassigned requests based on hospital responsibilities"
@@ -424,7 +426,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             {canEdit && (
               <LoadingButton
                 variant="secondary"
-                size="xs"
                 onClick={onOpenUpload}
                 title="Import PDF Request Form"
               >
