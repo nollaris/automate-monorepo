@@ -6,6 +6,7 @@ export * from "./components/breadcrumb";
 export * from "./components/button";
 export * from "./components/card";
 export * from "./components/data-table";
+export * from "./components/data-table-features";
 export * from "./components/dialog";
 export * from "./components/dropdown-menu";
 export * from "./components/empty";

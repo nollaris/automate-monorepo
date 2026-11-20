@@ -163,7 +163,7 @@ export function DataTable<TData, TValue>({
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow
                   key={headerGroup.id}
-                  className="hover:bg-transparent border-b border-border"
+                  className="hover:bg-transparent"
                 >
                   {headerGroup.headers.map((header) => {
                     const meta = header.column.columnDef.meta as
