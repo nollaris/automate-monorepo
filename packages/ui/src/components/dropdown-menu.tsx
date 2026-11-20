@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Menu as BaseMenu } from "@base-ui/react/menu";
+import { Check } from "lucide-react";
 import { cn } from "../lib/utils";
 
 export const DropdownMenu = BaseMenu.Root;
@@ -57,6 +58,34 @@ export const DropdownMenuItem = React.forwardRef<
   />
 ));
 DropdownMenuItem.displayName = "DropdownMenuItem";
+
+export type DropdownMenuCheckboxItemProps = React.ComponentPropsWithoutRef<
+  typeof BaseMenu.CheckboxItem
+>;
+
+export const DropdownMenuCheckboxItem = React.forwardRef<
+  HTMLDivElement,
+  DropdownMenuCheckboxItemProps
+>(({ className, children, checked, ...props }, ref) => (
+  <BaseMenu.CheckboxItem
+    ref={ref}
+    checked={checked}
+    data-slot="dropdown-menu-checkbox-item"
+    className={cn(
+      "relative flex items-center gap-2 rounded py-1.5 pl-7 pr-2 text-xs text-foreground cursor-pointer select-none outline-none transition-colors data-[highlighted]:bg-muted data-[disabled]:opacity-50 data-[disabled]:pointer-events-none",
+      className,
+    )}
+    {...props}
+  >
+    <span className="pointer-events-none absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
+      <BaseMenu.CheckboxItemIndicator>
+        <Check className="h-3.5 w-3.5 text-primary" />
+      </BaseMenu.CheckboxItemIndicator>
+    </span>
+    {children}
+  </BaseMenu.CheckboxItem>
+));
+DropdownMenuCheckboxItem.displayName = "DropdownMenuCheckboxItem";
 
 export const DropdownMenuSeparator = React.forwardRef<
   HTMLDivElement,
