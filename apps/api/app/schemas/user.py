@@ -8,6 +8,8 @@ class UserResponse(BaseModel):
     role: str
     must_change_password: bool
     is_active: bool
+    hospital_codes: list[str] = []
+    hospitals: list[dict[str, str]] = []
     created_at: str | None = None
     updated_at: str | None = None
 
@@ -31,12 +33,14 @@ class UserCreateRequest(BaseModel):
     full_name: str | None = ""
     role: str = "operator"
     must_change_password: bool | None = True
+    hospital_codes: list[str] = []
 
 
 class UserUpdateRequest(BaseModel):
     full_name: str | None = ""
     role: str = "operator"
     is_active: bool = True
+    hospital_codes: list[str] | None = None
 
 
 class UserResetPasswordRequest(BaseModel):

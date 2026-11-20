@@ -8,11 +8,40 @@ from ..dependencies import get_current_user, require_role
 from ..form_parser import COLUMNS, is_empty_or_no_data
 from ..schemas.common import ApiMeta, ApiResponse, MessageData, api_success
 from ..schemas.request import (
+    AutoAssignResultData,
     CandidatesData,
     StatusUpdateData,
 )
 
 router = APIRouter(prefix="/api/v1/requests", tags=["requests"])
+
+
+def _resolve_assigned_user_id(
+    current_user: dict[str, Any], assignee: str | None
+) -> int | None:
+    """Operators always see only their assigned requests; admin/audit may filter by assignee."""
+    if current_user.get("role") == "operator":
+        return int(current_user["id"])
+    if not assignee or assignee == "all":
+        return None
+    clean = assignee.strip()
+    if clean == "me":
+        return int(current_user["id"])
+    if clean.isdigit():
+        return int(clean)
+    target = db.get_user_by_username(clean)
+    return int(target["id"]) if target else -1
+
+
+def _ensure_operator_can_access(ref_no: str, current_user: dict[str, Any]) -> None:
+    """Raises 403 if an operator tries to access or modify a request not assigned to them."""
+    if current_user.get("role") != "operator":
+        return
+    if not db.is_user_assigned_to_request(ref_no, int(current_user["id"])):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You are not assigned to this request",
+        )
 
 
 TITLE_PREFIX_PATTERN = re.compile(
@@ -122,18 +151,21 @@ def get_requests(
         default="all"
     ),
     hospital: str | None = Query(default=None),
+    assignee: str | None = Query(default=None),
     sort_by: str = Query(default="ref_no"),
     order: str = Query(default="asc"),
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
     """
-    List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.
+    List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.
     """
+    assigned_user_id = _resolve_assigned_user_id(current_user, assignee)
     paginated = db.get_paginated_records(
         search_query=q or "",
         status_filter=status_filter,
         scope_filter=scope,
         hospital_filter=hospital,
+        assigned_user_id=assigned_user_id,
         page=page,
         limit=limit,
         sort_by=sort_by,
@@ -156,7 +188,10 @@ def get_requests_summary(
     """
     Returns aggregate counts (total, completed, pending) and top 10 recent records.
     """
-    summary = db.get_requests_summary()
+    assigned_user_id = (
+        int(current_user["id"]) if current_user.get("role") == "operator" else None
+    )
+    summary = db.get_requests_summary(assigned_user_id=assigned_user_id)
     return api_success(data=summary)
 
 
@@ -169,6 +204,35 @@ def get_request_filters(
     """
     options = db.get_request_filter_options()
     return api_success(data=options)
+
+
+@router.post("/auto-assign", response_model=ApiResponse[AutoAssignResultData])
+def auto_assign_unassigned_requests(
+    request: Request,
+    admin: dict[str, Any] = Depends(require_role("admin")),
+):
+    """
+    Auto-assigns existing unassigned requests based on user_hospitals mapping. (Admin only)
+    """
+    client_ip = request.client.host if request.client else ""
+    assigned_count = db.backfill_unassigned_requests()
+    db.record_audit_log(
+        action="REQUEST_AUTO_ASSIGN_BACKFILL",
+        user_id=admin.get("id"),
+        username=admin.get("username", ""),
+        role=admin.get("role", "admin"),
+        target_type="request",
+        target_id="unassigned",
+        details={"assigned_requests": assigned_count},
+        ip_address=client_ip,
+        status="success",
+    )
+    return api_success(
+        data=AutoAssignResultData(
+            assigned_requests=assigned_count,
+            message=f"Auto-assigned {assigned_count} unassigned request(s) based on hospital responsibilities",
+        )
+    )
 
 
 @router.delete("", response_model=ApiResponse[MessageData])
@@ -216,6 +280,7 @@ def get_candidates(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Request record not found for Ref No: {ref_no}",
         )
+    _ensure_operator_can_access(ref_no, current_user)
 
     candidates = generate_username_candidates(
         record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)", ""), record.get("รหัสพนักงานผู้ขอ", "")
@@ -234,6 +299,7 @@ def get_request_audit_trails(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Request record not found for Ref No: {ref_no}",
         )
+    _ensure_operator_can_access(ref_no, current_user)
     trails = db.get_request_audit_trails(ref_no)
     return api_success(data={"ref_no": ref_no, "audit_trails": trails})
 
@@ -254,6 +320,7 @@ def patch_status(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Request record not found for Ref No: {ref_no}",
             )
+        _ensure_operator_can_access(ref_no, user)
 
         client_ip = request.client.host if request.client else ""
         result = db.toggle_request_status_detail(
@@ -304,6 +371,7 @@ def get_request_detail(
             status_code=status.HTTP_404_NOT_FOUND,
             detail=f"Request record not found for Ref No: {ref_no}",
         )
+    _ensure_operator_can_access(ref_no, current_user)
     return api_success(data={"record": record, "columns": COLUMNS})
 
 

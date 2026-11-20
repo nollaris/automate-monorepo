@@ -41,3 +41,8 @@ class RequestRecord(BaseModel):
 
     Ref_No: str | None = None
     status: str | None = "pending"
+
+
+class AutoAssignResultData(BaseModel):
+    assigned_requests: int
+    message: str

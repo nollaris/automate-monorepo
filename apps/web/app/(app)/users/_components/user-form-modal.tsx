@@ -1,11 +1,25 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { Modal } from "@/components/ui/Modal";
-import { Input } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Modal } from "@repo/ui/components/dialog";
+import { Input } from "@repo/ui/components/input";
+import { Button } from "@repo/ui/components/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/select";
 import type { User } from "@/types";
-import { generateRandomPassword, validatePasswordPolicy } from "@/lib/password";
+import type { RequestHospitalFilterOption } from "@/lib/api";
+import { generateRandomPassword } from "@/lib/password";
+import {
+  createUserSchema,
+  updateUserSchema,
+} from "@/lib/schemas/user";
 import {
   User as UserIcon,
   Lock,
@@ -19,10 +33,21 @@ import {
 
 type UserRole = User["role"];
 
+type UserModalValues = {
+  username?: string;
+  password?: string;
+  full_name?: string;
+  role: UserRole;
+  must_change_password?: boolean;
+  is_active?: boolean;
+  hospital_codes?: string[];
+};
+
 interface UserFormModalProps {
   isOpen: boolean;
   onClose: () => void;
-  user?: User | null; // null/undefined = create mode, user = edit mode
+  user?: User | null;
+  hospitals?: RequestHospitalFilterOption[];
   onSubmit: (payload: any) => Promise<void>;
 }
 
@@ -30,100 +55,106 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   isOpen,
   onClose,
   user,
+  hospitals = [],
   onSubmit,
 }) => {
   const isEdit = Boolean(user);
-
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [fullName, setFullName] = useState("");
-  const [role, setRole] = useState<UserRole>("operator");
-  const [mustChangePassword, setMustChangePassword] = useState(true);
-  const [isActive, setIsActive] = useState(true);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [serverError, setServerError] = useState("");
   const [copied, setCopied] = useState(false);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setValue,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<UserModalValues>({
+    resolver: zodResolver((isEdit ? updateUserSchema : createUserSchema) as any),
+    defaultValues: {
+      username: "",
+      password: "",
+      full_name: "",
+      role: "operator",
+      must_change_password: true,
+      is_active: true,
+      hospital_codes: [],
+    },
+  });
+
+  const passwordValue = watch("password") || "";
+  const selectedHospitalCodes = watch("hospital_codes") || [];
 
   useEffect(() => {
     if (isOpen) {
       if (user) {
-        setUsername(user.username);
-        setFullName(user.full_name || "");
-        setRole(user.role);
-        setIsActive(Boolean(user.is_active));
-        setPassword("");
-        setShowPassword(false);
+        reset({
+          username: user.username,
+          password: "",
+          full_name: user.full_name || "",
+          role: user.role,
+          must_change_password: true,
+          is_active: Boolean(user.is_active),
+          hospital_codes: user.hospital_codes || [],
+        });
       } else {
-        setUsername("");
-        setPassword("");
-        setShowPassword(false);
-        setFullName("");
-        setRole("operator");
-        setMustChangePassword(true);
-        setIsActive(true);
+        reset({
+          username: "",
+          password: "",
+          full_name: "",
+          role: "operator",
+          must_change_password: true,
+          is_active: true,
+          hospital_codes: [],
+        });
       }
-      setError("");
+      setShowPassword(false);
+      setServerError("");
       setCopied(false);
     }
-  }, [isOpen, user]);
+  }, [isOpen, user, reset]);
 
   const handleGeneratePassword = () => {
     const generated = generateRandomPassword(8);
-    setPassword(generated);
+    setValue("password", generated, { shouldValidate: true, shouldDirty: true });
     setShowPassword(true);
-    setError("");
+    setServerError("");
   };
 
   const handleCopy = () => {
-    if (!password) return;
-    navigator.clipboard.writeText(password);
+    if (!passwordValue) return;
+    navigator.clipboard.writeText(passwordValue);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
-
-    if (!isEdit && !username.trim()) {
-      setError("Please provide a username");
-      return;
-    }
-
-    if (!isEdit) {
-      const validation = validatePasswordPolicy(password, 8);
-      if (!validation.valid) {
-        setError(
-          validation.errors[0] ||
-            "Default password does not meet security policy requirements",
-        );
-        return;
-      }
-    }
-
-    setIsLoading(true);
+  const handleFormSubmit = async (values: UserModalValues) => {
+    setServerError("");
     try {
       if (isEdit) {
         await onSubmit({
-          full_name: fullName.trim(),
-          role,
-          is_active: isActive,
+          full_name: (values.full_name || "").trim(),
+          role: values.role,
+          is_active: Boolean(values.is_active),
+          hospital_codes: values.hospital_codes || [],
         });
       } else {
         await onSubmit({
-          username: username.trim(),
-          password,
-          full_name: fullName.trim(),
-          role,
-          must_change_password: mustChangePassword,
+          username: (values.username || "").trim(),
+          password: values.password || "",
+          full_name: (values.full_name || "").trim(),
+          role: values.role,
+          must_change_password: Boolean(values.must_change_password),
+          hospital_codes: values.hospital_codes || [],
         });
       }
       onClose();
-    } catch (err: any) {
-      setError(err.message || "Failed to save user");
-    } finally {
-      setIsLoading(false);
+    } catch (err: unknown) {
+      setServerError(
+        err instanceof Error ? err.message : "Failed to save user",
+      );
     }
   };
 
@@ -134,48 +165,51 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
       title={isEdit ? "Edit User" : "Add New User"}
       maxWidth="md"
     >
-      <form onSubmit={handleSubmit} className="space-y-4">
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-400 text-xs">
-            {error}
+      <form
+        onSubmit={handleSubmit(handleFormSubmit)}
+        className="space-y-4"
+        noValidate
+      >
+        {serverError && (
+          <div className="p-3 rounded-md bg-destructive/10 border border-destructive/30 text-destructive text-xs">
+            {serverError}
           </div>
         )}
 
         {!isEdit && (
           <Input
             label="Username"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
             placeholder="e.g. john.doe"
             icon={<UserIcon className="w-3.5 h-3.5" />}
-            required
+            error={errors.username?.message}
+            {...register("username")}
           />
         )}
 
         {!isEdit && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <label className="block text-xs font-medium text-foreground">
                 Default Password (at least 8 characters)
               </label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleGeneratePassword}
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700 dark:hover:text-blue-400 flex items-center gap-1 transition cursor-pointer"
+                  className="text-xs font-medium text-primary hover:underline flex items-center gap-1 transition cursor-pointer"
                 >
                   <Sparkles className="w-3 h-3" />
                   <span>Generate Secure Password</span>
                 </button>
-                {password && (
+                {passwordValue && (
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="text-xs text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 flex items-center gap-1 transition cursor-pointer"
+                    className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition cursor-pointer"
                     title="Copy password"
                   >
                     {copied ? (
-                      <Check className="w-3 h-3 text-emerald-500" />
+                      <Check className="w-3 h-3 text-done" />
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
@@ -188,17 +222,17 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             <div className="relative">
               <Input
                 type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
                 icon={<Lock className="w-3.5 h-3.5" />}
-                required
+                error={errors.password?.message}
+                {...register("password")}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition cursor-pointer"
+                className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition cursor-pointer"
                 tabIndex={-1}
+                aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 {showPassword ? (
                   <EyeOff className="w-3.5 h-3.5" />
@@ -208,7 +242,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
               </button>
             </div>
 
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1">
+            <p className="text-[11px] text-muted-foreground mt-1">
               Password must be at least 8 characters.
             </p>
           </div>
@@ -216,43 +250,112 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
         <Input
           label="Full Name"
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
           placeholder="e.g. John Doe"
           icon={<Contact className="w-3.5 h-3.5" />}
+          error={errors.full_name?.message}
+          {...register("full_name")}
         />
 
         <div>
-          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+          <label className="block text-xs font-medium text-foreground mb-1.5">
             Role
           </label>
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value as any)}
-            className="w-full px-3.5 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600 transition"
-          >
-            <option value="operator">
-              Operator (Upload, view, toggle status)
-            </option>
-            <option value="admin">
-              Administrator (Manage users, full privileges)
-            </option>
-            <option value="audit">Auditor (Read-only access)</option>
-          </select>
+          <Controller
+            control={control}
+            name="role"
+            render={({ field }) => (
+              <Select
+                value={field.value}
+                onValueChange={(val) => {
+                  if (val) field.onChange(val as UserRole);
+                }}
+              >
+                <SelectTrigger
+                  className="w-full h-9 text-xs sm:text-sm"
+                  aria-label="Role"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="operator">
+                    Operator (Upload, view, toggle status)
+                  </SelectItem>
+                  <SelectItem value="admin">
+                    Administrator (Manage users, full privileges)
+                  </SelectItem>
+                  <SelectItem value="audit">
+                    Auditor (Read-only access)
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+            )}
+          />
+          {errors.role?.message && (
+            <p className="mt-1 text-xs text-destructive font-medium">
+              {errors.role.message}
+            </p>
+          )}
         </div>
+
+        {hospitals.length > 0 && (
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-xs font-medium text-foreground">
+                Responsible Hospitals
+              </label>
+              <span className="text-[11px] font-mono text-muted-foreground">
+                {selectedHospitalCodes.length} selected
+              </span>
+            </div>
+            <div className="max-h-36 overflow-y-auto rounded-md border border-border bg-muted/20 p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+              {hospitals.map((h) => {
+                const checked = selectedHospitalCodes.includes(h.code);
+                const inputId = `hosp-${h.code}`;
+                return (
+                  <label
+                    key={h.code}
+                    htmlFor={inputId}
+                    className="flex items-center gap-2 rounded px-2 py-1 text-xs cursor-pointer hover:bg-muted/60 transition"
+                  >
+                    <input
+                      id={inputId}
+                      type="checkbox"
+                      checked={checked}
+                      onChange={(e) => {
+                        const next = e.target.checked
+                          ? [...selectedHospitalCodes, h.code]
+                          : selectedHospitalCodes.filter((c) => c !== h.code);
+                        setValue("hospital_codes", next, { shouldDirty: true });
+                      }}
+                      className="rounded accent-primary focus:ring-ring"
+                    />
+                    <span className="font-mono font-semibold text-foreground shrink-0">
+                      {h.code}
+                    </span>
+                    <span className="text-muted-foreground truncate">
+                      {h.name_th}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-muted-foreground mt-1">
+              Incoming requests from selected hospitals are auto-assigned to this user.
+            </p>
+          </div>
+        )}
 
         {isEdit ? (
           <div className="flex items-center gap-2 pt-1">
             <input
               type="checkbox"
               id="isActiveCheck"
-              checked={isActive}
-              onChange={(e) => setIsActive(e.target.checked)}
-              className="rounded text-blue-600 focus:ring-blue-500"
+              className="rounded accent-primary focus:ring-ring"
+              {...register("is_active")}
             />
             <label
               htmlFor="isActiveCheck"
-              className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
+              className="text-xs font-medium text-foreground cursor-pointer"
             >
               Active Account
             </label>
@@ -262,24 +365,23 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             <input
               type="checkbox"
               id="mustChangeCheck"
-              checked={mustChangePassword}
-              onChange={(e) => setMustChangePassword(e.target.checked)}
-              className="rounded text-blue-600 focus:ring-blue-500"
+              className="rounded accent-primary focus:ring-ring"
+              {...register("must_change_password")}
             />
             <label
               htmlFor="mustChangeCheck"
-              className="text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer"
+              className="text-xs font-medium text-foreground cursor-pointer"
             >
               Require password change on first sign in
             </label>
           </div>
         )}
 
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-border">
           <Button
             variant="secondary"
             onClick={onClose}
-            disabled={isLoading}
+            disabled={isSubmitting}
             type="button"
             className="justify-center"
           >
@@ -288,7 +390,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           <Button
             variant="primary"
             type="submit"
-            isLoading={isLoading}
+            isLoading={isSubmitting}
             className="justify-center"
           >
             {isEdit ? "Save Changes" : "Create User"}

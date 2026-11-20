@@ -179,8 +179,12 @@ def _pg_dict_row(cursor: psycopg.Cursor[Any]):
         row = base_maker(values)
         for key, value in row.items():
             if isinstance(value, datetime):
-                dt = value.astimezone() if value.tzinfo is not None else value
-                row[key] = dt.strftime("%Y-%m-%d %H:%M:%S")
+                dt = (
+                    value.astimezone(UTC)
+                    if value.tzinfo is not None
+                    else value.replace(tzinfo=UTC)
+                )
+                row[key] = dt.isoformat()
             elif isinstance(value, uuid.UUID):
                 row[key] = str(value)
             elif isinstance(value, (ipaddress.IPv4Address, ipaddress.IPv6Address)):
@@ -724,6 +728,57 @@ def _init_db_locked(dsn: str) -> None:
             """
         )
 
+        # 13. user_hospitals (M:N responsibility mapping: system_users <-> hospitals)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.user_hospitals (
+                id           BIGINT GENERATED ALWAYS AS IDENTITY,
+                user_id      INTEGER NOT NULL,
+                hospital_id  INTEGER NOT NULL,
+                created_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_user_hospitals PRIMARY KEY (id),
+                CONSTRAINT uq_user_hospitals_pair UNIQUE (user_id, hospital_id),
+                CONSTRAINT fk_user_hospitals_user
+                    FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE CASCADE,
+                CONSTRAINT fk_user_hospitals_hospital
+                    FOREIGN KEY (hospital_id) REFERENCES public.hospitals(id) ON DELETE CASCADE
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_user_hospitals_hospital_user
+            ON public.user_hospitals (hospital_id, user_id)
+            """
+        )
+
+        # 14. request_assignees (M:N assigned operators per request)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.request_assignees (
+                id                 BIGINT GENERATED ALWAYS AS IDENTITY,
+                request_id         BIGINT NOT NULL,
+                user_id            INTEGER NOT NULL,
+                assignment_source  TEXT NOT NULL DEFAULT 'auto',
+                assigned_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_request_assignees PRIMARY KEY (id),
+                CONSTRAINT uq_request_assignees_pair UNIQUE (request_id, user_id),
+                CONSTRAINT fk_request_assignees_request
+                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE,
+                CONSTRAINT fk_request_assignees_user
+                    FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE CASCADE,
+                CONSTRAINT chk_request_assignees_source
+                    CHECK (assignment_source IN ('auto', 'manual'))
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_request_assignees_user_request
+            ON public.request_assignees (user_id, request_id)
+            """
+        )
+
         # Seed master tables if empty
         cursor.execute(
             """
@@ -1039,8 +1094,89 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
                     (request_id, raw_val, code),
                 )
 
+        # Auto-assign responsible operators based on request hospitals
+        _auto_assign_request_in_tx(cursor, request_id)
+
         conn.commit()
         return True
+    finally:
+        conn.close()
+
+
+def _auto_assign_request_in_tx(cursor: psycopg.Cursor[Any], request_id: int) -> int:
+    """
+    Synchronizes 'auto' assignees for a request based on its hospitals and user_hospitals.
+    Preserves any 'manual' assignments. Returns the number of currently assigned auto rows.
+    """
+    cursor.execute(
+        """
+        SELECT DISTINCT uh.user_id
+        FROM public.request_hospitals rh
+        INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
+        INNER JOIN public.system_users su ON su.id = uh.user_id
+        WHERE rh.request_id = %s
+          AND su.is_active = TRUE
+        """,
+        (request_id,),
+    )
+    target_user_ids = [row["user_id"] for row in cursor.fetchall()]
+
+    if target_user_ids:
+        cursor.execute(
+            """
+            DELETE FROM public.request_assignees
+            WHERE request_id = %s
+              AND assignment_source = 'auto'
+              AND NOT (user_id = ANY(%s))
+            """,
+            (request_id, target_user_ids),
+        )
+        for uid in target_user_ids:
+            cursor.execute(
+                """
+                INSERT INTO public.request_assignees (request_id, user_id, assignment_source)
+                VALUES (%s, %s, 'auto')
+                ON CONFLICT (request_id, user_id) DO NOTHING
+                """,
+                (request_id, uid),
+            )
+    else:
+        cursor.execute(
+            """
+            DELETE FROM public.request_assignees
+            WHERE request_id = %s
+              AND assignment_source = 'auto'
+            """,
+            (request_id,),
+        )
+    return len(target_user_ids)
+
+
+def backfill_unassigned_requests(dsn: str | None = None) -> int:
+    """
+    Auto-assigns existing requests that currently have no assignees based on user_hospitals.
+    Returns the number of requests that received at least one assignee.
+    """
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT ur.id
+            FROM public.user_requests ur
+            WHERE NOT EXISTS (
+                SELECT 1 FROM public.request_assignees ra WHERE ra.request_id = ur.id
+            )
+            """
+        )
+        unassigned_ids = [row["id"] for row in cursor.fetchall()]
+        assigned_count = 0
+        for req_id in unassigned_ids:
+            if _auto_assign_request_in_tx(cursor, req_id) > 0:
+                assigned_count += 1
+        conn.commit()
+        return assigned_count
     finally:
         conn.close()
 
@@ -1137,6 +1273,31 @@ def _hydrate_requests(
                 }
             )
 
+    # Batch-fetch assigned users
+    cursor.execute(
+        """
+        SELECT ra.request_id, ra.user_id, su.username,
+               COALESCE(su.full_name, '') AS full_name,
+               ra.assignment_source, ra.assigned_at
+        FROM public.request_assignees ra
+        INNER JOIN public.system_users su ON su.id = ra.user_id
+        WHERE ra.request_id = ANY(%s)
+        ORDER BY ra.assigned_at ASC, ra.id ASC
+        """,
+        (req_ids,),
+    )
+    assignee_map: dict[int, list[dict[str, Any]]] = {}
+    for asg in cursor.fetchall():
+        assignee_map.setdefault(asg["request_id"], []).append(
+            {
+                "user_id": asg["user_id"],
+                "username": asg["username"],
+                "full_name": asg["full_name"],
+                "assignment_source": asg["assignment_source"],
+                "assigned_at": asg["assigned_at"],
+            }
+        )
+
     results: list[dict[str, Any]] = []
     for row in rows:
         rid = row["id"]
@@ -1171,6 +1332,7 @@ def _hydrate_requests(
             "โรงพยาบาล": ", ".join(h["name_th"] for h in hospitals),
             "hospitals": hospitals,
             "accounts": accounts,
+            "assignees": assignee_map.get(rid, []),
             "_id": rid,
             "id": rid,
             "_created_at": row["created_at"],
@@ -1223,9 +1385,20 @@ def get_request_filter_options(dsn: str | None = None) -> dict[str, Any]:
         )
         scopes = [dict(row) for row in cursor.fetchall()]
 
+        cursor.execute(
+            """
+            SELECT id, username, COALESCE(full_name, '') AS full_name, role
+            FROM public.system_users
+            WHERE is_active = TRUE
+            ORDER BY username ASC
+            """
+        )
+        assignees = [dict(row) for row in cursor.fetchall()]
+
         return {
             "hospitals": hospitals,
             "scopes": scopes,
+            "assignees": assignees,
         }
     finally:
         conn.close()
@@ -1236,6 +1409,7 @@ def get_all_records(
     status_filter: str | None = None,
     scope_filter: str | None = None,
     hospital_filter: str | None = None,
+    assigned_user_id: int | None = None,
     dsn: str | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieves normalized request records formatted for backward compatibility + v2 metadata."""
@@ -1250,6 +1424,14 @@ def get_all_records(
             WHERE 1=1
         """
         params: list[Any] = []
+
+        if assigned_user_id is not None:
+            sql += """ AND EXISTS (
+                SELECT 1 FROM public.request_assignees req_a
+                WHERE req_a.request_id = ur.id
+                  AND req_a.user_id = %s
+            )"""
+            params.append(assigned_user_id)
 
         if status_filter in ("pending", "completed"):
             sql += " AND COALESCE(ur.status, 'pending') = %s"
@@ -1316,6 +1498,7 @@ def get_paginated_records(
     status_filter: str = "all",
     scope_filter: str = "all",
     hospital_filter: str | None = None,
+    assigned_user_id: int | None = None,
     page: int = 1,
     limit: int = 20,
     sort_by: str = "ref_no",
@@ -1327,6 +1510,7 @@ def get_paginated_records(
         status_filter=status_filter,
         scope_filter=scope_filter,
         hospital_filter=hospital_filter,
+        assigned_user_id=assigned_user_id,
         dsn=dsn,
     )
     reverse = order.lower() == "desc"
@@ -1359,34 +1543,52 @@ def get_paginated_records(
     }
 
 
-def get_requests_summary(dsn: str | None = None) -> dict[str, Any]:
+def get_requests_summary(
+    assigned_user_id: int | None = None, dsn: str | None = None
+) -> dict[str, Any]:
     """Returns aggregate counts and top 10 recent records (pending first, then newest)."""
     ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
-        cursor.execute(
+        where_clause = ""
+        params: list[Any] = []
+        if assigned_user_id is not None:
+            where_clause = """
+                WHERE EXISTS (
+                    SELECT 1 FROM public.request_assignees req_a
+                    WHERE req_a.request_id = ur.id
+                      AND req_a.user_id = %s
+                )
             """
+            params = [assigned_user_id]
+
+        cursor.execute(
+            f"""
             SELECT
                 COUNT(*) AS total,
-                COUNT(*) FILTER (WHERE status = 'completed') AS completed,
-                COUNT(*) FILTER (WHERE COALESCE(status, 'pending') <> 'completed') AS pending
-            FROM public.user_requests
-            """
+                COUNT(*) FILTER (WHERE ur.status = 'completed') AS completed,
+                COUNT(*) FILTER (WHERE COALESCE(ur.status, 'pending') <> 'completed') AS pending
+            FROM public.user_requests ur
+            {where_clause}
+            """,
+            params,
         )
         counts_row = cursor.fetchone() or {}
 
         cursor.execute(
-            """
+            f"""
             SELECT ur.*, su.username AS completed_by_username
             FROM public.user_requests ur
             LEFT JOIN public.system_users su ON su.id = ur.completed_by
+            {where_clause}
             ORDER BY
                 (CASE WHEN COALESCE(ur.status, 'pending') = 'pending' THEN 0 ELSE 1 END) ASC,
                 ur.created_at DESC NULLS LAST,
                 ur.id DESC
             LIMIT 10
-            """
+            """,
+            params,
         )
         recent_rows = cursor.fetchall()
         recent_records = _hydrate_requests(cursor, recent_rows, include_history=False)
@@ -1397,6 +1599,30 @@ def get_requests_summary(dsn: str | None = None) -> dict[str, Any]:
             "pending": int(counts_row.get("pending") or 0),
             "recent_records": recent_records,
         }
+    finally:
+        conn.close()
+
+
+def is_user_assigned_to_request(
+    ref_no: str, user_id: int, dsn: str | None = None
+) -> bool:
+    """Checks whether the given user_id is assigned to the request identified by ref_no."""
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT 1
+            FROM public.user_requests ur
+            INNER JOIN public.request_assignees ra ON ra.request_id = ur.id
+            WHERE ur.ref_no = %s
+              AND ra.user_id = %s
+            LIMIT 1
+            """,
+            (ref_no, user_id),
+        )
+        return cursor.fetchone() is not None
     finally:
         conn.close()
 
@@ -1656,12 +1882,72 @@ def authenticate_user(
     }
 
 
+def _sync_user_hospitals_in_tx(
+    cursor: psycopg.Cursor[Any], user_id: int, hospital_codes: list[str] | None
+) -> None:
+    """Replaces user_hospitals rows for a user based on hospital codes (e.g. ['PT1', 'PT2'])."""
+    if hospital_codes is None:
+        return
+    clean_codes = list(
+        dict.fromkeys(c.strip().upper() for c in hospital_codes if c and c.strip())
+    )
+    cursor.execute("DELETE FROM public.user_hospitals WHERE user_id = %s", (user_id,))
+    if not clean_codes:
+        return
+    cursor.execute(
+        """
+        SELECT id, code
+        FROM public.hospitals
+        WHERE UPPER(code) = ANY(%s)
+        """,
+        (clean_codes,),
+    )
+    for h_row in cursor.fetchall():
+        cursor.execute(
+            """
+            INSERT INTO public.user_hospitals (user_id, hospital_id)
+            VALUES (%s, %s)
+            ON CONFLICT (user_id, hospital_id) DO NOTHING
+            """,
+            (user_id, h_row["id"]),
+        )
+
+
+def _fetch_user_hospitals_map(
+    cursor: psycopg.Cursor[Any], user_ids: list[int]
+) -> dict[int, list[dict[str, str]]]:
+    """Batch-fetches hospital responsibilities for a list of user IDs."""
+    if not user_ids:
+        return {}
+    cursor.execute(
+        """
+        SELECT uh.user_id, h.code, h.name_th, h.hospital_group
+        FROM public.user_hospitals uh
+        INNER JOIN public.hospitals h ON h.id = uh.hospital_id
+        WHERE uh.user_id = ANY(%s)
+        ORDER BY h.code ASC
+        """,
+        (user_ids,),
+    )
+    result: dict[int, list[dict[str, str]]] = {}
+    for row in cursor.fetchall():
+        result.setdefault(row["user_id"], []).append(
+            {
+                "code": row["code"],
+                "name_th": row["name_th"],
+                "hospital_group": row["hospital_group"],
+            }
+        )
+    return result
+
+
 def create_user(
     username: str,
     password: str,
     full_name: str,
     role: str,
     must_change_password: int | bool = True,
+    hospital_codes: list[str] | None = None,
     dsn: str | None = None,
 ) -> int:
     """Creates a new system user with hashed password."""
@@ -1703,6 +1989,8 @@ def create_user(
         )
         row = cursor.fetchone()
         user_id = row["id"] if row else 0
+        if user_id and hospital_codes is not None:
+            _sync_user_hospitals_in_tx(cursor, user_id, hospital_codes)
         conn.commit()
         return user_id
     finally:
@@ -1725,7 +2013,14 @@ def get_user_by_id(user_id: int, dsn: str | None = None) -> dict[str, Any] | Non
             (user_id,),
         )
         row = cursor.fetchone()
-        return dict(row) if row else None
+        if not row:
+            return None
+        user_dict = dict(row)
+        hosp_map = _fetch_user_hospitals_map(cursor, [user_id])
+        hospitals = hosp_map.get(user_id, [])
+        user_dict["hospitals"] = hospitals
+        user_dict["hospital_codes"] = [h["code"] for h in hospitals]
+        return user_dict
     finally:
         conn.close()
 
@@ -1748,7 +2043,14 @@ def get_user_by_username(
             (username.strip().lower(),),
         )
         row = cursor.fetchone()
-        return dict(row) if row else None
+        if not row:
+            return None
+        user_dict = dict(row)
+        hosp_map = _fetch_user_hospitals_map(cursor, [user_dict["id"]])
+        hospitals = hosp_map.get(user_dict["id"], [])
+        user_dict["hospitals"] = hospitals
+        user_dict["hospital_codes"] = [h["code"] for h in hospitals]
+        return user_dict
     finally:
         conn.close()
 
@@ -1767,7 +2069,13 @@ def get_all_users(dsn: str | None = None) -> list[dict[str, Any]]:
             ORDER BY id ASC
             """
         )
-        return [dict(r) for r in cursor.fetchall()]
+        users = [dict(r) for r in cursor.fetchall()]
+        hosp_map = _fetch_user_hospitals_map(cursor, [u["id"] for u in users])
+        for u in users:
+            hospitals = hosp_map.get(u["id"], [])
+            u["hospitals"] = hospitals
+            u["hospital_codes"] = [h["code"] for h in hospitals]
+        return users
     finally:
         conn.close()
 
@@ -1803,9 +2111,14 @@ def update_user_password(
 
 
 def update_user(
-    user_id: int, full_name: str, role: str, is_active: int | bool, dsn: str | None = None
+    user_id: int,
+    full_name: str,
+    role: str,
+    is_active: int | bool,
+    hospital_codes: list[str] | None = None,
+    dsn: str | None = None,
 ) -> bool:
-    """Updates user full name, role, and active status."""
+    """Updates user full name, role, active status, and optional hospital responsibilities."""
     ensure_db_initialized(dsn)
     role = (role or "operator").strip().lower()
     if role not in ("admin", "operator", "audit"):
@@ -1835,6 +2148,8 @@ def update_user(
             (_clean_text(full_name), role, active_bool, user_id),
         )
         affected = cursor.rowcount
+        if affected > 0 and hospital_codes is not None:
+            _sync_user_hospitals_in_tx(cursor, user_id, hospital_codes)
         conn.commit()
         return affected > 0
     finally:

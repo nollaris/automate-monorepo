@@ -1,13 +1,29 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { syncService, type SyncJob } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
-import { Alert } from "@/components/ui/Alert";
-import { Modal } from "@/components/ui/Modal";
-import { Button } from "@/components/ui/Button";
+import { syncJobSchema, type SyncJobFormValues } from "@/lib/schemas/sync";
+import { notify as toast } from "@/lib/notify";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@repo/ui/components/alert-dialog";
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
+import { Input } from "@repo/ui/components/input";
+import { Progress } from "@repo/ui/components/progress";
 import {
   RefreshCw,
   XCircle,
@@ -24,32 +40,35 @@ export function SyncView() {
   const { user } = useAuth();
   const canSync = user?.role === "admin" || user?.role === "operator";
 
-  // Configuration state
-  const [selectedScope, setSelectedScope] = useState("all");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const {
+    register,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<SyncJobFormValues>({
+    resolver: zodResolver(syncJobSchema),
+    defaultValues: {
+      scope: "all",
+      username: "",
+      password: "",
+    },
+  });
 
-  // Job & Monitoring state
+  const selectedScope = watch("scope");
+
   const [currentJob, setCurrentJob] = useState<SyncJob | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
 
-  // Terminal & Log Viewer state
   const [autoScroll, setAutoScroll] = useState(true);
   const [copiedLogs, setCopiedLogs] = useState(false);
   const terminalContainerRef = useRef<HTMLDivElement>(null);
   const isFirstMount = useRef(true);
 
-  const [notification, setNotification] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
-
   const queryClient = useQueryClient();
   const logOffsetRef = useRef<number>(0);
 
-  // Load current job on mount
   useEffect(() => {
     syncService
       .getCurrentJob()
@@ -62,7 +81,6 @@ export function SyncView() {
       .catch(() => {});
   }, []);
 
-  // Polling mechanism while a job is running (2.5s, pauses when tab hidden)
   const runningJobId =
     currentJob && currentJob.status === "running" ? currentJob.id : null;
 
@@ -97,18 +115,23 @@ export function SyncView() {
         }));
 
         if (updated.status !== "running") {
+          const toastId = `sync-job-${updated.id}`;
           if (updated.status === "completed") {
             queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
             queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
-            setNotification({
-              type: "success",
-              message: `Sync completed: processed ${updated.result?.saved_count ?? 0} request records.`,
-            });
+            toast.success(
+              `Sync completed: processed ${updated.result?.saved_count ?? 0} request records.`,
+              { id: toastId },
+            );
           } else if (updated.status === "cancelled") {
-            setNotification({
-              type: "error",
-              message: "Sync operation cancelled by operator.",
+            toast.warning("Sync operation cancelled by operator.", {
+              id: toastId,
             });
+          } else if (updated.status === "error") {
+            toast.error(
+              updated.error || updated.message || "Sync job failed.",
+              { id: toastId },
+            );
           }
         }
       } catch (err) {
@@ -134,7 +157,6 @@ export function SyncView() {
     };
   }, [runningJobId, queryClient]);
 
-  // Terminal internal auto-scroll (keeps terminal container pinned to bottom on log stream without scrolling the window)
   useEffect(() => {
     if (isFirstMount.current) {
       isFirstMount.current = false;
@@ -146,36 +168,25 @@ export function SyncView() {
     }
   }, [currentJob?.logs, autoScroll]);
 
-  const handleStartSync = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onStartSync = async (values: SyncJobFormValues) => {
     if (!canSync) return;
-    const trimmedUser = username.trim();
-    if (!trimmedUser || !password) {
-      setNotification({
-        type: "error",
-        message: "Portal username and password are required.",
-      });
-      return;
-    }
     try {
       setSubmitting(true);
       logOffsetRef.current = 0;
       const job = await syncService.startJob({
-        hospital: selectedScope,
-        username: trimmedUser,
-        password,
+        hospital: values.scope,
+        username: values.username.trim(),
+        password: values.password,
       });
       logOffsetRef.current = job.log_total ?? job.logs.length;
       setCurrentJob(job);
-      setNotification({
-        type: "success",
-        message: `Sync job #${job.id} initiated in background.`,
+      toast.loading(`Sync job #${job.id} running in background...`, {
+        id: `sync-job-${job.id}`,
       });
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to start sync job.",
-      });
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to start sync job.";
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -188,15 +199,13 @@ export function SyncView() {
       const updated = await syncService.cancelJob(currentJob.id);
       setCurrentJob(updated);
       setIsCancelConfirmOpen(false);
-      setNotification({
-        type: "error",
-        message: "Cancellation request dispatched to crawler.",
+      toast.warning("Cancellation request dispatched to crawler.", {
+        id: `sync-job-${currentJob.id}`,
       });
-    } catch (err: any) {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to cancel sync job.",
-      });
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to cancel sync job.";
+      toast.error(msg);
     } finally {
       setCancelling(false);
     }
@@ -205,382 +214,349 @@ export function SyncView() {
   const handleCopyLogs = (logs: string[]) => {
     navigator.clipboard.writeText(logs.join("\n"));
     setCopiedLogs(true);
+    toast.success("Crawler logs copied to clipboard.");
     setTimeout(() => setCopiedLogs(false), 2000);
   };
 
   const isRunning = currentJob?.status === "running";
 
+  const progressIndicatorClass = isRunning
+    ? "bg-primary"
+    : currentJob?.status === "completed"
+      ? "bg-done"
+      : currentJob?.status === "cancelled"
+        ? "bg-pending"
+        : "bg-destructive";
+
   return (
     <div className="space-y-4 w-full">
       {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+            <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
               Portal Synchronization
             </h1>
             {isRunning && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#2f5bea]/10 text-[#2f5bea] border border-[#2f5bea]/30 animate-pulse">
-                <RefreshCw className="w-2.5 h-2.5 animate-spin" /> RUNNING
-              </span>
+              <Badge variant="cobalt" className="font-mono text-[10px] gap-1">
+                <RefreshCw className="w-2.5 h-2.5 animate-spin" />
+                Running
+              </Badge>
             )}
           </div>
-          <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Synchronize employee IT access requests from Paolo and Phyathai
             portals
           </p>
         </div>
       </div>
 
-      {/* Notifications */}
-      {notification && (
-        <Alert
-          type={notification.type}
-          message={notification.message}
-          onClose={() => setNotification(null)}
-        />
-      )}
-
       {/* Trigger Control Card */}
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4">
-        <form onSubmit={handleStartSync} className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6] flex items-center gap-2">
-                <Building className="w-4 h-4 text-[#2f5bea]" />
-                Select Portal Scope & Credentials
-              </h2>
-              <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-                Choose target hospital network and enter portal credentials to
-                start synchronization
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            {/* Scope Selection */}
-            <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2">
-              {[
-                {
-                  key: "all",
-                  name: "All Networks",
-                  desc: "Paolo + Phyathai",
-                },
-                {
-                  key: "paolo",
-                  name: "Paolo Hospital Group",
-                  desc: "Paolo affiliates only",
-                },
-                {
-                  key: "phyathai",
-                  name: "Phyathai Hospital Group",
-                  desc: "Phyathai branches",
-                },
-              ].map((item) => {
-                const isSelected = selectedScope === item.key;
-                return (
-                  <label
-                    key={item.key}
-                    className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${
-                      isSelected
-                        ? "border-[#2f5bea] bg-[#2f5bea]/10 text-[#1d2330] dark:text-[#f3f4f6] font-semibold"
-                        : "border-[#e2e2dc] dark:border-[#283244] hover:bg-[#f6f6f3] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6]"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <input
-                        type="radio"
-                        name="hospital_scope"
-                        value={item.key}
-                        checked={isSelected}
-                        onChange={(e) => setSelectedScope(e.target.value)}
-                        disabled={isRunning}
-                        className="text-[#2f5bea] focus:ring-[#2f5bea]"
-                      />
-                      <div>
-                        <span className="block">{item.name}</span>
-                        <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] font-normal block">
-                          {item.desc}
-                        </span>
-                      </div>
-                    </div>
-                    <span className="font-mono text-[10px] text-[#667085] uppercase">
-                      {item.key}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-
-            {/* Required Portal Credentials */}
-            <div className="lg:col-span-5 p-3 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-[#1d2330] dark:text-[#f3f4f6]">
-                <KeyRound className="w-3.5 h-3.5 text-[#2f5bea]" />
-                <span>Portal Credentials (Required)</span>
+      <Card>
+        <CardContent className="p-4">
+          <form onSubmit={handleSubmit(onStartSync)} className="space-y-4" noValidate>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h2 className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Building className="w-4 h-4 text-primary" />
+                  Select portal scope & credentials
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Choose target hospital network and enter portal credentials to
+                  start synchronization
+                </p>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label className="text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] block mb-1">
-                    Portal Username / ID
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    disabled={isRunning}
-                    placeholder="Enter username or employee ID"
-                    className="w-full px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-                  />
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              {/* Scope Selection */}
+              <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {[
+                  {
+                    key: "all",
+                    name: "All Networks",
+                    desc: "Paolo + Phyathai",
+                  },
+                  {
+                    key: "paolo",
+                    name: "Paolo Hospital Group",
+                    desc: "Paolo affiliates only",
+                  },
+                  {
+                    key: "phyathai",
+                    name: "Phyathai Hospital Group",
+                    desc: "Phyathai branches",
+                  },
+                ].map((item) => {
+                  const isSelected = selectedScope === item.key;
+                  return (
+                    <label
+                      key={item.key}
+                      className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${
+                        isSelected
+                          ? "border-primary bg-primary/10 text-foreground font-semibold"
+                          : "border-border hover:bg-muted text-foreground"
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          type="radio"
+                          value={item.key}
+                          disabled={isRunning}
+                          className="accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                          {...register("scope")}
+                        />
+                        <div>
+                          <span className="block">{item.name}</span>
+                          <span className="text-[11px] text-muted-foreground font-normal block">
+                            {item.desc}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {item.key}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+
+              {/* Required Portal Credentials */}
+              <div className="lg:col-span-5 p-3 rounded-md bg-background border border-border space-y-2.5">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                  <KeyRound className="w-3.5 h-3.5 text-primary" />
+                  <span>Portal credentials (required)</span>
                 </div>
-                <div>
-                  <label className="text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6] block mb-1">
-                    Portal Password
-                  </label>
-                  <input
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <Input
+                    label="Portal Username / ID"
+                    type="text"
+                    disabled={isRunning}
+                    placeholder="Enter username or ID"
+                    error={errors.username?.message}
+                    {...register("username")}
+                  />
+                  <Input
+                    label="Portal Password"
                     type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
                     disabled={isRunning}
                     placeholder="Enter portal password"
-                    className="w-full px-2.5 py-1.5 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#181e28] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
+                    error={errors.password?.message}
+                    {...register("password")}
                   />
                 </div>
               </div>
             </div>
-          </div>
 
-          <div className="flex justify-end">
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={
-                isRunning || submitting || !username.trim() || !password
-              }
-              className="gap-2"
-            >
-              {submitting ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Starting job...</span>
-                </>
-              ) : isRunning ? (
-                <>
-                  <RefreshCw className="w-4 h-4 animate-spin" />
-                  <span>Sync currently running...</span>
-                </>
-              ) : (
-                <>
-                  <Play className="w-4 h-4" />
-                  <span>Start portal synchronization</span>
-                </>
-              )}
-            </Button>
-          </div>
-        </form>
-      </div>
+            <div className="flex justify-end">
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={isRunning || submitting}
+                className="gap-2"
+              >
+                {submitting ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Starting job...</span>
+                  </>
+                ) : isRunning ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin" />
+                    <span>Sync currently running...</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-4 h-4" />
+                    <span>Start portal synchronization</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
 
-      {/* Live Execution Monitor (Full Width directly above Sync History) */}
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] shadow-xs p-4 space-y-3.5">
-        <div className="flex items-center justify-between pb-2.5 border-b border-[#e2e2dc] dark:border-[#283244]">
+      {/* Live Execution Monitor */}
+      <Card>
+        <CardHeader className="pb-2.5 border-b border-border flex-row items-center justify-between space-y-0">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-md bg-[#11151c] text-[#1f8f5f] flex items-center justify-center">
+            <div className="w-7 h-7 rounded-md bg-terminal text-done flex items-center justify-center">
               <Terminal className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-xs sm:text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+              <CardTitle className="text-xs sm:text-sm">
                 Live Execution Monitor
-              </h3>
-              <p className="text-[11px] text-[#667085] font-mono">
+              </CardTitle>
+              <p className="text-[11px] text-muted-foreground font-mono">
                 {currentJob
-                  ? `Job #${currentJob.id} · Scope: ${currentJob.scope.toUpperCase()}`
+                  ? `Job #${currentJob.id} · Scope: ${currentJob.scope}`
                   : "No active job running"}
               </p>
             </div>
           </div>
 
-          {/* Status & Cancel Action */}
           <div className="flex items-center gap-2">
             {currentJob && (
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono font-medium ${
+              <Badge
+                variant={
                   isRunning
-                    ? "bg-[#2f5bea]/10 text-[#2f5bea] border border-[#2f5bea]/30"
+                    ? "cobalt"
                     : currentJob.status === "completed"
-                      ? "bg-[#edf8f3] dark:bg-[#142a22] text-[#1f8f5f] border border-[#1f8f5f]/30"
+                      ? "success"
                       : currentJob.status === "cancelled"
-                        ? "bg-[#fdf6ea] dark:bg-[#2b2210] text-[#d98a00] border border-[#d98a00]/30"
-                        : "bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] border border-[#dc2626]/30"
-                }`}
+                        ? "warning"
+                        : "danger"
+                }
+                className="font-mono text-[11px] gap-1.5"
               >
                 <span
                   className={`w-1.5 h-1.5 rounded-full ${
                     isRunning
-                      ? "bg-[#2f5bea]"
+                      ? "bg-primary"
                       : currentJob.status === "completed"
-                        ? "bg-[#1f8f5f]"
+                        ? "bg-done"
                         : currentJob.status === "cancelled"
-                          ? "bg-[#d98a00]"
-                          : "bg-[#dc2626]"
+                          ? "bg-pending"
+                          : "bg-destructive"
                   }`}
                 />
-                <span>{currentJob.status.toUpperCase()}</span>
-              </span>
+                <span>{currentJob.status}</span>
+              </Badge>
             )}
 
             {isRunning && (
-              <button
+              <Button
                 type="button"
+                variant="destructive"
+                size="xs"
                 onClick={() => setIsCancelConfirmOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-[#dc2626] hover:bg-[#b91c1c] text-white transition cursor-pointer"
               >
                 <XCircle className="w-3.5 h-3.5" />
                 <span>Cancel sync</span>
-              </button>
+              </Button>
             )}
           </div>
-        </div>
+        </CardHeader>
 
-        {/* Progress Bar */}
-        <div className="space-y-1.5">
-          <div className="flex justify-between text-xs text-[#667085]">
-            <span className="truncate max-w-md">
-              {currentJob?.message || "Ready"}
-            </span>
-            <span className="font-mono font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-              {currentJob?.progress ?? 0}%
-            </span>
-          </div>
-          {/* Slim progress bar with status color */}
-          <div className="w-full h-1.5 bg-[#e2e2dc] dark:bg-[#283244] rounded-full overflow-hidden">
-            <div
-              className={`h-full transition-all duration-200 ${
-                isRunning
-                  ? "bg-[#2f5bea]"
-                  : currentJob?.status === "completed"
-                    ? "bg-[#1f8f5f]"
-                    : currentJob?.status === "cancelled"
-                      ? "bg-[#d98a00]"
-                      : "bg-[#dc2626]"
-              }`}
-              style={{ width: `${currentJob?.progress ?? 0}%` }}
+        <CardContent className="p-4 space-y-3.5">
+          {/* Progress Bar */}
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <span className="truncate max-w-md">
+                {currentJob?.message || "Ready"}
+              </span>
+              <span className="font-mono font-semibold text-foreground tabular-nums">
+                {currentJob?.progress ?? 0}%
+              </span>
+            </div>
+            <Progress
+              value={currentJob?.progress ?? 0}
+              indicatorClassName={progressIndicatorClass}
             />
           </div>
-        </div>
 
-        {/* Terminal Console */}
-        <div className="rounded-md bg-[#11151c] border border-[#283244] overflow-hidden text-xs font-mono shadow-xs">
-          <div className="px-3 py-1.5 bg-[#181e28] border-b border-[#283244] flex items-center justify-between text-[#94a3b8] text-[11px]">
-            <div className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#1f8f5f]" />
-              <span>crawler.stdout</span>
+          {/* Terminal Console */}
+          <div className="rounded-md bg-terminal border border-terminal-border overflow-hidden text-xs font-mono shadow-xs">
+            <div className="px-3 py-1.5 bg-terminal-surface border-b border-terminal-border flex items-center justify-between text-terminal-muted-foreground text-[11px]">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-done" />
+                <span>crawler.stdout</span>
+              </div>
+              <div className="flex items-center gap-3">
+                <label className="flex items-center gap-1 text-[11px] cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={autoScroll}
+                    onChange={(e) => setAutoScroll(e.target.checked)}
+                    className="rounded accent-primary"
+                  />
+                  <span>Auto-scroll</span>
+                </label>
+                {currentJob?.logs && currentJob.logs.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleCopyLogs(currentJob.logs)}
+                    className="hover:text-terminal-foreground inline-flex items-center gap-1 text-[11px] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 rounded"
+                  >
+                    {copiedLogs ? (
+                      <Check className="w-3 h-3 text-done" />
+                    ) : (
+                      <Copy className="w-3 h-3" />
+                    )}
+                    <span>{copiedLogs ? "Copied" : "Copy"}</span>
+                  </button>
+                )}
+              </div>
             </div>
-            <div className="flex items-center gap-3">
-              <label className="flex items-center gap-1 text-[11px] cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={autoScroll}
-                  onChange={(e) => setAutoScroll(e.target.checked)}
-                  className="rounded text-[#2f5bea]"
-                />
-                <span>Auto-scroll</span>
-              </label>
-              {currentJob?.logs && currentJob.logs.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => handleCopyLogs(currentJob.logs)}
-                  className="hover:text-white inline-flex items-center gap-1 text-[11px] cursor-pointer"
-                >
-                  {copiedLogs ? (
-                    <Check className="w-3 h-3 text-[#1f8f5f]" />
-                  ) : (
-                    <Copy className="w-3 h-3" />
-                  )}
-                  <span>{copiedLogs ? "Copied" : "Copy"}</span>
-                </button>
+
+            <div
+              ref={terminalContainerRef}
+              className="p-3 h-64 overflow-y-auto space-y-0.5 text-terminal-foreground text-[11px] leading-relaxed"
+            >
+              {currentJob?.logs && currentJob.logs.length > 0 ? (
+                currentJob.logs.map((line, idx) => (
+                  <div
+                    key={idx}
+                    className="hover:bg-terminal-surface/60 px-1 py-0.5 rounded"
+                  >
+                    <span className="text-terminal-muted-foreground select-none mr-2">
+                      ›
+                    </span>
+                    <span
+                      className={
+                        line.includes("ERROR")
+                          ? "text-destructive"
+                          : line.includes("completed") || line.includes("100%")
+                            ? "text-done"
+                            : ""
+                      }
+                    >
+                      {line}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <div className="text-terminal-muted-foreground italic py-8 text-center">
+                  Awaiting crawler events. Run portal synchronization to stream
+                  logs.
+                </div>
               )}
             </div>
           </div>
+        </CardContent>
+      </Card>
 
-          <div
-            ref={terminalContainerRef}
-            className="p-3 h-64 overflow-y-auto space-y-0.5 text-[#d4d4ce] text-[11px] leading-relaxed"
-          >
-            {currentJob?.logs && currentJob.logs.length > 0 ? (
-              currentJob.logs.map((line, idx) => (
-                <div
-                  key={idx}
-                  className="hover:bg-[#181e28]/60 px-1 py-0.2 rounded"
-                >
-                  <span className="text-[#667085] select-none mr-2">›</span>
-                  <span
-                    className={
-                      line.includes("ERROR")
-                        ? "text-[#dc2626]"
-                        : line.includes("completed") || line.includes("100%")
-                          ? "text-[#1f8f5f]"
-                          : ""
-                    }
-                  >
-                    {line}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <div className="text-[#667085] italic py-8 text-center">
-                Awaiting crawler events. Run portal synchronization to stream
-                logs.
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Cancel Sync Confirmation Modal */}
-      <Modal
-        isOpen={isCancelConfirmOpen}
-        onClose={() => !cancelling && setIsCancelConfirmOpen(false)}
-        title="Confirm Cancellation"
-        maxWidth="md"
+      {/* Cancel Sync Confirmation AlertDialog */}
+      <AlertDialog
+        open={isCancelConfirmOpen}
+        onOpenChange={(open) => !cancelling && setIsCancelConfirmOpen(open)}
       >
-        <div className="space-y-3.5 text-xs">
-          <div className="p-3 rounded-md bg-[#fdf6ea] dark:bg-[#2b2210] border border-[#d98a00]/30 text-[#d98a00] flex gap-2.5">
-            <AlertTriangle className="w-4 h-4 shrink-0 text-[#d98a00] mt-0.5" />
-            <div>
-              <p className="font-semibold text-xs text-[#1d2330] dark:text-[#f3f4f6]">
-                Stop active synchronization run?
-              </p>
-              <p className="mt-1 leading-relaxed">
-                The crawler will immediately halt fetching remaining records and
-                safely disconnect. Records imported so far remain saved in the
-                database.
-              </p>
-            </div>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm cancellation</AlertDialogTitle>
+            <AlertDialogDescription>
+              The crawler will immediately halt fetching remaining records and
+              safely disconnect. Records imported so far remain saved in the
+              database.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="p-3 rounded-md bg-pending-surface border border-pending/30 text-pending flex gap-2.5 text-xs">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="text-foreground font-medium">
+              Stop active synchronization run?
+            </span>
           </div>
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={cancelling}
-              onClick={() => setIsCancelConfirmOpen(false)}
-            >
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelling}>
               Keep running
-            </Button>
-            <Button
-              type="button"
-              variant="danger"
-              size="sm"
-              disabled={cancelling}
-              onClick={handleCancelSync}
-            >
+            </AlertDialogCancel>
+            <AlertDialogAction disabled={cancelling} onClick={handleCancelSync}>
               {cancelling ? "Stopping..." : "Stop & cancel sync"}
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

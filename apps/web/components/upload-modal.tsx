@@ -2,8 +2,8 @@
 
 import React, { useState, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Modal } from "./ui/Modal";
-import { Button } from "./ui/Button";
+import { Modal } from "@repo/ui/components/dialog";
+import { Button } from "@repo/ui/components/button";
 import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { UploadCloud, AlertCircle, FileText, X } from "lucide-react";

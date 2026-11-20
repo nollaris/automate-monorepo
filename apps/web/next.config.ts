@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  transpilePackages: ["@repo/ui"],
   output: process.env.BUILD_STANDALONE === "true" ? "standalone" : undefined,
   async redirects() {
     return [

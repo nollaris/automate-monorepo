@@ -2,97 +2,101 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/context/auth-context";
-import { Input } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
+import { loginSchema, type LoginFormValues } from "@/lib/schemas/auth";
+import { Input } from "@repo/ui/components/input";
+import { Button } from "@repo/ui/components/button";
 import { Server, AlertCircle, User, Lock, ArrowRight } from "lucide-react";
 
 export function LoginForm() {
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [serverError, setServerError] = useState("");
   const { login } = useAuth();
   const router = useRouter();
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError("");
+  const {
+    register,
+    handleSubmit,
+    formState: { errors, isSubmitting },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      username: "",
+      password: "",
+    },
+  });
 
-    if (!username.trim() || !password) {
-      setError("Please enter both username and password.");
-      return;
-    }
-
+  const onSubmit = async (values: LoginFormValues) => {
+    setServerError("");
     try {
-      setLoading(true);
-      await login(username.trim(), password);
+      await login(values.username.trim(), values.password);
       router.replace("/");
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as {
+        message?: string;
+        response?: { data?: { detail?: string } };
+      };
       const msg =
-        err?.message ||
-        err?.response?.data?.detail ||
+        apiErr?.message ||
+        apiErr?.response?.data?.detail ||
         "Invalid credentials. Please verify your username and password.";
-      setError(msg);
-    } finally {
-      setLoading(false);
+      setServerError(msg);
     }
   };
 
   return (
-    <div className="w-full max-w-sm bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-6 sm:p-7 shadow-xs">
+    <div className="w-full max-w-sm bg-card rounded-md border border-border p-6 sm:p-7 shadow-xs">
       {/* Brand Header */}
       <div className="mb-6">
         <div className="flex items-center gap-2.5 mb-3">
-          <div className="w-8 h-8 rounded-md bg-[#2f5bea] text-white flex items-center justify-center font-bold shrink-0">
+          <div className="w-8 h-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-bold shrink-0">
             <Server className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight block">
+            <span className="text-sm font-semibold text-foreground tracking-tight block">
               AccessOps
             </span>
-            <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] block -mt-0.5">
+            <span className="text-[11px] text-muted-foreground block -mt-0.5">
               Provisioning Desk
             </span>
           </div>
         </div>
-        <h1 className="text-base font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+        <h1 className="text-base font-semibold text-foreground tracking-tight">
           Sign in
         </h1>
-        <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5">
           Directory & Mailbox provisioning management
         </p>
       </div>
 
       {/* Error Alert */}
-      {error && (
-        <div className="mb-4 p-3 rounded-md bg-[#fef2f2] dark:bg-[#2e1313] border border-[#dc2626]/30 text-[#dc2626] dark:text-[#f87171] text-xs flex items-center gap-2.5">
+      {serverError && (
+        <div className="mb-4 p-3 rounded-md bg-destructive-surface border border-destructive/30 text-destructive text-xs flex items-center gap-2.5">
           <AlertCircle className="w-4 h-4 shrink-0" />
-          <span className="font-medium leading-snug">{error}</span>
+          <span className="font-medium leading-snug">{serverError}</span>
         </div>
       )}
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-3.5">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
         <Input
           label="Username"
           type="text"
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
           placeholder="e.g. operator"
           icon={<User className="w-3.5 h-3.5" />}
+          error={errors.username?.message}
           autoFocus
-          required
+          {...register("username")}
         />
 
         <Input
           label="Password"
           type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
           placeholder="••••••••"
           icon={<Lock className="w-3.5 h-3.5" />}
-          required
+          error={errors.password?.message}
+          {...register("password")}
         />
 
         <div className="pt-2">
@@ -100,7 +104,7 @@ export function LoginForm() {
             variant="primary"
             size="md"
             type="submit"
-            isLoading={loading}
+            isLoading={isSubmitting}
             className="w-full"
           >
             <span>Sign in</span>
@@ -110,8 +114,8 @@ export function LoginForm() {
       </form>
 
       {/* System footer hint */}
-      <div className="mt-6 pt-4 border-t border-[#e2e2dc] dark:border-[#283244] text-center">
-        <p className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
+      <div className="mt-6 pt-4 border-t border-border text-center">
+        <p className="text-[11px] text-muted-foreground">
           Authorized IT administration personnel only
         </p>
       </div>

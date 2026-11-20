@@ -8,13 +8,21 @@ import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
+import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
 import { useAuth } from "@/context/auth-context";
-import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
-import { ToggleSwitch } from "@/components/ui/toggle-switch";
-import { Alert } from "@/components/ui/Alert";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@repo/ui/components/button";
+import { Badge } from "@repo/ui/components/badge";
+import { Switch } from "@repo/ui/components/switch";
+import { Skeleton } from "@repo/ui/components/skeleton";
+import { notify as toast } from "@/lib/notify";
+import { StatusConfirmModal } from "../../_components/status-confirm-modal";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@repo/ui/components/tabs";
 import {
   generateAdScript,
   generateEmailScript,
@@ -63,17 +71,13 @@ export function RequestDetailView({
   const [recordOverride, setRecordOverride] = useState<RequestRecord | null>(
     initialRecord || null,
   );
-  const [notification, setNotification] = useState<{
-    type: "success" | "error" | "info";
-    message: string;
-  } | null>(null);
-
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [activeScriptTab, setActiveScriptTab] = useState<
     "ad" | "email" | "exchange"
   >("ad");
+  const [isStatusConfirmOpen, setIsStatusConfirmOpen] = useState(false);
   const initializedRefNo = useRef<string>("");
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
@@ -114,13 +118,11 @@ export function RequestDetailView({
 
   useEffect(() => {
     if (detailQuery.isError && detailQuery.error) {
-      setNotification({
-        type: "error",
-        message:
-          detailQuery.error instanceof Error
-            ? detailQuery.error.message
-            : "Request record not found.",
-      });
+      toast.error(
+        detailQuery.error instanceof Error
+          ? detailQuery.error.message
+          : "Request record not found.",
+      );
     }
   }, [detailQuery.isError, detailQuery.error]);
 
@@ -193,17 +195,11 @@ export function RequestDetailView({
       if (initialRecord && context?.previousOverride !== undefined) {
         setRecordOverride(context.previousOverride);
       }
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to update status",
-      });
+      toast.error(err.message || "Failed to update status");
     },
     onSuccess: (res, targetRefNo) => {
       const nextStatus = res.status as "pending" | "completed";
-      setNotification({
-        type: "success",
-        message: res.message || `Status updated to ${nextStatus}`,
-      });
+      toast.success(res.message || `Status updated to ${nextStatus}`);
       if (onStatusUpdated) {
         onStatusUpdated(targetRefNo, nextStatus);
       }
@@ -309,12 +305,28 @@ export function RequestDetailView({
 
   const handleToggle = () => {
     if (!record["Ref No"]) return;
-    toggleStatusMutation.mutate(record["Ref No"]);
+    setIsStatusConfirmOpen(true);
+  };
+
+  const handleConfirmToggle = (targetRefNo: string) => {
+    toggleStatusMutation.mutate(targetRefNo, {
+      onSettled: () => {
+        setIsStatusConfirmOpen(false);
+      },
+    });
   };
 
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
     setCopiedField(field);
+    const labelMap: Record<string, string> = {
+      user: "Username copied to clipboard.",
+      pass: "Temporary password copied to clipboard.",
+      ad: "AD script copied to clipboard.",
+      email: "Mailbox script copied to clipboard.",
+      exchange: "Exchange Hybrid script copied to clipboard.",
+    };
+    toast.success(labelMap[field] || "Copied to clipboard.");
     setTimeout(() => setCopiedField(null), 2000);
   };
 
@@ -335,12 +347,14 @@ export function RequestDetailView({
   const proxyParseWarning = (record.proxy_parse_warning || "").trim();
 
   const rawAdditionalNotes = record["ข้อมูลเพิ่มเติม"] || "";
-  const trimmedAdditionalNotes = rawAdditionalNotes.trim();
-  const additionalNotes = rawAdditionalNotes;
+  const additionalNotes = rawAdditionalNotes
+    .replace(/\s*\(\s*ยื่นคำขอแทนโดย\s*:[\s\S]*$/u, "")
+    .replace(/^\s*ยื่นคำขอแทนโดย\s*:[^\n]*\n?/gmu, "")
+    .trim();
   const hasAdditionalNotes = Boolean(
-    trimmedAdditionalNotes &&
-    trimmedAdditionalNotes !== "-" &&
-    trimmedAdditionalNotes !== "No Data",
+    additionalNotes &&
+      additionalNotes !== "-" &&
+      additionalNotes !== "No Data",
   );
 
   let standardScript = "";
@@ -400,10 +414,7 @@ export function RequestDetailView({
   const handleRegeneratePassword = () => {
     const newPass = generateRandomPassword(8);
     setPassword(newPass);
-    setNotification({
-      type: "success",
-      message: "Generated compliant temporary password.",
-    });
+    toast.success("Generated compliant temporary password.");
   };
 
   const hospitalsList =
@@ -498,12 +509,29 @@ export function RequestDetailView({
                   ขอแทน (On behalf)
                 </span>
               )}
+              {record.assignees && record.assignees.length > 0 && (
+                <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                  <span>Assigned to:</span>
+                  {record.assignees.map((asg) => (
+                    <Badge
+                      key={asg.user_id}
+                      variant="neutral"
+                      title={asg.full_name || asg.username}
+                      className="font-mono text-[10px]"
+                    >
+                      {asg.username}
+                    </Badge>
+                  ))}
+                </span>
+              )}
             </div>
             {isCompleted &&
               (record.completed_by_username || record.completed_at) && (
                 <p className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
                   Closed by {record.completed_by_username || "system"}
-                  {record.completed_at ? ` at ${record.completed_at}` : ""}
+                  {record.completed_at
+                    ? ` at ${formatThaiDateTime(record.completed_at)}`
+                    : ""}
                 </p>
               )}
           </div>
@@ -514,19 +542,23 @@ export function RequestDetailView({
                 <span className="text-xs text-[#667085] dark:text-[#94a3b8]">
                   Status:
                 </span>
-                <ToggleSwitch
-                  checked={isCompleted}
-                  onChange={handleToggle}
-                  size="sm"
-                  activeLabel="Done"
-                  inactiveLabel="Pending"
-                />
+                <div className="inline-flex items-center gap-2">
+                  <Switch
+                    checked={isCompleted}
+                    onCheckedChange={() => handleToggle()}
+                    size="sm"
+                    aria-label="Provisioning status"
+                  />
+                  <span className="text-xs font-medium text-foreground select-none">
+                    {isCompleted ? "Done" : "Pending"}
+                  </span>
+                </div>
               </div>
             )}
             {isInline && (
               <Link
-                href={`/requests/${encodeURIComponent(record["Ref No"])}/view`}
-                className="p-1 rounded text-[#667085] hover:text-[#2f5bea] transition"
+                href={`/requests/${encodeURIComponent(record["Ref No"])}`}
+                className="p-1 rounded text-muted-foreground hover:text-primary transition"
                 title="Open full page"
               >
                 <ExternalLink className="w-4 h-4" />
@@ -539,16 +571,40 @@ export function RequestDetailView({
         {proxyParseWarning && (
           <div
             role="status"
-            className="mt-3 px-3 py-2 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#d98a00]/5 text-xs text-[#1d2330] dark:text-[#f3f4f6] flex items-start gap-2"
+            className="mt-3 px-3 py-2 rounded border border-border bg-pending-surface/60 text-xs text-foreground flex items-start gap-2"
           >
-            <AlertTriangle className="w-3.5 h-3.5 text-[#d98a00] shrink-0 mt-0.5" />
+            <AlertTriangle className="w-3.5 h-3.5 text-pending shrink-0 mt-0.5" />
             <span>{proxyParseWarning}</span>
+          </div>
+        )}
+
+        {/* Submitter Block (when submitted on behalf — placed above Requester) */}
+        {hasSubmitter && (
+          <div className="mt-3 px-3 py-2.5 rounded-md border border-border bg-background flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span className="text-[11px] font-medium text-primary">
+                ผู้เขียนคำขอ (ยื่นขอแทน):
+              </span>
+              <span className="font-semibold text-foreground">
+                {submitterNameTh || submitterNameEn}
+              </span>
+              {submitterNameTh && submitterNameEn && (
+                <span className="text-muted-foreground">
+                  ({submitterNameEn})
+                </span>
+              )}
+            </div>
+            {submitterEmpId && (
+              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-card border border-border text-foreground">
+                #{submitterEmpId}
+              </span>
+            )}
           </div>
         )}
 
         {/* Identity Details */}
         {hasSubmitter && (
-          <div className="pt-3 text-[11px] font-medium text-[#667085] dark:text-[#94a3b8]">
+          <div className="pt-3 text-[11px] font-medium text-muted-foreground">
             เจ้าของบัญชีที่จะสร้าง (Account holder)
           </div>
         )}
@@ -628,7 +684,7 @@ export function RequestDetailView({
               Created timestamp
             </span>
             <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
-              {record.created_at || "-"}
+              {formatThaiDateTime(record.created_at)}
             </span>
           </div>
 
@@ -641,7 +697,7 @@ export function RequestDetailView({
                 <span>{record.completed_by_username || "Completed"}</span>
                 {record.completed_at && (
                   <span className="block text-[10px] text-[#667085] dark:text-[#94a3b8]">
-                    {record.completed_at}
+                    {formatThaiDateTime(record.completed_at)}
                   </span>
                 )}
               </div>
@@ -653,32 +709,8 @@ export function RequestDetailView({
           </div>
         </div>
 
-        {/* Author / Submitter Banner (when submitted on behalf) */}
-        {hasSubmitter && (
-          <div className="mt-3 px-3 py-2.5 rounded border border-[#e2e2dc] dark:border-[#283244] bg-[#f6f6f3] dark:bg-[#11151c] flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-[11px] font-medium text-[#2f5bea] dark:text-[#7ba1ff]">
-                ผู้เขียนคำขอ (ยื่นขอแทน):
-              </span>
-              <span className="font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-                {submitterNameTh || submitterNameEn}
-              </span>
-              {submitterNameTh && submitterNameEn && (
-                <span className="text-[#667085] dark:text-[#94a3b8]">
-                  ({submitterNameEn})
-                </span>
-              )}
-            </div>
-            {submitterEmpId && (
-              <span className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-white dark:bg-[#181e28] border border-[#e2e2dc] dark:border-[#283244] text-[#1d2330] dark:text-[#f3f4f6]">
-                #{submitterEmpId}
-              </span>
-            )}
-          </div>
-        )}
-
         {/* Entitlements requested strip */}
-        <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244] flex flex-wrap items-center gap-1.5">
+        <div className="mt-3 pt-3 border-t border-border flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] mr-1">
             Entitlements:
           </span>
@@ -719,47 +751,60 @@ export function RequestDetailView({
 
         {/* Status Transition History */}
         {record.status_history && record.status_history.length > 0 && (
-          <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244]">
-            <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] block mb-1.5">
+          <div className="mt-3 pt-3 border-t border-border">
+            <span className="text-[11px] font-medium text-muted-foreground block mb-2">
               Status history
             </span>
-            <div className="space-y-1">
-              {record.status_history.map((item, idx) => (
-                <div
-                  key={`${item.changed_at}-${idx}`}
-                  className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-2 py-1 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc]/80 dark:border-[#283244]/80"
-                >
-                  <div className="flex items-center gap-1.5 font-mono">
-                    <span className="text-[#667085] dark:text-[#94a3b8]">
-                      {item.from_status || "new"}
-                    </span>
-                    <span className="text-[#667085]">→</span>
+            <ol className="space-y-2.5">
+              {record.status_history.map((item, idx) => {
+                const isToCompleted = item.to_status === "completed";
+                return (
+                  <li
+                    key={`${item.changed_at}-${idx}`}
+                    className="relative pl-4 border-l border-border pb-1 last:pb-0"
+                  >
                     <span
-                      className={
-                        item.to_status === "completed"
-                          ? "font-semibold text-[#1f8f5f]"
-                          : "font-semibold text-[#d98a00]"
-                      }
-                    >
-                      {item.to_status}
-                    </span>
-                    {item.changed_by_username && (
-                      <span className="text-[#1d2330] dark:text-[#f3f4f6]">
-                        by {item.changed_by_username}
+                      aria-hidden="true"
+                      className={`absolute -left-[4.5px] top-1.5 w-2 h-2 rounded-full ${
+                        isToCompleted ? "bg-done" : "bg-pending"
+                      }`}
+                    />
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="neutral" className="font-mono text-[10px]">
+                          {item.from_status || "new"}
+                        </Badge>
+                        <span className="text-muted-foreground text-[11px]">→</span>
+                        <Badge
+                          variant={isToCompleted ? "success" : "warning"}
+                          className="font-mono text-[10px]"
+                        >
+                          {item.to_status}
+                        </Badge>
+                        {item.changed_by_username && (
+                          <span className="text-[11px] text-muted-foreground">
+                            by{" "}
+                            <span className="font-medium text-foreground">
+                              {item.changed_by_username}
+                            </span>
+                          </span>
+                        )}
+                      </div>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {formatThaiDateTime(item.changed_at, {
+                          includeSeconds: true,
+                        })}
                       </span>
-                    )}
+                    </div>
                     {item.note && (
-                      <span className="font-sans text-[#667085] dark:text-[#94a3b8]">
-                        ({item.note})
-                      </span>
+                      <p className="mt-1 text-xs text-muted-foreground bg-background border border-border rounded px-2.5 py-1 max-w-prose">
+                        {item.note}
+                      </p>
                     )}
-                  </div>
-                  <span className="font-mono text-[10px] text-[#667085] dark:text-[#94a3b8]">
-                    {item.changed_at}
-                  </span>
-                </div>
-              ))}
-            </div>
+                  </li>
+                );
+              })}
+            </ol>
           </div>
         )}
       </div>
@@ -833,57 +878,51 @@ export function RequestDetailView({
       </div>
 
       {/* Script Panel — The Memorable Element */}
-      <div className="bg-[#11151c] rounded-md border border-[#283244] overflow-hidden shadow-sm flex flex-col">
+      <Tabs
+        value={activeScriptTab}
+        onValueChange={(val) => {
+          if (val) setActiveScriptTab(val as "ad" | "email" | "exchange");
+        }}
+        className="bg-terminal rounded-md border border-terminal-border overflow-hidden shadow-sm flex flex-col"
+      >
         {/* Terminal Header & Mode Bar */}
-        <div className="px-3.5 py-2.5 bg-[#181e28] border-b border-[#283244] flex flex-wrap items-center justify-between gap-2">
+        <div className="px-3.5 py-2.5 bg-terminal-surface border-b border-terminal-border flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Terminal className="w-4 h-4 text-[#1f8f5f]" />
-            <span className="text-xs font-mono font-semibold text-[#f3f4f6]">
+            <Terminal className="w-4 h-4 text-done" />
+            <span className="text-xs font-mono font-semibold text-terminal-foreground">
               PowerShell Script Desk
             </span>
           </div>
 
           {/* Script Mode Tabs */}
-          <div className="flex items-center gap-1 bg-[#11151c] p-0.5 rounded border border-[#283244] text-xs">
+          <TabsList className="bg-terminal p-0.5 rounded border border-terminal-border text-xs gap-1">
             {adRequested && (
-              <button
-                type="button"
-                onClick={() => setActiveScriptTab("ad")}
-                className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "ad"
-                    ? "bg-[#2f5bea] text-white font-semibold"
-                    : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                  }`}
+              <TabsTrigger
+                value="ad"
+                className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:font-semibold"
               >
-                AD User
-              </button>
+                AD account
+              </TabsTrigger>
             )}
             {emailRequested && (
               <>
-                <button
-                  type="button"
-                  onClick={() => setActiveScriptTab("email")}
-                  className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "email"
-                      ? "bg-[#7a4fd6] text-white font-semibold"
-                      : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                    }`}
+                <TabsTrigger
+                  value="email"
+                  className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-[selected]:bg-mail-violet data-[selected]:text-white data-[selected]:font-semibold"
                 >
-                  Mailbox Script
-                </button>
+                  Mailbox
+                </TabsTrigger>
                 {exchangeHybridRequested && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveScriptTab("exchange")}
-                    className={`px-2.5 py-0.5 rounded font-mono text-[11px] transition cursor-pointer ${activeScriptTab === "exchange"
-                        ? "bg-[#7a4fd6] text-white font-semibold"
-                        : "text-[#94a3b8] hover:text-[#f3f4f6]"
-                      }`}
+                  <TabsTrigger
+                    value="exchange"
+                    className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-[selected]:bg-mail-violet data-[selected]:text-white data-[selected]:font-semibold"
                   >
                     Exchange Hybrid
-                  </button>
+                  </TabsTrigger>
                 )}
               </>
             )}
-          </div>
+          </TabsList>
 
           {/* Primary Copy Script Button */}
           <Button
@@ -931,17 +970,24 @@ export function RequestDetailView({
 
         {/* Terminal Code Viewer */}
         <div className="p-4 bg-[#11151c] overflow-x-auto min-h-[200px] max-h-[380px] font-mono text-xs text-[#e5e7eb] leading-6 selection:bg-[#2f5bea]/30">
-          <pre className="whitespace-pre">
-            {activeScriptTab === "ad" &&
-              (standardScript || "# No Active Directory assignment requested.")}
-            {activeScriptTab === "email" &&
-              (emailScript || "# No Exchange email assignment requested.")}
-            {activeScriptTab === "exchange" &&
-              (exchangeHybridScript ||
-                "# No Exchange Hybrid command requested.")}
-          </pre>
+          <TabsContent value="ad" className="mt-0">
+            <pre className="whitespace-pre">
+              {standardScript || "# No Active Directory assignment requested."}
+            </pre>
+          </TabsContent>
+          <TabsContent value="email" className="mt-0">
+            <pre className="whitespace-pre">
+              {emailScript || "# No Exchange email assignment requested."}
+            </pre>
+          </TabsContent>
+          <TabsContent value="exchange" className="mt-0">
+            <pre className="whitespace-pre">
+              {exchangeHybridScript ||
+                "# No Exchange Hybrid command requested."}
+            </pre>
+          </TabsContent>
         </div>
-      </div>
+      </Tabs>
 
       {/* Automate Audit Trails */}
       <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs">
@@ -1038,6 +1084,16 @@ export function RequestDetailView({
           </ol>
         )}
       </div>
+
+      <StatusConfirmModal
+        record={record}
+        isOpen={isStatusConfirmOpen}
+        isLoading={toggleStatusMutation.isPending}
+        onClose={() =>
+          !toggleStatusMutation.isPending && setIsStatusConfirmOpen(false)
+        }
+        onConfirm={handleConfirmToggle}
+      />
     </div>
   );
 }

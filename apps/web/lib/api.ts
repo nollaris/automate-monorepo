@@ -256,6 +256,7 @@ export interface GetRequestsQueryOptions {
   status?: "all" | "pending" | "completed";
   scope?: "all" | "ad" | "email" | "internet" | "webapp" | "vpn";
   hospital?: string;
+  assignee?: string;
   sortBy?: string;
   order?: "asc" | "desc";
   signal?: AbortSignal;
@@ -282,9 +283,17 @@ export interface RequestScopeFilterOption {
   sort_order?: number;
 }
 
+export interface RequestAssigneeFilterOption {
+  id: number;
+  username: string;
+  full_name?: string;
+  role: string;
+}
+
 export interface RequestFilterOptionsResponse {
   hospitals: RequestHospitalFilterOption[];
   scopes: RequestScopeFilterOption[];
+  assignees?: RequestAssigneeFilterOption[];
 }
 
 export const requestService = {
@@ -316,6 +325,9 @@ export const requestService = {
       }
       if (optionsOrQ.hospital && optionsOrQ.hospital !== "all") {
         params.set("hospital", optionsOrQ.hospital);
+      }
+      if (optionsOrQ.assignee && optionsOrQ.assignee !== "all") {
+        params.set("assignee", optionsOrQ.assignee);
       }
       if (optionsOrQ.sortBy) params.set("sort_by", optionsOrQ.sortBy);
       if (optionsOrQ.order) params.set("order", optionsOrQ.order);
@@ -364,6 +376,21 @@ export const requestService = {
         extractErrorMessage(data, "Failed to fetch request filter options"),
       );
     return data.data as RequestFilterOptionsResponse;
+  },
+
+  async autoAssignUnassigned(): Promise<{
+    assigned_requests: number;
+    message: string;
+  }> {
+    const res = await authFetch(`${API_BASE}/api/v1/requests/auto-assign`, {
+      method: "POST",
+    });
+    const data = await res.json();
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to auto-assign unassigned requests"),
+      );
+    return data.data;
   },
 
   async getRequest(
@@ -489,6 +516,7 @@ export const userService = {
     full_name?: string;
     role: string;
     must_change_password?: boolean;
+    hospital_codes?: string[];
   }) {
     const res = await authFetch(`${API_BASE}/api/v1/users`, {
       method: "POST",
@@ -502,7 +530,12 @@ export const userService = {
 
   async updateUser(
     userId: number,
-    payload: { full_name?: string; role: string; is_active: boolean },
+    payload: {
+      full_name?: string;
+      role: string;
+      is_active: boolean;
+      hospital_codes?: string[];
+    },
   ) {
     const res = await authFetch(`${API_BASE}/api/v1/users/${userId}`, {
       method: "PUT",

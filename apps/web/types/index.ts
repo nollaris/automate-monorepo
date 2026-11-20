@@ -6,6 +6,8 @@ export interface User {
   must_change_password: boolean;
   avatar_url?: string;
   is_active?: boolean;
+  hospital_codes?: string[];
+  hospitals?: RequestHospitalItem[];
   created_at?: string;
   updated_at?: string;
 }
@@ -46,6 +48,14 @@ export interface RequestAuditTrailItem {
   synced_at?: string | null;
 }
 
+export interface RequestAssigneeItem {
+  user_id: number;
+  username: string;
+  full_name?: string;
+  assignment_source: "auto" | "manual";
+  assigned_at?: string;
+}
+
 export interface RequestRecord {
   id?: number;
   "Ref No": string;
@@ -72,6 +82,7 @@ export interface RequestRecord {
   โรงพยาบาล?: string;
   hospitals?: RequestHospitalItem[];
   accounts?: RequestAccountItem[];
+  assignees?: RequestAssigneeItem[];
   status?: "pending" | "completed";
   completed_by?: number | null;
   completed_by_username?: string | null;

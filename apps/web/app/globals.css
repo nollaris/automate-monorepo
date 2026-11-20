@@ -1,64 +1,5 @@
-@import "tailwindcss";
-
-@custom-variant dark (&:where(.dark, .dark *));
-
-:root {
-  /* Provisioning Desk Tokens */
-  --color-paper: #f6f6f3;
-  --color-graphite: #1d2330;
-
-  --color-ad-blue: #2f5bea;
-  --color-ad-blue-hover: #2449bf;
-  --color-ad-blue-surface: #eff3fe;
-
-  --color-mail-violet: #7a4fd6;
-  --color-mail-violet-hover: #653bbd;
-  --color-mail-violet-surface: #f5f0fc;
-
-  --color-done: #1f8f5f;
-  --color-done-surface: #edf8f3;
-  --color-pending: #d98a00;
-  --color-pending-surface: #fdf6ea;
-  --color-destructive: #dc2626;
-
-  /* Surfaces & Structural */
-  --color-background: #f6f6f3;
-  --color-foreground: #1d2330;
-  --color-card: #ffffff;
-  --color-card-foreground: #1d2330;
-  --color-muted: #eeeee9;
-  --color-muted-foreground: #667085;
-  --color-border: #e2e2dc;
-
-  /* Primary mapped to AD blue */
-  --color-primary: #2f5bea;
-  --color-primary-hover: #2449bf;
-  --color-accent: #7a4fd6;
-
-  /* Density & Precision Spacing */
-  --space-2xs: 2px;
-  --space-xs: 4px;
-  --space-sm: 8px;
-  --space-md: 12px;
-  --space-lg: 16px;
-  --space-xl: 24px;
-  --space-2xl: 32px;
-}
-
-.dark {
-  --color-background: #11151c;
-  --color-foreground: #f3f4f6;
-  --color-card: #181e28;
-  --color-card-foreground: #f3f4f6;
-  --color-muted: #202735;
-  --color-muted-foreground: #94a3b8;
-  --color-border: #283244;
-
-  --color-ad-blue-surface: #1e2844;
-  --color-mail-violet-surface: #261f3d;
-  --color-done-surface: #142a22;
-  --color-pending-surface: #2b2210;
-}
+@import "@repo/ui/globals.css";
+@source "../../../packages/ui/src";
 
 @layer base {
   body {
@@ -76,11 +17,6 @@
     color: var(--color-foreground);
     letter-spacing: -0.011em;
   }
-
-  .dark body {
-    background-color: #11151c;
-    color: #f3f4f6;
-  }
 }
 
 /* Precision Code, Terminal & Telemetry Typography */
@@ -96,13 +32,8 @@
 
 /* Drag & Drop Highlight */
 .drag-active {
-  border-color: #2f5bea !important;
-  background-color: rgba(47, 91, 234, 0.04) !important;
-}
-
-.dark .drag-active {
-  border-color: #5c82ff !important;
-  background-color: rgba(92, 130, 255, 0.08) !important;
+  border-color: var(--color-primary) !important;
+  background-color: color-mix(in srgb, var(--color-primary) 6%, transparent) !important;
 }
 
 /* Hairline Scrollbars */
@@ -114,18 +45,11 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d4d4ce;
+  background: var(--color-border);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #a8a89f;
-}
-
-.dark ::-webkit-scrollbar-thumb {
-  background: #2b3548;
-}
-.dark ::-webkit-scrollbar-thumb:hover {
-  background: #3e4c66;
+  background: var(--color-muted-foreground);
 }
 
 .toggle-track {

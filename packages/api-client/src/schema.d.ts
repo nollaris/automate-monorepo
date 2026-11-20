@@ -220,7 +220,7 @@ export interface paths {
         };
         /**
          * Get Requests
-         * @description List user requests with server-side pagination, search filtering, and sorting.
+         * @description List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.
          */
         get: operations["get_requests_api_v1_requests__get"];
         put?: never;
@@ -244,7 +244,7 @@ export interface paths {
         };
         /**
          * Get Requests
-         * @description List user requests with server-side pagination, search filtering, and sorting.
+         * @description List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.
          */
         get: operations["get_requests_api_v1_requests_get"];
         put?: never;
@@ -254,6 +254,46 @@ export interface paths {
          * @description Deletes all user request records in bulk. (Admin only)
          */
         delete: operations["clear_all_requests_api_v1_requests_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Requests Summary
+         * @description Returns aggregate counts (total, completed, pending) and top 10 recent records.
+         */
+        get: operations["get_requests_summary_api_v1_requests_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Request Filters
+         * @description Returns available hospital and scope filter options from the database.
+         */
+        get: operations["get_request_filters_api_v1_requests_filters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1635,6 +1675,9 @@ export interface operations {
                 page?: number;
                 limit?: number;
                 q?: string | null;
+                status?: "all" | "pending" | "completed";
+                scope?: "all" | "ad" | "email" | "internet" | "webapp" | "vpn";
+                hospital?: string | null;
                 sort_by?: string;
                 order?: string;
             };
@@ -1690,6 +1733,9 @@ export interface operations {
                 page?: number;
                 limit?: number;
                 q?: string | null;
+                status?: "all" | "pending" | "completed";
+                scope?: "all" | "ad" | "email" | "internet" | "webapp" | "vpn";
+                hospital?: string | null;
                 sort_by?: string;
                 order?: string;
             };
@@ -1735,6 +1781,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_MessageData_"];
+                };
+            };
+        };
+    };
+    get_requests_summary_api_v1_requests_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_dict_str__Any__"];
+                };
+            };
+        };
+    };
+    get_request_filters_api_v1_requests_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_dict_str__Any__"];
                 };
             };
         };
@@ -2062,7 +2148,9 @@ export interface operations {
     };
     get_sync_job_api_v1_sync_jobs__job_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                log_offset?: number | null;
+            };
             header?: never;
             path: {
                 job_id: string;

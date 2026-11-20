@@ -25,7 +25,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-vi.mock("@/context/AuthContext", () => ({
+vi.mock("@/context/auth-context", () => ({
   useAuth: () => ({
     user: mockUser,
     token: mockUser ? "mock-token" : null,
@@ -42,8 +42,8 @@ vi.mock("@/lib/api", () => ({
   },
 }));
 
-vi.mock("@/components/sidebar", () => ({
-  Sidebar: () => <aside data-testid="sidebar">Sidebar</aside>,
+vi.mock("@/components/app-sidebar", () => ({
+  AppSidebar: () => <aside data-testid="sidebar">Sidebar</aside>,
 }));
 
 vi.mock("@/components/site-header", () => ({
@@ -84,7 +84,7 @@ describe("First-login force change password modal", () => {
       ),
     ).toBeInTheDocument();
 
-    const backdrop = dialog.querySelector(".backdrop-blur-sm");
+    const backdrop = document.querySelector(".backdrop-blur-sm");
     expect(backdrop).not.toBeNull();
   });
 
@@ -96,7 +96,7 @@ describe("First-login force change password modal", () => {
     );
 
     const dialog = screen.getByRole("dialog");
-    const backdrop = dialog.querySelector(".backdrop-blur-sm") as HTMLElement;
+    const backdrop = document.querySelector(".backdrop-blur-sm") as HTMLElement;
 
     fireEvent.keyDown(window, { key: "Escape" });
     fireEvent.click(backdrop);

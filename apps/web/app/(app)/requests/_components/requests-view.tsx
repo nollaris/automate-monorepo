@@ -16,7 +16,18 @@ import type { RequestRecord } from "@/types";
 import { RequestsTable } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "@/components/upload-modal";
-import { Alert } from "@/components/ui/Alert";
+import { Alert } from "@repo/ui/components/alert";
+import { notify as toast } from "@/lib/notify";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@repo/ui/components/alert-dialog";
 
 const VALID_STATUSES = ["all", "pending", "completed"] as const;
 const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -82,6 +93,7 @@ export function RequestsView() {
     "all" | "pending" | "completed"
   >("pending");
   const [hospitalFilter, setHospitalFilter] = useState("all");
+  const [assigneeFilter, setAssigneeFilter] = useState("all");
   const [pendingStatusRecord, setPendingStatusRecord] =
     useState<RequestRecord | null>(null);
   const hasInitializedUrlRef = useRef(false);
@@ -125,16 +137,13 @@ export function RequestsView() {
     });
     router.replace(targetUrl, { scroll: false });
   }, [page, debouncedSearch, statusFilter, hospitalFilter, router]);
-  const [notification, setNotification] = useState<{
-    type: "success" | "error";
-    message: string;
-  } | null>(null);
-
   // Modals state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [deletingRefNo, setDeletingRefNo] = useState<string | null>(null);
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
   const isAdmin = user?.role === "admin";
+  const isOperator = user?.role === "operator";
 
   const queryParams = useMemo(
     () => ({
@@ -143,8 +152,9 @@ export function RequestsView() {
       q: debouncedSearch,
       status: statusFilter,
       hospital: hospitalFilter,
+      assignee: isOperator ? undefined : assigneeFilter,
     }),
-    [page, debouncedSearch, statusFilter, hospitalFilter],
+    [page, debouncedSearch, statusFilter, hospitalFilter, assigneeFilter, isOperator],
   );
 
   const listQueryKey = useMemo(
@@ -211,13 +221,10 @@ export function RequestsView() {
       if (context?.previousList) {
         queryClient.setQueryData(listQueryKey, context.previousList);
       }
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to update status",
-      });
+      toast.error(err.message || "Failed to update status");
     },
     onSuccess: (res, ref_no) => {
-      setNotification({ type: "success", message: res.message });
+      toast.success(res.message);
       queryClient.invalidateQueries({ queryKey: requestKeys.detail(ref_no) });
       queryClient.invalidateQueries({
         queryKey: requestKeys.auditTrails(ref_no),
@@ -232,19 +239,26 @@ export function RequestsView() {
   const deleteRecordMutation = useMutation({
     mutationFn: (ref_no: string) => requestService.deleteRecord(ref_no),
     onSuccess: (res, ref_no) => {
-      setNotification({
-        type: "success",
-        message: res.message || "Request record removed successfully",
-      });
+      toast.success(res.message || "Request record removed successfully");
+      setDeletingRefNo(null);
       queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
       queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
       queryClient.removeQueries({ queryKey: requestKeys.detail(ref_no) });
     },
     onError: (err: Error) => {
-      setNotification({
-        type: "error",
-        message: err.message || "Failed to delete record",
-      });
+      toast.error(err.message || "Failed to delete record");
+    },
+  });
+
+  const autoAssignMutation = useMutation({
+    mutationFn: () => requestService.autoAssignUnassigned(),
+    onSuccess: (res) => {
+      toast.success(res.message);
+      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
+    },
+    onError: (err: Error) => {
+      toast.error(err.message || "Failed to auto-assign unassigned requests");
     },
   });
 
@@ -282,8 +296,7 @@ export function RequestsView() {
   };
 
   const handleDeleteRecord = (ref_no: string) => {
-    if (!window.confirm(`Permanently remove request Ref: ${ref_no}?`)) return;
-    deleteRecordMutation.mutate(ref_no);
+    setDeletingRefNo(ref_no);
   };
 
   const currentRequestsUrl = useMemo(
@@ -299,7 +312,7 @@ export function RequestsView() {
 
   const getViewHref = useCallback(
     (refNo: string) =>
-      `/requests/${encodeURIComponent(refNo)}/view?returnTo=${encodeURIComponent(currentRequestsUrl)}`,
+      `/requests/${encodeURIComponent(refNo)}?returnTo=${encodeURIComponent(currentRequestsUrl)}`,
     [currentRequestsUrl],
   );
 
@@ -312,13 +325,14 @@ export function RequestsView() {
   return (
     <div className="space-y-4 w-full">
       {/* Header Strip */}
-      <div className="pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
-        <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+      <div className="pb-3 border-b border-border">
+        <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
           Provisioning Desk
         </h1>
-        <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
-          Active Directory & Exchange mailbox requests queue and provisioning
-          workbench
+        <p className="text-xs text-muted-foreground mt-0.5">
+          {isOperator
+            ? "Showing access requests assigned to your responsible hospitals"
+            : "Active Directory & Exchange mailbox requests queue and provisioning workbench"}
         </p>
       </div>
 
@@ -331,15 +345,6 @@ export function RequestsView() {
               ? error.message
               : "Failed to fetch access records"
           }
-        />
-      )}
-
-      {/* Notification Toast/Banner */}
-      {notification && (
-        <Alert
-          type={notification.type}
-          message={notification.message}
-          onClose={() => setNotification(null)}
         />
       )}
 
@@ -368,6 +373,15 @@ export function RequestsView() {
           hospitalFilter={hospitalFilter}
           onHospitalFilterChange={handleHospitalFilterChange}
           hospitalOptions={filterOptions?.hospitals}
+          assigneeFilter={assigneeFilter}
+          onAssigneeFilterChange={(val) => {
+            setAssigneeFilter(val);
+            setPage(1);
+          }}
+          assigneeOptions={filterOptions?.assignees}
+          isOperator={isOperator}
+          onAutoAssign={isAdmin ? () => autoAssignMutation.mutate() : undefined}
+          isAutoAssigning={autoAssignMutation.isPending}
           compact={false}
         />
       </div>
@@ -386,7 +400,7 @@ export function RequestsView() {
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
         onSuccess={async (msg) => {
-          setNotification({ type: "success", message: msg });
+          toast.success(msg);
           setPage(1);
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
@@ -394,6 +408,37 @@ export function RequestsView() {
           ]);
         }}
       />
+
+      <AlertDialog
+        open={deletingRefNo !== null}
+        onOpenChange={(open) =>
+          !deleteRecordMutation.isPending && !open && setDeletingRefNo(null)
+        }
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove request record</AlertDialogTitle>
+            <AlertDialogDescription>
+              Permanently remove request{" "}
+              <span className="font-mono font-semibold text-foreground">
+                {deletingRefNo}
+              </span>
+              ? This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteRecordMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteRecordMutation.isPending}
+              onClick={() => deletingRefNo && deleteRecordMutation.mutate(deletingRefNo)}
+            >
+              {deleteRecordMutation.isPending ? "Removing..." : "Remove record"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

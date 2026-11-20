@@ -7,8 +7,8 @@ import { requestKeys } from "@/lib/query-keys";
 import type { KpiStats } from "@/types";
 import { KpiCards } from "./kpi-cards";
 import { RecentRequestsTable } from "./recent-requests-table";
-import { Alert } from "@/components/ui/Alert";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Alert } from "@repo/ui/components/alert";
+import { Skeleton } from "@repo/ui/components/skeleton";
 
 export function Dashboard() {
   const {
@@ -44,10 +44,10 @@ export function Dashboard() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h1 className="text-base sm:text-lg font-semibold text-[#1d2330] dark:text-[#f3f4f6] tracking-tight">
+          <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
             Dashboard Overview
           </h1>
-          <p className="text-xs text-[#667085] dark:text-[#94a3b8] mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Directory and mailbox provisioning queue status
           </p>
         </div>
@@ -72,23 +72,18 @@ export function Dashboard() {
           aria-label="Loading dashboard metrics"
           className="space-y-4"
         >
-          <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] px-4 py-3">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="space-y-2">
-                  <Skeleton className="h-3.5 w-24" />
-                  <Skeleton className="h-7 w-14" />
-                </div>
-              ))}
-            </div>
+          <div className="bg-card rounded-md border border-border px-4 py-2.5 flex flex-wrap items-center gap-4">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-4 w-28" />
           </div>
 
-          <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between">
+          <div className="bg-card rounded-md border border-border overflow-hidden">
+            <div className="px-4 py-3 border-b border-border flex items-center justify-between">
               <Skeleton className="h-4 w-40" />
               <Skeleton className="h-3.5 w-20" />
             </div>
-            <div className="divide-y divide-[#e2e2dc]/70 dark:divide-[#283244]/70">
+            <div className="divide-y divide-border/70">
               {[0, 1, 2, 3, 4].map((row) => (
                 <div
                   key={row}
