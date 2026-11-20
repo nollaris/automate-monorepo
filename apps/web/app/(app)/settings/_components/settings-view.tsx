@@ -1,60 +1,125 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
-import { settingsService, type DatabaseStats } from "@/lib/api";
-import { Modal } from "@repo/ui/components/dialog";
+import { settingsService } from "@/lib/api";
+import { logKeys, requestKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
 import { Button } from "@repo/ui/components/button";
-import { Badge } from "@repo/ui/components/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
+import { Input } from "@repo/ui/components/input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { notify as toast } from "@/lib/notify";
+import { AppDialog } from "@/components/app-dialog";
+import { LoadingButton } from "@/components/loading-button";
+import { StatusAlert } from "@/components/status-alert";
+import { StatusBadge } from "@/components/status-badge";
 import {
-  Database,
-  Trash2,
   AlertTriangle,
-  RotateCcw,
-  HardDrive,
-  FileText,
-  RefreshCw,
-  Users,
-  ShieldAlert,
   Calendar,
+  Database,
+  FileText,
+  HardDrive,
+  RefreshCw,
+  RotateCcw,
+  ShieldAlert,
+  Trash2,
+  Users,
 } from "lucide-react";
 
 export function SettingsView() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
+  const queryClient = useQueryClient();
 
-  const [stats, setStats] = useState<DatabaseStats | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [actionLoading, setActionLoading] = useState(false);
-
-  // Modals state
   const [isClearRequestsOpen, setIsClearRequestsOpen] = useState(false);
   const [isClearLogsOpen, setIsClearLogsOpen] = useState(false);
   const [logsRetention, setLogsRetention] = useState<number | null>(30);
   const [isClearSyncOpen, setIsClearSyncOpen] = useState(false);
   const [isResetDbOpen, setIsResetDbOpen] = useState(false);
   const [resetConfirmInput, setResetConfirmInput] = useState("");
+  const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
 
-  const loadStats = useCallback(async () => {
-    if (!isAdmin) return;
-    try {
-      setLoading(true);
-      const data = await settingsService.getDbStats();
-      setStats(data);
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to load database stats",
+  const statsQuery = useQuery({
+    queryKey: settingsKeys.dbStats(),
+    queryFn: () => settingsService.getDbStats(),
+    enabled: isAdmin,
+  });
+
+  const stats = statsQuery.data ?? null;
+  const loading = statsQuery.isLoading || statsQuery.isFetching;
+
+  const clearRequestsMutation = useMutation({
+    mutationFn: () => settingsService.clearRequests(),
+    onSuccess: (res) => {
+      setIsClearRequestsOpen(false);
+      setActionError("");
+      setActionSuccess(res.message || "All user requests cleared successfully.");
+      queryClient.invalidateQueries({ queryKey: settingsKeys.dbStats() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.all });
+    },
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to clear requests",
       );
-    } finally {
-      setLoading(false);
-    }
-  }, [isAdmin]);
+    },
+  });
 
-  useEffect(() => {
-    loadStats();
-  }, [loadStats]);
+  const clearLogsMutation = useMutation({
+    mutationFn: (days?: number) => settingsService.clearLogs(days),
+    onSuccess: (res) => {
+      setIsClearLogsOpen(false);
+      setActionError("");
+      setActionSuccess(res.message || "Audit logs cleared successfully.");
+      queryClient.invalidateQueries({ queryKey: settingsKeys.dbStats() });
+      queryClient.invalidateQueries({ queryKey: logKeys.all });
+    },
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to clear audit logs",
+      );
+    },
+  });
+
+  const clearSyncHistoryMutation = useMutation({
+    mutationFn: () => settingsService.clearSyncHistory(),
+    onSuccess: (res) => {
+      setIsClearSyncOpen(false);
+      setActionError("");
+      setActionSuccess(res.message || "Sync history cleared successfully.");
+      queryClient.invalidateQueries({ queryKey: settingsKeys.dbStats() });
+      queryClient.invalidateQueries({ queryKey: syncKeys.all });
+    },
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to clear sync history",
+      );
+    },
+  });
+
+  const resetDatabaseMutation = useMutation({
+    mutationFn: () => settingsService.resetDatabase(),
+    onSuccess: (res) => {
+      setIsResetDbOpen(false);
+      setResetConfirmInput("");
+      setActionError("");
+      setActionSuccess(res.message || "Database reset successfully.");
+      queryClient.invalidateQueries({ queryKey: settingsKeys.dbStats() });
+      queryClient.invalidateQueries({ queryKey: requestKeys.all });
+      queryClient.invalidateQueries({ queryKey: syncKeys.all });
+    },
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to reset database",
+      );
+    },
+  });
+
+  const actionLoading =
+    clearRequestsMutation.isPending ||
+    clearLogsMutation.isPending ||
+    clearSyncHistoryMutation.isPending ||
+    resetDatabaseMutation.isPending;
 
   const formatBytes = (bytes: number) => {
     if (bytes === 0) return "0 Bytes";
@@ -64,91 +129,27 @@ export function SettingsView() {
     return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
   };
 
-  const handleClearRequests = async () => {
-    try {
-      setActionLoading(true);
-      const res = await settingsService.clearRequests();
-      toast.success(res.message || "All user requests cleared successfully");
-      setIsClearRequestsOpen(false);
-      loadStats();
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to clear requests",
-      );
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleClearLogs = async () => {
-    try {
-      setActionLoading(true);
-      const res = await settingsService.clearLogs(logsRetention ?? undefined);
-      toast.success(res.message || "Audit logs cleared successfully");
-      setIsClearLogsOpen(false);
-      loadStats();
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to clear audit logs",
-      );
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleClearSyncHistory = async () => {
-    try {
-      setActionLoading(true);
-      const res = await settingsService.clearSyncHistory();
-      toast.success(res.message || "Sync history cleared successfully");
-      setIsClearSyncOpen(false);
-      loadStats();
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to clear sync history",
-      );
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleResetDatabase = async () => {
-    if (resetConfirmInput.trim().toUpperCase() !== "RESET") return;
-    try {
-      setActionLoading(true);
-      const res = await settingsService.resetDatabase();
-      toast.success(res.message || "Database reset successfully");
-      setIsResetDbOpen(false);
-      setResetConfirmInput("");
-      loadStats();
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to reset database",
-      );
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   if (!isAdmin) {
     return (
-      <div className="p-8 text-center bg-card rounded-md border border-border shadow-xs">
-        <ShieldAlert className="w-10 h-10 text-destructive mx-auto mb-2" />
-        <h2 className="text-sm font-semibold text-foreground">
-          Access restricted
-        </h2>
-        <p className="text-xs text-muted-foreground mt-1">
-          System settings and database management are only available to
-          administrators.
-        </p>
-      </div>
+      <Card className="py-0 shadow-xs max-w-md mx-auto my-12">
+        <CardContent className="p-8 text-center">
+          <ShieldAlert className="w-10 h-10 text-destructive mx-auto mb-2" />
+          <h2 className="text-sm font-semibold text-foreground">
+            Access restricted
+          </h2>
+          <p className="text-xs text-muted-foreground mt-1">
+            Database maintenance and system settings require administrator
+            privileges.
+          </p>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
     <div className="space-y-4 w-full">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-border">
+      {/* Header Toolbar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
             System Settings
@@ -161,7 +162,7 @@ export function SettingsView() {
           type="button"
           variant="outline"
           size="sm"
-          onClick={loadStats}
+          onClick={() => statsQuery.refetch()}
           disabled={loading}
           className="gap-1.5 self-start sm:self-auto"
         >
@@ -172,10 +173,31 @@ export function SettingsView() {
         </Button>
       </div>
 
+      {(statsQuery.isError || actionError) && (
+        <StatusAlert
+          tone="error"
+          message={
+            actionError ||
+            (statsQuery.error instanceof Error
+              ? statsQuery.error.message
+              : "Failed to load database stats")
+          }
+          onClose={actionError ? () => setActionError("") : undefined}
+        />
+      )}
+
+      {actionSuccess && (
+        <StatusAlert
+          tone="success"
+          message={actionSuccess}
+          onClose={() => setActionSuccess("")}
+        />
+      )}
+
       {/* Database Diagnostic KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs">
-          <div className="flex items-center gap-2.5">
+        <Card className="py-0 shadow-xs">
+          <CardContent className="p-3.5 flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-md bg-ad-blue-surface text-primary flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4" />
             </div>
@@ -191,11 +213,11 @@ export function SettingsView() {
                 </h3>
               )}
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
-        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs">
-          <div className="flex items-center gap-2.5">
+        <Card className="py-0 shadow-xs">
+          <CardContent className="p-3.5 flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-md bg-done-surface text-done flex items-center justify-center shrink-0">
               <Database className="w-4 h-4" />
             </div>
@@ -211,11 +233,11 @@ export function SettingsView() {
                 </h3>
               )}
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
-        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs">
-          <div className="flex items-center gap-2.5">
+        <Card className="py-0 shadow-xs">
+          <CardContent className="p-3.5 flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-md bg-mail-violet-surface text-mail-violet flex items-center justify-center shrink-0">
               <RefreshCw className="w-4 h-4" />
             </div>
@@ -231,11 +253,11 @@ export function SettingsView() {
                 </h3>
               )}
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
-        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs">
-          <div className="flex items-center gap-2.5">
+        <Card className="py-0 shadow-xs">
+          <CardContent className="p-3.5 flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-md bg-pending-surface text-pending flex items-center justify-center shrink-0">
               <Users className="w-4 h-4" />
             </div>
@@ -251,11 +273,11 @@ export function SettingsView() {
                 </h3>
               )}
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
-        <div className="bg-card rounded-md p-3.5 border border-border shadow-xs col-span-2 lg:col-span-1">
-          <div className="flex items-center gap-2.5">
+        <Card className="py-0 shadow-xs col-span-2 lg:col-span-1">
+          <CardContent className="p-3.5 flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-md bg-muted text-muted-foreground flex items-center justify-center shrink-0">
               <HardDrive className="w-4 h-4" />
             </div>
@@ -271,23 +293,23 @@ export function SettingsView() {
                 </h3>
               )}
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
 
       {/* Danger Zone Operations */}
-      <div className="bg-card rounded-md border border-border shadow-xs overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-background/60">
+      <Card className="py-0 shadow-xs overflow-hidden gap-0">
+        <CardHeader className="px-4 py-3 border-b border-border flex flex-row items-center justify-between bg-background/60 space-y-0">
           <div className="flex items-center gap-2">
             <Database className="w-4 h-4 text-destructive" />
-            <h2 className="text-xs sm:text-sm font-semibold text-foreground">
+            <CardTitle className="text-xs sm:text-sm font-semibold text-foreground">
               Controlled Operations & Danger Zone
-            </h2>
+            </CardTitle>
           </div>
           <span className="text-[11px] text-muted-foreground font-mono">
             Admin authorization required
           </span>
-        </div>
+        </CardHeader>
 
         <div className="divide-y divide-border/70">
           {/* Action 1: Clear All Requests */}
@@ -297,9 +319,9 @@ export function SettingsView() {
                 <h3 className="text-xs font-semibold text-foreground">
                   Clear Access Requests
                 </h3>
-                <Badge variant="danger" className="text-[10px] font-mono">
+                <StatusBadge tone="destructive" className="text-[10px] font-mono">
                   Destructive
-                </Badge>
+                </StatusBadge>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Permanently removes all imported and synchronized access request
@@ -325,9 +347,9 @@ export function SettingsView() {
                 <h3 className="text-xs font-semibold text-foreground">
                   Prune Audit Logs
                 </h3>
-                <Badge variant="warning" className="text-[10px] font-mono">
+                <StatusBadge tone="pending" className="text-[10px] font-mono">
                   Maintenance
-                </Badge>
+                </StatusBadge>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Prune old audit records by retention window (30 days, 90 days,
@@ -353,9 +375,9 @@ export function SettingsView() {
                 <h3 className="text-xs font-semibold text-foreground">
                   Clear Sync History
                 </h3>
-                <Badge variant="violet" className="text-[10px] font-mono">
+                <StatusBadge tone="mailbox" className="text-[10px] font-mono">
                   Maintenance
-                </Badge>
+                </StatusBadge>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Clears crawler execution history runs and logged status messages
@@ -371,8 +393,7 @@ export function SettingsView() {
             >
               <RefreshCw className="w-3.5 h-3.5" />
               <span>
-                Clear history ({stats?.sync_history_count.toLocaleString() ?? 0}
-                )
+                Clear history ({stats?.sync_history_count.toLocaleString() ?? 0})
               </span>
             </Button>
           </div>
@@ -384,9 +405,9 @@ export function SettingsView() {
                 <h3 className="text-xs font-semibold text-destructive">
                   Factory Database Reset
                 </h3>
-                <Badge variant="danger" className="text-[10px] font-mono">
+                <StatusBadge tone="destructive" className="text-[10px] font-mono">
                   High Impact
-                </Badge>
+                </StatusBadge>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Resets requests and sync histories to zero. Administrator
@@ -396,7 +417,7 @@ export function SettingsView() {
             </div>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               size="sm"
               onClick={() => {
                 setResetConfirmInput("");
@@ -409,48 +430,15 @@ export function SettingsView() {
             </Button>
           </div>
         </div>
-      </div>
-
-      {/* System Technical Specifications */}
-      <div className="bg-card rounded-md border border-border shadow-xs p-4">
-        <h3 className="text-xs sm:text-sm font-semibold text-foreground mb-2.5">
-          System & Storage Specification
-        </h3>
-        <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div className="p-2.5 rounded-md bg-background border border-border">
-            <dt className="text-[11px] text-muted-foreground font-medium">
-              Database Engine
-            </dt>
-            <dd className="font-mono font-semibold text-foreground mt-0.5">
-              PostgreSQL (psycopg v3)
-            </dd>
-          </div>
-          <div className="p-2.5 rounded-md bg-background border border-border">
-            <dt className="text-[11px] text-muted-foreground font-medium">
-              Database DSN
-            </dt>
-            <dd
-              className="font-mono text-foreground mt-0.5 truncate"
-              title={stats?.db_dsn || "postgresql://***"}
-            >
-              {stats?.db_dsn || "postgresql://***"}
-            </dd>
-          </div>
-          <div className="p-2.5 rounded-md bg-background border border-border">
-            <dt className="text-[11px] text-muted-foreground font-medium">
-              Architecture Contract
-            </dt>
-            <dd className="font-mono text-foreground mt-0.5">
-              FastAPI OpenAPI 3.1 Envelope
-            </dd>
-          </div>
-        </dl>
-      </div>
+      </Card>
 
       {/* MODAL: Clear Requests Confirmation */}
-      <Modal
-        isOpen={isClearRequestsOpen}
-        onClose={() => !actionLoading && setIsClearRequestsOpen(false)}
+      <AppDialog
+        open={isClearRequestsOpen}
+        onOpenChange={(open) => {
+          if (!open && !actionLoading) setIsClearRequestsOpen(false);
+        }}
+        preventDismiss={actionLoading}
         title="Clear Access Requests"
         maxWidth="md"
       >
@@ -478,23 +466,27 @@ export function SettingsView() {
             >
               Cancel
             </Button>
-            <Button
+            <LoadingButton
               type="button"
-              variant="danger"
+              variant="destructive"
               size="sm"
-              disabled={actionLoading}
-              onClick={handleClearRequests}
+              isLoading={clearRequestsMutation.isPending}
+              loadingText="Clearing..."
+              onClick={() => clearRequestsMutation.mutate()}
             >
-              {actionLoading ? "Clearing..." : "Confirm delete all"}
-            </Button>
+              Confirm delete all
+            </LoadingButton>
           </div>
         </div>
-      </Modal>
+      </AppDialog>
 
       {/* MODAL: Clean Audit Logs */}
-      <Modal
-        isOpen={isClearLogsOpen}
-        onClose={() => !actionLoading && setIsClearLogsOpen(false)}
+      <AppDialog
+        open={isClearLogsOpen}
+        onOpenChange={(open) => {
+          if (!open && !actionLoading) setIsClearLogsOpen(false);
+        }}
+        preventDismiss={actionLoading}
         title="Prune Audit Logs"
         maxWidth="md"
       >
@@ -525,13 +517,12 @@ export function SettingsView() {
               return (
                 <label
                   key={idx}
-                  className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${
-                    isSelected
-                      ? opt.days === null
-                        ? "border-destructive bg-destructive-surface text-destructive"
-                        : "border-primary bg-primary/10 text-foreground font-semibold"
-                      : "border-border hover:bg-muted text-foreground"
-                  }`}
+                  className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${isSelected
+                    ? opt.days === null
+                      ? "border-destructive bg-destructive-surface text-destructive"
+                      : "border-primary bg-primary/10 text-foreground font-semibold"
+                    : "border-border hover:bg-muted text-foreground"
+                    }`}
                 >
                   <div className="flex items-center gap-2.5">
                     <input
@@ -567,23 +558,29 @@ export function SettingsView() {
             >
               Cancel
             </Button>
-            <Button
+            <LoadingButton
               type="button"
-              variant={logsRetention === null ? "danger" : "primary"}
+              variant={logsRetention === null ? "destructive" : "default"}
               size="sm"
-              disabled={actionLoading}
-              onClick={handleClearLogs}
+              isLoading={clearLogsMutation.isPending}
+              loadingText="Processing..."
+              onClick={() =>
+                clearLogsMutation.mutate(logsRetention ?? undefined)
+              }
             >
-              {actionLoading ? "Processing..." : "Prune selected logs"}
-            </Button>
+              Prune selected logs
+            </LoadingButton>
           </div>
         </div>
-      </Modal>
+      </AppDialog>
 
       {/* MODAL: Clear Sync History */}
-      <Modal
-        isOpen={isClearSyncOpen}
-        onClose={() => !actionLoading && setIsClearSyncOpen(false)}
+      <AppDialog
+        open={isClearSyncOpen}
+        onOpenChange={(open) => {
+          if (!open && !actionLoading) setIsClearSyncOpen(false);
+        }}
+        preventDismiss={actionLoading}
         title="Clear Sync History"
         maxWidth="md"
       >
@@ -604,23 +601,27 @@ export function SettingsView() {
             >
               Cancel
             </Button>
-            <Button
+            <LoadingButton
               type="button"
-              variant="primary"
+              variant="default"
               size="sm"
-              disabled={actionLoading}
-              onClick={handleClearSyncHistory}
+              isLoading={clearSyncHistoryMutation.isPending}
+              loadingText="Clearing..."
+              onClick={() => clearSyncHistoryMutation.mutate()}
             >
-              {actionLoading ? "Clearing..." : "Clear sync history"}
-            </Button>
+              Clear sync history
+            </LoadingButton>
           </div>
         </div>
-      </Modal>
+      </AppDialog>
 
       {/* MODAL: Factory Database Reset */}
-      <Modal
-        isOpen={isResetDbOpen}
-        onClose={() => !actionLoading && setIsResetDbOpen(false)}
+      <AppDialog
+        open={isResetDbOpen}
+        onOpenChange={(open) => {
+          if (!open && !actionLoading) setIsResetDbOpen(false);
+        }}
+        preventDismiss={actionLoading}
         title="Confirm Factory Reset"
         maxWidth="md"
       >
@@ -644,15 +645,14 @@ export function SettingsView() {
             </p>
           </div>
 
-          <div>
-            <input
-              type="text"
-              value={resetConfirmInput}
-              onChange={(e) => setResetConfirmInput(e.target.value)}
-              placeholder="Type RESET to confirm"
-              className="w-full px-3 py-1.5 rounded-md border border-destructive/50 bg-card text-foreground text-xs font-mono focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/40"
-            />
-          </div>
+          <Input
+            type="text"
+            value={resetConfirmInput}
+            onChange={(e) => setResetConfirmInput(e.target.value)}
+            placeholder="Type RESET to confirm"
+            aria-label="Type RESET to confirm"
+            className="border-destructive/50 bg-card text-xs font-mono focus-visible:ring-destructive/40"
+          />
 
           <div className="flex justify-end gap-2 pt-2 border-t border-border">
             <Button
@@ -664,21 +664,20 @@ export function SettingsView() {
             >
               Cancel
             </Button>
-            <Button
+            <LoadingButton
               type="button"
-              variant="danger"
+              variant="destructive"
               size="sm"
-              disabled={
-                actionLoading ||
-                resetConfirmInput.trim().toUpperCase() !== "RESET"
-              }
-              onClick={handleResetDatabase}
+              isLoading={resetDatabaseMutation.isPending}
+              loadingText="Resetting..."
+              disabled={resetConfirmInput.trim().toUpperCase() !== "RESET"}
+              onClick={() => resetDatabaseMutation.mutate()}
             >
-              {actionLoading ? "Resetting..." : "Confirm & reset database"}
-            </Button>
+              Confirm & reset database
+            </LoadingButton>
           </div>
         </div>
-      </Modal>
+      </AppDialog>
     </div>
   );
 }

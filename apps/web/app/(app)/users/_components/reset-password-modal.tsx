@@ -3,9 +3,12 @@
 import React, { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Modal } from "@repo/ui/components/dialog";
-import { Input } from "@repo/ui/components/input";
 import { Button } from "@repo/ui/components/button";
+import { Label } from "@repo/ui/components/label";
+import { AppDialog } from "@/components/app-dialog";
+import { FormField } from "@/components/form-field";
+import { LoadingButton } from "@/components/loading-button";
+import { StatusAlert } from "@/components/status-alert";
 import type { User } from "@/types";
 import { generateRandomPassword } from "@/lib/password";
 import {
@@ -13,13 +16,13 @@ import {
   type ResetPasswordFormValues,
 } from "@/lib/schemas/user";
 import {
-  KeyRound,
-  Sparkles,
-  Copy,
   Check,
-  Lock,
+  Copy,
   Eye,
   EyeOff,
+  KeyRound,
+  Lock,
+  Sparkles,
 } from "lucide-react";
 
 interface ResetPasswordModalProps {
@@ -107,9 +110,11 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
+    <AppDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
       title={
         <div className="flex items-center gap-2">
           <KeyRound className="w-4 h-4 text-pending" />
@@ -123,30 +128,30 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
         className="space-y-4"
         noValidate
       >
-        {serverError && (
-          <div className="p-3 rounded-md bg-destructive/10 border border-destructive/30 text-destructive text-xs">
-            {serverError}
-          </div>
-        )}
+        {serverError && <StatusAlert tone="error" message={serverError} />}
 
         <div className="flex items-center justify-between">
-          <label className="block text-xs font-medium text-foreground">
+          <Label className="text-xs font-medium text-foreground">
             New Password (at least 8 characters)
-          </label>
-          <div className="flex items-center gap-2">
-            <button
+          </Label>
+          <div className="flex items-center gap-1">
+            <Button
               type="button"
+              variant="ghost"
+              size="xs"
               onClick={handleGeneratePassword}
-              className="text-xs font-medium text-primary hover:underline flex items-center gap-1 transition cursor-pointer"
+              className="text-xs text-primary hover:text-primary px-1.5"
             >
               <Sparkles className="w-3 h-3" />
               <span>Generate Secure Password</span>
-            </button>
+            </Button>
             {newPasswordValue && (
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="xs"
                 onClick={handleCopy}
-                className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 transition cursor-pointer"
+                className="text-xs text-muted-foreground px-1.5"
                 title="Copy password"
               >
                 {copied ? (
@@ -155,33 +160,34 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   <Copy className="w-3 h-3" />
                 )}
                 <span>{copied ? "Copied" : "Copy"}</span>
-              </button>
+              </Button>
             )}
           </div>
         </div>
 
-        <div className="relative">
-          <Input
-            type={showPassword ? "text" : "password"}
-            placeholder="••••••••"
-            icon={<Lock className="w-3.5 h-3.5" />}
-            error={errors.new_password?.message}
-            {...register("new_password")}
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3 top-2.5 text-muted-foreground hover:text-foreground transition cursor-pointer"
-            tabIndex={-1}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-          >
-            {showPassword ? (
-              <EyeOff className="w-3.5 h-3.5" />
-            ) : (
-              <Eye className="w-3.5 h-3.5" />
-            )}
-          </button>
-        </div>
+        <FormField
+          type={showPassword ? "text" : "password"}
+          placeholder="••••••••"
+          icon={<Lock className="w-3.5 h-3.5" />}
+          endAdornment={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              onClick={() => setShowPassword(!showPassword)}
+              tabIndex={-1}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? (
+                <EyeOff className="w-3.5 h-3.5" />
+              ) : (
+                <Eye className="w-3.5 h-3.5" />
+              )}
+            </Button>
+          }
+          error={errors.new_password?.message}
+          {...register("new_password")}
+        />
 
         <p className="text-[11px] text-muted-foreground mt-1">
           Password must be at least 8 characters.
@@ -194,12 +200,12 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
             className="rounded accent-primary focus:ring-ring"
             {...register("must_change_password")}
           />
-          <label
+          <Label
             htmlFor="resetMustChangeCheck"
             className="text-xs font-medium text-foreground cursor-pointer"
           >
             Require password change on next sign in
-          </label>
+          </Label>
         </div>
 
         <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-border">
@@ -212,16 +218,16 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
           >
             Cancel
           </Button>
-          <Button
-            variant="primary"
+          <LoadingButton
+            variant="default"
             type="submit"
             isLoading={isSubmitting}
             className="justify-center"
           >
             Reset Password
-          </Button>
+          </LoadingButton>
         </div>
       </form>
-    </Modal>
+    </AppDialog>
   );
 };

@@ -2,8 +2,9 @@
 
 import React from "react";
 import type { RequestRecord } from "@/types";
-import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
+import { AppDialog } from "@/components/app-dialog";
+import { LoadingButton } from "@/components/loading-button";
 import { ArrowRight, CheckCircle2, Clock } from "lucide-react";
 
 export interface StatusConfirmModalProps {
@@ -38,9 +39,12 @@ export const StatusConfirmModal: React.FC<StatusConfirmModalProps> = ({
     : "Mark Provisioned";
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={isLoading ? () => {} : onClose}
+    <AppDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isLoading) onClose();
+      }}
+      preventDismiss={isLoading}
       title={title}
       maxWidth="sm"
     >
@@ -111,17 +115,18 @@ export const StatusConfirmModal: React.FC<StatusConfirmModalProps> = ({
           >
             Cancel
           </Button>
-          <Button
+          <LoadingButton
             type="button"
-            variant={isCurrentlyCompleted ? "primary" : "success"}
+            variant="default"
+            tone={isCurrentlyCompleted ? undefined : "done"}
             size="sm"
             isLoading={isLoading}
             onClick={() => onConfirm(record["Ref No"])}
           >
             {confirmLabel}
-          </Button>
+          </LoadingButton>
         </div>
       </div>
-    </Modal>
+    </AppDialog>
   );
 };

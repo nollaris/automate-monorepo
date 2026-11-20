@@ -1,17 +1,23 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
-import {
-  requestService,
-  userService,
-  type RequestHospitalFilterOption,
-} from "@/lib/api";
+import { requestService, userService } from "@/lib/api";
+import { requestKeys, userKeys } from "@/lib/query-keys";
 import type { User } from "@/types";
+import { cn } from "@repo/ui/lib/utils";
 import { Button } from "@repo/ui/components/button";
-import { Badge } from "@repo/ui/components/badge";
+import { Input } from "@repo/ui/components/input";
+import { Separator } from "@repo/ui/components/separator";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { notify as toast } from "@/lib/notify";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,371 +36,510 @@ import {
 } from "@repo/ui/components/empty";
 import {
   DataTable,
-  DataTableColumnHeader,
-  type ColumnDef,
+  DataTableViewOptions,
 } from "@repo/ui/components/data-table";
+import { StatusAlert } from "@/components/status-alert";
+import {
+  getUserColumns,
+  HospitalScopeList,
+  RoleIndicator,
+  USER_COLUMN_LABELS,
+} from "./columns";
 import { UserFormModal } from "./user-form-modal";
 import { ResetPasswordModal } from "./reset-password-modal";
 import {
-  Shield,
-  UserCog,
-  ClipboardCheck,
-  UserPlus,
-  Pencil,
   KeyRound,
+  Pencil,
+  Search,
   Trash2,
+  UserPlus,
   Users,
+  X,
 } from "lucide-react";
+
+type RoleFilter = "all" | "admin" | "operator" | "audit";
+type StatusFilter = "all" | "active" | "disabled";
+
+const ROLE_FILTER_OPTIONS: { value: RoleFilter; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "admin", label: "Admin" },
+  { value: "operator", label: "Operator" },
+  { value: "audit", label: "Audit" },
+];
 
 export function UsersView() {
   const { user: currentUser } = useAuth();
-  const [users, setUsers] = useState<User[]>([]);
-  const [hospitals, setHospitals] = useState<RequestHospitalFilterOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
+
+  // Filter states
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   // Modal states
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [resettingUser, setResettingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [actionError, setActionError] = useState("");
 
-  const loadUsers = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [usersRes, filterRes] = await Promise.all([
-        userService.listUsers(),
-        requestService.getFilterOptions().catch(() => ({ hospitals: [], scopes: [] })),
-      ]);
-      setUsers(usersRes.users);
-      setHospitals(filterRes.hospitals || []);
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to load user accounts",
-      );
-    } finally {
-      setLoading(false);
+  const usersQuery = useQuery({
+    queryKey: userKeys.list(),
+    queryFn: () => userService.listUsers(),
+  });
+
+  const filtersQuery = useQuery({
+    queryKey: requestKeys.filters(),
+    queryFn: () =>
+      requestService
+        .getFilterOptions()
+        .catch(() => ({ hospitals: [], scopes: [] })),
+  });
+
+  const users = usersQuery.data?.users ?? [];
+  const hospitals = filtersQuery.data?.hospitals ?? [];
+  const loading = usersQuery.isLoading;
+
+  const stats = useMemo(() => {
+    let active = 0;
+    let disabled = 0;
+    let mustChangePassword = 0;
+    for (const u of users) {
+      if (u.is_active) active += 1;
+      else disabled += 1;
+      if (u.must_change_password) mustChangePassword += 1;
     }
-  }, []);
+    return {
+      total: users.length,
+      active,
+      disabled,
+      mustChangePassword,
+    };
+  }, [users]);
 
-  useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
+  const filteredUsers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleFilter !== "all" && u.role !== roleFilter) return false;
+      if (statusFilter === "active" && !u.is_active) return false;
+      if (statusFilter === "disabled" && u.is_active) return false;
+      if (q) {
+        const matchesUsername = u.username.toLowerCase().includes(q);
+        const matchesName = (u.full_name || "").toLowerCase().includes(q);
+        if (!matchesUsername && !matchesName) return false;
+      }
+      return true;
+    });
+  }, [users, search, roleFilter, statusFilter]);
 
-  const handleCreateUser = async (data: Parameters<typeof userService.createUser>[0]) => {
-    const res = await userService.createUser(data);
-    toast.success(res.message);
-    loadUsers();
+  const hasActiveFilters =
+    search.trim() !== "" || roleFilter !== "all" || statusFilter !== "all";
+
+  const clearFilters = () => {
+    setSearch("");
+    setRoleFilter("all");
+    setStatusFilter("all");
   };
 
-  const handleUpdateUser = async (data: Parameters<typeof userService.updateUser>[1]) => {
+  const createUserMutation = useMutation({
+    mutationFn: (data: Parameters<typeof userService.createUser>[0]) =>
+      userService.createUser(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+
+  const updateUserMutation = useMutation({
+    mutationFn: ({
+      id,
+      data,
+    }: {
+      id: number;
+      data: Parameters<typeof userService.updateUser>[1];
+    }) => userService.updateUser(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+
+  const resetPasswordMutation = useMutation({
+    mutationFn: ({
+      userId,
+      payload,
+    }: {
+      userId: number;
+      payload: Parameters<typeof userService.resetPassword>[1];
+    }) => userService.resetPassword(userId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+  });
+
+  const deleteUserMutation = useMutation({
+    mutationFn: (userId: number) => userService.deleteUser(userId),
+    onSuccess: (_res, userId) => {
+      setDeletingUser(null);
+      setActionError("");
+      queryClient.setQueryData<{ users: User[] }>(userKeys.list(), (prev) =>
+        prev ? { users: prev.users.filter((u) => u.id !== userId) } : prev,
+      );
+      queryClient.invalidateQueries({ queryKey: userKeys.all });
+    },
+    onError: (err: unknown) => {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to delete user account.",
+      );
+    },
+  });
+
+  const handleCreateUser = async (
+    data: Parameters<typeof userService.createUser>[0],
+  ) => {
+    await createUserMutation.mutateAsync(data);
+  };
+
+  const handleUpdateUser = async (
+    data: Parameters<typeof userService.updateUser>[1],
+  ) => {
     if (!editingUser) return;
-    const res = await userService.updateUser(editingUser.id, data);
-    toast.success(res.message);
-    loadUsers();
+    await updateUserMutation.mutateAsync({ id: editingUser.id, data });
   };
 
   const handleResetPassword = async (
     userId: number,
     payload: Parameters<typeof userService.resetPassword>[1],
   ) => {
-    const res = await userService.resetPassword(userId, payload);
-    toast.success(res.message);
-    loadUsers();
+    await resetPasswordMutation.mutateAsync({ userId, payload });
   };
 
   const requestDeleteUser = useCallback(
     (userToDelete: User) => {
       if (userToDelete.id === currentUser?.id) {
-        toast.error("You cannot delete your own account.");
+        setActionError("You cannot delete your own account.");
         return;
       }
+      setActionError("");
       setDeletingUser(userToDelete);
     },
     [currentUser?.id],
   );
 
-  const confirmDeleteUser = async () => {
+  const confirmDeleteUser = () => {
     if (!deletingUser) return;
-    try {
-      setDeleting(true);
-      const res = await userService.deleteUser(deletingUser.id);
-      toast.success(res.message);
-      setUsers((prev) => prev.filter((u) => u.id !== deletingUser.id));
-      setDeletingUser(null);
-    } catch (err: unknown) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to delete user account.",
-      );
-    } finally {
-      setDeleting(false);
-    }
+    deleteUserMutation.mutate(deletingUser.id);
   };
 
-  const getRoleBadge = useCallback((role: string) => {
-    switch (role) {
-      case "admin":
-        return (
-          <Badge variant="danger" icon={<Shield className="w-3 h-3" />}>
-            Admin
-          </Badge>
-        );
-      case "operator":
-        return (
-          <Badge variant="info" icon={<UserCog className="w-3 h-3" />}>
-            Operator
-          </Badge>
-        );
-      case "audit":
-        return (
-          <Badge
-            variant="neutral"
-            icon={<ClipboardCheck className="w-3 h-3" />}
-          >
-            Audit
-          </Badge>
-        );
-      default:
-        return <Badge variant="neutral">{role}</Badge>;
-    }
-  }, []);
-
-  const columns = useMemo<ColumnDef<User>[]>(
-    () => [
-      {
-        id: "index",
-        enableSorting: false,
-        header: "#",
-        meta: {
-          headerClassName: "text-center w-12 font-mono",
-          cellClassName: "text-center text-muted-foreground font-mono text-[11px]",
-        },
-        cell: ({ row }) => row.index + 1,
-      },
-      {
-        accessorKey: "username",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Username" />
-        ),
-        cell: ({ row }) => {
-          const u = row.original;
-          return (
-            <span className="font-mono font-semibold text-foreground">
-              {u.username}
-              {u.id === currentUser?.id && (
-                <span className="ml-1.5 text-[10px] bg-primary/10 text-primary px-1 py-0.5 rounded font-mono">
-                  (You)
-                </span>
-              )}
-            </span>
-          );
-        },
-      },
-      {
-        accessorKey: "full_name",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Full Name" />
-        ),
-        cell: ({ row }) => (
-          <span className="text-foreground font-medium">
-            {row.original.full_name || "-"}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "role",
-        header: "Role",
-        meta: { headerClassName: "text-center", cellClassName: "text-center" },
-        cell: ({ row }) => getRoleBadge(row.original.role),
-      },
-      {
-        id: "hospitals",
-        enableSorting: false,
-        header: "Hospitals",
-        cell: ({ row }) => {
-          const codes = row.original.hospital_codes || [];
-          if (codes.length === 0) {
-            return <span className="text-[11px] text-muted-foreground">-</span>;
-          }
-          return (
-            <div className="flex flex-wrap gap-1">
-              {codes.map((code) => (
-                <Badge key={code} variant="neutral" className="font-mono text-[10px]">
-                  {code}
-                </Badge>
-              ))}
-            </div>
-          );
-        },
-      },
-      {
-        accessorKey: "is_active",
-        header: "Account Status",
-        meta: { headerClassName: "text-center", cellClassName: "text-center" },
-        cell: ({ row }) =>
-          row.original.is_active ? (
-            <Badge variant="success">Active</Badge>
-          ) : (
-            <Badge variant="neutral">Disabled</Badge>
-          ),
-      },
-      {
-        accessorKey: "must_change_password",
-        header: "Password",
-        meta: { headerClassName: "text-center", cellClassName: "text-center" },
-        cell: ({ row }) =>
-          row.original.must_change_password ? (
-            <span className="text-[11px] text-pending font-medium">
-              Must change
-            </span>
-          ) : (
-            <span className="text-[11px] text-muted-foreground">Normal</span>
-          ),
-      },
-      {
-        id: "actions",
-        enableSorting: false,
-        header: "Actions",
-        meta: { headerClassName: "text-right w-36", cellClassName: "text-right" },
-        cell: ({ row }) => {
-          const u = row.original;
-          return (
-            <div className="flex items-center justify-end gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setEditingUser(u)}
-                title="Edit user"
-                aria-label={`Edit ${u.username}`}
-              >
-                <Pencil className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setResettingUser(u)}
-                title="Reset password"
-                aria-label={`Reset password for ${u.username}`}
-                className="text-pending hover:bg-pending-surface hover:text-pending"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-              </Button>
-              {u.id !== currentUser?.id && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => requestDeleteUser(u)}
-                  title="Delete user"
-                  aria-label={`Delete ${u.username}`}
-                  className="hover:text-destructive hover:bg-destructive/10"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </Button>
-              )}
-            </div>
-          );
-        },
-      },
-    ],
-    [currentUser?.id, getRoleBadge, requestDeleteUser],
+  const columns = useMemo(
+    () =>
+      getUserColumns({
+        currentUserId: currentUser?.id,
+        onEdit: setEditingUser,
+        onResetPassword: setResettingUser,
+        onDelete: requestDeleteUser,
+      }),
+    [currentUser?.id, requestDeleteUser],
   );
 
   return (
     <div className="space-y-4 w-full">
-      {/* Header toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
-        <div>
+      {/* Header */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
             IAM Directory
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Configure operator and administrator account permissions
+          <p className="text-xs text-muted-foreground mt-0.5 max-w-prose">
+            Manage operator, audit, and administrator access scopes
           </p>
         </div>
         <Button
-          variant="primary"
+          type="button"
+          variant="default"
           size="sm"
           onClick={() => setIsAddOpen(true)}
-          className="self-start sm:self-auto gap-1.5"
+          className="shrink-0 gap-1.5"
         >
           <UserPlus className="w-3.5 h-3.5" />
           <span>Add user</span>
         </Button>
       </div>
 
-      {/* Users Card Container */}
-      <div className="bg-card rounded-md border border-border shadow-xs overflow-hidden">
-        {loading ? (
-          <div
-            aria-busy="true"
-            aria-label="Loading user directory"
-            className="divide-y divide-border/70"
-          >
-            {[0, 1, 2, 3, 4].map((row) => (
-              <div
-                key={row}
-                className="px-4 py-3 flex items-center justify-between gap-4"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <Skeleton className="h-4 w-8 shrink-0" />
-                  <Skeleton className="h-4 w-28 shrink-0" />
-                  <Skeleton className="h-4 w-40" />
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Skeleton className="h-5 w-16" />
-                  <Skeleton className="h-6 w-14" />
-                </div>
-              </div>
-            ))}
+      {/* One-line directory count strip */}
+      {!loading && (
+        <div className="bg-card rounded-md border border-border px-4 py-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs">
+          <div className="flex items-center gap-2">
+            <Users className="w-3.5 h-3.5 text-muted-foreground" />
+            <span className="text-muted-foreground font-medium">Accounts</span>
+            <span className="font-mono font-semibold text-foreground tabular-nums">
+              {stats.total}
+            </span>
           </div>
-        ) : users.length === 0 ? (
+
+          <Separator orientation="vertical" className="hidden xs:block h-3.5" />
+
+          <div className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-done shrink-0"
+            />
+            <span className="text-muted-foreground font-medium">Active</span>
+            <span className="font-mono font-semibold text-foreground tabular-nums">
+              {stats.active}
+            </span>
+          </div>
+
+          <Separator orientation="vertical" className="hidden xs:block h-3.5" />
+
+          <div className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-muted-foreground/60 shrink-0"
+            />
+            <span className="text-muted-foreground font-medium">Disabled</span>
+            <span className="font-mono font-semibold text-muted-foreground tabular-nums">
+              {stats.disabled}
+            </span>
+          </div>
+
+          <Separator orientation="vertical" className="hidden xs:block h-3.5" />
+
+          <div className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-pending shrink-0"
+            />
+            <span className="text-pending font-medium">
+              Must change password
+            </span>
+            <span className="font-mono font-semibold text-pending tabular-nums">
+              {stats.mustChangePassword}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {(usersQuery.isError || actionError) && (
+        <StatusAlert
+          tone="error"
+          message={
+            actionError ||
+            (usersQuery.error instanceof Error
+              ? usersQuery.error.message
+              : "Failed to load user accounts")
+          }
+          onClose={actionError ? () => setActionError("") : undefined}
+        />
+      )}
+
+      {/* Search & Filter Controls */}
+      {!loading && users.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="relative flex-1 sm:max-w-xs">
+            <Search
+              aria-hidden="true"
+              className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+            />
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search username or full name..."
+              aria-label="Search username or full name"
+              className="h-8 pl-8 pr-7 text-xs bg-card"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Segmented Role Filter */}
+            <div
+              role="group"
+              aria-label="Filter by role"
+              className="inline-flex items-center rounded-md border border-border bg-secondary/70 p-0.5"
+            >
+              {ROLE_FILTER_OPTIONS.map((opt) => {
+                const active = roleFilter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setRoleFilter(opt.value)}
+                    className={cn(
+                      "px-2.5 py-1 text-xs rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      active
+                        ? "bg-card text-foreground font-medium shadow-2xs"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Status Filter */}
+            <Select
+              value={statusFilter}
+              onValueChange={(val) => setStatusFilter(val as StatusFilter)}
+            >
+              <SelectTrigger
+                aria-label="Filter by account status"
+                className="h-8 w-[130px] text-xs bg-card"
+              >
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="active">Active only</SelectItem>
+                <SelectItem value="disabled">Disabled only</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      )}
+
+      {/* Users List / Table */}
+      {loading ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading user directory"
+          className="bg-card rounded-md border border-border overflow-hidden divide-y divide-border/70"
+        >
+          {[0, 1, 2, 3, 4].map((row) => (
+            <div
+              key={row}
+              className="px-4 py-3 flex items-center justify-between gap-4"
+            >
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <Skeleton className="h-4 w-8 shrink-0" />
+                <Skeleton className="h-4 w-28 shrink-0" />
+                <Skeleton className="h-4 w-40" />
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <Skeleton className="h-5 w-16" />
+                <Skeleton className="h-6 w-14" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : users.length === 0 ? (
+        <div className="bg-card rounded-md border border-border overflow-hidden">
           <Empty className="border-0 rounded-none">
             <EmptyMedia>
               <Users className="w-5 h-5" />
             </EmptyMedia>
             <EmptyTitle>No user accounts found</EmptyTitle>
-            <EmptyDescription>
-              Create an operator or administrator account to grant access.
+            <EmptyDescription className="max-w-prose">
+              Create an operator, audit, or administrator account to grant
+              access.
             </EmptyDescription>
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={() => setIsAddOpen(true)}
+              className="mt-2 gap-1.5"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>Add user</span>
+            </Button>
           </Empty>
-        ) : (
-          <>
-            {/* Mobile Card Stack */}
-            <div className="block md:hidden divide-y divide-border">
-              {users.map((u, idx) => (
-                <div key={u.id} className="p-3.5 space-y-2.5 text-xs">
+        </div>
+      ) : filteredUsers.length === 0 ? (
+        <div className="bg-card rounded-md border border-border overflow-hidden">
+          <Empty className="border-0 rounded-none">
+            <EmptyMedia>
+              <Search className="w-5 h-5" />
+            </EmptyMedia>
+            <EmptyTitle>No matching accounts</EmptyTitle>
+            <EmptyDescription className="max-w-prose">
+              Adjust your search query or role and status filters to see
+              accounts.
+            </EmptyDescription>
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={clearFilters}
+                className="mt-2"
+              >
+                Clear filters
+              </Button>
+            )}
+          </Empty>
+        </div>
+      ) : (
+        <>
+          {/* Mobile Account List */}
+          <div className="block md:hidden bg-card rounded-md border border-border overflow-hidden divide-y divide-border">
+            {filteredUsers.map((u, idx) => {
+              const leftEdgeClass = u.must_change_password
+                ? "border-l-2 border-l-pending"
+                : !u.is_active
+                  ? "border-l-2 border-l-muted-foreground/50"
+                  : "border-l-2 border-l-transparent";
+
+              return (
+                <div
+                  key={u.id}
+                  className={cn("p-3.5 space-y-2 text-xs", leftEdgeClass)}
+                >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="font-mono text-muted-foreground">
+                      <span className="font-mono text-muted-foreground tabular-nums">
                         #{idx + 1}
                       </span>
                       <span className="font-mono font-semibold text-foreground truncate">
                         {u.username}
                       </span>
                       {u.id === currentUser?.id && (
-                        <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-mono">
-                          (You)
+                        <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-mono shrink-0">
+                          You
                         </span>
                       )}
                     </div>
-                    {getRoleBadge(u.role)}
+                    <RoleIndicator role={u.role} />
                   </div>
 
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground truncate">
                       {u.full_name || "-"}
                     </span>
-                    <div>
-                      {u.is_active ? (
-                        <Badge variant="success">Active</Badge>
-                      ) : (
-                        <Badge variant="neutral">Disabled</Badge>
-                      )}
-                    </div>
+                    {u.is_active ? (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground shrink-0">
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-done shrink-0"
+                        />
+                        <span>Active</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground shrink-0">
+                        <span
+                          aria-hidden="true"
+                          className="size-1.5 rounded-full bg-muted-foreground/60 shrink-0"
+                        />
+                        <span>Disabled</span>
+                      </span>
+                    )}
                   </div>
+
+                  {u.hospital_codes && u.hospital_codes.length > 0 && (
+                    <div className="pt-0.5">
+                      <HospitalScopeList codes={u.hospital_codes} />
+                    </div>
+                  )}
 
                   <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-2 border-t border-border">
                     <span>
@@ -404,7 +549,7 @@ export function UsersView() {
                           Must change
                         </span>
                       ) : (
-                        <span className="text-muted-foreground">Normal</span>
+                        <span>Normal</span>
                       )}
                     </span>
                     <div className="flex items-center gap-1">
@@ -442,20 +587,34 @@ export function UsersView() {
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
+          </div>
 
-            {/* Desktop Table View */}
-            <div className="hidden md:block">
-              <DataTable
-                columns={columns}
-                data={users}
-                getRowId={(u) => String(u.id)}
-              />
-            </div>
-          </>
-        )}
-      </div>
+          {/* Desktop Table View */}
+          <div className="hidden md:block">
+            <DataTable
+              columns={columns}
+              data={filteredUsers}
+              getRowId={(u) => String(u.id)}
+              features={{ enableSorting: true, enableHiding: true }}
+              toolbar={(table) => (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs text-muted-foreground font-mono tabular-nums">
+                    {hasActiveFilters
+                      ? `Showing ${filteredUsers.length} of ${users.length} accounts`
+                      : `${users.length} accounts`}
+                  </span>
+                  <DataTableViewOptions
+                    table={table}
+                    columnLabels={USER_COLUMN_LABELS}
+                  />
+                </div>
+              )}
+            />
+          </div>
+        </>
+      )}
 
       {/* Modals */}
       <UserFormModal
@@ -482,23 +641,31 @@ export function UsersView() {
 
       <AlertDialog
         open={!!deletingUser}
-        onOpenChange={(open) => !deleting && !open && setDeletingUser(null)}
+        onOpenChange={(open) =>
+          !deleteUserMutation.isPending && !open && setDeletingUser(null)
+        }
       >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete user account</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete user account{" "}
+            <AlertDialogDescription className="max-w-prose">
+              This will permanently delete 1 user account (
               <span className="font-mono font-semibold text-foreground">
                 {deletingUser?.username}
               </span>
-              ? This action cannot be undone.
+              ) and its hospital scope assignments. Active sessions for this
+              account will be invalidated.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={deleting} onClick={confirmDeleteUser}>
-              {deleting ? "Deleting..." : "Delete user"}
+            <AlertDialogCancel disabled={deleteUserMutation.isPending}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteUserMutation.isPending}
+              onClick={confirmDeleteUser}
+            >
+              {deleteUserMutation.isPending ? "Deleting..." : "Delete user"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

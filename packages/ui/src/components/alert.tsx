@@ -1,114 +1,75 @@
-"use client";
-
-import * as React from "react";
-import { cva, type VariantProps } from "class-variance-authority";
-import {
-  CheckCircle2,
-  AlertCircle,
-  AlertTriangle,
-  Info,
-  X,
-} from "lucide-react";
-import { cn } from "../lib/utils";
+import * as React from "react"
+import { cva, type VariantProps } from "class-variance-authority"
+import { cn } from "cn"
 
 const alertVariants = cva(
-  "p-3 rounded-md text-xs border flex items-center justify-between gap-2",
+  "group/alert relative grid w-full gap-0.5 rounded-lg border px-2.5 py-2 text-left text-sm has-data-[slot=alert-action]:relative has-data-[slot=alert-action]:pr-18 has-[>svg]:grid-cols-[auto_1fr] has-[>svg]:gap-x-2 *:[svg]:row-span-2 *:[svg]:translate-y-0.5 *:[svg]:text-current *:[svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        info: "bg-ad-blue-surface text-ad-blue border-ad-blue/30",
-        success: "bg-done-surface text-done border-done/30",
-        warning: "bg-pending-surface text-pending border-pending/30",
-        error: "bg-destructive/10 text-destructive border-destructive/30",
+        default: "bg-card text-card-foreground",
         destructive:
-          "bg-destructive/10 text-destructive border-destructive/30",
+          "bg-card text-destructive *:data-[slot=alert-description]:text-destructive/90 *:[svg]:text-current",
       },
     },
     defaultVariants: {
-      variant: "info",
+      variant: "default",
     },
-  },
-);
+  }
+)
 
-export interface AlertProps
-  extends React.HTMLAttributes<HTMLDivElement>,
-    VariantProps<typeof alertVariants> {
-  type?: "success" | "error" | "warning" | "info";
-  message?: string;
-  onClose?: () => void;
-}
-
-export function Alert({
-  type = "info",
-  variant,
-  message,
-  onClose,
+function Alert({
   className,
-  children,
+  variant,
   ...props
-}: AlertProps) {
-  const resolvedVariant = variant ?? type;
-  if (!message && !children) return null;
-
-  const IconComponent = {
-    success: CheckCircle2,
-    error: AlertCircle,
-    destructive: AlertCircle,
-    warning: AlertTriangle,
-    info: Info,
-  }[resolvedVariant ?? "info"];
-
+}: React.ComponentProps<"div"> & VariantProps<typeof alertVariants>) {
   return (
     <div
-      role="alert"
       data-slot="alert"
-      className={cn(alertVariants({ variant: resolvedVariant }), className)}
-      {...props}
-    >
-      <div className="flex items-center gap-2.5 min-w-0">
-        <IconComponent className="w-4 h-4 shrink-0" />
-        {message ? (
-          <span className="font-medium truncate">{message}</span>
-        ) : (
-          children
-        )}
-      </div>
-      {onClose && (
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Dismiss alert"
-          className="w-6 h-6 rounded text-current hover:opacity-75 flex items-center justify-center transition shrink-0 ml-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
-        >
-          <X className="w-3.5 h-3.5" />
-        </button>
-      )}
-    </div>
-  );
-}
-
-export function AlertTitle({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLHeadingElement>) {
-  return (
-    <h5
-      data-slot="alert-title"
-      className={cn("font-semibold leading-none tracking-tight", className)}
+      role="alert"
+      className={cn(alertVariants({ variant }), className)}
       {...props}
     />
-  );
+  )
 }
 
-export function AlertDescription({
+function AlertTitle({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-title"
+      className={cn(
+        "font-medium group-has-[>svg]/alert:col-start-2 [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
+function AlertDescription({
   className,
   ...props
-}: React.HTMLAttributes<HTMLDivElement>) {
+}: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-description"
-      className={cn("text-xs opacity-90", className)}
+      className={cn(
+        "text-sm text-balance text-muted-foreground md:text-pretty [&_a]:underline [&_a]:underline-offset-3 [&_a]:hover:text-foreground [&_p:not(:last-child)]:mb-4",
+        className
+      )}
       {...props}
     />
-  );
+  )
 }
+
+function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="alert-action"
+      className={cn("absolute top-2 right-2", className)}
+      {...props}
+    />
+  )
+}
+
+export { Alert, AlertTitle, AlertDescription, AlertAction }

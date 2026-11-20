@@ -7,10 +7,11 @@ import { auditService, type AuditLog } from "@/lib/api";
 import { logKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { formatThaiDateTime } from "@/lib/date";
-import { Alert } from "@repo/ui/components/alert";
-import { Modal } from "@repo/ui/components/dialog";
+import { AppDialog } from "@/components/app-dialog";
+import { FormField } from "@/components/form-field";
+import { StatusAlert } from "@/components/status-alert";
 import { Button } from "@repo/ui/components/button";
-import { notify as toast } from "@/lib/notify";
+import { Input } from "@repo/ui/components/input";
 import {
   Select,
   SelectContent,
@@ -20,19 +21,18 @@ import {
 } from "@repo/ui/components/select";
 import {
   DataTable,
-  type ColumnDef,
+  DataTablePagination,
+  DataTableViewOptions,
 } from "@repo/ui/components/data-table";
 import { LogsHeader } from "./logs-header";
+import { getLogColumns, LOG_COLUMN_LABELS } from "./columns";
 import {
   Logs,
   Search,
   RotateCcw,
-  Eye,
   Copy,
   Check,
   ShieldAlert,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 
 const LIMIT_OPTIONS = [10, 20, 50, 100];
@@ -136,7 +136,6 @@ export function LogsDataTable() {
     const text = serializeDetails(val);
     navigator.clipboard.writeText(text);
     setCopied(true);
-    toast.success("Log details copied to clipboard.");
     setTimeout(() => setCopied(false), 2000);
   };
 
@@ -153,128 +152,8 @@ export function LogsDataTable() {
     }
   };
 
-  const getActionDotColor = (action: string) => {
-    if (action.startsWith("AUTH_")) return "bg-ad-blue";
-    if (
-      action.startsWith("DB_") ||
-      action.includes("DELETE") ||
-      action.includes("CLEAR")
-    ) {
-      return "bg-destructive";
-    }
-    if (action.startsWith("USER_")) return "bg-done";
-    if (action.startsWith("SYNC_")) return "bg-mail-violet";
-    return "bg-muted-foreground";
-  };
-
-  const columns = useMemo<ColumnDef<AuditLog>[]>(
-    () => [
-      {
-        accessorKey: "timestamp",
-        header: () => <span className="font-mono">Timestamp</span>,
-        cell: ({ row }) => (
-          <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-            {formatThaiDateTime(row.original.timestamp, { includeSeconds: true })}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "action",
-        header: "Action",
-        cell: ({ row }) => {
-          const action = row.original.action;
-          return (
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-foreground whitespace-nowrap">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${getActionDotColor(action)}`}
-              />
-              <span>{action}</span>
-            </span>
-          );
-        },
-      },
-      {
-        accessorKey: "username",
-        header: "Actor",
-        cell: ({ row }) => {
-          const log = row.original;
-          return (
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <span className="font-mono font-medium text-foreground">
-                {log.username || "System"}
-              </span>
-              {log.role && (
-                <span className="text-[10px] px-1 py-0.5 rounded bg-muted text-muted-foreground font-mono uppercase">
-                  {log.role}
-                </span>
-              )}
-            </div>
-          );
-        },
-      },
-      {
-        id: "target",
-        enableSorting: false,
-        header: () => <span className="font-mono">Target</span>,
-        cell: ({ row }) => {
-          const log = row.original;
-          return (
-            <span className="font-mono text-[11px] text-muted-foreground">
-              {log.target_type
-                ? `${log.target_type}:${log.target_id || ""}`
-                : "-"}
-            </span>
-          );
-        },
-      },
-      {
-        accessorKey: "ip_address",
-        header: () => <span className="font-mono">IP Address</span>,
-        cell: ({ row }) => (
-          <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-            {row.original.ip_address || "internal"}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "status",
-        header: "Status",
-        meta: { headerClassName: "text-center", cellClassName: "text-center whitespace-nowrap" },
-        cell: ({ row }) => {
-          const status = row.original.status;
-          const isSuccess = status === "success";
-          return (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium">
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isSuccess ? "bg-done" : "bg-destructive"
-                }`}
-              />
-              <span className={isSuccess ? "text-done" : "text-destructive"}>
-                {status}
-              </span>
-            </span>
-          );
-        },
-      },
-      {
-        id: "details",
-        enableSorting: false,
-        header: "Details",
-        meta: { headerClassName: "text-right", cellClassName: "text-right whitespace-nowrap" },
-        cell: ({ row }) => (
-          <Button
-            type="button"
-            variant="outline"
-            size="xs"
-            onClick={() => setSelectedLog(row.original)}
-          >
-            <Eye className="w-3 h-3 text-muted-foreground" />
-            <span>View</span>
-          </Button>
-        ),
-      },
-    ],
+  const columns = useMemo(
+    () => getLogColumns({ onSelectLog: setSelectedLog }),
     [],
   );
 
@@ -292,17 +171,14 @@ export function LogsDataTable() {
     );
   }
 
-  const startRecord = totalLogs === 0 ? 0 : (page - 1) * limit + 1;
-  const endRecord = Math.min(page * limit, totalLogs);
-
   return (
     <div className="space-y-4 w-full">
       <LogsHeader totalLogs={totalLogs} />
 
       {/* Query Error Banner */}
       {isError && (
-        <Alert
-          type="error"
+        <StatusAlert
+          tone="error"
           message={
             error instanceof Error ? error.message : "Failed to load audit logs"
           }
@@ -316,9 +192,8 @@ export function LogsDataTable() {
           className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 text-xs"
         >
           {/* Free-text Search (4 cols) */}
-          <div className="lg:col-span-4 relative">
-            <Search className="w-3.5 h-3.5 absolute left-2.5 top-2 text-[#667085] pointer-events-none" />
-            <input
+          <div className="lg:col-span-4">
+            <FormField
               type="text"
               value={search}
               onChange={(e) => {
@@ -326,7 +201,8 @@ export function LogsDataTable() {
                 setPage(1);
               }}
               placeholder="Search action, username, IP..."
-              className="w-full pl-8 pr-3 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] placeholder-[#667085]/60 focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
+              icon={<Search className="w-3.5 h-3.5" />}
+              className="py-1 text-xs sm:text-xs h-8"
             />
           </div>
 
@@ -340,7 +216,7 @@ export function LogsDataTable() {
               }}
             >
               <SelectTrigger className="w-full" aria-label="Filter by action">
-                <SelectValue placeholder="All Actions" />
+                <SelectValue placeholder="All Actions">{selectedAction || "All Actions"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">All Actions</SelectItem>
@@ -363,102 +239,17 @@ export function LogsDataTable() {
               </SelectContent>
             </Select>
           </div>
-
-          {/* Username Filter (2 cols) */}
-          <div className="lg:col-span-2">
-            <input
-              type="text"
-              value={selectedUser}
-              onChange={(e) => {
-                setSelectedUser(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Filter by user..."
-              className="w-full px-2.5 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] placeholder-[#667085]/60 focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-            />
-          </div>
-
-          {/* Date range (4 cols: 2 cols each) */}
-          <div className="lg:col-span-2">
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                setPage(1);
-              }}
-              className="w-full px-2 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-              title="Start date"
-            />
-          </div>
-          <div className="lg:col-span-2">
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => {
-                setEndDate(e.target.value);
-                setPage(1);
-              }}
-              className="w-full px-2 py-1 text-xs rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-              title="End date"
-            />
-          </div>
         </form>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border text-xs">
-          <div className="flex items-center gap-2">
-            <span className="text-muted-foreground text-[11px]">Page size:</span>
-            <Select
-              value={String(limit)}
-              onValueChange={(val) => {
-                if (!val) return;
-                setLimit(Number(val));
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="h-7 min-h-7 px-2 py-0.5" aria-label="Page size">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LIMIT_OPTIONS.map((opt) => (
-                  <SelectItem key={opt} value={String(opt)}>
-                    {opt} per page
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <span className="text-muted-foreground text-[11px]">
-              Showing {startRecord}–{endRecord} of {totalLogs} events
-            </span>
-          </div>
-
-          {(search ||
-            selectedAction ||
-            selectedUser ||
-            startDate ||
-            endDate) && (
-            <button
-              type="button"
-              onClick={handleResetFilters}
-              className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded text-[#667085] hover:text-[#1d2330] dark:hover:text-[#f3f4f6] hover:bg-[#eeeee9] dark:hover:bg-[#202735] transition cursor-pointer"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>Reset filters</span>
-            </button>
-          )}
-        </div>
       </div>
 
       {/* Logs Table */}
-      <div
-        ref={tableContainerRef}
-        className="bg-card rounded-md border border-border overflow-hidden shadow-xs"
-      >
+      <div ref={tableContainerRef}>
         <DataTable
           columns={columns}
           data={logs}
           getRowId={(log) => String(log.id)}
-          enableSorting={false}
+          features={{ enableSorting: false, enableHiding: true }}
           isLoading={loading}
           loadingRows={6}
           emptyState={
@@ -467,39 +258,26 @@ export function LogsDataTable() {
               <span>No audit records match active criteria.</span>
             </div>
           }
+          footer={() => (
+            <DataTablePagination
+              page={page}
+              totalPages={totalPages}
+              totalRecords={totalLogs}
+              visibleCount={logs.length}
+              onPageChange={handlePageChange}
+              isLoading={loading}
+              itemLabel="events"
+            />
+          )}
         />
-
-        {/* Pagination Toolbar matching requests table */}
-        <div className="px-3 py-2 border-t border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between text-xs bg-[#f6f6f3]/60 dark:bg-[#11151c]/60">
-          <div className="text-[#667085] text-[11px]">
-            Page {page} of {totalPages} ({totalLogs.toLocaleString()} events)
-          </div>
-
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={page <= 1 || loading}
-              onClick={() => handlePageChange(page - 1)}
-            >
-              <ChevronLeft className="w-3 h-3" />
-            </Button>
-            <Button
-              variant="outline"
-              size="xs"
-              disabled={page >= totalPages || loading}
-              onClick={() => handlePageChange(page + 1)}
-            >
-              <ChevronRight className="w-3 h-3" />
-            </Button>
-          </div>
-        </div>
       </div>
 
       {/* Audit Log Detail Modal */}
-      <Modal
-        isOpen={selectedLog !== null}
-        onClose={() => setSelectedLog(null)}
+      <AppDialog
+        open={selectedLog !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedLog(null);
+        }}
         title="Audit Event Detail"
         maxWidth="lg"
       >
@@ -507,57 +285,56 @@ export function LogsDataTable() {
           <div className="space-y-3 text-xs">
             {/* Metadata strip */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-                <span className="text-[10px] text-[#667085] block">
+              <div className="p-2 rounded bg-background border border-border">
+                <span className="text-[10px] text-muted-foreground block">
                   Event ID
                 </span>
-                <span className="font-mono font-bold text-[#1d2330] dark:text-[#f3f4f6]">
+                <span className="font-mono font-bold text-foreground">
                   #{selectedLog.id}
                 </span>
               </div>
-              <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-                <span className="text-[10px] text-[#667085] block">
+              <div className="p-2 rounded bg-background border border-border">
+                <span className="text-[10px] text-muted-foreground block">
                   Timestamp
                 </span>
-                <span className="font-mono text-[11px] text-[#1d2330] dark:text-[#f3f4f6]">
+                <span className="font-mono text-[11px] text-foreground">
                   {formatThaiDateTime(selectedLog.timestamp, {
                     includeSeconds: true,
                   })}
                 </span>
               </div>
-              <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-                <span className="text-[10px] text-[#667085] block">Actor</span>
-                <span className="font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+              <div className="p-2 rounded bg-background border border-border">
+                <span className="text-[10px] text-muted-foreground block">Actor</span>
+                <span className="font-mono font-medium text-foreground">
                   {selectedLog.username || "System"} (
                   {selectedLog.role || "n/a"})
                 </span>
               </div>
-              <div className="p-2 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244]">
-                <span className="text-[10px] text-[#667085] block">Status</span>
+              <div className="p-2 rounded bg-background border border-border">
+                <span className="text-[10px] text-muted-foreground block">Status</span>
                 <span
-                  className={`font-semibold ${
-                    selectedLog.status === "success"
-                      ? "text-[#1f8f5f]"
-                      : "text-[#dc2626]"
-                  }`}
+                  className={`font-semibold ${selectedLog.status === "success"
+                    ? "text-done"
+                    : "text-destructive"
+                    }`}
                 >
                   {selectedLog.status.toUpperCase()}
                 </span>
               </div>
             </div>
 
-            <div className="p-2.5 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] flex items-center justify-between text-xs">
+            <div className="p-2.5 rounded bg-background border border-border flex items-center justify-between text-xs">
               <div>
-                <span className="text-[10px] text-[#667085] block">
+                <span className="text-[10px] text-muted-foreground block">
                   Action Event
                 </span>
-                <span className="font-mono font-bold text-[#1d2330] dark:text-[#f3f4f6]">
+                <span className="font-mono font-bold text-foreground">
                   {selectedLog.action}
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-[10px] text-[#667085] block">Target</span>
-                <span className="font-mono text-[#667085]">
+                <span className="text-[10px] text-muted-foreground block">Target</span>
+                <span className="font-mono text-muted-foreground">
                   {selectedLog.target_type}: {selectedLog.target_id || "none"}
                 </span>
               </div>
@@ -566,17 +343,19 @@ export function LogsDataTable() {
             {/* JSON / Text Payload */}
             <div>
               <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                <span className="text-xs font-semibold text-foreground">
                   Event Payload
                 </span>
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="xs"
                   onClick={() => handleCopyDetails(selectedLog.details)}
-                  className="inline-flex items-center gap-1 text-[11px] text-[#667085] hover:text-[#1d2330] dark:hover:text-[#f3f4f6] cursor-pointer"
+                  className="text-[11px] text-muted-foreground hover:text-foreground"
                 >
                   {copied ? (
                     <>
-                      <Check className="w-3 h-3 text-[#1f8f5f]" />
+                      <Check className="w-3 h-3 text-done" />
                       <span>Copied</span>
                     </>
                   ) : (
@@ -585,16 +364,16 @@ export function LogsDataTable() {
                       <span>Copy payload</span>
                     </>
                   )}
-                </button>
+                </Button>
               </div>
-              <pre className="p-3 rounded-md bg-[#11151c] text-[#f3f4f6] font-mono text-[11px] overflow-x-auto max-h-72 border border-[#283244] leading-relaxed whitespace-pre-wrap break-all">
+              <pre className="p-3 rounded-md bg-terminal text-terminal-foreground font-mono text-[11px] overflow-x-auto max-h-72 border border-terminal-border leading-relaxed whitespace-pre-wrap break-all">
                 {selectedLog.details
                   ? formatJson(selectedLog.details)
                   : "(No additional payload recorded)"}
               </pre>
             </div>
 
-            <div className="flex justify-end pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
+            <div className="flex justify-end pt-2 border-t border-border">
               <Button
                 type="button"
                 variant="secondary"
@@ -606,7 +385,7 @@ export function LogsDataTable() {
             </div>
           </div>
         )}
-      </Modal>
+      </AppDialog>
     </div>
   );
 }

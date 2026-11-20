@@ -12,10 +12,19 @@ import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@repo/ui/components/button";
-import { Badge } from "@repo/ui/components/badge";
+import { Card, CardContent } from "@repo/ui/components/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyMedia,
+  EmptyTitle,
+} from "@repo/ui/components/empty";
+import { Input } from "@repo/ui/components/input";
+import { Label } from "@repo/ui/components/label";
 import { Switch } from "@repo/ui/components/switch";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { notify as toast } from "@/lib/notify";
+import { StatusAlert } from "@/components/status-alert";
+import { StatusBadge } from "@/components/status-badge";
 import { StatusConfirmModal } from "../../_components/status-confirm-modal";
 import {
   Tabs,
@@ -117,16 +126,6 @@ export function RequestDetailView({
   }, [initialRecord]);
 
   useEffect(() => {
-    if (detailQuery.isError && detailQuery.error) {
-      toast.error(
-        detailQuery.error instanceof Error
-          ? detailQuery.error.message
-          : "Request record not found.",
-      );
-    }
-  }, [detailQuery.isError, detailQuery.error]);
-
-  useEffect(() => {
     if (!record) return;
     const recKey = record["Ref No"] || ref_no;
     if (initializedRefNo.current === recKey) return;
@@ -185,7 +184,7 @@ export function RequestDetailView({
 
       return { previousDetail, previousOverride };
     },
-    onError: (err: Error, targetRefNo, context) => {
+    onError: (_err: Error, targetRefNo, context) => {
       if (context?.previousDetail) {
         queryClient.setQueryData(
           requestKeys.detail(targetRefNo),
@@ -195,11 +194,9 @@ export function RequestDetailView({
       if (initialRecord && context?.previousOverride !== undefined) {
         setRecordOverride(context.previousOverride);
       }
-      toast.error(err.message || "Failed to update status");
     },
     onSuccess: (res, targetRefNo) => {
       const nextStatus = res.status as "pending" | "completed";
-      toast.success(res.message || `Status updated to ${nextStatus}`);
       if (onStatusUpdated) {
         onStatusUpdated(targetRefNo, nextStatus);
       }
@@ -229,8 +226,8 @@ export function RequestDetailView({
         </div>
 
         {/* Profile & Identity Skeleton */}
-        <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
+        <div className="bg-card rounded-md border border-border p-4 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
             <div className="flex items-center gap-2">
               <Skeleton className="h-5 w-36" />
               <Skeleton className="h-5 w-24" />
@@ -250,7 +247,7 @@ export function RequestDetailView({
         </div>
 
         {/* Username & Password Skeleton */}
-        <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 space-y-3">
+        <div className="bg-card rounded-md border border-border p-4 space-y-3">
           <Skeleton className="h-4 w-44" />
           <div className="flex flex-wrap gap-2">
             <Skeleton className="h-7 w-32" />
@@ -261,17 +258,17 @@ export function RequestDetailView({
         </div>
 
         {/* Terminal Script Panel Skeleton */}
-        <div className="bg-[#11151c] rounded-md border border-[#283244] overflow-hidden">
-          <div className="px-3.5 py-2.5 bg-[#181e28] border-b border-[#283244] flex items-center justify-between">
-            <div className="h-4 w-36 rounded bg-[#222a3a] motion-safe:animate-pulse" />
-            <div className="h-6 w-24 rounded bg-[#222a3a] motion-safe:animate-pulse" />
+        <div className="bg-terminal rounded-md border border-terminal-border overflow-hidden">
+          <div className="px-3.5 py-2.5 bg-terminal-surface border-b border-terminal-border flex items-center justify-between">
+            <div className="h-4 w-36 rounded bg-terminal-surface motion-safe:animate-pulse" />
+            <div className="h-6 w-24 rounded bg-terminal-surface motion-safe:animate-pulse" />
           </div>
           <div className="p-4 space-y-2.5 min-h-[180px]">
-            <div className="h-3.5 w-2/3 rounded bg-[#1b2230] motion-safe:animate-pulse" />
-            <div className="h-3.5 w-1/2 rounded bg-[#1b2230] motion-safe:animate-pulse" />
-            <div className="h-3.5 w-5/6 rounded bg-[#1b2230] motion-safe:animate-pulse" />
-            <div className="h-3.5 w-3/4 rounded bg-[#1b2230] motion-safe:animate-pulse" />
-            <div className="h-3.5 w-2/5 rounded bg-[#1b2230] motion-safe:animate-pulse" />
+            <div className="h-3.5 w-2/3 rounded bg-terminal-muted motion-safe:animate-pulse" />
+            <div className="h-3.5 w-1/2 rounded bg-terminal-muted motion-safe:animate-pulse" />
+            <div className="h-3.5 w-5/6 rounded bg-terminal-muted motion-safe:animate-pulse" />
+            <div className="h-3.5 w-3/4 rounded bg-terminal-muted motion-safe:animate-pulse" />
+            <div className="h-3.5 w-2/5 rounded bg-terminal-muted motion-safe:animate-pulse" />
           </div>
         </div>
       </div>
@@ -280,24 +277,28 @@ export function RequestDetailView({
 
   if (!record) {
     return (
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-8 text-center">
-        <div className="w-8 h-8 rounded-md bg-[#fef2f2] dark:bg-[#2e1313] text-[#dc2626] flex items-center justify-center mx-auto mb-2">
-          <AlertTriangle className="w-4 h-4" />
-        </div>
-        <h2 className="text-sm font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
-          Request record not found
-        </h2>
-        <p className="text-xs text-[#667085] mt-1 font-mono">
-          Ref No: {ref_no}
-        </p>
-        {!isInline && (
-          <Link href="/requests" className="mt-4 inline-block">
-            <Button variant="primary" size="sm">
-              Back to queue
-            </Button>
-          </Link>
-        )}
-      </div>
+      <Card className="py-0 shadow-xs">
+        <CardContent className="p-8">
+          <Empty className="border-0 p-0">
+            <EmptyMedia className="bg-destructive-surface text-destructive">
+              <AlertTriangle className="w-4 h-4" />
+            </EmptyMedia>
+            <EmptyTitle className="text-sm">Request record not found</EmptyTitle>
+            <EmptyDescription className="font-mono text-xs">
+              {detailQuery.error instanceof Error
+                ? detailQuery.error.message
+                : `Ref No: ${ref_no}`}
+            </EmptyDescription>
+            {!isInline && (
+              <Link href="/requests" className="mt-2 inline-block">
+                <Button variant="default" size="sm">
+                  Back to queue
+                </Button>
+              </Link>
+            )}
+          </Empty>
+        </CardContent>
+      </Card>
     );
   }
 
@@ -319,14 +320,6 @@ export function RequestDetailView({
   const copyToClipboard = (text: string, field: string) => {
     navigator.clipboard.writeText(text);
     setCopiedField(field);
-    const labelMap: Record<string, string> = {
-      user: "Username copied to clipboard.",
-      pass: "Temporary password copied to clipboard.",
-      ad: "AD script copied to clipboard.",
-      email: "Mailbox script copied to clipboard.",
-      exchange: "Exchange Hybrid script copied to clipboard.",
-    };
-    toast.success(labelMap[field] || "Copied to clipboard.");
     setTimeout(() => setCopiedField(null), 2000);
   };
 
@@ -414,7 +407,6 @@ export function RequestDetailView({
   const handleRegeneratePassword = () => {
     const newPass = generateRandomPassword(8);
     setPassword(newPass);
-    toast.success("Generated compliant temporary password.");
   };
 
   const hospitalsList =
@@ -473,61 +465,71 @@ export function RequestDetailView({
 
   return (
     <div className="space-y-3.5 w-full">
+      {toggleStatusMutation.error && (
+        <StatusAlert
+          tone="error"
+          message={
+            toggleStatusMutation.error instanceof Error
+              ? toggleStatusMutation.error.message
+              : "Failed to update request status"
+          }
+          onClose={() => toggleStatusMutation.reset()}
+        />
+      )}
       {/* Top Breadcrumb & Status Bar */}
       {!isInline && (
         <div className="flex items-center justify-between gap-3 text-xs">
           <Link
             href={backHref}
-            className="inline-flex items-center gap-1.5 font-medium text-[#667085] hover:text-[#2f5bea] transition"
+            className="inline-flex items-center gap-1.5 font-medium text-muted-foreground hover:text-primary transition"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to requests queue</span>
           </Link>
-          <span className="font-mono text-[11px] text-[#667085]">
+          <span className="font-mono text-[11px] text-muted-foreground">
             Ref No: {record["Ref No"]}
           </span>
         </div>
       )}
 
       {/* Profile & Status Header */}
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#e2e2dc] dark:border-[#283244]">
+      <div className="bg-card rounded-md border border-border p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-border">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-base font-bold text-[#1d2330] dark:text-[#f3f4f6]">
+              <span className="font-mono text-base font-bold text-foreground">
                 {record["Ref No"]}
               </span>
-              <Badge variant={isCompleted ? "success" : "warning"} dot>
+              <StatusBadge tone={isCompleted ? "done" : "pending"} dot>
                 {isCompleted ? "Provisioned" : "Pending action"}
-              </Badge>
+              </StatusBadge>
               {record["ประเภทการขอ"] && (
-                <Badge variant="neutral">{record["ประเภทการขอ"]}</Badge>
+                <StatusBadge tone="neutral">{record["ประเภทการขอ"]}</StatusBadge>
               )}
               {hasSubmitter && (
-                <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium border border-[#2f5bea]/30 bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#2f5bea] shrink-0" />
+                <StatusBadge tone="ad" dot>
                   ขอแทน (On behalf)
-                </span>
+                </StatusBadge>
               )}
               {record.assignees && record.assignees.length > 0 && (
                 <span className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
                   <span>Assigned to:</span>
                   {record.assignees.map((asg) => (
-                    <Badge
+                    <StatusBadge
                       key={asg.user_id}
-                      variant="neutral"
+                      tone="neutral"
                       title={asg.full_name || asg.username}
                       className="font-mono text-[10px]"
                     >
                       {asg.username}
-                    </Badge>
+                    </StatusBadge>
                   ))}
                 </span>
               )}
             </div>
             {isCompleted &&
               (record.completed_by_username || record.completed_at) && (
-                <p className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
+                <p className="font-mono text-[11px] text-done">
                   Closed by {record.completed_by_username || "system"}
                   {record.completed_at
                     ? ` at ${formatThaiDateTime(record.completed_at)}`
@@ -538,8 +540,8 @@ export function RequestDetailView({
 
           <div className="flex items-center gap-2">
             {canEdit && (
-              <div className="flex items-center gap-2 bg-[#f6f6f3] dark:bg-[#11151c] px-2.5 py-1 rounded border border-[#e2e2dc] dark:border-[#283244]">
-                <span className="text-xs text-[#667085] dark:text-[#94a3b8]">
+              <div className="flex items-center gap-2 bg-background px-2.5 py-1 rounded border border-border">
+                <span className="text-xs text-muted-foreground">
                   Status:
                 </span>
                 <div className="inline-flex items-center gap-2">
@@ -613,52 +615,52 @@ export function RequestDetailView({
             }`}
         >
           <div>
-            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+            <span className="text-[10px] text-muted-foreground block">
               Requester (EN)
             </span>
-            <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+            <span className="font-medium text-foreground">
               {record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || "-"}
             </span>
           </div>
 
           <div>
-            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+            <span className="text-[10px] text-muted-foreground block">
               Requester (TH)
             </span>
-            <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+            <span className="font-medium text-foreground">
               {record["ชื่อผู้ขอ (ภาษาไทย)"] || "-"}
             </span>
           </div>
 
           <div>
-            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+            <span className="text-[10px] text-muted-foreground block">
               Employee ID
             </span>
-            <span className="font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+            <span className="font-mono font-medium text-foreground">
               {record["รหัสพนักงานผู้ขอ"] || "-"}
             </span>
           </div>
 
           <div>
-            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+            <span className="text-[10px] text-muted-foreground block">
               Citizen ID
             </span>
-            <span className="font-mono font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+            <span className="font-mono font-medium text-foreground">
               {fullCitizenId}
             </span>
           </div>
 
           <div>
-            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+            <span className="text-[10px] text-muted-foreground block">
               Department / Role
             </span>
-            <span className="text-[#1d2330] dark:text-[#f3f4f6]">
+            <span className="text-foreground">
               {record["แผนก"] || record["ฝ่าย"] || record["ตำแหน่ง"] || "-"}
             </span>
           </div>
 
           <div>
-            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block mb-0.5">
+            <span className="text-[10px] text-muted-foreground block mb-0.5">
               Hospital branches
             </span>
             {hospitalsList.length > 0 ? (
@@ -666,43 +668,43 @@ export function RequestDetailView({
                 {hospitalsList.map((hosp, idx) => (
                   <span
                     key={`${hosp}-${idx}`}
-                    className="px-1.5 py-0.5 rounded bg-[#eeeee9] dark:bg-[#202735] border border-[#e2e2dc] dark:border-[#283244] text-[11px] font-medium text-[#1d2330] dark:text-[#f3f4f6]"
+                    className="px-1.5 py-0.5 rounded bg-muted border border-border text-[11px] font-medium text-foreground"
                   >
                     {hosp}
                   </span>
                 ))}
               </div>
             ) : (
-              <span className="text-[#1d2330] dark:text-[#f3f4f6]">
+              <span className="text-foreground">
                 {record["สังกัด"] || "-"}
               </span>
             )}
           </div>
 
           <div>
-            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+            <span className="text-[10px] text-muted-foreground block">
               Created timestamp
             </span>
-            <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
+            <span className="font-mono text-[11px] text-muted-foreground">
               {formatThaiDateTime(record.created_at)}
             </span>
           </div>
 
           <div>
-            <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] block">
+            <span className="text-[10px] text-muted-foreground block">
               Closed / Audit trail
             </span>
             {isCompleted ? (
-              <div className="font-mono text-[11px] text-[#1f8f5f] dark:text-[#38c187]">
+              <div className="font-mono text-[11px] text-done">
                 <span>{record.completed_by_username || "Completed"}</span>
                 {record.completed_at && (
-                  <span className="block text-[10px] text-[#667085] dark:text-[#94a3b8]">
+                  <span className="block text-[10px] text-muted-foreground">
                     {formatThaiDateTime(record.completed_at)}
                   </span>
                 )}
               </div>
             ) : (
-              <span className="text-[11px] text-[#d98a00]">
+              <span className="text-[11px] text-pending">
                 Pending completion
               </span>
             )}
@@ -711,7 +713,7 @@ export function RequestDetailView({
 
         {/* Entitlements requested strip */}
         <div className="mt-3 pt-3 border-t border-border flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-[#667085] dark:text-[#94a3b8] mr-1">
+          <span className="text-[11px] text-muted-foreground mr-1">
             Entitlements:
           </span>
           {services.map((svc, i) => {
@@ -720,30 +722,32 @@ export function RequestDetailView({
             if (!isGranted) return null;
 
             return (
-              <span
+              <StatusBadge
                 key={i}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-mono font-medium border ${svc.color === "blue"
-                    ? "bg-[#eff3fe] dark:bg-[#1e2844] text-[#2f5bea] dark:text-[#7ba1ff] border-[#2f5bea]/30"
+                tone={
+                  svc.color === "blue"
+                    ? "ad"
                     : svc.color === "violet"
-                      ? "bg-[#f5f0fc] dark:bg-[#261f3d] text-[#7a4fd6] dark:text-[#aa8bf5] border-[#7a4fd6]/30"
-                      : "bg-[#eeeee9] dark:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] border-[#e2e2dc] dark:border-[#283244]"
-                  }`}
+                      ? "mailbox"
+                      : "neutral"
+                }
+                icon={<svc.icon className="w-3 h-3" />}
+                className="font-mono text-[11px]"
               >
-                <svc.icon className="w-3 h-3" />
-                <span>{svc.badge}</span>
-              </span>
+                {svc.badge}
+              </StatusBadge>
             );
           })}
         </div>
 
         {/* Additional Notes (if present) */}
         {hasAdditionalNotes && (
-          <div className="mt-3 pt-3 border-t border-[#e2e2dc] dark:border-[#283244]">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#667085] dark:text-[#94a3b8] mb-1">
-              <FileText className="w-3.5 h-3.5 text-[#2f5bea]" />
+          <div className="mt-3 pt-3 border-t border-border">
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground mb-1">
+              <FileText className="w-3.5 h-3.5 text-primary" />
               <span>Notes / Remarks</span>
             </div>
-            <div className="p-2.5 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-xs text-[#1d2330] dark:text-[#f3f4f6] whitespace-pre-wrap leading-relaxed">
+            <div className="p-2.5 rounded bg-background border border-border text-xs text-foreground whitespace-pre-wrap leading-relaxed">
               {additionalNotes}
             </div>
           </div>
@@ -771,16 +775,16 @@ export function RequestDetailView({
                     />
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant="neutral" className="font-mono text-[10px]">
+                        <StatusBadge tone="neutral" className="font-mono text-[10px]">
                           {item.from_status || "new"}
-                        </Badge>
+                        </StatusBadge>
                         <span className="text-muted-foreground text-[11px]">→</span>
-                        <Badge
-                          variant={isToCompleted ? "success" : "warning"}
+                        <StatusBadge
+                          tone={isToCompleted ? "done" : "pending"}
                           className="font-mono text-[10px]"
                         >
                           {item.to_status}
-                        </Badge>
+                        </StatusBadge>
                         {item.changed_by_username && (
                           <span className="text-[11px] text-muted-foreground">
                             by{" "}
@@ -810,72 +814,83 @@ export function RequestDetailView({
       </div>
 
       {/* SAMAccountName & Password Generator */}
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs space-y-3">
-        {/* Default SAMAccountName with editable input */}
-        <div>
-          <label className="block text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6] mb-1.5">
-            AD SAMAccountName
-          </label>
-
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="Enter username..."
-              className="w-full max-w-xs px-3 py-1 text-xs font-mono rounded border border-[#e2e2dc] dark:border-[#283244] bg-white dark:bg-[#11151c] text-[#1d2330] dark:text-[#f3f4f6] focus:outline-none focus:ring-1 focus:ring-[#2f5bea]"
-            />
-            <button
-              type="button"
-              onClick={() => copyToClipboard(username, "user")}
-              className="px-2 py-1 rounded text-xs border border-[#e2e2dc] dark:border-[#283244] hover:bg-[#eeeee9] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] flex items-center gap-1 transition cursor-pointer shrink-0"
-              title="Copy username"
+      <Card className="py-0 shadow-xs">
+        <CardContent className="p-4 space-y-3">
+          {/* Default SAMAccountName with editable input */}
+          <div>
+            <Label
+              htmlFor="sam-account-name-input"
+              className="block text-xs font-semibold text-foreground mb-1.5"
             >
-              {copiedField === "user" ? (
-                <Check className="w-3 h-3 text-[#1f8f5f]" />
-              ) : (
-                <Copy className="w-3 h-3" />
-              )}
-              <span>{copiedField === "user" ? "Copied" : "Copy"}</span>
-            </button>
+              AD SAMAccountName
+            </Label>
+
+            <div className="flex items-center gap-2">
+              <Input
+                id="sam-account-name-input"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="Enter username..."
+                className="w-full max-w-xs h-8 text-xs font-mono bg-card dark:bg-background"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => copyToClipboard(username, "user")}
+                className="shrink-0"
+                title="Copy username"
+              >
+                {copiedField === "user" ? (
+                  <Check className="w-3 h-3 text-done" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+                <span>{copiedField === "user" ? "Copied" : "Copy"}</span>
+              </Button>
+            </div>
           </div>
-        </div>
 
-        {/* Temporary Password */}
-        <div className="pt-2 border-t border-[#e2e2dc] dark:border-[#283244]">
-          <label className="block text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6] mb-1.5">
-            Initial Provisioning Password
-          </label>
+          {/* Temporary Password */}
+          <div className="pt-2 border-t border-border">
+            <Label className="block text-xs font-semibold text-foreground mb-1.5">
+              Initial Provisioning Password
+            </Label>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-xs px-3 py-1 rounded bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-[#d98a00] font-bold tracking-wider select-all">
-              {password}
-            </span>
-            <button
-              type="button"
-              onClick={() => copyToClipboard(password, "pass")}
-              className="px-2 py-1 rounded text-xs border border-[#e2e2dc] dark:border-[#283244] hover:bg-[#eeeee9] dark:hover:bg-[#202735] text-[#1d2330] dark:text-[#f3f4f6] flex items-center gap-1 transition cursor-pointer"
-              title="Copy password"
-            >
-              {copiedField === "pass" ? (
-                <Check className="w-3 h-3 text-[#1f8f5f]" />
-              ) : (
-                <Copy className="w-3 h-3" />
-              )}
-              <span>{copiedField === "pass" ? "Copied" : "Copy"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleRegeneratePassword}
-              className="px-2 py-1 rounded text-xs border border-[#e2e2dc] dark:border-[#283244] hover:bg-[#eeeee9] dark:hover:bg-[#202735] text-[#2f5bea] dark:text-[#7ba1ff] flex items-center gap-1 transition cursor-pointer"
-              title="Regenerate password"
-            >
-              <RotateCw className="w-3 h-3" />
-              <span>Regenerate</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-xs px-3 py-1 rounded bg-background border border-border text-pending font-bold tracking-wider select-all">
+                {password}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => copyToClipboard(password, "pass")}
+                title="Copy password"
+              >
+                {copiedField === "pass" ? (
+                  <Check className="w-3 h-3 text-done" />
+                ) : (
+                  <Copy className="w-3 h-3" />
+                )}
+                <span>{copiedField === "pass" ? "Copied" : "Copy"}</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={handleRegeneratePassword}
+                className="text-primary hover:text-primary"
+                title="Regenerate password"
+              >
+                <RotateCw className="w-3 h-3" />
+                <span>Regenerate</span>
+              </Button>
+            </div>
           </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
       {/* Script Panel — The Memorable Element */}
       <Tabs
@@ -899,7 +914,7 @@ export function RequestDetailView({
             {adRequested && (
               <TabsTrigger
                 value="ad"
-                className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-[selected]:bg-primary data-[selected]:text-primary-foreground data-[selected]:font-semibold"
+                className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-active:bg-primary data-active:text-primary-foreground data-active:border-transparent data-active:font-semibold dark:data-active:bg-primary dark:data-active:text-primary-foreground"
               >
                 AD account
               </TabsTrigger>
@@ -908,14 +923,14 @@ export function RequestDetailView({
               <>
                 <TabsTrigger
                   value="email"
-                  className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-[selected]:bg-mail-violet data-[selected]:text-white data-[selected]:font-semibold"
+                  className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-active:bg-mail-violet data-active:text-white data-active:border-transparent data-active:font-semibold dark:data-active:bg-mail-violet dark:data-active:text-white"
                 >
                   Mailbox
                 </TabsTrigger>
                 {exchangeHybridRequested && (
                   <TabsTrigger
                     value="exchange"
-                    className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-[selected]:bg-mail-violet data-[selected]:text-white data-[selected]:font-semibold"
+                    className="px-2.5 py-0.5 rounded font-mono text-[11px] text-terminal-muted-foreground hover:text-terminal-foreground data-active:bg-mail-violet data-active:text-white data-active:border-transparent data-active:font-semibold dark:data-active:bg-mail-violet dark:data-active:text-white"
                   >
                     Exchange Hybrid
                   </TabsTrigger>
@@ -926,7 +941,7 @@ export function RequestDetailView({
 
           {/* Primary Copy Script Button */}
           <Button
-            variant="primary"
+            variant="default"
             size="xs"
             onClick={() => {
               const targetScript =
@@ -951,10 +966,10 @@ export function RequestDetailView({
         </div>
 
         {/* Terminal Context Strip */}
-        <div className="px-4 py-1.5 bg-[#151a23] border-b border-[#283244] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#94a3b8]">
+        <div className="px-4 py-1.5 bg-terminal-muted border-b border-terminal-border flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-terminal-muted-foreground">
           <div className="flex items-center gap-2">
             <span
-              className={`w-1.5 h-1.5 rounded-full ${activeScriptTab === "ad" ? "bg-[#2f5bea]" : "bg-[#7a4fd6]"
+              className={`w-1.5 h-1.5 rounded-full ${activeScriptTab === "ad" ? "bg-ad-blue" : "bg-mail-violet"
                 }`}
             />
             <span>
@@ -969,7 +984,7 @@ export function RequestDetailView({
         </div>
 
         {/* Terminal Code Viewer */}
-        <div className="p-4 bg-[#11151c] overflow-x-auto min-h-[200px] max-h-[380px] font-mono text-xs text-[#e5e7eb] leading-6 selection:bg-[#2f5bea]/30">
+        <div className="p-4 bg-terminal overflow-x-auto min-h-[200px] max-h-[380px] font-mono text-xs text-terminal-foreground leading-6 selection:bg-primary/30">
           <TabsContent value="ad" className="mt-0">
             <pre className="whitespace-pre">
               {standardScript || "# No Active Directory assignment requested."}
@@ -990,15 +1005,15 @@ export function RequestDetailView({
       </Tabs>
 
       {/* Automate Audit Trails */}
-      <div className="bg-white dark:bg-[#181e28] rounded-md border border-[#e2e2dc] dark:border-[#283244] p-4 shadow-xs">
-        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#e2e2dc] dark:border-[#283244]">
+      <div className="bg-card rounded-md border border-border p-4 shadow-xs">
+        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-border">
           <div className="flex items-center gap-2">
-            <History className="w-4 h-4 text-[#2f5bea]" />
-            <h3 className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+            <History className="w-4 h-4 text-primary" />
+            <h3 className="text-xs font-semibold text-foreground">
               Automate Audit Trails
             </h3>
           </div>
-          <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
+          <span className="font-mono text-[11px] text-muted-foreground">
             {auditTrails.length}{" "}
             {auditTrails.length === 1 ? "entry" : "entries"}
           </span>
@@ -1013,7 +1028,7 @@ export function RequestDetailView({
             {[0, 1, 2].map((item) => (
               <div
                 key={item}
-                className="pl-4 border-l border-[#e2e2dc] dark:border-[#283244] space-y-1.5"
+                className="pl-4 border-l border-border space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-3">
                   <Skeleton className="h-3.5 w-44" />
@@ -1024,7 +1039,7 @@ export function RequestDetailView({
             ))}
           </div>
         ) : auditTrails.length === 0 ? (
-          <p className="py-4 text-xs text-[#667085] dark:text-[#94a3b8]">
+          <p className="py-4 text-xs text-muted-foreground">
             No audit trails synced from Automate for this request.
           </p>
         ) : (
@@ -1038,15 +1053,15 @@ export function RequestDetailView({
                 statusText,
               );
               const dotColor = isRejected
-                ? "bg-[#dc2626]"
+                ? "bg-destructive"
                 : isApproved
-                  ? "bg-[#1f8f5f]"
-                  : "bg-[#d98a00]";
+                  ? "bg-done"
+                  : "bg-pending";
 
               return (
                 <li
                   key={trail.id ?? `${trail.seq}-${idx}`}
-                  className="relative pl-4 border-l border-[#e2e2dc] dark:border-[#283244] pb-1 last:pb-0"
+                  className="relative pl-4 border-l border-border pb-1 last:pb-0"
                 >
                   <span
                     aria-hidden="true"
@@ -1054,27 +1069,27 @@ export function RequestDetailView({
                   />
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+                      <span className="font-semibold text-foreground">
                         {trail.action || trail.status || "Updated"}
                       </span>
                       {trail.status && trail.status !== trail.action && (
-                        <span className="text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                        <span className="text-[11px] text-muted-foreground">
                           {trail.status}
                         </span>
                       )}
                     </div>
-                    <span className="font-mono text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                    <span className="font-mono text-[11px] text-muted-foreground">
                       {trail.action_at || "-"}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-[#667085] dark:text-[#94a3b8]">
+                  <div className="mt-0.5 text-[11px] text-muted-foreground">
                     <span>By: </span>
-                    <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6]">
+                    <span className="font-medium text-foreground">
                       {trail.action_by || "-"}
                     </span>
                   </div>
                   {trail.comment && trail.comment !== "-" && (
-                    <p className="mt-1 text-xs text-[#1d2330] dark:text-[#d4d4ce] bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] rounded px-2.5 py-1.5 max-w-[75ch] leading-relaxed">
+                    <p className="mt-1 text-xs text-foreground bg-background border border-border rounded px-2.5 py-1.5 max-w-[75ch] leading-relaxed">
                       {trail.comment}
                     </p>
                   )}

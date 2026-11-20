@@ -2,15 +2,21 @@
 
 import React, { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { requestService } from "@/lib/api";
-import { requestKeys } from "@/lib/query-keys";
+import { useAuth } from "@/context/auth-context";
+import { auditService, requestService } from "@/lib/api";
+import { logKeys, requestKeys } from "@/lib/query-keys";
 import type { KpiStats } from "@/types";
 import { KpiCards } from "./kpi-cards";
+import { ProvisioningChart } from "./provisioning-chart";
+import { RecentLogsCard } from "./recent-logs-card";
 import { RecentRequestsTable } from "./recent-requests-table";
-import { Alert } from "@repo/ui/components/alert";
+import { StatusAlert } from "@/components/status-alert";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 export function Dashboard() {
+  const { user } = useAuth();
+  const canViewLogs = user?.role === "admin" || user?.role === "audit";
+
   const {
     data,
     isLoading: loading,
@@ -23,6 +29,14 @@ export function Dashboard() {
     refetchOnWindowFocus: true,
     refetchInterval: 45_000,
     refetchIntervalInBackground: false,
+  });
+
+  const logsQuery = useQuery({
+    queryKey: logKeys.list({ page: 1, limit: 8 }),
+    queryFn: ({ signal }) => auditService.getLogs({ page: 1, limit: 8 }, signal),
+    enabled: canViewLogs,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
   });
 
   const stats: KpiStats = useMemo(
@@ -40,23 +54,12 @@ export function Dashboard() {
   );
 
   return (
-    <div className="space-y-4 w-full">
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
-            Dashboard Overview
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Directory and mailbox provisioning queue status
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4 w-full min-w-0">
 
       {/* Alert Notification */}
       {isError && (
-        <Alert
-          type="error"
+        <StatusAlert
+          tone="error"
           message={
             error instanceof Error
               ? error.message
@@ -65,7 +68,7 @@ export function Dashboard() {
         />
       )}
 
-      {/* Quiet Metric Summary Strip */}
+      {/* Quiet Metric Summary Strip + Charts + Logs + Queue */}
       {loading ? (
         <div
           aria-busy="true"
@@ -76,6 +79,22 @@ export function Dashboard() {
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-4 w-28" />
             <Skeleton className="h-4 w-28" />
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-7 bg-card rounded-md border border-border p-4 space-y-3">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-2.5 w-full" />
+              <Skeleton className="h-32 w-full" />
+            </div>
+            {canViewLogs && (
+              <div className="lg:col-span-5 bg-card rounded-md border border-border p-4 space-y-3">
+                <Skeleton className="h-4 w-36" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+              </div>
+            )}
           </div>
 
           <div className="bg-card rounded-md border border-border overflow-hidden">
@@ -101,7 +120,26 @@ export function Dashboard() {
         </div>
       ) : (
         <>
-          <KpiCards stats={stats} />
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className={canViewLogs ? "lg:col-span-7" : "lg:col-span-12"}>
+              <ProvisioningChart stats={stats} records={recentRecords} />
+            </div>
+
+            {canViewLogs && (
+              <div className="lg:col-span-5">
+                <RecentLogsCard
+                  logs={logsQuery.data?.logs ?? []}
+                  isLoading={logsQuery.isLoading}
+                  isError={logsQuery.isError}
+                  errorMessage={
+                    logsQuery.error instanceof Error
+                      ? logsQuery.error.message
+                      : undefined
+                  }
+                />
+              </div>
+            )}
+          </div>
 
           {/* Priority Provisioning Queue */}
           <RecentRequestsTable records={recentRecords} />

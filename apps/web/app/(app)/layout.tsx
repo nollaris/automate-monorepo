@@ -66,22 +66,25 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const mustChangePassword = Boolean(user.must_change_password);
 
   return (
-    <SidebarProvider defaultOpen={true}>
-      <div
-        className={`flex min-h-dvh w-full bg-background${
-          mustChangePassword ? " pointer-events-none select-none" : ""
-        }`}
+    <>
+      <SidebarProvider
+        defaultOpen={true}
+        className={
+          mustChangePassword
+            ? "bg-background pointer-events-none select-none"
+            : "bg-background"
+        }
         aria-hidden={mustChangePassword || undefined}
       >
         <AppSidebar />
-        <SidebarInset>
+        <SidebarInset className="min-w-0">
           <SiteHeader />
-          <main className="flex flex-1 w-full p-3 xs:p-4 sm:p-5">
+          <div className="flex flex-1 min-w-0 w-full p-3 xs:p-4 sm:p-5">
             {children}
-          </main>
+          </div>
         </SidebarInset>
-      </div>
+      </SidebarProvider>
       <ForceChangePasswordModal isOpen={mustChangePassword} />
-    </SidebarProvider>
+    </>
   );
 }

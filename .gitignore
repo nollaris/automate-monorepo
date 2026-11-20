@@ -56,4 +56,4 @@ wheels/
 .DS_Store
 Thumbs.db
 
-implement_plan.md
+.implement_plan\*.md

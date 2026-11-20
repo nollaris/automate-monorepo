@@ -2,11 +2,13 @@
 
 import React, { useState, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Modal } from "@repo/ui/components/dialog";
 import { Button } from "@repo/ui/components/button";
+import { AppDialog } from "@/components/app-dialog";
+import { LoadingButton } from "@/components/loading-button";
+import { StatusAlert } from "@/components/status-alert";
 import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
-import { UploadCloud, AlertCircle, FileText, X } from "lucide-react";
+import { FileText, UploadCloud, X } from "lucide-react";
 
 interface UploadModalProps {
   isOpen: boolean;
@@ -98,18 +100,19 @@ export const UploadModal: React.FC<UploadModalProps> = ({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={() => {
-        if (!isLoading) {
+    <AppDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open && !isLoading) {
           setFiles([]);
           setErrorMsg("");
           onClose();
         }
       }}
+      preventDismiss={isLoading}
       title={
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded bg-[#2f5bea]/10 text-[#2f5bea] flex items-center justify-center text-xs">
+          <div className="w-6 h-6 rounded bg-ad-blue-surface text-primary flex items-center justify-center text-xs">
             <UploadCloud className="w-3.5 h-3.5" />
           </div>
           <span>Import Request Forms (PDF)</span>
@@ -118,23 +121,26 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       maxWidth="lg"
     >
       <div className="space-y-3.5">
-        {errorMsg && (
-          <div className="p-3 rounded-md bg-[#fef2f2] dark:bg-[#2e1313] border border-[#dc2626]/30 text-[#dc2626] dark:text-[#f87171] text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{errorMsg}</span>
-          </div>
-        )}
+        {errorMsg && <StatusAlert tone="error" message={errorMsg} />}
 
         {/* Dropzone */}
         <div
+          role="button"
+          tabIndex={0}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`border-2 border-dashed rounded-md p-6 text-center cursor-pointer transition ${
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          className={`border-2 border-dashed rounded-md p-6 text-center cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             isDragging
               ? "drag-active"
-              : "border-[#e2e2dc] dark:border-[#283244] hover:border-[#2f5bea] bg-[#f6f6f3]/50 dark:bg-[#11151c]/50"
+              : "border-border hover:border-primary bg-background/50"
           }`}
         >
           <input
@@ -145,13 +151,13 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             accept=".pdf"
             className="hidden"
           />
-          <div className="w-9 h-9 rounded-md bg-[#eeeee9] dark:bg-[#202735] text-[#2f5bea] flex items-center justify-center mx-auto mb-2 text-base">
+          <div className="w-9 h-9 rounded-md bg-muted text-primary flex items-center justify-center mx-auto mb-2 text-base">
             <FileText className="w-4.5 h-4.5" />
           </div>
-          <p className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+          <p className="text-xs font-semibold text-foreground">
             Drag PDF files here, or click to browse
           </p>
-          <p className="text-[11px] text-[#667085] dark:text-[#94a3b8] mt-0.5">
+          <p className="text-[11px] text-muted-foreground mt-0.5">
             Parses hospital employee request forms and extracts AD/Mailbox
             boundaries
           </p>
@@ -161,39 +167,44 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         {files.length > 0 && (
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <span className="text-xs font-semibold text-[#1d2330] dark:text-[#f3f4f6]">
+              <span className="text-xs font-semibold text-foreground">
                 Selected Files ({files.length})
               </span>
-              <button
+              <Button
                 type="button"
+                variant="ghost"
+                size="xs"
                 onClick={() => setFiles([])}
-                className="text-[11px] text-[#667085] hover:text-[#dc2626] transition cursor-pointer"
+                className="text-[11px] text-muted-foreground hover:text-destructive"
               >
                 Clear all
-              </button>
+              </Button>
             </div>
             <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
               {files.map((file, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between p-2 rounded-md bg-[#f6f6f3] dark:bg-[#11151c] border border-[#e2e2dc] dark:border-[#283244] text-xs"
+                  className="flex items-center justify-between p-2 rounded-md bg-background border border-border text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-3.5 h-3.5 text-[#2f5bea] shrink-0" />
-                    <span className="font-medium text-[#1d2330] dark:text-[#f3f4f6] truncate">
+                    <FileText className="w-3.5 h-3.5 text-primary shrink-0" />
+                    <span className="font-medium text-foreground truncate">
                       {file.name}
                     </span>
-                    <span className="text-[10px] text-[#667085] dark:text-[#94a3b8] shrink-0 font-mono">
+                    <span className="text-[10px] text-muted-foreground shrink-0 font-mono">
                       ({(file.size / 1024).toFixed(1)} KB)
                     </span>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon-xs"
                     onClick={() => removeFile(idx)}
-                    className="text-[#667085] hover:text-[#dc2626] p-0.5 rounded transition cursor-pointer"
+                    aria-label={`Remove ${file.name}`}
+                    className="text-muted-foreground hover:text-destructive"
                   >
                     <X className="w-3.5 h-3.5" />
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -201,8 +212,9 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         )}
 
         {/* Footer buttons */}
-        <div className="pt-2 flex items-center justify-end gap-2 border-t border-[#e2e2dc] dark:border-[#283244]">
+        <div className="pt-2 flex items-center justify-end gap-2 border-t border-border">
           <Button
+            type="button"
             variant="secondary"
             size="sm"
             onClick={onClose}
@@ -210,17 +222,18 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           >
             Cancel
           </Button>
-          <Button
-            variant="primary"
+          <LoadingButton
+            type="button"
+            variant="default"
             size="sm"
             onClick={handleSubmit}
             isLoading={isLoading}
             disabled={files.length === 0}
           >
             <span>Process & Import</span>
-          </Button>
+          </LoadingButton>
         </div>
       </div>
-    </Modal>
+    </AppDialog>
   );
 };

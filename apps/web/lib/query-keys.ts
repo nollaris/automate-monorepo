@@ -40,7 +40,18 @@ export const logKeys = {
 
 export const syncKeys = {
   all: ["sync"] as const,
+  scopes: () => [...syncKeys.all, "scopes"] as const,
   history: (limit = 30) => [...syncKeys.all, "history", limit] as const,
   current: () => [...syncKeys.all, "current"] as const,
   job: (id: string) => [...syncKeys.all, "job", id] as const,
+};
+
+export const userKeys = {
+  all: ["users"] as const,
+  list: () => [...userKeys.all, "list"] as const,
+};
+
+export const settingsKeys = {
+  all: ["settings"] as const,
+  dbStats: () => [...settingsKeys.all, "db-stats"] as const,
 };

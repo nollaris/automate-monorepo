@@ -583,7 +583,7 @@
           "requests"
         ],
         "summary": "Get Requests",
-        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.",
+        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests__get",
         "security": [
           {
@@ -681,6 +681,22 @@
             }
           },
           {
+            "name": "assignee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignee"
+            }
+          },
+          {
             "name": "sort_by",
             "in": "query",
             "required": false,
@@ -756,7 +772,7 @@
           "requests"
         ],
         "summary": "Get Requests",
-        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.",
+        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests_get",
         "security": [
           {
@@ -851,6 +867,22 @@
                 }
               ],
               "title": "Hospital"
+            }
+          },
+          {
+            "name": "assignee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignee"
             }
           },
           {
@@ -965,6 +997,33 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ApiResponse_dict_str__Any__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/requests/auto-assign": {
+      "post": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Auto Assign Unassigned Requests",
+        "description": "Auto-assigns existing unassigned requests based on user_hospitals mapping. (Admin only)",
+        "operationId": "auto_assign_unassigned_requests_api_v1_requests_auto_assign_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AutoAssignResultData_"
                 }
               }
             }
@@ -2357,6 +2416,37 @@
         "type": "object",
         "title": "ApiResponse[AuditLogListData]"
       },
+      "ApiResponse_AutoAssignResultData_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoAssignResultData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[AutoAssignResultData]"
+      },
       "ApiResponse_CandidatesData_": {
         "properties": {
           "success": {
@@ -2860,6 +2950,24 @@
         ],
         "title": "AuditLogListData"
       },
+      "AutoAssignResultData": {
+        "properties": {
+          "assigned_requests": {
+            "type": "integer",
+            "title": "Assigned Requests"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "assigned_requests",
+          "message"
+        ],
+        "title": "AutoAssignResultData"
+      },
       "Body_upload_pdf_api_v1_uploads__post": {
         "properties": {
           "pdf_files": {
@@ -3326,6 +3434,14 @@
             ],
             "title": "Must Change Password",
             "default": true
+          },
+          "hospital_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hospital Codes",
+            "default": []
           }
         },
         "type": "object",
@@ -3471,6 +3587,25 @@
             "type": "boolean",
             "title": "Is Active"
           },
+          "hospital_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hospital Codes",
+            "default": []
+          },
+          "hospitals": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Hospitals",
+            "default": []
+          },
           "created_at": {
             "anyOf": [
               {
@@ -3527,6 +3662,20 @@
             "type": "boolean",
             "title": "Is Active",
             "default": true
+          },
+          "hospital_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hospital Codes"
           }
         },
         "type": "object",

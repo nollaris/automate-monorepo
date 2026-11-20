@@ -13,7 +13,6 @@ import {
   BreadcrumbSeparator,
 } from "@repo/ui/components/breadcrumb";
 import { ThemeToggle } from "./theme-toggle";
-import { NotificationBell } from "./notification-bell";
 
 export function SiteHeader() {
   const pathname = usePathname();
@@ -31,8 +30,9 @@ export function SiteHeader() {
   return (
     <header className="bg-card border-b border-border h-14 px-3 sm:px-6 flex items-center justify-between sticky top-0 z-20 transition-colors">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-        <SidebarTrigger className="border border-border bg-background md:bg-transparent" />
-        <Separator orientation="vertical" className="h-4 hidden xs:block" />
+        <SidebarTrigger />
+        <Separator orientation="vertical" className="h-4" />
+
         <Breadcrumb>
           <BreadcrumbList>
             <BreadcrumbItem className="hidden sm:inline-flex">
@@ -54,8 +54,7 @@ export function SiteHeader() {
       </div>
 
       <div className="flex items-center gap-2 shrink-0">
-        <NotificationBell />
-        <ThemeToggle />
+        <ThemeToggle className="bg-card" />
       </div>
     </header>
   );
