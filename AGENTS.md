@@ -5,7 +5,7 @@
 Every code change needs a reviewed plan first. Do not edit any code until
 the plan is approved.
 
-1. Write the plan to `implement_plan.md` in the repo root. Overwrite the
+1. Write the plan to `.implement_plan\<plan>.md` in the repo root. Overwrite the
    old one if it exists.
 2. Stop and wait for review. Do not create a branch or edit code yet.
 3. Start implementing only after the reviewer approves.

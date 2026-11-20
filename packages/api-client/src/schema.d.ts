@@ -220,7 +220,7 @@ export interface paths {
         };
         /**
          * Get Requests
-         * @description List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.
+         * @description List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.
          */
         get: operations["get_requests_api_v1_requests__get"];
         put?: never;
@@ -244,7 +244,7 @@ export interface paths {
         };
         /**
          * Get Requests
-         * @description List user requests with server-side pagination, search filtering, status/scope/hospital filtering, and sorting.
+         * @description List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.
          */
         get: operations["get_requests_api_v1_requests_get"];
         put?: never;
@@ -293,6 +293,26 @@ export interface paths {
         get: operations["get_request_filters_api_v1_requests_filters_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/auto-assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Auto Assign Unassigned Requests
+         * @description Auto-assigns existing unassigned requests based on user_hospitals mapping. (Admin only)
+         */
+        post: operations["auto_assign_unassigned_requests_api_v1_requests_auto_assign_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -791,6 +811,16 @@ export interface components {
             data?: components["schemas"]["AuditLogListData"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
+        /** ApiResponse[AutoAssignResultData] */
+        ApiResponse_AutoAssignResultData_: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            data?: components["schemas"]["AutoAssignResultData"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
         /** ApiResponse[CandidatesData] */
         ApiResponse_CandidatesData_: {
             /**
@@ -980,6 +1010,13 @@ export interface components {
             /** Logs */
             logs: components["schemas"]["AuditLogItem"][];
         };
+        /** AutoAssignResultData */
+        AutoAssignResultData: {
+            /** Assigned Requests */
+            assigned_requests: number;
+            /** Message */
+            message: string;
+        };
         /** Body_upload_pdf_api_v1_uploads__post */
         Body_upload_pdf_api_v1_uploads__post: {
             /** Pdf Files */
@@ -1154,6 +1191,11 @@ export interface components {
              * @default true
              */
             must_change_password: boolean | null;
+            /**
+             * Hospital Codes
+             * @default []
+             */
+            hospital_codes: string[];
         };
         /** UserCreatedData */
         UserCreatedData: {
@@ -1205,6 +1247,18 @@ export interface components {
             must_change_password: boolean;
             /** Is Active */
             is_active: boolean;
+            /**
+             * Hospital Codes
+             * @default []
+             */
+            hospital_codes: string[];
+            /**
+             * Hospitals
+             * @default []
+             */
+            hospitals: {
+                [key: string]: string;
+            }[];
             /** Created At */
             created_at?: string | null;
             /** Updated At */
@@ -1227,6 +1281,8 @@ export interface components {
              * @default true
              */
             is_active: boolean;
+            /** Hospital Codes */
+            hospital_codes?: string[] | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1678,6 +1734,7 @@ export interface operations {
                 status?: "all" | "pending" | "completed";
                 scope?: "all" | "ad" | "email" | "internet" | "webapp" | "vpn";
                 hospital?: string | null;
+                assignee?: string | null;
                 sort_by?: string;
                 order?: string;
             };
@@ -1736,6 +1793,7 @@ export interface operations {
                 status?: "all" | "pending" | "completed";
                 scope?: "all" | "ad" | "email" | "internet" | "webapp" | "vpn";
                 hospital?: string | null;
+                assignee?: string | null;
                 sort_by?: string;
                 order?: string;
             };
@@ -1821,6 +1879,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_dict_str__Any__"];
+                };
+            };
+        };
+    };
+    auto_assign_unassigned_requests_api_v1_requests_auto_assign_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AutoAssignResultData_"];
                 };
             };
         };

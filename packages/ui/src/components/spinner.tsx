@@ -1,18 +1,10 @@
-import * as React from "react";
-import { Loader2 } from "lucide-react";
-import { cn } from "../lib/utils";
+import { cn } from "cn"
+import { Loader2Icon } from "lucide-react"
 
-export function Spinner({
-  className,
-  ...props
-}: React.ComponentProps<typeof Loader2>) {
+function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
   return (
-    <Loader2
-      role="status"
-      aria-label="Loading"
-      data-slot="spinner"
-      className={cn("h-4 w-4 animate-spin text-muted-foreground", className)}
-      {...props}
-    />
-  );
+    <Loader2Icon data-slot="spinner" role="status" aria-label="Loading" className={cn("size-4 animate-spin", className)} {...props} />
+  )
 }
+
+export { Spinner }
