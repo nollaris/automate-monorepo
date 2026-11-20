@@ -216,7 +216,7 @@ export function LogsDataTable() {
               }}
             >
               <SelectTrigger className="w-full" aria-label="Filter by action">
-                <SelectValue placeholder="All Actions" />
+                <SelectValue placeholder="All Actions">{selectedAction || "All Actions"}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__all__">All Actions</SelectItem>
