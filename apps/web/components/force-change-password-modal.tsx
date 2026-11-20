@@ -24,10 +24,8 @@ export function ForceChangePasswordModal({
       }}
     >
       <DialogContent
-        maxWidth="sm"
         showCloseButton={false}
-        backdropClassName="bg-graphite/55 dark:bg-black/70 backdrop-blur-sm"
-        className="border-0 bg-transparent shadow-none p-0 overflow-visible"
+        className="sm:max-w-sm border-0 bg-transparent p-0 ring-0 shadow-none overflow-visible"
         aria-labelledby="force-change-password-title"
       >
         <DialogTitle className="sr-only">

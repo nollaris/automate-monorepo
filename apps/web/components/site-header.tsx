@@ -31,6 +31,7 @@ export function SiteHeader() {
     <header className="bg-card border-b border-border h-14 px-3 sm:px-6 flex items-center justify-between sticky top-0 z-20 transition-colors">
       <div className="flex items-center gap-2 sm:gap-3 min-w-0">
         <SidebarTrigger />
+        <Separator orientation="vertical" className="h-4" />
 
         <Breadcrumb>
           <BreadcrumbList>
