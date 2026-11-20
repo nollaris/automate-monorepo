@@ -30,9 +30,9 @@ import {
 } from "@repo/ui/components/empty";
 import {
   DataTable,
-  DataTableColumnHeader,
-  type ColumnDef,
+  DataTableViewOptions,
 } from "@repo/ui/components/data-table";
+import { getUserColumns, USER_COLUMN_LABELS } from "./columns";
 import { UserFormModal } from "./user-form-modal";
 import { ResetPasswordModal } from "./reset-password-modal";
 import {
@@ -159,146 +159,15 @@ export function UsersView() {
     }
   }, []);
 
-  const columns = useMemo<ColumnDef<User>[]>(
-    () => [
-      {
-        id: "index",
-        enableSorting: false,
-        header: "#",
-        meta: {
-          headerClassName: "text-center w-12 font-mono",
-          cellClassName: "text-center text-muted-foreground font-mono text-[11px]",
-        },
-        cell: ({ row }) => row.index + 1,
-      },
-      {
-        accessorKey: "username",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Username" />
-        ),
-        cell: ({ row }) => {
-          const u = row.original;
-          return (
-            <span className="font-mono font-semibold text-foreground">
-              {u.username}
-              {u.id === currentUser?.id && (
-                <span className="ml-1.5 text-[10px] bg-primary/10 text-primary px-1 py-0.5 rounded font-mono">
-                  (You)
-                </span>
-              )}
-            </span>
-          );
-        },
-      },
-      {
-        accessorKey: "full_name",
-        header: ({ column }) => (
-          <DataTableColumnHeader column={column} title="Full Name" />
-        ),
-        cell: ({ row }) => (
-          <span className="text-foreground font-medium">
-            {row.original.full_name || "-"}
-          </span>
-        ),
-      },
-      {
-        accessorKey: "role",
-        header: "Role",
-        meta: { headerClassName: "text-center", cellClassName: "text-center" },
-        cell: ({ row }) => getRoleBadge(row.original.role),
-      },
-      {
-        id: "hospitals",
-        enableSorting: false,
-        header: "Hospitals",
-        cell: ({ row }) => {
-          const codes = row.original.hospital_codes || [];
-          if (codes.length === 0) {
-            return <span className="text-[11px] text-muted-foreground">-</span>;
-          }
-          return (
-            <div className="flex flex-wrap gap-1">
-              {codes.map((code) => (
-                <Badge key={code} variant="neutral" className="font-mono text-[10px]">
-                  {code}
-                </Badge>
-              ))}
-            </div>
-          );
-        },
-      },
-      {
-        accessorKey: "is_active",
-        header: "Account Status",
-        meta: { headerClassName: "text-center", cellClassName: "text-center" },
-        cell: ({ row }) =>
-          row.original.is_active ? (
-            <Badge variant="success">Active</Badge>
-          ) : (
-            <Badge variant="neutral">Disabled</Badge>
-          ),
-      },
-      {
-        accessorKey: "must_change_password",
-        header: "Password",
-        meta: { headerClassName: "text-center", cellClassName: "text-center" },
-        cell: ({ row }) =>
-          row.original.must_change_password ? (
-            <span className="text-[11px] text-pending font-medium">
-              Must change
-            </span>
-          ) : (
-            <span className="text-[11px] text-muted-foreground">Normal</span>
-          ),
-      },
-      {
-        id: "actions",
-        enableSorting: false,
-        header: "Actions",
-        meta: { headerClassName: "text-right w-36", cellClassName: "text-right" },
-        cell: ({ row }) => {
-          const u = row.original;
-          return (
-            <div className="flex items-center justify-end gap-1">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setEditingUser(u)}
-                title="Edit user"
-                aria-label={`Edit ${u.username}`}
-              >
-                <Pencil className="w-3.5 h-3.5" />
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setResettingUser(u)}
-                title="Reset password"
-                aria-label={`Reset password for ${u.username}`}
-                className="text-pending hover:bg-pending-surface hover:text-pending"
-              >
-                <KeyRound className="w-3.5 h-3.5" />
-              </Button>
-              {u.id !== currentUser?.id && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => requestDeleteUser(u)}
-                  title="Delete user"
-                  aria-label={`Delete ${u.username}`}
-                  className="hover:text-destructive hover:bg-destructive/10"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </Button>
-              )}
-            </div>
-          );
-        },
-      },
-    ],
+  const columns = useMemo(
+    () =>
+      getUserColumns({
+        currentUserId: currentUser?.id,
+        getRoleBadge,
+        onEdit: setEditingUser,
+        onResetPassword: setResettingUser,
+        onDelete: requestDeleteUser,
+      }),
     [currentUser?.id, getRoleBadge, requestDeleteUser],
   );
 
@@ -325,32 +194,32 @@ export function UsersView() {
         </Button>
       </div>
 
-      {/* Users Card Container */}
-      <div className="bg-card rounded-md border border-border shadow-xs overflow-hidden">
-        {loading ? (
-          <div
-            aria-busy="true"
-            aria-label="Loading user directory"
-            className="divide-y divide-border/70"
-          >
-            {[0, 1, 2, 3, 4].map((row) => (
-              <div
-                key={row}
-                className="px-4 py-3 flex items-center justify-between gap-4"
-              >
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <Skeleton className="h-4 w-8 shrink-0" />
-                  <Skeleton className="h-4 w-28 shrink-0" />
-                  <Skeleton className="h-4 w-40" />
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Skeleton className="h-5 w-16" />
-                  <Skeleton className="h-6 w-14" />
-                </div>
+      {/* Users List / Table */}
+      {loading ? (
+        <div
+          aria-busy="true"
+          aria-label="Loading user directory"
+          className="bg-card rounded-md border border-border shadow-xs overflow-hidden divide-y divide-border/70"
+        >
+          {[0, 1, 2, 3, 4].map((row) => (
+            <div
+              key={row}
+              className="px-4 py-3 flex items-center justify-between gap-4"
+            >
+              <div className="flex items-center gap-3 min-w-0 flex-1">
+                <Skeleton className="h-4 w-8 shrink-0" />
+                <Skeleton className="h-4 w-28 shrink-0" />
+                <Skeleton className="h-4 w-40" />
               </div>
-            ))}
-          </div>
-        ) : users.length === 0 ? (
+              <div className="flex items-center gap-2 shrink-0">
+                <Skeleton className="h-5 w-16" />
+                <Skeleton className="h-6 w-14" />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : users.length === 0 ? (
+        <div className="bg-card rounded-md border border-border shadow-xs overflow-hidden">
           <Empty className="border-0 rounded-none">
             <EmptyMedia>
               <Users className="w-5 h-5" />
@@ -360,10 +229,11 @@ export function UsersView() {
               Create an operator or administrator account to grant access.
             </EmptyDescription>
           </Empty>
-        ) : (
-          <>
-            {/* Mobile Card Stack */}
-            <div className="block md:hidden divide-y divide-border">
+        </div>
+      ) : (
+        <>
+          {/* Mobile Card Stack */}
+          <div className="block md:hidden bg-card rounded-md border border-border shadow-xs overflow-hidden divide-y divide-border">
               {users.map((u, idx) => (
                 <div key={u.id} className="p-3.5 space-y-2.5 text-xs">
                   <div className="flex items-center justify-between gap-2">
@@ -451,11 +321,22 @@ export function UsersView() {
                 columns={columns}
                 data={users}
                 getRowId={(u) => String(u.id)}
+                features={{ enableSorting: true, enableHiding: true }}
+                toolbar={(table) => (
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground font-mono">
+                      {users.length} accounts
+                    </span>
+                    <DataTableViewOptions
+                      table={table}
+                      columnLabels={USER_COLUMN_LABELS}
+                    />
+                  </div>
+                )}
               />
             </div>
           </>
         )}
-      </div>
 
       {/* Modals */}
       <UserFormModal
