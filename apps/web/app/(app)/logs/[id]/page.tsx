@@ -205,14 +205,6 @@ export default function LogDetailPage() {
                   {log.target_id ? `:${log.target_id}` : ""}
                 </span>
               </div>
-              <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
-                  IP Address
-                </span>
-                <span className="font-mono text-muted-foreground">
-                  {log.ip_address || "internal"}
-                </span>
-              </div>
             </CardContent>
           </Card>
 

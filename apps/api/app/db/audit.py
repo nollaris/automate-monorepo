@@ -3,10 +3,7 @@
 import json
 from typing import Any
 
-from .common import (
-    _clean_text,
-    _safe_inet,
-)
+from .common import _clean_text
 from .connection import get_db_connection
 
 
@@ -18,11 +15,10 @@ def record_audit_log(
     target_type: str = "",
     target_id: str = "",
     details: str | dict[str, Any] = "",
-    ip_address: str = "",
     status: str = "success",
     dsn: str | None = None,
 ) -> int:
-    """Records an audit log entry in PostgreSQL using JSONB details and INET ip_address."""
+    """Records an audit log entry in PostgreSQL using JSONB details."""
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
@@ -51,11 +47,11 @@ def record_audit_log(
             """
             INSERT INTO public.audit_logs (
                 "timestamp", user_id, username, role, action,
-                target_type, target_id, details, ip_address, status
+                target_type, target_id, details, status
             )
             VALUES (
                 CURRENT_TIMESTAMP, %s, %s, %s, %s,
-                %s, %s, %s::jsonb, %s::inet, %s
+                %s, %s, %s::jsonb, %s
             )
             RETURNING id
             """,
@@ -67,7 +63,6 @@ def record_audit_log(
                 _clean_text(target_type),
                 _clean_text(target_id),
                 details_json,
-                _safe_inet(ip_address),
                 "failed" if status == "failed" else "success",
             ),
         )
@@ -145,7 +140,6 @@ def get_audit_logs(
                    COALESCE(target_type, '') AS target_type,
                    COALESCE(target_id, '') AS target_id,
                    COALESCE(details::text, '') AS details,
-                   COALESCE(host(ip_address), '') AS ip_address,
                    status
             FROM public.audit_logs
             {where_clause}
@@ -178,7 +172,6 @@ def get_audit_log_by_id(
                    COALESCE(target_type, '') AS target_type,
                    COALESCE(target_id, '') AS target_id,
                    COALESCE(details::text, '') AS details,
-                   COALESCE(host(ip_address), '') AS ip_address,
                    status
             FROM public.audit_logs
             WHERE id = %s

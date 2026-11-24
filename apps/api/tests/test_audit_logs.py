@@ -52,6 +52,7 @@ def test_audit_logs_rbac_and_listing(client: TestClient):
     actions = [item["action"] for item in data["data"]["logs"]]
     assert "TEST_ACTION_1" in actions
     assert "TEST_ACTION_2" in actions
+    assert all("ip_address" not in item for item in data["data"]["logs"])
 
     # Filter by action
     res_filter = client.get("/api/v1/logs?action=TEST_ACTION_1", headers=headers)
@@ -92,6 +93,7 @@ def test_get_audit_log_by_id(client: TestClient):
     assert detail_data["data"]["action"] == "TEST_DETAIL_ACTION"
     assert detail_data["data"]["target_type"] == "user"
     assert detail_data["data"]["target_id"] == "42"
+    assert "ip_address" not in detail_data["data"]
 
     not_found_res = client.get("/api/v1/logs/999999999", headers=headers)
     assert not_found_res.status_code == 404

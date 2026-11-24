@@ -37,7 +37,6 @@ from .db.common import (  # noqa: F401
     _clean_text,
     _coerce_uuid_str,
     _normalize_req_type,
-    _safe_inet,
     natural_sort_key,
 )
 from .db.connection import (  # noqa: F401

@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 
 from .. import database as db
 from ..dependencies import require_role
@@ -24,14 +24,12 @@ def get_db_stats(admin: dict[str, Any] = Depends(require_role("admin"))):
 
 @router.post("/database/clear-requests", response_model=ApiResponse[MessageData])
 def clear_all_requests_setting(
-    request: Request,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Clears all records in the user_requests table.
     Admin only, audited.
     """
-    client_ip = request.client.host if request.client else ""
     db.clear_all_records()
 
     db.record_audit_log(
@@ -42,7 +40,6 @@ def clear_all_requests_setting(
         target_type="database",
         target_id="user_requests",
         details="All request records cleared via Settings",
-        ip_address=client_ip,
         status="success",
     )
 
@@ -54,14 +51,12 @@ def clear_all_requests_setting(
 @router.post("/database/clear-logs", response_model=ApiResponse[MessageData])
 def clear_audit_logs_setting(
     payload: ClearLogsRequest,
-    request: Request,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Clears audit logs, optionally filtered by age.
     Admin only, audited.
     """
-    client_ip = request.client.host if request.client else ""
     deleted = db.clear_audit_logs(older_than_days=payload.older_than_days)
 
     db.record_audit_log(
@@ -75,7 +70,6 @@ def clear_audit_logs_setting(
             "deleted_count": deleted,
             "older_than_days": payload.older_than_days,
         },
-        ip_address=client_ip,
         status="success",
     )
 
@@ -89,14 +83,12 @@ def clear_audit_logs_setting(
 
 @router.post("/database/clear-sync-history", response_model=ApiResponse[MessageData])
 def clear_sync_history_setting(
-    request: Request,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Clears all sync job records from sync_history.
     Admin only, audited.
     """
-    client_ip = request.client.host if request.client else ""
     deleted = db.clear_sync_history()
 
     db.record_audit_log(
@@ -107,7 +99,6 @@ def clear_sync_history_setting(
         target_type="database",
         target_id="sync_history",
         details=f"Cleared {deleted} sync history entries",
-        ip_address=client_ip,
         status="success",
     )
 
@@ -118,14 +109,12 @@ def clear_sync_history_setting(
 
 @router.post("/database/reset", response_model=ApiResponse[MessageData])
 def reset_database_setting(
-    request: Request,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Resets application data (user_requests, sync_history).
     Admin only, audited.
     """
-    client_ip = request.client.host if request.client else ""
     db.clear_all_records()
     db.clear_sync_history()
 
@@ -137,7 +126,6 @@ def reset_database_setting(
         target_type="database",
         target_id="postgresql",
         details="Full database reset executed via Settings",
-        ip_address=client_ip,
         status="success",
     )
 

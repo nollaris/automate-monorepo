@@ -17,7 +17,6 @@ export const LOG_COLUMN_LABELS: Record<string, string> = {
   action: "Action",
   username: "Actor",
   target: "Target",
-  ip_address: "IP Address",
   status: "Status",
   details: "Details",
 };
@@ -86,15 +85,6 @@ export function getLogColumns(): ColumnDef<AuditLog>[] {
           </span>
         );
       },
-    },
-    {
-      accessorKey: "ip_address",
-      header: () => <span className="font-mono">IP Address</span>,
-      cell: ({ row }) => (
-        <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
-          {row.original.ip_address || "internal"}
-        </span>
-      ),
     },
     {
       accessorKey: "status",

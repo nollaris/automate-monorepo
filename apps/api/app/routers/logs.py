@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from .. import database as db
 from ..dependencies import require_role
@@ -78,13 +78,11 @@ def get_audit_log(
 @router.delete("/", response_model=ApiResponse[MessageData])
 def clear_logs(
     older_than_days: int | None = Query(default=None, ge=1),
-    request: Request = None,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Clears audit logs (admin only).
     """
-    client_ip = request.client.host if request and request.client else ""
     deleted_count = db.clear_audit_logs(older_than_days=older_than_days)
 
     db.record_audit_log(
@@ -98,7 +96,6 @@ def clear_logs(
             "deleted_count": deleted_count,
             "older_than_days": older_than_days,
         },
-        ip_address=client_ip,
         status="success",
     )
 

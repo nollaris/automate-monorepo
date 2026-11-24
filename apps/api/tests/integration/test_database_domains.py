@@ -1,5 +1,7 @@
 """Direct integration tests for extracted app.db.* domain modules."""
 
+import psycopg
+
 from app.db import audit, auth, request_queries, requests, security, sync, users
 
 
@@ -79,3 +81,46 @@ def test_db_requests_audit_and_sync_domains(seeded_postgres_db):
     )
     history = sync.get_sync_history(limit=5, dsn=dsn)
     assert any(item["message"] == "done" for item in history)
+
+
+def test_audit_logs_migration_drops_ip_address_column_and_values(migrated_postgres_db):
+    dsn = migrated_postgres_db
+    db_conn = psycopg.connect(dsn)
+    try:
+        with db_conn.cursor() as cur:
+            cur.execute("ALTER TABLE public.audit_logs ADD COLUMN ip_address INET")
+            cur.execute(
+                """
+                INSERT INTO public.audit_logs (action, username, target_type, target_id, ip_address, status)
+                VALUES ('LEGACY_IP_EVENT', 'admin', 'auth', '1', '192.168.1.50'::inet, 'success')
+                """
+            )
+            db_conn.commit()
+    finally:
+        db_conn.close()
+
+    from app.db.connection import _initialized_dsns, init_db
+
+    _initialized_dsns.discard(dsn)
+    init_db(dsn)
+
+    check_conn = psycopg.connect(dsn)
+    try:
+        with check_conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT 1
+                FROM information_schema.columns
+                WHERE table_schema = 'public'
+                  AND table_name = 'audit_logs'
+                  AND column_name = 'ip_address'
+                """
+            )
+            assert cur.fetchone() is None
+    finally:
+        check_conn.close()
+
+    logs, total = audit.get_audit_logs(action="LEGACY_IP_EVENT", dsn=dsn)
+    assert total == 1
+    assert "ip_address" not in logs[0]
+    assert logs[0]["username"] == "admin"

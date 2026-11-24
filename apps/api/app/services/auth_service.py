@@ -59,7 +59,6 @@ def login_user(
     password: str,
     *,
     device_info: str = "",
-    client_ip: str = "",
 ) -> TokenData:
     """Authenticates a user, creates a session + refresh token, and logs the event."""
     clean_username = username.strip()
@@ -70,7 +69,6 @@ def login_user(
             username=clean_username,
             target_type="auth",
             details="Failed login attempt: invalid credentials or inactive account",
-            ip_address=client_ip,
             status="failed",
         )
         raise AuthenticationError(
@@ -101,7 +99,6 @@ def login_user(
         target_type="user",
         target_id=str(user["id"]),
         details=f"User signed in via session {session_id[:8]}",
-        ip_address=client_ip,
         status="success",
     )
 
@@ -166,7 +163,6 @@ def logout_session(
     *,
     access_token: str | None = None,
     refresh_token: str | None = None,
-    client_ip: str = "",
 ) -> None:
     """Revokes the active session best-effort from access or refresh token and logs logout."""
     sid = None
@@ -194,7 +190,6 @@ def logout_session(
         target_type="session",
         target_id=sid or "",
         details="User signed out",
-        ip_address=client_ip,
         status="success",
     )
 

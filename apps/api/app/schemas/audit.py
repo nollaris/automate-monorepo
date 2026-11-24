@@ -11,7 +11,6 @@ class AuditLogItem(BaseModel):
     target_type: str = ""
     target_id: str = ""
     details: str = ""
-    ip_address: str = ""
     status: str = "success"
 
 

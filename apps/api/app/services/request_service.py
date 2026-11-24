@@ -136,9 +136,7 @@ def get_audit_trails_for_request(
     return db.get_request_audit_trails(ref_no)
 
 
-def update_request_status(
-    ref_no: str, actor: dict[str, Any], *, client_ip: str = ""
-) -> StatusUpdateData:
+def update_request_status(ref_no: str, actor: dict[str, Any]) -> StatusUpdateData:
     get_authorized_request(ref_no, actor)
     result = db.toggle_request_status_detail(
         ref_no=ref_no,
@@ -157,7 +155,6 @@ def update_request_status(
             "completed_by": result["completed_by"],
             "completed_by_username": result["completed_by_username"],
         },
-        ip_address=client_ip,
         status="success",
     )
     return StatusUpdateData(
@@ -169,9 +166,7 @@ def update_request_status(
     )
 
 
-def delete_request_record(
-    ref_no: str, admin: dict[str, Any], *, client_ip: str = ""
-) -> None:
+def delete_request_record(ref_no: str, admin: dict[str, Any]) -> None:
     deleted = db.delete_record_by_ref_no(ref_no)
     if not deleted:
         raise NotFoundError(f"Request record not found for Ref No: {ref_no}")
@@ -183,12 +178,11 @@ def delete_request_record(
         target_type="request",
         target_id=ref_no,
         details=f"Admin deleted request Ref No: {ref_no}",
-        ip_address=client_ip,
         status="success",
     )
 
 
-def clear_all_request_records(admin: dict[str, Any], *, client_ip: str = "") -> None:
+def clear_all_request_records(admin: dict[str, Any]) -> None:
     db.clear_all_records()
     db.record_audit_log(
         action="DB_CLEAR_REQUESTS",
@@ -198,12 +192,11 @@ def clear_all_request_records(admin: dict[str, Any], *, client_ip: str = "") -> 
         target_type="database",
         target_id="user_requests",
         details="All records in PostgreSQL database cleared",
-        ip_address=client_ip,
         status="success",
     )
 
 
-def auto_assign_requests(admin: dict[str, Any], *, client_ip: str = "") -> int:
+def auto_assign_requests(admin: dict[str, Any]) -> int:
     assigned_count = db.backfill_unassigned_requests()
     db.record_audit_log(
         action="REQUEST_AUTO_ASSIGN_BACKFILL",
@@ -213,7 +206,6 @@ def auto_assign_requests(admin: dict[str, Any], *, client_ip: str = "") -> int:
         target_type="request",
         target_id="unassigned",
         details={"assigned_requests": assigned_count},
-        ip_address=client_ip,
         status="success",
     )
     return assigned_count

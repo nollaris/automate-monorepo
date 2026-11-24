@@ -419,7 +419,6 @@ def _init_db_locked(dsn: str) -> None:
                 target_type  TEXT,
                 target_id    TEXT,
                 details      JSONB,
-                ip_address   INET,
                 status       TEXT NOT NULL DEFAULT 'success',
                 CONSTRAINT pk_audit_logs PRIMARY KEY (id),
                 CONSTRAINT fk_audit_logs_user
@@ -428,6 +427,7 @@ def _init_db_locked(dsn: str) -> None:
             )
             """
         )
+        cursor.execute("ALTER TABLE public.audit_logs DROP COLUMN IF EXISTS ip_address")
 
         # 11. sync_history
         cursor.execute(

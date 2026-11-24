@@ -2994,11 +2994,6 @@
             "title": "Details",
             "default": ""
           },
-          "ip_address": {
-            "type": "string",
-            "title": "Ip Address",
-            "default": ""
-          },
           "status": {
             "type": "string",
             "title": "Status",

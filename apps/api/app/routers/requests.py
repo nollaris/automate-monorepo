@@ -2,7 +2,7 @@
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query
 
 from .. import database as db
 from ..dependencies import get_current_user, require_role
@@ -91,14 +91,12 @@ def get_request_filters(
 
 @router.post("/auto-assign", response_model=ApiResponse[AutoAssignResultData])
 def auto_assign_unassigned_requests(
-    request: Request,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Auto-assigns existing unassigned requests based on user_hospitals mapping. (Admin only)
     """
-    client_ip = request.client.host if request.client else ""
-    assigned_count = request_service.auto_assign_requests(admin, client_ip=client_ip)
+    assigned_count = request_service.auto_assign_requests(admin)
     return api_success(
         data=AutoAssignResultData(
             assigned_requests=assigned_count,
@@ -110,14 +108,12 @@ def auto_assign_unassigned_requests(
 @router.delete("", response_model=ApiResponse[MessageData])
 @router.delete("/", response_model=ApiResponse[MessageData])
 def clear_all_requests(
-    request: Request,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Deletes all user request records in bulk. (Admin only)
     """
-    client_ip = request.client.host if request.client else ""
-    request_service.clear_all_request_records(admin, client_ip=client_ip)
+    request_service.clear_all_request_records(admin)
     return api_success(
         data=MessageData(
             message="All records in PostgreSQL database cleared successfully"
@@ -146,14 +142,12 @@ def get_request_audit_trails(
 @router.patch("/{ref_no:path}/status", response_model=ApiResponse[StatusUpdateData])
 def patch_status(
     ref_no: str,
-    request: Request,
     user: dict[str, Any] = Depends(require_role("admin", "operator")),
 ):
     """
     Toggles the request status between pending and completed and tracks who closed the case.
     """
-    client_ip = request.client.host if request.client else ""
-    data = request_service.update_request_status(ref_no, user, client_ip=client_ip)
+    data = request_service.update_request_status(ref_no, user)
     return api_success(data=data)
 
 
@@ -168,14 +162,12 @@ def get_request_detail(
 @router.delete("/{ref_no:path}", response_model=ApiResponse[MessageData])
 def delete_request(
     ref_no: str,
-    request: Request,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Deletes a specific user request by Ref No. (Admin only)
     """
-    client_ip = request.client.host if request.client else ""
-    request_service.delete_request_record(ref_no, admin, client_ip=client_ip)
+    request_service.delete_request_record(ref_no, admin)
     return api_success(
         data=MessageData(message=f"Deleted record Ref No: {ref_no} successfully")
     )

@@ -381,7 +381,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               >
                 <SelectTrigger
                   aria-label="Filter by hospital"
-                  className="w-full sm:w-[200px]"
+                  className="w-full sm:w-50"
                 >
                   <SelectValue placeholder="All hospitals" />
                 </SelectTrigger>
@@ -404,7 +404,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 >
                   <SelectTrigger
                     aria-label="Filter by assignee"
-                    className="w-full sm:w-[180px]"
+                    className="w-full sm:w-45"
                   >
                     <SelectValue placeholder="All assignees" />
                   </SelectTrigger>

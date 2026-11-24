@@ -147,7 +147,7 @@ export function getRequestColumns({
                   .filter(Boolean)
               : [];
         return hospitalsList.length > 0 ? (
-          <div className="flex max-w-[220px] flex-wrap items-center gap-1">
+          <div className="flex max-w-55 flex-wrap items-center gap-1">
             {hospitalsList.map((hosp, hIdx) => (
               <Badge
                 key={`${hosp}-${hIdx}`}

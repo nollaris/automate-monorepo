@@ -69,13 +69,11 @@ def _extract_bearer_token(request: Request) -> str | None:
 
 @router.post("/login", response_model=ApiResponse[TokenData])
 def login(request: Request, payload: LoginRequest, response: Response):
-    client_ip = request.client.host if request.client else ""
     device_info = request.headers.get("user-agent", "")
     token_data = auth_service.login_user(
         payload.username,
         payload.password,
         device_info=device_info,
-        client_ip=client_ip,
     )
     _set_auth_cookies(response, token_data.access_token, token_data.refresh_token)
     return api_success(data=token_data)
@@ -112,11 +110,9 @@ def logout(
         if payload and payload.refresh_token
         else request.cookies.get("refresh_token")
     )
-    client_ip = request.client.host if request.client else ""
     auth_service.logout_session(
         access_token=access_token,
         refresh_token=refresh_token,
-        client_ip=client_ip,
     )
     _clear_auth_cookies(response)
     return api_success(data=MessageData(message="Successfully signed out"))

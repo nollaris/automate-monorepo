@@ -14,7 +14,7 @@ def test_auth_service_login_invalid_credentials_raises_and_audits():
         patch("app.services.auth_service.db.record_audit_log") as mock_audit,
     ):
         with pytest.raises(AuthenticationError):
-            auth_service.login_user("alice", "wrong", client_ip="127.0.0.1")
+            auth_service.login_user("alice", "wrong")
 
         mock_audit.assert_called_once()
         assert mock_audit.call_args.kwargs["action"] == "AUTH_LOGIN_FAILED"

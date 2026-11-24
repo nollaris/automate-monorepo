@@ -1026,11 +1026,6 @@ export interface components {
              */
             details: string;
             /**
-             * Ip Address
-             * @default
-             */
-            ip_address: string;
-            /**
              * Status
              * @default success
              */

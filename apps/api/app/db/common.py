@@ -1,6 +1,5 @@
 """Shared constants and value-normalization helpers."""
 
-import ipaddress
 import re
 import uuid
 from typing import Any
@@ -79,16 +78,6 @@ def _coerce_uuid_str(val: str | None) -> str:
         return str(uuid.UUID(s))
     except Exception:
         return str(uuid.uuid5(uuid.NAMESPACE_DNS, f"automate:{s or uuid.uuid4().hex}"))
-
-
-def _safe_inet(ip_address: str | None) -> str | None:
-    s = (ip_address or "").strip()
-    if not s or s.lower() == "internal":
-        return None
-    try:
-        return str(ipaddress.ip_address(s))
-    except ValueError:
-        return None
 
 
 def natural_sort_key(ref_no: str):

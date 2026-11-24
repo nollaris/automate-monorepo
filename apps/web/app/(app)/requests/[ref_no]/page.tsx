@@ -782,7 +782,7 @@ export default function RequestDetailPage({
                       >
                         <span
                           aria-hidden="true"
-                          className={`absolute top-1.5 -left-[4.5px] size-2 rounded-full ${
+                          className={`absolute top-1.5 left-[-4.5px] size-2 rounded-full ${
                             isToCompleted ? "bg-primary" : "bg-muted-foreground"
                           }`}
                         />
@@ -959,7 +959,7 @@ export default function RequestDetailPage({
             </CardAction>
           </CardHeader>
 
-          <CardContent className="w-full bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-100 overflow-x-auto min-h-[200px] max-h-[380px] selection:bg-primary/30">
+          <CardContent className="w-full bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-100 overflow-x-auto min-h-50 max-h-95 selection:bg-primary/30">
             <TabsContent value="ad" className="mt-0 w-full">
               <pre className="w-full whitespace-pre">
                 {standardScript ||
@@ -1047,7 +1047,7 @@ export default function RequestDetailPage({
                   >
                     <span
                       aria-hidden="true"
-                      className={`absolute top-1.5 -left-[4.5px] size-2 rounded-full ${dotColor}`}
+                      className={`absolute top-1.5 left-[-4.5px] size-2 rounded-full ${dotColor}`}
                     />
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
                       <div className="flex flex-wrap items-center gap-2">

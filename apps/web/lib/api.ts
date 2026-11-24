@@ -781,7 +781,6 @@ export interface AuditLog {
   target_type: string | null;
   target_id: string | null;
   details: string | Record<string, unknown> | null;
-  ip_address: string | null;
   status: string;
 }
 

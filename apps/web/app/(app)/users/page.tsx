@@ -375,7 +375,7 @@ export default function UsersPage() {
             >
               <SelectTrigger
                 aria-label="Filter by account status"
-                className="w-[140px]"
+                className="w-35"
               >
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
@@ -602,7 +602,7 @@ export default function UsersPage() {
                     >
                       <SelectTrigger
                         aria-label="Filter by account status"
-                        className="w-[140px]"
+                        className="w-35"
                       >
                         <SelectValue placeholder="Status" />
                       </SelectTrigger>

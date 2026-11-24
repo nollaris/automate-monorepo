@@ -193,5 +193,5 @@ def revoke_refresh_token(
 
 
 # ----------------------------------------------------------------------
-# Audit Logs (JSONB details + INET ip_address)
+# Audit Logs (JSONB details)
 # ----------------------------------------------------------------------
