@@ -10,7 +10,7 @@ import { generateRandomPassword } from "@/lib/password";
 import { generateUsernameCandidates } from "@/lib/username";
 import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
-import { useAuth } from "@/context/auth-context";
+import { useAuth } from "@/app/_lib/auth-context";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -352,9 +352,7 @@ export function RequestDetailView({
     .replace(/^\s*ยื่นคำขอแทนโดย\s*:[^\n]*\n?/gmu, "")
     .trim();
   const hasAdditionalNotes = Boolean(
-    additionalNotes &&
-      additionalNotes !== "-" &&
-      additionalNotes !== "No Data",
+    additionalNotes && additionalNotes !== "-" && additionalNotes !== "No Data",
   );
 
   let standardScript = "";
@@ -658,7 +656,9 @@ export function RequestDetailView({
                 <span className="block text-[11px] text-muted-foreground">
                   Citizen ID
                 </span>
-                <span className="font-mono font-medium">{citizenIdDisplay}</span>
+                <span className="font-mono font-medium">
+                  {citizenIdDisplay}
+                </span>
               </div>
 
               <div>
@@ -666,10 +666,7 @@ export function RequestDetailView({
                   Department / Role
                 </span>
                 <span>
-                  {record["แผนก"] ||
-                    record["ฝ่าย"] ||
-                    record["ตำแหน่ง"] ||
-                    "-"}
+                  {record["แผนก"] || record["ฝ่าย"] || record["ตำแหน่ง"] || "-"}
                 </span>
               </div>
 
@@ -919,12 +916,16 @@ export function RequestDetailView({
             </CardDescription>
             <CardAction className="flex flex-wrap items-center gap-2">
               <TabsList>
-                {adRequested && <TabsTrigger value="ad">AD account</TabsTrigger>}
+                {adRequested && (
+                  <TabsTrigger value="ad">AD account</TabsTrigger>
+                )}
                 {emailRequested && (
                   <>
                     <TabsTrigger value="email">Mailbox</TabsTrigger>
                     {exchangeHybridRequested && (
-                      <TabsTrigger value="exchange">Exchange Hybrid</TabsTrigger>
+                      <TabsTrigger value="exchange">
+                        Exchange Hybrid
+                      </TabsTrigger>
                     )}
                   </>
                 )}

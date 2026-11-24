@@ -198,7 +198,10 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
             name="must_change_password"
             render={({ field }) => (
               <div className="flex items-center justify-between rounded-lg border px-3 py-2">
-                <Label htmlFor="resetMustChangeCheck" className="cursor-pointer">
+                <Label
+                  htmlFor="resetMustChangeCheck"
+                  className="cursor-pointer"
+                >
                   Require password change on next sign in
                 </Label>
                 <Switch

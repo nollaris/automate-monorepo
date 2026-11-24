@@ -21,8 +21,7 @@ export const createUserSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["password"],
-        message:
-          policy.errors[0] || "Password must be at least 8 characters.",
+        message: policy.errors[0] || "Password must be at least 8 characters.",
       });
     }
   });
@@ -49,8 +48,7 @@ export const resetPasswordSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["new_password"],
-        message:
-          policy.errors[0] || "Password must be at least 8 characters.",
+        message: policy.errors[0] || "Password must be at least 8 characters.",
       });
     }
   });

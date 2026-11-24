@@ -54,13 +54,10 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
     cell: ({ row }) => {
       const r = row.original;
       const hasAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
-      const hasEmail =
-        r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
+      const hasEmail = r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
       const hasInternet = r["Internet"]?.trim().toUpperCase() === "Y";
-      const hasWebApp =
-        r["External Web App"]?.trim().toUpperCase() === "Y";
-      const hasVpn =
-        r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
+      const hasWebApp = r["External Web App"]?.trim().toUpperCase() === "Y";
+      const hasVpn = r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
 
       return (
         <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
@@ -173,7 +170,9 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
           variant="secondary"
           size="xs"
           nativeButton={false}
-          render={<Link href={`/requests/${encodeURIComponent(r["Ref No"])}`} />}
+          render={
+            <Link href={`/requests/${encodeURIComponent(r["Ref No"])}`} />
+          }
         >
           {isCompleted ? "View" : "Provision"}
         </Button>

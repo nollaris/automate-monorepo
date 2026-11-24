@@ -3,7 +3,7 @@
 import React, { useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/context/auth-context";
+import { useAuth } from "@/app/_lib/auth-context";
 import { requestService, userService } from "@/lib/api";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import type { User } from "@/types";

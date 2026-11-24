@@ -5,7 +5,9 @@ import { cn } from "@repo/ui/lib/utils";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
 
-export interface LoadingButtonProps extends React.ComponentProps<typeof Button> {
+export interface LoadingButtonProps extends React.ComponentProps<
+  typeof Button
+> {
   isLoading?: boolean;
   loadingText?: string;
   tone?: "done";

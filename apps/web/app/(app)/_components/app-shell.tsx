@@ -4,10 +4,10 @@ import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { SidebarInset, SidebarProvider } from "@repo/ui/components/sidebar";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { AppSidebar } from "@/components/app-sidebar";
-import { ForceChangePasswordModal } from "@/components/force-change-password-modal";
-import { SiteHeader } from "@/components/site-header";
-import { useAuth } from "@/context/auth-context";
+import { AppSidebar } from "./app-sidebar";
+import { ForceChangePasswordModal } from "./force-change-password-modal";
+import { SiteHeader } from "./site-header";
+import { useAuth } from "@/app/_lib/auth-context";
 
 interface AppShellProps {
   defaultOpen: boolean;

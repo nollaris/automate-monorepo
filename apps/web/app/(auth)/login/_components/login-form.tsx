@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useAuth } from "@/context/auth-context";
+import { useAuth } from "@/app/_lib/auth-context";
 import { loginSchema, type LoginFormValues } from "@/lib/schemas/auth";
 import {
   Card,

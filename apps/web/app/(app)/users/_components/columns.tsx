@@ -143,9 +143,7 @@ export function getUserColumns({
         <DataTableColumnHeader column={column} title="Full name" />
       ),
       cell: ({ row }) => (
-        <span className="text-foreground">
-          {row.original.full_name || "-"}
-        </span>
+        <span className="text-foreground">{row.original.full_name || "-"}</span>
       ),
     },
     {

@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/context/auth-context";
+import { useAuth } from "@/app/_lib/auth-context";
 import { auditService } from "@/lib/api";
 import { logKeys } from "@/lib/query-keys";
 import { formatThaiDateTime } from "@/lib/date";

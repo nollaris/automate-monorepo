@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/context/auth-context";
+import { useAuth } from "@/app/_lib/auth-context";
 import { settingsService } from "@/lib/api";
 import { logKeys, requestKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
 import { cn } from "@repo/ui/lib/utils";
@@ -27,7 +27,7 @@ import {
 } from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Spinner } from "@repo/ui/components/spinner";
-import { ChangePasswordForm } from "@/components/change-password-form";
+import { ChangePasswordForm } from "../../_components/change-password-form";
 import { StatusAlert } from "@/components/status-alert";
 import {
   AlertTriangle,
@@ -65,7 +65,9 @@ export function SettingsView() {
     onSuccess: (res) => {
       setIsClearRequestsOpen(false);
       setActionError("");
-      setActionSuccess(res.message || "All user requests cleared successfully.");
+      setActionSuccess(
+        res.message || "All user requests cleared successfully.",
+      );
       queryClient.invalidateQueries({ queryKey: settingsKeys.dbStats() });
       queryClient.invalidateQueries({ queryKey: requestKeys.all });
     },
@@ -309,237 +311,239 @@ export function SettingsView() {
 
       {isAdmin && (
         <>
-      <Dialog
-        open={isClearRequestsOpen}
-        onOpenChange={(open) => {
-          if (!open && !actionLoading) setIsClearRequestsOpen(false);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Clear Access Requests</DialogTitle>
-            <DialogDescription>
-              This action permanently deletes all employee access requests.
-            </DialogDescription>
-          </DialogHeader>
-          <Alert variant="destructive">
-            <AlertTriangle />
-            <AlertTitle>
-              Delete all {stats?.requests_count.toLocaleString() ?? 0} request
-              records?
-            </AlertTitle>
-            <AlertDescription>
-              This action cannot be reversed.
-            </AlertDescription>
-          </Alert>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={actionLoading}
-              onClick={() => setIsClearRequestsOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={clearRequestsMutation.isPending}
-              onClick={() => clearRequestsMutation.mutate()}
-            >
-              {clearRequestsMutation.isPending && (
-                <Spinner data-icon="inline-start" />
-              )}
-              Confirm delete all
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog
-        open={isClearLogsOpen}
-        onOpenChange={(open) => {
-          if (!open && !actionLoading) setIsClearLogsOpen(false);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Prune Audit Logs</DialogTitle>
-            <DialogDescription>
-              Select the retention period for security and activity audit logs.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            {[
-              {
-                days: 30,
-                label: "Keep recent 30 days",
-                desc: "Prune records older than 1 month",
-              },
-              {
-                days: 90,
-                label: "Keep recent 90 days",
-                desc: "Prune records older than 1 quarter",
-              },
-              {
-                days: null,
-                label: `Delete ALL logs (${stats?.logs_count.toLocaleString() ?? 0} records)`,
-                desc: "Complete audit wipe",
-              },
-            ].map((opt, idx) => {
-              const isSelected = logsRetention === opt.days;
-              return (
-                <label
-                  key={idx}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-xs transition",
-                    isSelected
-                      ? opt.days === null
-                        ? "border-destructive bg-destructive/10 text-destructive"
-                        : "border-primary bg-muted/60 font-medium"
-                      : "border-border hover:bg-muted/40",
-                  )}
+          <Dialog
+            open={isClearRequestsOpen}
+            onOpenChange={(open) => {
+              if (!open && !actionLoading) setIsClearRequestsOpen(false);
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Clear Access Requests</DialogTitle>
+                <DialogDescription>
+                  This action permanently deletes all employee access requests.
+                </DialogDescription>
+              </DialogHeader>
+              <Alert variant="destructive">
+                <AlertTriangle />
+                <AlertTitle>
+                  Delete all {stats?.requests_count.toLocaleString() ?? 0}{" "}
+                  request records?
+                </AlertTitle>
+                <AlertDescription>
+                  This action cannot be reversed.
+                </AlertDescription>
+              </Alert>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={actionLoading}
+                  onClick={() => setIsClearRequestsOpen(false)}
                 >
-                  <input
-                    type="radio"
-                    name="log_retention"
-                    checked={isSelected}
-                    onChange={() => setLogsRetention(opt.days)}
-                    className={
-                      opt.days === null
-                        ? "accent-destructive"
-                        : "accent-primary"
-                    }
-                  />
-                  <div>
-                    <span className="block font-medium">{opt.label}</span>
-                    <span className="block text-[11px] text-muted-foreground">
-                      {opt.desc}
-                    </span>
-                  </div>
-                </label>
-              );
-            })}
-          </div>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={actionLoading}
-              onClick={() => setIsClearLogsOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant={logsRetention === null ? "destructive" : "default"}
-              disabled={clearLogsMutation.isPending}
-              onClick={() =>
-                clearLogsMutation.mutate(logsRetention ?? undefined)
-              }
-            >
-              {clearLogsMutation.isPending && (
-                <Spinner data-icon="inline-start" />
-              )}
-              Prune selected logs
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={clearRequestsMutation.isPending}
+                  onClick={() => clearRequestsMutation.mutate()}
+                >
+                  {clearRequestsMutation.isPending && (
+                    <Spinner data-icon="inline-start" />
+                  )}
+                  Confirm delete all
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
-      <Dialog
-        open={isClearSyncOpen}
-        onOpenChange={(open) => {
-          if (!open && !actionLoading) setIsClearSyncOpen(false);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Clear Sync History</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to clear all{" "}
-              {stats?.sync_history_count.toLocaleString() ?? 0} sync execution
-              logs? Active requests will remain untouched.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={actionLoading}
-              onClick={() => setIsClearSyncOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={clearSyncHistoryMutation.isPending}
-              onClick={() => clearSyncHistoryMutation.mutate()}
-            >
-              {clearSyncHistoryMutation.isPending && (
-                <Spinner data-icon="inline-start" />
-              )}
-              Clear sync history
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <Dialog
+            open={isClearLogsOpen}
+            onOpenChange={(open) => {
+              if (!open && !actionLoading) setIsClearLogsOpen(false);
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Prune Audit Logs</DialogTitle>
+                <DialogDescription>
+                  Select the retention period for security and activity audit
+                  logs.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2">
+                {[
+                  {
+                    days: 30,
+                    label: "Keep recent 30 days",
+                    desc: "Prune records older than 1 month",
+                  },
+                  {
+                    days: 90,
+                    label: "Keep recent 90 days",
+                    desc: "Prune records older than 1 quarter",
+                  },
+                  {
+                    days: null,
+                    label: `Delete ALL logs (${stats?.logs_count.toLocaleString() ?? 0} records)`,
+                    desc: "Complete audit wipe",
+                  },
+                ].map((opt, idx) => {
+                  const isSelected = logsRetention === opt.days;
+                  return (
+                    <label
+                      key={idx}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-xs transition",
+                        isSelected
+                          ? opt.days === null
+                            ? "border-destructive bg-destructive/10 text-destructive"
+                            : "border-primary bg-muted/60 font-medium"
+                          : "border-border hover:bg-muted/40",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="log_retention"
+                        checked={isSelected}
+                        onChange={() => setLogsRetention(opt.days)}
+                        className={
+                          opt.days === null
+                            ? "accent-destructive"
+                            : "accent-primary"
+                        }
+                      />
+                      <div>
+                        <span className="block font-medium">{opt.label}</span>
+                        <span className="block text-[11px] text-muted-foreground">
+                          {opt.desc}
+                        </span>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={actionLoading}
+                  onClick={() => setIsClearLogsOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant={logsRetention === null ? "destructive" : "default"}
+                  disabled={clearLogsMutation.isPending}
+                  onClick={() =>
+                    clearLogsMutation.mutate(logsRetention ?? undefined)
+                  }
+                >
+                  {clearLogsMutation.isPending && (
+                    <Spinner data-icon="inline-start" />
+                  )}
+                  Prune selected logs
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
 
-      <Dialog
-        open={isResetDbOpen}
-        onOpenChange={(open) => {
-          if (!open && !actionLoading) setIsResetDbOpen(false);
-        }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Confirm Factory Reset</DialogTitle>
-            <DialogDescription>
-              Type RESET below to wipe all user requests and sync job records.
-            </DialogDescription>
-          </DialogHeader>
-          <Alert variant="destructive">
-            <AlertTriangle />
-            <AlertTitle>Extreme Impact Operation</AlertTitle>
-            <AlertDescription>
-              This will wipe all user requests and sync job records. User
-              accounts and audit logs will be kept.
-            </AlertDescription>
-          </Alert>
-          <Input
-            type="text"
-            value={resetConfirmInput}
-            onChange={(e) => setResetConfirmInput(e.target.value)}
-            placeholder="Type RESET to confirm"
-            aria-label="Type RESET to confirm"
-            className="font-mono"
-          />
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={actionLoading}
-              onClick={() => setIsResetDbOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              disabled={
-                resetDatabaseMutation.isPending ||
-                resetConfirmInput.trim().toUpperCase() !== "RESET"
-              }
-              onClick={() => resetDatabaseMutation.mutate()}
-            >
-              {resetDatabaseMutation.isPending && (
-                <Spinner data-icon="inline-start" />
-              )}
-              Confirm &amp; reset database
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <Dialog
+            open={isClearSyncOpen}
+            onOpenChange={(open) => {
+              if (!open && !actionLoading) setIsClearSyncOpen(false);
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Clear Sync History</DialogTitle>
+                <DialogDescription>
+                  Are you sure you want to clear all{" "}
+                  {stats?.sync_history_count.toLocaleString() ?? 0} sync
+                  execution logs? Active requests will remain untouched.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={actionLoading}
+                  onClick={() => setIsClearSyncOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={clearSyncHistoryMutation.isPending}
+                  onClick={() => clearSyncHistoryMutation.mutate()}
+                >
+                  {clearSyncHistoryMutation.isPending && (
+                    <Spinner data-icon="inline-start" />
+                  )}
+                  Clear sync history
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog
+            open={isResetDbOpen}
+            onOpenChange={(open) => {
+              if (!open && !actionLoading) setIsResetDbOpen(false);
+            }}
+          >
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Confirm Factory Reset</DialogTitle>
+                <DialogDescription>
+                  Type RESET below to wipe all user requests and sync job
+                  records.
+                </DialogDescription>
+              </DialogHeader>
+              <Alert variant="destructive">
+                <AlertTriangle />
+                <AlertTitle>Extreme Impact Operation</AlertTitle>
+                <AlertDescription>
+                  This will wipe all user requests and sync job records. User
+                  accounts and audit logs will be kept.
+                </AlertDescription>
+              </Alert>
+              <Input
+                type="text"
+                value={resetConfirmInput}
+                onChange={(e) => setResetConfirmInput(e.target.value)}
+                placeholder="Type RESET to confirm"
+                aria-label="Type RESET to confirm"
+                className="font-mono"
+              />
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={actionLoading}
+                  onClick={() => setIsResetDbOpen(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  disabled={
+                    resetDatabaseMutation.isPending ||
+                    resetConfirmInput.trim().toUpperCase() !== "RESET"
+                  }
+                  onClick={() => resetDatabaseMutation.mutate()}
+                >
+                  {resetDatabaseMutation.isPending && (
+                    <Spinner data-icon="inline-start" />
+                  )}
+                  Confirm &amp; reset database
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </>
       )}
     </div>

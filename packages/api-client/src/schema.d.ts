@@ -680,6 +680,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/logs/{log_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Audit Log
+         * @description Returns a single audit log event by ID.
+         *     Accessible to users with role 'admin' or 'audit'.
+         */
+        get: operations["get_audit_log_api_v1_logs__log_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/settings/database/stats": {
         parameters: {
             query?: never;
@@ -800,6 +821,16 @@ export interface components {
             total_pages?: number | null;
             /** Columns */
             columns?: string[] | null;
+        };
+        /** ApiResponse[AuditLogItem] */
+        ApiResponse_AuditLogItem_: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            data?: components["schemas"]["AuditLogItem"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
         };
         /** ApiResponse[AuditLogListData] */
         ApiResponse_AuditLogListData_: {
@@ -2519,6 +2550,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_MessageData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_audit_log_api_v1_logs__log_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                log_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AuditLogItem_"];
                 };
             };
             /** @description Validation Error */

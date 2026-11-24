@@ -8,12 +8,13 @@ Verifies that:
    multiple threads do not raise PostgreSQL "tuple concurrently updated" errors.
 """
 
-from concurrent.futures import ThreadPoolExecutor
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 from app import database as db
+from app.db import migrations
 
 
 def test_ensure_db_initialized_runs_once_per_dsn_concurrently():
@@ -33,7 +34,7 @@ def test_ensure_db_initialized_runs_once_per_dsn_concurrently():
 
     db._initialized_dsns.discard(fake_dsn)
     try:
-        with patch.object(db, "_init_db_locked", side_effect=fake_init_locked):
+        with patch.object(migrations, "_init_db_locked", side_effect=fake_init_locked):
             def worker():
                 start_barrier.wait(timeout=5)
                 db.ensure_db_initialized(fake_dsn)

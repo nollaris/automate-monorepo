@@ -88,7 +88,10 @@ export function resolveSyncStage(
   };
 }
 
-export function sanitizeSyncLogLine(line: string, secretValue?: string): string {
+export function sanitizeSyncLogLine(
+  line: string,
+  secretValue?: string,
+): string {
   let sanitized = line;
   if (secretValue && secretValue.length >= 2) {
     sanitized = sanitized.split(secretValue).join("********");

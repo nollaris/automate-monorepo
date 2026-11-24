@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, JetBrains_Mono, Noto_Sans_Thai } from "next/font/google";
-import { Providers } from "@/components/provider";
+import { Providers } from "./_components/provider";
 import "./globals.css";
 
 const geistSans = Geist({

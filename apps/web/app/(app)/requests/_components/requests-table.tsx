@@ -357,7 +357,11 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               <Tabs
                 value={statusFilter}
                 onValueChange={(val) => {
-                  if (val === "all" || val === "pending" || val === "completed") {
+                  if (
+                    val === "all" ||
+                    val === "pending" ||
+                    val === "completed"
+                  ) {
                     setStatusFilter(val);
                   }
                 }}
@@ -458,9 +462,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                       </span>
                     </DropdownMenuItem>
                   )}
-                  <DropdownMenuItem
-                    render={<a href={exportUrl} download />}
-                  >
+                  <DropdownMenuItem render={<a href={exportUrl} download />}>
                     <FileSpreadsheet />
                     <span>Export CSV</span>
                   </DropdownMenuItem>

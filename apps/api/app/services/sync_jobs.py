@@ -17,7 +17,7 @@ from datetime import datetime
 from typing import Any
 
 from .. import database as db
-from .paolo_sync_service import PaoloSyncService
+from .automate_sync_service import AutomateSyncService
 
 MAX_LOG_LINES = 300
 MAX_JOBS_KEPT = 20
@@ -85,7 +85,7 @@ class SyncJobManager:
         self._jobs: dict[str, SyncJob] = {}
         self._order: list[str] = []
         self._active_id: str | None = None
-        self._active_service: PaoloSyncService | None = None
+        self._active_service: AutomateSyncService | None = None
 
     # ------------------------------------------------------------------ queries
     def get(self, job_id: str) -> SyncJob | None:
@@ -110,7 +110,9 @@ class SyncJobManager:
     ) -> SyncJob:
         with self._lock:
             if self._active_id:
-                raise JobBusyError("A sync job is already running. Please wait for it to finish.")
+                raise JobBusyError(
+                    "A sync job is already running. Please wait for it to finish."
+                )
             job = SyncJob(
                 id=str(uuid.uuid4()),
                 scope=scope,
@@ -123,7 +125,7 @@ class SyncJobManager:
             while len(self._order) > MAX_JOBS_KEPT:
                 self._jobs.pop(self._order.pop(0), None)
 
-        service = PaoloSyncService(
+        service = AutomateSyncService(
             username=username, password=password, hospital_scope=scope
         )
         with self._lock:
@@ -147,7 +149,10 @@ class SyncJobManager:
             pass
 
         threading.Thread(
-            target=self._run, args=(job, service), daemon=True, name=f"sync-{job.id[:8]}"
+            target=self._run,
+            args=(job, service),
+            daemon=True,
+            name=f"sync-{job.id[:8]}",
         ).start()
         return job
 
@@ -214,7 +219,7 @@ class SyncJobManager:
                 job.status = "error"
                 job.error = event.get("error") or message
 
-    def _run(self, job: SyncJob, service: PaoloSyncService) -> None:
+    def _run(self, job: SyncJob, service: AutomateSyncService) -> None:
         q: queue.Queue = queue.Queue()
         worker = threading.Thread(
             target=service._run_sync_worker, args=(q,), daemon=True
@@ -263,7 +268,9 @@ class SyncJobManager:
             if job.status in ("completed", "error"):
                 try:
                     db.record_audit_log(
-                        action="SYNC_COMPLETED" if job.status == "completed" else "SYNC_FAILED",
+                        action="SYNC_COMPLETED"
+                        if job.status == "completed"
+                        else "SYNC_FAILED",
                         username=job.triggered_by or "system",
                         target_type="sync_job",
                         target_id=job.id,

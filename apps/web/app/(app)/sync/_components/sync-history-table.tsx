@@ -215,7 +215,10 @@ export function SyncHistoryTable({
         id: "logs",
         enableSorting: false,
         header: "Logs",
-        meta: { headerClassName: "w-16 text-right", cellClassName: "text-right" },
+        meta: {
+          headerClassName: "w-16 text-right",
+          cellClassName: "text-right",
+        },
         cell: ({ row }) =>
           row.original.logs ? (
             <Button
@@ -397,9 +400,7 @@ export function SyncHistoryTable({
             {sanitizedDialogLogs.length > 0 ? (
               sanitizedDialogLogs.map((line, i) => (
                 <div key={i} className="leading-relaxed">
-                  <span className="mr-2 select-none text-zinc-500">
-                    ›
-                  </span>
+                  <span className="mr-2 select-none text-zinc-500">›</span>
                   <span>{line}</span>
                 </div>
               ))

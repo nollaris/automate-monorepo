@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.services.paolo_sync_service import parse_printable_html
+from app.services.automate_sync_service import parse_printable_html
 
 client = TestClient(app)
 
@@ -117,7 +117,7 @@ def test_paolo_sync_endpoint_stream(auth_headers):
         }
 
     with patch(
-        "app.routers.sync.PaoloSyncService.run_sync_stream",
+        "app.routers.sync.AutomateSyncService.run_sync_stream",
         mock_stream,
     ):
         res = client.post(
@@ -137,8 +137,8 @@ def test_paolo_sync_endpoint_stream(auth_headers):
 import threading  # noqa: E402
 import time  # noqa: E402
 
-from app.services.paolo_sync_service import (  # noqa: E402
-    PaoloSyncService,
+from app.services.automate_sync_service import (  # noqa: E402
+    AutomateSyncService,
     SyncBlockedError,
 )
 from app.services.sync_jobs import job_manager  # noqa: E402
@@ -182,7 +182,7 @@ def test_sync_job_runs_in_background_and_is_pollable(auth_headers):
         )
         q.put(None)
 
-    with patch.object(PaoloSyncService, "_run_sync_worker", fake_worker):
+    with patch.object(AutomateSyncService, "_run_sync_worker", fake_worker):
         res = client.post(
             "/api/v1/sync/jobs",
             json={"hospital": "paolo", "username": "u", "password": "SECRET-PW"},
@@ -211,7 +211,7 @@ def test_sync_job_rejects_parallel_runs(auth_headers):
         q.put({"step": "completed", "progress": 100, "message": "ok"})
         q.put(None)
 
-    with patch.object(PaoloSyncService, "_run_sync_worker", slow_worker):
+    with patch.object(AutomateSyncService, "_run_sync_worker", slow_worker):
         first = client.post(
             "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
         )
@@ -236,7 +236,7 @@ def test_sync_job_error_keeps_last_progress(auth_headers):
         q.put({"step": "error", "progress": 0, "message": "boom", "error": "boom"})
         q.put(None)
 
-    with patch.object(PaoloSyncService, "_run_sync_worker", failing_worker):
+    with patch.object(AutomateSyncService, "_run_sync_worker", failing_worker):
         res = client.post(
             "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
         )
@@ -277,10 +277,10 @@ def test_sync_job_unknown_scope_and_unknown_id(auth_headers):
 
 
 def test_cloudflare_backoff_aborts_after_repeated_blocks():
-    svc = PaoloSyncService(username="u", password="p")
+    svc = AutomateSyncService(username="u", password="p")
     waits = []
     with patch.object(
-        PaoloSyncService,
+        AutomateSyncService,
         "_sleep_with_heartbeat",
         staticmethod(lambda q, secs, pct, why: waits.append(secs)),
     ):
@@ -296,9 +296,9 @@ def test_cloudflare_backoff_aborts_after_repeated_blocks():
 
 
 def test_paolo_session_requires_explicit_credentials():
-    from app.services.paolo_sync_service import PaoloSession
+    from app.services.automate_sync_service import AutomateSession
 
-    session = PaoloSession(username="", password="")
+    session = AutomateSession(username="", password="")
     ok, msg = session.login()
     assert ok is False
     assert "required" in msg.lower()
@@ -360,7 +360,7 @@ def test_parse_printable_html_with_dom_controls():
 
 
 def test_parse_audit_trails_from_html():
-    from app.services.paolo_sync_service import parse_audit_trails_from_html
+    from app.services.automate_sync_service import parse_audit_trails_from_html
 
     html = """
     <div class="panel">
@@ -408,7 +408,7 @@ def test_parse_audit_trails_from_html():
 
 
 def test_parse_jsonform_html_and_audit_trails():
-    from app.services.paolo_sync_service import (
+    from app.services.automate_sync_service import (
         parse_audit_trails_from_html,
         parse_printable_html,
     )
@@ -584,29 +584,29 @@ def test_paolo_sync_worker_filters_non_itu_rows():
         ]
     )
 
-    service = PaoloSyncService(username="u", password="p", hospital_scope="paolo")
+    service = AutomateSyncService(username="u", password="p", hospital_scope="paolo")
     q: queue.Queue = queue.Queue()
 
     with (
         patch.object(service.session, "login", return_value=(True, "ok")),
         patch("playwright.sync_api.sync_playwright", return_value=mock_pw_cm),
         patch(
-            "app.services.paolo_sync_service.get_record_by_ref_no", return_value=None
+            "app.services.automate_sync_service.get_record_by_ref_no", return_value=None
         ),
         patch(
-            "app.services.paolo_sync_service.extract_modal_data",
+            "app.services.automate_sync_service.extract_modal_data",
             return_value=("<html>form</html>", {}),
         ),
         patch(
-            "app.services.paolo_sync_service.parse_printable_html",
+            "app.services.automate_sync_service.parse_printable_html",
             side_effect=lambda *a, **kw: next(parse_results),
         ),
         patch(
-            "app.services.paolo_sync_service.parse_audit_trails_from_html",
+            "app.services.automate_sync_service.parse_audit_trails_from_html",
             return_value=[],
         ),
         patch(
-            "app.services.paolo_sync_service.save_or_update_batch", return_value=1
+            "app.services.automate_sync_service.save_or_update_batch", return_value=1
         ) as mock_save,
     ):
         service._run_sync_worker(q)

@@ -34,10 +34,7 @@ import { StatusAlert } from "@/components/status-alert";
 import type { User } from "@/types";
 import type { RequestHospitalFilterOption } from "@/lib/api";
 import { generateRandomPassword } from "@/lib/password";
-import {
-  createUserSchema,
-  updateUserSchema,
-} from "@/lib/schemas/user";
+import { createUserSchema, updateUserSchema } from "@/lib/schemas/user";
 import { Check, Copy, Eye, EyeOff, Sparkles } from "lucide-react";
 
 type UserRole = User["role"];
@@ -81,7 +78,9 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
     watch,
     formState: { errors, isSubmitting },
   } = useForm<UserModalValues>({
-    resolver: zodResolver((isEdit ? updateUserSchema : createUserSchema) as any),
+    resolver: zodResolver(
+      (isEdit ? updateUserSchema : createUserSchema) as any,
+    ),
     defaultValues: {
       username: "",
       password: "",
@@ -127,7 +126,10 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
   const handleGeneratePassword = () => {
     const generated = generateRandomPassword(8);
-    setValue("password", generated, { shouldValidate: true, shouldDirty: true });
+    setValue("password", generated, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setShowPassword(true);
     setServerError("");
   };
@@ -252,7 +254,9 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                   <InputGroupButton
                     size="icon-xs"
                     onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
                   >
                     {showPassword ? <EyeOff /> : <Eye />}
                   </InputGroupButton>

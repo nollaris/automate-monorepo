@@ -85,10 +85,9 @@ export async function requestRefreshToken(): Promise<string | null> {
       return null;
     } catch {
       if (typeof window !== "undefined") {
-        localStorage.removeItem("token");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
-        clearAuthCookies();
+        // refresh_token is HttpOnly, so JS cannot clear it; ask the server to
+        // expire it, otherwise proxy.ts keeps bouncing /login <-> / (401 loop).
+        await authService.logout();
         window.dispatchEvent(new CustomEvent("auth:expired"));
       }
       return null;
@@ -442,9 +441,7 @@ export const requestService = {
     return data.data?.audit_trails || data.audit_trails || [];
   },
 
-  async toggleStatus(
-    ref_no: string,
-  ): Promise<{
+  async toggleStatus(ref_no: string): Promise<{
     status: string;
     message: string;
     completed_by?: number | null;
@@ -832,10 +829,7 @@ export const auditService = {
     };
   },
 
-  async getLog(
-    id: number | string,
-    signal?: AbortSignal,
-  ): Promise<AuditLog> {
+  async getLog(id: number | string, signal?: AbortSignal): Promise<AuditLog> {
     const res = await authFetch(
       `${API_BASE}/api/v1/logs/${encodeURIComponent(String(id))}`,
       { signal },

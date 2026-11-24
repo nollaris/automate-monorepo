@@ -38,7 +38,10 @@ export default function UsersLoading() {
       <Card>
         <CardContent className="space-y-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="flex items-center justify-between gap-4 py-1">
+            <div
+              key={i}
+              className="flex items-center justify-between gap-4 py-1"
+            >
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <Skeleton className="h-4 w-6 shrink-0" />
                 <Skeleton className="h-4 w-28 shrink-0" />

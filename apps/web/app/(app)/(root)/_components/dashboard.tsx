@@ -36,10 +36,7 @@ export function Dashboard() {
     [data],
   );
 
-  const recentRecords = useMemo(
-    () => data?.recent_records ?? [],
-    [data],
-  );
+  const recentRecords = useMemo(() => data?.recent_records ?? [], [data]);
 
   return (
     <div className="w-full min-w-0 space-y-4">

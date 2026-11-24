@@ -1,5 +1,9 @@
 """Services package."""
 
-from .paolo_sync_service import HOSPITAL_SCOPES, PaoloSession, PaoloSyncService
+from .automate_sync_service import (
+    HOSPITAL_SCOPES,
+    AutomateSession,
+    AutomateSyncService,
+)
 
-__all__ = ["PaoloSession", "PaoloSyncService", "HOSPITAL_SCOPES"]
+__all__ = ["AutomateSession", "AutomateSyncService", "HOSPITAL_SCOPES"]

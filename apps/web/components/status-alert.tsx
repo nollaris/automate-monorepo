@@ -62,12 +62,11 @@ export function StatusAlert({
   const Icon = config.icon;
 
   return (
-    <Alert
-      variant={config.variant}
-      className={cn(config.className, className)}
-    >
+    <Alert variant={config.variant} className={cn(config.className, className)}>
       <Icon className="size-4" />
-      {title && <AlertTitle className="text-xs font-semibold">{title}</AlertTitle>}
+      {title && (
+        <AlertTitle className="text-xs font-semibold">{title}</AlertTitle>
+      )}
       <AlertDescription className="text-xs text-current">
         {message}
       </AlertDescription>

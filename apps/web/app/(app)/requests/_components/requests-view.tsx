@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+  useRef,
+  useCallback,
+} from "react";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -8,14 +14,14 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useAuth } from "@/context/auth-context";
+import { useAuth } from "@/app/_lib/auth-context";
 import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { RequestRecord } from "@/types";
 import { RequestsTable } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
-import { UploadModal } from "@/components/upload-modal";
+import { UploadModal } from "./upload-modal";
 import { StatusAlert } from "@/components/status-alert";
 import {
   AlertDialog,
@@ -38,7 +44,10 @@ function encodeBase64Url(value: string): string {
   bytes.forEach((b) => {
     binary += String.fromCharCode(b);
   });
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
 }
 
 function decodeBase64Url(encoded: string): string | null {
@@ -153,7 +162,14 @@ export function RequestsView() {
       hospital: hospitalFilter,
       assignee: isOperator ? undefined : assigneeFilter,
     }),
-    [page, debouncedSearch, statusFilter, hospitalFilter, assigneeFilter, isOperator],
+    [
+      page,
+      debouncedSearch,
+      statusFilter,
+      hospitalFilter,
+      assigneeFilter,
+      isOperator,
+    ],
   );
 
   const listQueryKey = useMemo(
@@ -161,21 +177,19 @@ export function RequestsView() {
     [queryParams],
   );
 
-  const { data, isError, error } = useQuery(
-    {
-      queryKey: listQueryKey,
-      queryFn: ({ signal }) =>
-        requestService.getData({
-          ...queryParams,
-          signal,
-        }),
-      placeholderData: keepPreviousData,
-      staleTime: 20_000,
-      refetchOnWindowFocus: true,
-      refetchInterval: 45_000,
-      refetchIntervalInBackground: false,
-    },
-  );
+  const { data, isError, error } = useQuery({
+    queryKey: listQueryKey,
+    queryFn: ({ signal }) =>
+      requestService.getData({
+        ...queryParams,
+        signal,
+      }),
+    placeholderData: keepPreviousData,
+    staleTime: 20_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 45_000,
+    refetchIntervalInBackground: false,
+  });
 
   const { data: filterOptions } = useQuery({
     queryKey: requestKeys.filters(),
@@ -204,7 +218,8 @@ export function RequestsView() {
             return {
               ...r,
               status: nextStatus,
-              completed_by: nextStatus === "completed" ? (user?.id ?? null) : null,
+              completed_by:
+                nextStatus === "completed" ? (user?.id ?? null) : null,
               completed_by_username:
                 nextStatus === "completed" ? (user?.username ?? null) : null,
               completed_at:
@@ -252,7 +267,9 @@ export function RequestsView() {
   });
 
   const records = useMemo(() => data?.records ?? [], [data]);
-  const totalPages = data?.meta?.total_pages || Math.max(1, Math.ceil((data?.total || records.length) / 20));
+  const totalPages =
+    data?.meta?.total_pages ||
+    Math.max(1, Math.ceil((data?.total || records.length) / 20));
   const totalRecords = data?.meta?.total ?? data?.total ?? records.length;
 
   const handlePageChange = (newPage: number) => {
@@ -438,7 +455,9 @@ export function RequestsView() {
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteRecordMutation.isPending}
-              onClick={() => deletingRefNo && deleteRecordMutation.mutate(deletingRefNo)}
+              onClick={() =>
+                deletingRefNo && deleteRecordMutation.mutate(deletingRefNo)
+              }
             >
               {deleteRecordMutation.isPending ? "Removing..." : "Remove record"}
             </AlertDialogAction>

@@ -964,15 +964,9 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
         sub_th = requester_fields.get("ชื่อผู้ขอ (ภาษาไทย)", "")
         sub_en = requester_fields.get("ชื่อผู้ขอ (ภาษาอังกฤษ)", "")
         sub_id = requester_fields.get("รหัสพนักงานผู้ขอ", "")
-        result["ชื่อผู้เขียน (ภาษาไทย)"] = (
-            "" if is_empty_or_no_data(sub_th) else sub_th
-        )
-        result["ชื่อผู้เขียน (ภาษาอังกฤษ)"] = (
-            "" if is_empty_or_no_data(sub_en) else sub_en
-        )
-        result["รหัสพนักงานผู้เขียน"] = (
-            "" if is_empty_or_no_data(sub_id) else sub_id
-        )
+        result["ชื่อผู้เขียน (ภาษาไทย)"] = "" if is_empty_or_no_data(sub_th) else sub_th
+        result["ชื่อผู้เขียน (ภาษาอังกฤษ)"] = "" if is_empty_or_no_data(sub_en) else sub_en
+        result["รหัสพนักงานผู้เขียน"] = "" if is_empty_or_no_data(sub_id) else sub_id
 
     # 4. Department / Division / Section hierarchy: ฝ่าย > แผนก > ส่วน
     raw_div = person.get("ฝ่าย", "")

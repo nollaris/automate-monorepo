@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/ui/components/dialog";
-import { ChangePasswordForm } from "@/components/change-password-form";
+import { ChangePasswordForm } from "./change-password-form";
 import { KeyRound } from "lucide-react";
 
 export interface ForceChangePasswordModalProps {

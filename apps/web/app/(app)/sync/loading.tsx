@@ -46,7 +46,10 @@ export default function SyncLoading() {
       <Card>
         <CardContent className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="flex items-center justify-between gap-4 py-1">
+            <div
+              key={i}
+              className="flex items-center justify-between gap-4 py-1"
+            >
               <Skeleton className="h-4 w-20" />
               <Skeleton className="h-4 w-24" />
               <Skeleton className="h-4 w-36 flex-1" />

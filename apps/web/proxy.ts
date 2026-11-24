@@ -22,7 +22,7 @@ function isJwtExpired(token: string | undefined): boolean {
   }
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Bypass internal Next.js routes, static files, and api routes
@@ -44,7 +44,9 @@ export function middleware(request: NextRequest) {
   const hasActiveSession = isAccessValid || isRefreshValid;
 
   if (isAuthPage) {
-    if (hasActiveSession) {
+    // Only an access token counts here: a refresh-only session that the server
+    // rejected would otherwise redirect /login -> / -> /login forever.
+    if (isAccessValid) {
       return NextResponse.redirect(new URL("/", request.url));
     }
     // Clean up any stale expired cookies on login page

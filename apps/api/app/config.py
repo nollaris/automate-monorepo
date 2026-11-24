@@ -60,8 +60,6 @@ class Settings(BaseSettings):
 
     PAOLO_BASE_URL: str = "https://automate.paolohospital.com"
     PAOLO_AUTH_URL: str = "https://automate-auth.phyathai.com"
-    PAOLO_USERNAME: str = ""
-    PAOLO_PASSWORD: str = ""
     PAOLO_SKIP_EXISTING: bool = True
 
     @model_validator(mode="after")
@@ -112,6 +110,4 @@ DATABASE_URL: str = settings.DATABASE_URL or ""
 
 PAOLO_BASE_URL = settings.PAOLO_BASE_URL
 PAOLO_AUTH_URL = settings.PAOLO_AUTH_URL
-PAOLO_USERNAME = settings.PAOLO_USERNAME
-PAOLO_PASSWORD = settings.PAOLO_PASSWORD
 PAOLO_SKIP_EXISTING = settings.PAOLO_SKIP_EXISTING

@@ -8,7 +8,7 @@ from .. import database as db
 from ..dependencies import require_role
 from ..schemas.common import ApiResponse, api_success
 from ..schemas.sync import SyncRequest, SyncScopeItem
-from ..services.paolo_sync_service import HOSPITAL_SCOPES, PaoloSyncService
+from ..services.automate_sync_service import HOSPITAL_SCOPES, AutomateSyncService
 from ..services.sync_jobs import JobBusyError, job_manager
 
 router = APIRouter(prefix="/api/v1/sync", tags=["sync"])
@@ -128,7 +128,7 @@ async def start_paolo_sync(
     Initiates synchronization from https://automate.paolohospital.com/
     Streams progress updates via Server-Sent Events (SSE).
     """
-    service = PaoloSyncService(
+    service = AutomateSyncService(
         username=payload.username,
         password=payload.password,
         hospital_scope=payload.hospital,

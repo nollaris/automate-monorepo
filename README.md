@@ -38,12 +38,12 @@ pnpm setup
 cp .env.example .env
 ```
 
-Edit `.env` and set at least:
+Edit `.env` and set:
 
 - `SECRET_KEY`: generate one with `openssl rand -hex 32`.
-- `DATABASE_PASSWORD` and the other `DATABASE_*` values for your PostgreSQL server.
+- `DATABASE_PASSWORD` for your PostgreSQL server.
 - `ADMIN_PASSWORD`: password for the initial admin account.
-- `COOKIE_SECURE=false` when you use plain `http://localhost` (set it to `true` only over HTTPS).
+- `NEXT_PUBLIC_URL` and `FORWARDED_ALLOW_IPS` are only needed for production Compose; set them in a separate production env file as described below.
 
 ```bash
 # 3. Create the database schema and the default RBAC users
@@ -62,28 +62,31 @@ pnpm dev
 
 ### Environment variables
 
-All services read configuration from environment variables. A `.env` file is only a convenience for Compose and local development. The images do not need one.
+Services read configuration from environment variables. The checked-in `.env.example` contains secrets and deployment-specific values only; project defaults are defined in the application and Compose files. A `.env` file is a convenience for Compose and local development. The images do not need one.
 
 | Variable                                           | Required | Default                 | Description                                                    |
 | :------------------------------------------------- | :------- | :---------------------- | :------------------------------------------------------------- |
 | `SECRET_KEY`                                       | Yes      | none                    | Secret used to sign tokens. Use a long random value.           |
 | `DATABASE_PASSWORD`                                | Yes      | none                    | PostgreSQL password.                                           |
-| `DATABASE_HOST` / `DATABASE_PORT`                  | No       | `localhost` / `5432`    | PostgreSQL address. Compose overrides the host with `postgres`. |
+| `DATABASE_HOST` / `DATABASE_PORT`                  | No       | `localhost` / `5432`    | PostgreSQL address for local development. Production Compose uses its internal `postgres:5432` service. |
 | `DATABASE_USER` / `DATABASE_NAME`                  | No       | `automate` / `automate` | PostgreSQL user and database.                                  |
-| `ADMIN_USERNAME` / `ADMIN_PASSWORD`                | No       | `admin` / empty         | Initial admin account used by the seed script.                 |
+| `ADMIN_USERNAME`                                   | No       | `admin`                  | Initial admin username used by the seed script.               |
+| `ADMIN_PASSWORD`                                   | Production Compose | none        | Initial admin password used by the seed script.               |
 | `NEXT_PUBLIC_URL`                                  | Yes (production) | none            | Public URL of the web app. The API uses it for its CORS allowlist. |
-| `COOKIE_SECURE`                                    | No       | `false` (`true` in `.env.example`) | Send cookies over HTTPS only. Keep `false` for plain HTTP. |
+| `COOKIE_SECURE`                                    | No       | `false` (`true` in production Compose) | Send cookies over HTTPS only. Production Compose forces this on; local plain HTTP uses the default. |
 | `JWT_ALGORITHM`                                    | No       | `HS256`                 | JWT signing algorithm.                                         |
 | `ACCESS_TOKEN_EXPIRE_MINUTES`                      | No       | `5`                     | Access token lifetime.                                         |
 | `REFRESH_TOKEN_EXPIRE_DAYS`                        | No       | `1`                     | Refresh token lifetime.                                        |
-| `API_URL`                                          | No       | `http://api:8000`       | Internal API address that the web server proxies `/api/*` to.  |
-| `NEXT_PUBLIC_API_URL`                              | No       | `http://localhost:8000` | API address for local development.                             |
+| `API_URL`                                          | No       | `http://127.0.0.1:8000` in local dev | Internal API address that the web server proxies `/api/*` to. Production Compose fixes this to `http://api:8000`. |
+| `NEXT_PUBLIC_API_URL`                              | No       | unset                   | Optional API proxy override; do not set it in production Compose. |
 | `API_PORT` / `WEB_PORT`                            | No       | `8000` / `3000`         | Ports the services listen on.                                  |
-| `FORWARDED_ALLOW_IPS`                              | No       | `*`                     | Proxy IPs the API trusts for `X-Forwarded-*` headers.          |
+| `FORWARDED_ALLOW_IPS`                              | Production Compose | none | Trusted proxy IPs/CIDRs for `X-Forwarded-*` headers. Required by production Compose; set narrowly. |
 | `API_IMAGE` / `WEB_IMAGE` / `IMAGE_TAG`            | No       | `automate-api` / `automate-web` / `latest` | Image names and tag used by `docker-compose.yaml`. |
 | `TZ`                                               | No       | `Asia/Bangkok`          | Container time zone.                                           |
 
-See [`.env.example`](./.env.example) for the full template.
+Paolo portal credentials are entered when starting a sync (in the UI or CLI), not read from `.env`.
+
+See [`.env.example`](./.env.example) for the secrets and deployment-specific settings. Defaults such as ports, database service host, token lifetimes, and timezone are configured by the project.
 
 ---
 
@@ -132,12 +135,16 @@ docker load -i automate-images.tar
 [`docker-compose.yaml`](./docker-compose.yaml) starts PostgreSQL, the API and the web app. PostgreSQL is not published to the host. The web app binds to `127.0.0.1:3000` so a reverse proxy (Nginx, HAProxy) can sit in front of it.
 
 ```bash
-# 1. Provide the configuration, either with a .env file...
-cp .env.example .env   # then edit SECRET_KEY, DATABASE_PASSWORD, ADMIN_PASSWORD, NEXT_PUBLIC_URL
-# ...or by exporting variables in your shell, CI or platform (for example Portainer)
+# 1. Use a separate production env file so local development settings cannot leak into deployment
+cp .env.example .env.production
+# Set SECRET_KEY, DATABASE_PASSWORD, ADMIN_PASSWORD, NEXT_PUBLIC_URL and FORWARDED_ALLOW_IPS in it.
+# Alternatively inject the values through your platform and omit --env-file below;
+# ensure no development .env file is loaded by Compose.
 export SECRET_KEY="$(openssl rand -hex 32)"
 export DATABASE_PASSWORD="a-strong-password"
+export ADMIN_PASSWORD="a-strong-initial-password"
 export NEXT_PUBLIC_URL="https://automate.example.com"
+export FORWARDED_ALLOW_IPS="your-reverse-proxy-ip-or-cidr"
 
 # 2. Optional: pin the image names and tag
 export API_IMAGE=registry.example.com/automate-api
@@ -145,18 +152,17 @@ export WEB_IMAGE=registry.example.com/automate-web
 export IMAGE_TAG=1.0.0
 
 # 3. Start the stack
-docker compose up -d
-# With a .env file: pnpm docker:up:image
+docker compose --env-file .env.production up -d
 
 # 4. Create the schema and the default users (first deployment only)
-docker compose exec api python -m app.seed
+docker compose --env-file .env.production exec api python -m app.seed
 
 # 5. Check status and logs
-docker compose ps
-docker compose logs -f api web
+docker compose --env-file .env.production ps
+docker compose --env-file .env.production logs -f api web
 
 # 6. Stop the stack
-docker compose down
+docker compose --env-file .env.production down
 ```
 
 ### Option B: `docker run`

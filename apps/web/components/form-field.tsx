@@ -67,7 +67,10 @@ export const FormField = React.forwardRef<HTMLInputElement, FormFieldProps>(
     return (
       <div className={cn("w-full space-y-1.5", containerClassName)}>
         {label && (
-          <Label htmlFor={fieldId} className="text-xs font-medium text-foreground">
+          <Label
+            htmlFor={fieldId}
+            className="text-xs font-medium text-foreground"
+          >
             {label}
           </Label>
         )}

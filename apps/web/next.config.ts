@@ -1,4 +1,3 @@
-import path from "path";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -10,13 +9,7 @@ const nextConfig: NextConfig = {
       cn: "./node_modules/cn/dist/index.js",
     },
   },
-  webpack: (config) => {
-    config.resolve.alias = {
-      ...(config.resolve.alias || {}),
-      cn: path.resolve(__dirname, "node_modules/cn/dist/index.js"),
-    };
-    return config;
-  },
 };
 
 export default nextConfig;
+

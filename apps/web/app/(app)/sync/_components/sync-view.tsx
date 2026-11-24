@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useAuth } from "@/context/auth-context";
+import { useAuth } from "@/app/_lib/auth-context";
 import { syncService, type SyncJob } from "@/lib/api";
 import { requestKeys, syncKeys } from "@/lib/query-keys";
 import { syncJobSchema, type SyncJobFormValues } from "@/lib/schemas/sync";
@@ -167,7 +167,9 @@ export function SyncView() {
     const jobKey = currentJob?.id ? `${currentJob.id}:${status}` : null;
     if (
       jobKey &&
-      (status === "completed" || status === "error" || status === "cancelled") &&
+      (status === "completed" ||
+        status === "error" ||
+        status === "cancelled") &&
       lastTerminalStatusRef.current !== jobKey
     ) {
       lastTerminalStatusRef.current = jobKey;
@@ -268,14 +270,14 @@ export function SyncView() {
     setTimeout(() => setCopiedLogs(false), 2000);
   };
 
-  const statusBadgeVariant: "default" | "secondary" | "destructive" | "outline" =
-    isRunning
-      ? "default"
-      : currentJob?.status === "completed"
-        ? "secondary"
-        : currentJob?.status === "error"
-          ? "destructive"
-          : "outline";
+  const statusBadgeVariant:
+    "default" | "secondary" | "destructive" | "outline" = isRunning
+    ? "default"
+    : currentJob?.status === "completed"
+      ? "secondary"
+      : currentJob?.status === "error"
+        ? "destructive"
+        : "outline";
 
   const startButtonLabel = isStarting
     ? "Connecting to portal..."
@@ -358,7 +360,10 @@ export function SyncView() {
                             </span>
                           </div>
                         </div>
-                        <Badge variant="outline" className="ml-2 shrink-0 font-mono">
+                        <Badge
+                          variant="outline"
+                          className="ml-2 shrink-0 font-mono"
+                        >
                           {item.key}
                         </Badge>
                       </label>
@@ -397,7 +402,9 @@ export function SyncView() {
 
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-1.5">
-                        <Label htmlFor="sync-username">Portal username / ID</Label>
+                        <Label htmlFor="sync-username">
+                          Portal username / ID
+                        </Label>
                         <Input
                           id="sync-username"
                           type="text"
@@ -579,9 +586,7 @@ export function SyncView() {
                       key={idx}
                       className="rounded px-1 py-0.5 hover:bg-zinc-900/60"
                     >
-                      <span className="mr-2 select-none text-zinc-500">
-                        ›
-                      </span>
+                      <span className="mr-2 select-none text-zinc-500">›</span>
                       <span
                         className={
                           line.includes("ERROR") ? "text-destructive" : ""
@@ -643,10 +648,7 @@ export function SyncView() {
             <AlertDialogCancel disabled={cancelling}>
               Keep running
             </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={cancelling}
-              onClick={handleCancelSync}
-            >
+            <AlertDialogAction disabled={cancelling} onClick={handleCancelSync}>
               {cancelling ? "Cancelling..." : "Cancel sync"}
             </AlertDialogAction>
           </AlertDialogFooter>

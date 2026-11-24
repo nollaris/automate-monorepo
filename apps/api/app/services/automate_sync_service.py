@@ -1,5 +1,5 @@
 """
-Paolo Automate Sync Service: Connects to https://automate.paolohospital.com/ and
+Automate Sync Service: Connects to https://automate.paolohospital.com/ and
 https://automate.phyathai.com/ via OIDC SSO, navigates to /th/Task/MyTask,
 clicks rows to open task modals, extracts request fields directly from the
 modal DOM elements, and saves records into PostgreSQL.
@@ -34,7 +34,7 @@ from ..database import (
 )
 from ..form_parser import COLUMNS, is_allowed_ref_no
 
-logger = logging.getLogger("paolo_sync_service")
+logger = logging.getLogger("automate_sync_service")
 
 REF_NO_RE = re.compile(r"[A-Za-z]{3,8}-\d{2}-\d{4,8}")
 BLOCK_MARKERS = (
@@ -81,8 +81,8 @@ DEFAULT_USER_AGENT = (
 )
 
 
-class PaoloSession:
-    """Manages HTTP authentication and session state for automate.paolohospital.com."""
+class AutomateSession:
+    """Manages HTTP authentication and session state for Automate portals."""
 
     def __init__(
         self,
@@ -724,8 +724,7 @@ def parse_printable_html(
                     elif "Reset" in combined_label:
                         record["ประเภทการขอ"] = "ขอ Reset Password"
                     elif any(
-                        k in combined_label
-                        for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]
+                        k in combined_label for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]
                     ):
                         record["ประเภทการขอ"] = "ขอเพิ่ม/เปลี่ยนสิทธิ์"
                     elif any(k in combined_label for k in ["ยกเลิก", "ลบ"]):
@@ -742,20 +741,17 @@ def parse_printable_html(
                 if "VPN" in combined_label:
                     record["VPN (เฉพาะรังสีแพทย์)"] = "Y"
             elif val:
-                if (
-                    not record.get("Ref No")
-                    and re.match(r"^[A-Za-z]{3,8}-\d{2}-\d{4,8}$", val)
+                if not record.get("Ref No") and re.match(
+                    r"^[A-Za-z]{3,8}-\d{2}-\d{4,8}$", val
                 ):
                     record["Ref No"] = val
                 elif not record.get("รหัสพนักงานผู้ขอ") and any(
-                    k in combined_label.lower()
-                    for k in ["emp", "รหัสพนักงาน"]
+                    k in combined_label.lower() for k in ["emp", "รหัสพนักงาน"]
                 ):
                     if re.match(r"^\d{4,12}$", val):
                         record["รหัสพนักงานผู้ขอ"] = val
                 elif not record.get("เลขที่บัตรประชาชน") and any(
-                    k in combined_label.lower()
-                    for k in ["citizen", "บัตรประชาชน"]
+                    k in combined_label.lower() for k in ["citizen", "บัตรประชาชน"]
                 ):
                     clean_cid = re.sub(r"\D", "", val)
                     if len(clean_cid) == 13:
@@ -879,7 +875,11 @@ def expand_modal_sections(modal_el) -> None:
                     expanded == "false"
                     or "collapsed" in cls
                     or has_down_icon
-                    or ("Audit Trails" in text and expanded != "true" and not toggle.query_selector("i.fa-chevron-up, .fa-chevron-up"))
+                    or (
+                        "Audit Trails" in text
+                        and expanded != "true"
+                        and not toggle.query_selector("i.fa-chevron-up, .fa-chevron-up")
+                    )
                 ):
                     toggle.click()
                     sleep(0.2)
@@ -925,7 +925,7 @@ def parse_audit_trails_from_html(html_text: str) -> list[dict[str, Any]]:
         headers = [th.get_text(" ", strip=True) for th in thead.find_all(["th", "td"])]
 
     tbody = target_table.find("tbody") or target_table
-    for idx, tr in enumerate(tbody.find_all("tr"), start=1):
+    for _idx, tr in enumerate(tbody.find_all("tr"), start=1):
         td_els = tr.find_all(["td", "th"])
         cells = []
         cell_titles = []
@@ -964,7 +964,10 @@ def parse_audit_trails_from_html(html_text: str) -> list[dict[str, Any]]:
             # Check timestamp headers BEFORE "กระทำ" because "วันที่กระทำ" contains "กระทำ",
             # and match "at"/"by" as whole words so substrings like "status" never match "at".
             if not action_at and (
-                any(w in kl for w in ["วันที่", "date", "time", "เวลา", "created_at", "action_at"])
+                any(
+                    w in kl
+                    for w in ["วันที่", "date", "time", "เวลา", "created_at", "action_at"]
+                )
                 or bool(re.search(r"\bat\b", kl))
             ):
                 action_at = cell_titles[c_idx] or v
@@ -980,12 +983,20 @@ def parse_audit_trails_from_html(html_text: str) -> list[dict[str, Any]]:
             ):
                 status = v
             elif not action and any(
-                w in kl for w in ["action", "activity", "การดำเนินการ", "กระทำ", "ขั้นตอน", "step"]
+                w in kl
+                for w in ["action", "activity", "การดำเนินการ", "กระทำ", "ขั้นตอน", "step"]
             ):
                 action = v
             elif not comment and any(
                 w in kl
-                for w in ["comment", "remark", "note", "หมายเหตุ", "รายละเอียด", "สถานะล่าสุด"]
+                for w in [
+                    "comment",
+                    "remark",
+                    "note",
+                    "หมายเหตุ",
+                    "รายละเอียด",
+                    "สถานะล่าสุด",
+                ]
             ):
                 comment = v
 
@@ -1012,7 +1023,7 @@ def parse_audit_trails_from_html(html_text: str) -> list[dict[str, Any]]:
     return trails
 
 
-class PaoloSyncService:
+class AutomateSyncService:
     """
     Orchestrates syncing requests from /th/Task/MyTask into PostgreSQL.
     Executes in a dedicated background worker thread with WindowsProactorEventLoopPolicy.
@@ -1029,7 +1040,7 @@ class PaoloSyncService:
         self.password = password
         self.hospital_scope = hospital_scope.lower()
         self.headless = headless
-        self.session = PaoloSession(username=self.username, password=self.password)
+        self.session = AutomateSession(username=self.username, password=self.password)
         self._cancel_event = threading.Event()
 
     def cancel(self) -> None:
@@ -1237,7 +1248,9 @@ class PaoloSyncService:
                             "Table rows selector timed out for %s", hosp_name
                         )
 
-                    has_primary_table = page.query_selector("#table-primary") is not None
+                    has_primary_table = (
+                        page.query_selector("#table-primary") is not None
+                    )
                     if has_primary_table:
                         row_selector = (
                             PRIMARY_ROW_SEL
@@ -1483,7 +1496,9 @@ class PaoloSyncService:
                                 modal_html, dom_controls = extract_modal_data(modal_el)
 
                             # Direct fetch fallback using row data-url when card click failed or returned empty HTML
-                            if (modal_el is None or not modal_html.strip()) and data_url:
+                            if (
+                                modal_el is None or not modal_html.strip()
+                            ) and data_url:
                                 full_data_url = urljoin(page.url, data_url)
                                 try:
                                     fetched_html = page.evaluate(

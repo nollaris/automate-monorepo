@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useAuth } from "@/context/auth-context";
+import { useAuth } from "@/app/_lib/auth-context";
 import { authService } from "@/lib/api";
 import { generateRandomPassword } from "@/lib/password";
 import {
@@ -93,7 +93,10 @@ export function ChangePasswordForm({
 
   const handleGeneratePassword = () => {
     const generated = generateRandomPassword(8);
-    setValue("newPassword", generated, { shouldValidate: true, shouldDirty: true });
+    setValue("newPassword", generated, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setValue("confirmPassword", generated, {
       shouldValidate: true,
       shouldDirty: true,
@@ -137,7 +140,11 @@ export function ChangePasswordForm({
         </div>
       )}
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
+      <form
+        onSubmit={handleSubmit(onSubmit)}
+        className="space-y-3.5"
+        noValidate
+      >
         <div
           className={
             variant === "section"

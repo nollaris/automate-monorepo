@@ -33,8 +33,10 @@ const TONE_CLASSES = {
 
 export type StatusBadgeTone = keyof typeof TONE_CLASSES;
 
-export interface StatusBadgeProps
-  extends Omit<React.ComponentProps<typeof Badge>, "variant"> {
+export interface StatusBadgeProps extends Omit<
+  React.ComponentProps<typeof Badge>,
+  "variant"
+> {
   tone?: StatusBadgeTone;
   icon?: React.ReactNode;
   dot?: boolean;

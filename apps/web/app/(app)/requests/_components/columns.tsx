@@ -31,7 +31,7 @@ import {
 
 export const REQUEST_COLUMN_LABELS: Record<string, string> = {
   "Ref No": "Request No.",
-  "ประเภทการขอ": "Type",
+  ประเภทการขอ: "Type",
   requester: "Requester",
   hospital: "Hospital",
   scope: "Scope",

@@ -136,7 +136,7 @@ export function StatsGraph({ stats, records }: StatsGraphProps) {
   const activePoint =
     hoveredIdx !== null && coords[hoveredIdx]
       ? coords[hoveredIdx]
-      : coords[coords.length - 1] ?? null;
+      : (coords[coords.length - 1] ?? null);
 
   return (
     <Card>
@@ -197,7 +197,8 @@ export function StatsGraph({ stats, records }: StatsGraphProps) {
               </EmptyMedia>
               <EmptyTitle>No statistic data yet</EmptyTitle>
               <EmptyDescription>
-                Daily request statistics will appear once dated requests are available.
+                Daily request statistics will appear once dated requests are
+                available.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -212,8 +213,16 @@ export function StatsGraph({ stats, records }: StatsGraphProps) {
             >
               <defs>
                 <linearGradient id="statsAreaFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--primary)" stopOpacity="0.22" />
-                  <stop offset="100%" stopColor="var(--primary)" stopOpacity="0.01" />
+                  <stop
+                    offset="0%"
+                    stopColor="var(--primary)"
+                    stopOpacity="0.22"
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor="var(--primary)"
+                    stopOpacity="0.01"
+                  />
                 </linearGradient>
               </defs>
 
@@ -282,9 +291,15 @@ export function StatsGraph({ stats, records }: StatsGraphProps) {
                         className="cursor-pointer"
                       >
                         <rect
-                          x={c.x - Math.max(plotW / Math.max(coords.length, 1) / 2, 12)}
+                          x={
+                            c.x -
+                            Math.max(plotW / Math.max(coords.length, 1) / 2, 12)
+                          }
                           y={pad.top}
-                          width={Math.max(plotW / Math.max(coords.length, 1), 24)}
+                          width={Math.max(
+                            plotW / Math.max(coords.length, 1),
+                            24,
+                          )}
                           height={plotH + pad.bottom}
                           fill="transparent"
                         />

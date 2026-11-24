@@ -19,13 +19,7 @@ export interface NavItem {
   exact?: boolean;
 }
 
-export function NavMain({
-  label,
-  items,
-}: {
-  label: string;
-  items: NavItem[];
-}) {
+export function NavMain({ label, items }: { label: string; items: NavItem[] }) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
 

@@ -29,7 +29,10 @@ export default function RequestsLoading() {
         </CardHeader>
         <CardContent className="space-y-3">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="flex items-center justify-between gap-4 py-1">
+            <div
+              key={i}
+              className="flex items-center justify-between gap-4 py-1"
+            >
               <Skeleton className="h-4 w-28" />
               <Skeleton className="h-4 w-48 flex-1" />
               <Skeleton className="h-4 w-24" />

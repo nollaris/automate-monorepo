@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
-import { AuthProvider } from "@/context/auth-context";
+import { AuthProvider } from "../_lib/auth-context";
 import { GlobalLoadingBar } from "./global-loading-bar";
 
 export function Providers({ children }: { children: React.ReactNode }) {

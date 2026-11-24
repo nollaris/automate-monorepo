@@ -6,11 +6,14 @@ import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/context/auth-context";
+import { useAuth } from "@/app/_lib/auth-context";
 import { requestService, userService } from "@/lib/api";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
-import { createUserSchema, type CreateUserFormValues } from "@/lib/schemas/user";
+import {
+  createUserSchema,
+  type CreateUserFormValues,
+} from "@/lib/schemas/user";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -114,7 +117,10 @@ export function CreateUserView() {
 
   const handleGeneratePassword = () => {
     const generated = generateRandomPassword(8);
-    setValue("password", generated, { shouldValidate: true, shouldDirty: true });
+    setValue("password", generated, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
     setShowPassword(true);
     setServerError("");
   };

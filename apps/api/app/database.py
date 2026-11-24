@@ -7,10 +7,8 @@ Uses PostgreSQL (psycopg v3) for persistent storage with:
 - Strict types: TIMESTAMPTZ, BOOLEAN, UUID, JSONB, INET
 """
 
-import base64
 import csv
 import hashlib
-import hmac
 import io
 import ipaddress
 import json
@@ -18,16 +16,10 @@ import logging
 import os
 import re
 import secrets
-import threading
 import uuid
-from collections.abc import Sequence
-from datetime import UTC, datetime
 from typing import Any
-from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
-from cryptography.fernet import Fernet, InvalidToken
-from psycopg.rows import dict_row
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .config import (  # noqa: F401
@@ -36,6 +28,25 @@ from .config import (  # noqa: F401
     DATABASE_URL,
     SECRET_KEY,
     load_env,
+)
+from .db.connection import (  # noqa: F401
+    _INIT_DB_ADVISORY_LOCK_KEY,
+    _init_db_lock,
+    _initialized_dsns,
+    _mask_dsn,
+    _pg_dict_row,
+    _resolve_dsn,
+    ensure_db_initialized,
+    get_db_connection,
+    init_db,
+)
+from .db.migrations import _init_db_locked  # noqa: F401
+from .db.security import (  # noqa: F401
+    _get_citizen_id_fernet,
+    _resolve_pepper_bytes,
+    compute_citizen_id_hmac,
+    decrypt_citizen_id,
+    encrypt_citizen_id,
 )
 from .form_parser import normalize_thai_text
 
@@ -83,7 +94,11 @@ def _clean_text(val: Any) -> str | None:
     if val is None:
         return None
     s = str(val).strip()
-    if not s or re.fullmatch(r"[-—_]+", s) or s.lower() in ("no data", "n/a", "none", "null"):
+    if (
+        not s
+        or re.fullmatch(r"[-—_]+", s)
+        or s.lower() in ("no data", "n/a", "none", "null")
+    ):
         return None
     return s
 
@@ -99,58 +114,6 @@ def _normalize_req_type(val: Any) -> str:
     s = normalize_thai_text(val) if val else ""
     s = s.strip()
     return s if s in VALID_REQ_TYPES else "ไม่ระบุ"
-
-
-def _resolve_pepper_bytes() -> bytes:
-    """Derives citizen ID HMAC key bytes deterministically from SECRET_KEY."""
-    derived = hmac.new(
-        SECRET_KEY.encode("utf-8"), b"citizen_id_pepper_v1", hashlib.sha256
-    ).hexdigest()
-    return derived.encode("utf-8")
-
-
-def _get_citizen_id_fernet() -> Fernet:
-    """Derives a Fernet encryption key deterministically from SECRET_KEY."""
-    key_bytes = hmac.new(
-        SECRET_KEY.encode("utf-8"), b"citizen_id_enc_v1", hashlib.sha256
-    ).digest()
-    return Fernet(base64.urlsafe_b64encode(key_bytes))
-
-
-def encrypt_citizen_id(raw_citizen_id: str | None) -> str | None:
-    """Encrypts citizen_id for at-rest storage; never returns plaintext."""
-    if not raw_citizen_id:
-        return None
-    return _get_citizen_id_fernet().encrypt(raw_citizen_id.encode("utf-8")).decode("utf-8")
-
-
-def decrypt_citizen_id(encrypted_citizen_id: str | None) -> str | None:
-    """Decrypts stored citizen_id for authorized backend responses."""
-    if not encrypted_citizen_id:
-        return None
-    try:
-        return (
-            _get_citizen_id_fernet()
-            .decrypt(encrypted_citizen_id.encode("utf-8"))
-            .decode("utf-8")
-        )
-    except InvalidToken:
-        return None
-
-
-def compute_citizen_id_hmac(raw_citizen_id: str | None) -> tuple[str | None, str | None]:
-    """
-    Computes PDPA-safe (citizen_id_hash, citizen_id_last4) from raw citizen ID input.
-    Returns (None, None) when blank or all zeros.
-    """
-    if not raw_citizen_id:
-        return None, None
-    digits = re.sub(r"\D", "", str(raw_citizen_id))
-    if not digits or set(digits) == {"0"}:
-        return None, None
-    digest = hmac.new(_resolve_pepper_bytes(), digits.encode("utf-8"), hashlib.sha256).hexdigest()
-    last4 = digits[-4:] if len(digits) >= 4 else None
-    return digest, last4
 
 
 def _coerce_uuid_str(val: str | None) -> str:
@@ -169,746 +132,6 @@ def _safe_inet(ip_address: str | None) -> str | None:
         return str(ipaddress.ip_address(s))
     except ValueError:
         return None
-
-
-def _pg_dict_row(cursor: psycopg.Cursor[Any]):
-    """Row factory that normalizes datetime, UUID, and INET values to clean JSON primitives."""
-    base_maker = dict_row(cursor)
-
-    def make_row(values: Sequence[Any]) -> dict[str, Any]:
-        row = base_maker(values)
-        for key, value in row.items():
-            if isinstance(value, datetime):
-                dt = (
-                    value.astimezone(UTC)
-                    if value.tzinfo is not None
-                    else value.replace(tzinfo=UTC)
-                )
-                row[key] = dt.isoformat()
-            elif isinstance(value, uuid.UUID):
-                row[key] = str(value)
-            elif isinstance(value, (ipaddress.IPv4Address, ipaddress.IPv6Address)):
-                row[key] = str(value)
-        return row
-
-    return make_row
-
-
-def _resolve_dsn(dsn: str | None = None) -> str:
-    if dsn:
-        if not dsn.startswith(("postgresql://", "postgres://")):
-            raise ValueError(
-                "Only PostgreSQL DSNs (postgresql:// or postgres://) are supported."
-            )
-        return dsn
-    return DATABASE_URL
-
-
-def _mask_dsn(dsn: str) -> str:
-    """Masks password in a PostgreSQL connection URI for safe diagnostics output."""
-    try:
-        parsed = urlsplit(dsn)
-        if parsed.password is None:
-            return dsn
-        netloc = parsed.hostname or ""
-        if parsed.port:
-            netloc = f"{netloc}:{parsed.port}"
-        if parsed.username:
-            netloc = f"{parsed.username}:***@{netloc}"
-        return urlunsplit(
-            (parsed.scheme, netloc, parsed.path, parsed.query, parsed.fragment)
-        )
-    except Exception:
-        return "postgresql://***"
-
-
-_INIT_DB_ADVISORY_LOCK_KEY = 0x4155544F_494E4954  # "AUTOINIT"
-_init_db_lock = threading.Lock()
-_initialized_dsns: set[str] = set()
-
-
-def get_db_connection(dsn: str | None = None) -> psycopg.Connection[Any]:
-    target_dsn = _resolve_dsn(dsn)
-    return psycopg.connect(target_dsn, row_factory=_pg_dict_row, connect_timeout=30)
-
-
-def ensure_db_initialized(dsn: str | None = None) -> None:
-    """Initializes the database schema once per DSN in the current process."""
-    target_dsn = _resolve_dsn(dsn)
-    if target_dsn in _initialized_dsns:
-        return
-    with _init_db_lock:
-        if target_dsn in _initialized_dsns:
-            return
-        _init_db_locked(target_dsn)
-
-
-def init_db(dsn: str | None = None) -> None:
-    """Initializes PostgreSQL 18 normalized schema tables, triggers, indexes, and master seeds."""
-    target_dsn = _resolve_dsn(dsn)
-    with _init_db_lock:
-        _init_db_locked(target_dsn)
-
-
-def _init_db_locked(dsn: str) -> None:
-    """Executes schema initialization under _init_db_lock and a PostgreSQL advisory lock."""
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        # Serialize DDL across processes/workers to prevent PostgreSQL "tuple concurrently updated"
-        cursor.execute(
-            "SELECT pg_advisory_xact_lock(%s)",
-            (_INIT_DB_ADVISORY_LOCK_KEY,),
-        )
-
-        # Enable pg_trgm if missing (guarded so non-superusers don't fail if already installed)
-        cursor.execute("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
-        if not cursor.fetchone():
-            try:
-                cursor.execute("SAVEPOINT sp_trgm")
-                cursor.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
-                cursor.execute("RELEASE SAVEPOINT sp_trgm")
-            except Exception:
-                cursor.execute("ROLLBACK TO SAVEPOINT sp_trgm")
-
-        cursor.execute(
-            """
-            CREATE OR REPLACE FUNCTION public.fn_set_updated_at()
-            RETURNS TRIGGER
-            LANGUAGE plpgsql
-            AS $$
-            BEGIN
-                NEW.updated_at := CURRENT_TIMESTAMP;
-                RETURN NEW;
-            END;
-            $$;
-            """
-        )
-
-        # 1. hospitals
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.hospitals (
-                id              INTEGER GENERATED ALWAYS AS IDENTITY,
-                code            TEXT NOT NULL,
-                name_th         TEXT NOT NULL,
-                name_en         TEXT,
-                hospital_group  TEXT NOT NULL,
-                is_active       BOOLEAN NOT NULL DEFAULT TRUE,
-                created_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_hospitals PRIMARY KEY (id),
-                CONSTRAINT uq_hospitals_code UNIQUE (code),
-                CONSTRAINT uq_hospitals_name_th UNIQUE (name_th),
-                CONSTRAINT chk_hospitals_code_format CHECK (code = upper(btrim(code)) AND btrim(code) <> ''),
-                CONSTRAINT chk_hospitals_name_th_not_blank CHECK (btrim(name_th) <> ''),
-                CONSTRAINT chk_hospitals_name_en_not_blank CHECK (name_en IS NULL OR btrim(name_en) <> ''),
-                CONSTRAINT chk_hospitals_group CHECK (hospital_group IN ('phyathai', 'paolo', 'prasit', 'other'))
-            )
-            """
-        )
-        cursor.execute(
-            """
-            CREATE OR REPLACE TRIGGER trg_hospitals_updated_at
-            BEFORE UPDATE ON public.hospitals
-            FOR EACH ROW
-            EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 2. account_types
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.account_types (
-                id              INTEGER GENERATED ALWAYS AS IDENTITY,
-                code            TEXT NOT NULL,
-                name_th         TEXT NOT NULL,
-                name_en         TEXT,
-                sort_order      SMALLINT NOT NULL DEFAULT 0,
-                is_active       BOOLEAN NOT NULL DEFAULT TRUE,
-                created_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_account_types PRIMARY KEY (id),
-                CONSTRAINT uq_account_types_code UNIQUE (code),
-                CONSTRAINT uq_account_types_name_th UNIQUE (name_th),
-                CONSTRAINT chk_account_types_code_format CHECK (code = upper(btrim(code)) AND btrim(code) <> ''),
-                CONSTRAINT chk_account_types_name_th_not_blank CHECK (btrim(name_th) <> ''),
-                CONSTRAINT chk_account_types_name_en_not_blank CHECK (name_en IS NULL OR btrim(name_en) <> ''),
-                CONSTRAINT chk_account_types_sort_order CHECK (sort_order >= 0)
-            )
-            """
-        )
-        cursor.execute(
-            """
-            CREATE OR REPLACE TRIGGER trg_account_types_updated_at
-            BEFORE UPDATE ON public.account_types
-            FOR EACH ROW
-            EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 3. system_users
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.system_users (
-                id                    INTEGER GENERATED ALWAYS AS IDENTITY,
-                username              TEXT NOT NULL,
-                password_hash         TEXT NOT NULL,
-                full_name             TEXT,
-                role                  TEXT NOT NULL,
-                must_change_password  BOOLEAN NOT NULL DEFAULT TRUE,
-                is_active             BOOLEAN NOT NULL DEFAULT TRUE,
-                created_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_system_users PRIMARY KEY (id),
-                CONSTRAINT uq_system_users_username UNIQUE (username),
-                CONSTRAINT chk_system_users_username_lower CHECK (username = lower(btrim(username)) AND btrim(username) <> ''),
-                CONSTRAINT chk_system_users_password_hash_not_blank CHECK (btrim(password_hash) <> ''),
-                CONSTRAINT chk_system_users_full_name_not_blank CHECK (full_name IS NULL OR btrim(full_name) <> ''),
-                CONSTRAINT chk_system_users_role CHECK (role IN ('admin', 'operator', 'audit'))
-            )
-            """
-        )
-        cursor.execute(
-            """
-            CREATE OR REPLACE TRIGGER trg_system_users_updated_at
-            BEFORE UPDATE ON public.system_users
-            FOR EACH ROW
-            EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 4. user_requests
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.user_requests (
-                id                BIGINT GENERATED ALWAYS AS IDENTITY,
-                ref_no            TEXT NOT NULL,
-                req_type          TEXT NOT NULL DEFAULT 'ไม่ระบุ',
-                name_th           TEXT,
-                name_en           TEXT,
-                employee_id       TEXT,
-                citizen_id        TEXT,
-                citizen_id_hash   CHAR(64),
-                citizen_id_last4  CHAR(4),
-                position          TEXT,
-                department_affil  TEXT,
-                division          TEXT,
-                department        TEXT,
-                additional_info   TEXT,
-                submitter_name_th TEXT,
-                submitter_name_en TEXT,
-                submitter_employee_id TEXT,
-                proxy_parse_warning TEXT,
-                status            TEXT NOT NULL DEFAULT 'pending',
-                completed_by      INTEGER,
-                completed_at      TIMESTAMPTZ,
-                created_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_user_requests PRIMARY KEY (id),
-                CONSTRAINT uq_user_requests_ref_no UNIQUE (ref_no),
-                CONSTRAINT fk_user_requests_completed_by
-                    FOREIGN KEY (completed_by) REFERENCES public.system_users(id) ON DELETE SET NULL,
-                CONSTRAINT chk_user_requests_ref_no_not_blank CHECK (btrim(ref_no) <> ''),
-                CONSTRAINT chk_user_requests_req_type CHECK (
-                    req_type IN ('ขอ Username', 'ขอ Reset Password', 'ขอเพิ่ม/เปลี่ยนสิทธิ์', 'ขอยกเลิกผู้ใช้', 'ไม่ระบุ')
-                ),
-                CONSTRAINT chk_user_requests_status CHECK (
-                    status IN ('pending', 'in_progress', 'completed', 'rejected', 'cancelled')
-                ),
-                CONSTRAINT chk_user_requests_citizen_hash_hex CHECK (
-                    citizen_id_hash IS NULL OR citizen_id_hash ~ '^[0-9a-f]{64}$'
-                ),
-                CONSTRAINT chk_user_requests_citizen_last4_digits CHECK (
-                    citizen_id_last4 IS NULL OR citizen_id_last4 ~ '^[0-9]{4}$'
-                ),
-                CONSTRAINT chk_user_requests_citizen_pair CHECK (
-                    (citizen_id_hash IS NULL AND citizen_id_last4 IS NULL)
-                    OR (citizen_id_hash IS NOT NULL)
-                ),
-                CONSTRAINT chk_user_requests_completed_state CHECK (
-                    (status = 'completed' AND completed_at IS NOT NULL)
-                    OR (status <> 'completed' AND completed_at IS NULL AND completed_by IS NULL)
-                )
-            )
-            """
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ALTER COLUMN req_type SET DEFAULT 'ไม่ระบุ'"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS citizen_id TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_th TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_en TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_employee_id TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS proxy_parse_warning TEXT"
-        )
-        cursor.execute(
-            """
-            CREATE OR REPLACE TRIGGER trg_user_requests_updated_at
-            BEFORE UPDATE ON public.user_requests
-            FOR EACH ROW
-            EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 5. request_hospitals
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.request_hospitals (
-                id           BIGINT GENERATED ALWAYS AS IDENTITY,
-                request_id   BIGINT NOT NULL,
-                hospital_id  INTEGER NOT NULL,
-                raw_label    TEXT,
-                created_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_request_hospitals PRIMARY KEY (id),
-                CONSTRAINT uq_request_hospitals_pair UNIQUE (request_id, hospital_id),
-                CONSTRAINT fk_request_hospitals_request
-                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE,
-                CONSTRAINT fk_request_hospitals_hospital
-                    FOREIGN KEY (hospital_id) REFERENCES public.hospitals(id) ON DELETE RESTRICT
-            )
-            """
-        )
-
-        # 6. request_accounts
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.request_accounts (
-                id                    BIGINT GENERATED ALWAYS AS IDENTITY,
-                request_id            BIGINT NOT NULL,
-                account_type_id       INTEGER NOT NULL,
-                raw_value             TEXT NOT NULL DEFAULT 'Y',
-                provisioned_username  TEXT,
-                created_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                updated_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_request_accounts PRIMARY KEY (id),
-                CONSTRAINT uq_request_accounts_pair UNIQUE (request_id, account_type_id),
-                CONSTRAINT fk_request_accounts_request
-                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE,
-                CONSTRAINT fk_request_accounts_account_type
-                    FOREIGN KEY (account_type_id) REFERENCES public.account_types(id) ON DELETE RESTRICT
-            )
-            """
-        )
-        cursor.execute(
-            """
-            CREATE OR REPLACE TRIGGER trg_request_accounts_updated_at
-            BEFORE UPDATE ON public.request_accounts
-            FOR EACH ROW
-            EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 7. request_status_history + status triggers
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.request_status_history (
-                id                   BIGINT GENERATED ALWAYS AS IDENTITY,
-                request_id           BIGINT NOT NULL,
-                from_status          TEXT,
-                to_status            TEXT NOT NULL,
-                changed_by           INTEGER,
-                changed_by_username  TEXT,
-                note                 TEXT,
-                changed_at           TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_request_status_history PRIMARY KEY (id),
-                CONSTRAINT fk_req_status_history_request
-                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE,
-                CONSTRAINT fk_req_status_history_changed_by
-                    FOREIGN KEY (changed_by) REFERENCES public.system_users(id) ON DELETE SET NULL
-            )
-            """
-        )
-        cursor.execute(
-            """
-            CREATE OR REPLACE FUNCTION public.fn_handle_request_status_change()
-            RETURNS TRIGGER
-            LANGUAGE plpgsql
-            AS $$
-            BEGIN
-                IF TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status THEN
-                    IF NEW.status = 'completed' AND NEW.completed_at IS NULL THEN
-                        NEW.completed_at := CURRENT_TIMESTAMP;
-                    ELSIF NEW.status <> 'completed' THEN
-                        NEW.completed_at := NULL;
-                        NEW.completed_by := NULL;
-                    END IF;
-                ELSIF TG_OP = 'INSERT' AND NEW.status = 'completed' AND NEW.completed_at IS NULL THEN
-                    NEW.completed_at := CURRENT_TIMESTAMP;
-                END IF;
-                RETURN NEW;
-            END;
-            $$;
-            """
-        )
-        cursor.execute(
-            """
-            CREATE OR REPLACE TRIGGER trg_user_requests_before_status
-            BEFORE INSERT OR UPDATE OF status ON public.user_requests
-            FOR EACH ROW
-            EXECUTE FUNCTION public.fn_handle_request_status_change()
-            """
-        )
-        cursor.execute(
-            """
-            CREATE OR REPLACE FUNCTION public.fn_log_request_status_history()
-            RETURNS TRIGGER
-            LANGUAGE plpgsql
-            AS $$
-            DECLARE
-                v_actor_id       INTEGER;
-                v_actor_username TEXT;
-            BEGIN
-                IF TG_OP = 'INSERT' OR (TG_OP = 'UPDATE' AND OLD.status IS DISTINCT FROM NEW.status) THEN
-                    v_actor_id := COALESCE(
-                        NEW.completed_by,
-                        NULLIF(current_setting('app.current_user_id', TRUE), '')::INTEGER
-                    );
-                    IF v_actor_id IS NOT NULL THEN
-                        SELECT username INTO v_actor_username
-                        FROM public.system_users
-                        WHERE id = v_actor_id;
-                    ELSE
-                        v_actor_username := NULLIF(current_setting('app.current_username', TRUE), '');
-                    END IF;
-                    INSERT INTO public.request_status_history (
-                        request_id, from_status, to_status, changed_by, changed_by_username, changed_at
-                    ) VALUES (
-                        NEW.id,
-                        CASE WHEN TG_OP = 'UPDATE' THEN OLD.status ELSE NULL END,
-                        NEW.status,
-                        v_actor_id,
-                        v_actor_username,
-                        CURRENT_TIMESTAMP
-                    );
-                END IF;
-                RETURN NEW;
-            END;
-            $$;
-            """
-        )
-        cursor.execute(
-            """
-            CREATE OR REPLACE TRIGGER trg_user_requests_after_status_history
-            AFTER INSERT OR UPDATE OF status ON public.user_requests
-            FOR EACH ROW
-            EXECUTE FUNCTION public.fn_log_request_status_history()
-            """
-        )
-
-        # 8. user_sessions
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.user_sessions (
-                id           UUID DEFAULT gen_random_uuid(),
-                user_id      INTEGER NOT NULL,
-                device_info  TEXT,
-                status       TEXT NOT NULL DEFAULT 'active',
-                created_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                expires_at   TIMESTAMPTZ NOT NULL,
-                revoked_at   TIMESTAMPTZ,
-                CONSTRAINT pk_user_sessions PRIMARY KEY (id),
-                CONSTRAINT fk_user_sessions_user
-                    FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE CASCADE,
-                CONSTRAINT chk_user_sessions_status CHECK (status IN ('active', 'revoked', 'expired')),
-                CONSTRAINT chk_user_sessions_expires_order CHECK (expires_at > created_at)
-            )
-            """
-        )
-
-        # 9. refresh_tokens
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.refresh_tokens (
-                id                    BIGINT GENERATED ALWAYS AS IDENTITY,
-                session_id            UUID NOT NULL,
-                token_hash            CHAR(64) NOT NULL,
-                created_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                expires_at            TIMESTAMPTZ NOT NULL,
-                revoked_at            TIMESTAMPTZ,
-                replaced_by_token_id  BIGINT,
-                CONSTRAINT pk_refresh_tokens PRIMARY KEY (id),
-                CONSTRAINT uq_refresh_tokens_token_hash UNIQUE (token_hash),
-                CONSTRAINT fk_refresh_tokens_session
-                    FOREIGN KEY (session_id) REFERENCES public.user_sessions(id) ON DELETE CASCADE,
-                CONSTRAINT fk_refresh_tokens_replaced_by
-                    FOREIGN KEY (replaced_by_token_id) REFERENCES public.refresh_tokens(id) ON DELETE SET NULL
-            )
-            """
-        )
-
-        # 10. audit_logs
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.audit_logs (
-                id           BIGINT GENERATED ALWAYS AS IDENTITY,
-                "timestamp"  TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                user_id      INTEGER,
-                username     TEXT,
-                role         TEXT,
-                action       TEXT NOT NULL,
-                target_type  TEXT,
-                target_id    TEXT,
-                details      JSONB,
-                ip_address   INET,
-                status       TEXT NOT NULL DEFAULT 'success',
-                CONSTRAINT pk_audit_logs PRIMARY KEY (id),
-                CONSTRAINT fk_audit_logs_user
-                    FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE SET NULL,
-                CONSTRAINT chk_audit_logs_status CHECK (status IN ('success', 'failed'))
-            )
-            """
-        )
-
-        # 11. sync_history
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.sync_history (
-                id                    UUID DEFAULT gen_random_uuid(),
-                scope                 TEXT NOT NULL,
-                source                TEXT NOT NULL DEFAULT 'manual',
-                status                TEXT NOT NULL,
-                records_count         INTEGER NOT NULL DEFAULT 0,
-                message               TEXT,
-                triggered_by_user_id  INTEGER,
-                triggered_by          TEXT,
-                started_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                finished_at           TIMESTAMPTZ,
-                logs                  TEXT,
-                CONSTRAINT pk_sync_history PRIMARY KEY (id),
-                CONSTRAINT fk_sync_history_triggered_by_user
-                    FOREIGN KEY (triggered_by_user_id) REFERENCES public.system_users(id) ON DELETE SET NULL,
-                CONSTRAINT chk_sync_history_scope CHECK (scope IN ('all', 'paolo', 'phyathai', 'prasit')),
-                CONSTRAINT chk_sync_history_source CHECK (source IN ('manual', 'auto')),
-                CONSTRAINT chk_sync_history_status CHECK (status IN ('running', 'completed', 'error', 'cancelled'))
-            )
-            """
-        )
-
-        # 12. request_audit_trails (portal Audit Trails per request)
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.request_audit_trails (
-                id          BIGINT GENERATED ALWAYS AS IDENTITY,
-                request_id  BIGINT NOT NULL,
-                ref_no      TEXT NOT NULL,
-                seq         INTEGER NOT NULL DEFAULT 1,
-                action_by   TEXT NOT NULL DEFAULT '',
-                action      TEXT NOT NULL DEFAULT '',
-                status      TEXT NOT NULL DEFAULT '',
-                comment     TEXT NOT NULL DEFAULT '',
-                action_at   TEXT NOT NULL DEFAULT '',
-                raw_data    TEXT NOT NULL DEFAULT '',
-                synced_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_request_audit_trails PRIMARY KEY (id),
-                CONSTRAINT fk_request_audit_trails_request
-                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE
-            )
-            """
-        )
-        cursor.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_request_audit_trails_ref_no
-            ON public.request_audit_trails (ref_no, seq)
-            """
-        )
-        cursor.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_request_audit_trails_request_id
-            ON public.request_audit_trails (request_id, seq)
-            """
-        )
-
-        # 13. user_hospitals (M:N responsibility mapping: system_users <-> hospitals)
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.user_hospitals (
-                id           BIGINT GENERATED ALWAYS AS IDENTITY,
-                user_id      INTEGER NOT NULL,
-                hospital_id  INTEGER NOT NULL,
-                created_at   TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_user_hospitals PRIMARY KEY (id),
-                CONSTRAINT uq_user_hospitals_pair UNIQUE (user_id, hospital_id),
-                CONSTRAINT fk_user_hospitals_user
-                    FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE CASCADE,
-                CONSTRAINT fk_user_hospitals_hospital
-                    FOREIGN KEY (hospital_id) REFERENCES public.hospitals(id) ON DELETE CASCADE
-            )
-            """
-        )
-        cursor.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_user_hospitals_hospital_user
-            ON public.user_hospitals (hospital_id, user_id)
-            """
-        )
-
-        # 14. request_assignees (M:N assigned operators per request)
-        cursor.execute(
-            """
-            CREATE TABLE IF NOT EXISTS public.request_assignees (
-                id                 BIGINT GENERATED ALWAYS AS IDENTITY,
-                request_id         BIGINT NOT NULL,
-                user_id            INTEGER NOT NULL,
-                assignment_source  TEXT NOT NULL DEFAULT 'auto',
-                assigned_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT pk_request_assignees PRIMARY KEY (id),
-                CONSTRAINT uq_request_assignees_pair UNIQUE (request_id, user_id),
-                CONSTRAINT fk_request_assignees_request
-                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE,
-                CONSTRAINT fk_request_assignees_user
-                    FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE CASCADE,
-                CONSTRAINT chk_request_assignees_source
-                    CHECK (assignment_source IN ('auto', 'manual'))
-            )
-            """
-        )
-        cursor.execute(
-            """
-            CREATE INDEX IF NOT EXISTS idx_request_assignees_user_request
-            ON public.request_assignees (user_id, request_id)
-            """
-        )
-
-        # Seed master tables if empty
-        cursor.execute(
-            """
-            INSERT INTO public.account_types (code, name_th, name_en, sort_order)
-            VALUES
-                ('AD',          'Domain Phyathai (AD)', 'Active Directory Domain',  10),
-                ('EMAIL',       'E-mail (มีค่าใช้จ่าย)',    'Email Account',            20),
-                ('EXT_WEB_APP', 'External Web App',     'External Web Application', 30),
-                ('INTERNET',    'Internet',             'Internet Access',          40),
-                ('VPN',         'VPN (เฉพาะรังสีแพทย์)',  'VPN (Radiologist Only)',   50)
-            ON CONFLICT (code) DO NOTHING
-            """
-        )
-        # Migrate legacy hospital codes before seeding
-        for old_code, new_code in (
-            ("PY1", "PT1"),
-            ("PY2", "PT2"),
-            ("PY3", "PT3"),
-            ("PYN", "PTN"),
-            ("PYS", "PTS"),
-            ("PLP", "PLD"),
-        ):
-            cursor.execute(
-                """
-                UPDATE public.hospitals
-                SET code = %s
-                WHERE code = %s
-                  AND NOT EXISTS (SELECT 1 FROM public.hospitals WHERE code = %s)
-                """,
-                (new_code, old_code, new_code),
-            )
-        cursor.execute(
-            """
-            UPDATE public.hospitals
-            SET is_active = FALSE
-            WHERE code = 'PPG'
-              AND is_active = TRUE
-            """
-        )
-
-        cursor.execute(
-            """
-            INSERT INTO public.hospitals (id, code, name_th, name_en, hospital_group, is_active)
-            OVERRIDING SYSTEM VALUE
-            VALUES
-                (37,  'PTN', 'รพ. พญาไท นวมินทร์',    'Phyathai Nawamin Hospital',      'phyathai', TRUE),
-                (50,  'PLK', 'รพ. เปาโล เกษตร',       'Paolo Kaset Hospital',           'paolo',    TRUE),
-                (51,  'PLD', 'รพ. เปาโล พระประแดง',   'Paolo Phrapradaeng Hospital',    'paolo',    TRUE),
-                (52,  'PLS', 'รพ. เปาโล สมุทรปราการ', 'Paolo Samutprakarn Hospital',    'paolo',    TRUE),
-                (53,  'PLR', 'รพ. เปาโล รังสิต',      'Paolo Rangsit Hospital',         'paolo',    TRUE),
-                (54,  'PLC', 'รพ. เปาโล โชคชัยสี่',    'Paolo Chokchai 4 Hospital',      'paolo',    TRUE),
-                (115, 'PT2', 'รพ. พญาไท 2',           'Phyathai 2 Hospital',            'phyathai', TRUE),
-                (116, 'PTS', 'รพ. พญาไท ศรีราชา',    'Phyathai Sriracha Hospital',     'phyathai', TRUE),
-                (117, 'PTW', 'รพ. พญาไท บ่อวิน',      'Phyathai Bowin Hospital',        'phyathai', TRUE),
-                (118, 'PTP', 'รพ. พญาไท พหลโยธิน',    'Phyathai Phaholyothin Hospital', 'prasit',   TRUE),
-                (119, 'PT1', 'รพ. พญาไท 1',           'Phyathai 1 Hospital',            'phyathai', TRUE),
-                (120, 'PT3', 'รพ. พญาไท 3',           'Phyathai 3 Hospital',            'phyathai', TRUE)
-            ON CONFLICT (code) DO UPDATE SET
-                name_th        = EXCLUDED.name_th,
-                name_en        = EXCLUDED.name_en,
-                hospital_group = EXCLUDED.hospital_group,
-                is_active      = EXCLUDED.is_active
-            """
-        )
-        cursor.execute(
-            """
-            SELECT setval(
-                pg_get_serial_sequence('public.hospitals', 'id'),
-                GREATEST((SELECT COALESCE(MAX(id), 1) FROM public.hospitals), 1),
-                TRUE
-            )
-            """
-        )
-
-        # Indexes
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_at ON public.user_requests (status, created_at DESC)"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_id ON public.user_requests (status, created_at DESC, id DESC)"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_user_requests_citizen_hash ON public.user_requests (citizen_id_hash) WHERE citizen_id_hash IS NOT NULL"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_user_requests_employee_id ON public.user_requests (employee_id) WHERE employee_id IS NOT NULL"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp_id ON public.audit_logs (\"timestamp\" DESC, id DESC)"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_sync_history_started_at ON public.sync_history (started_at DESC)"
-        )
-
-        # Encrypt any legacy plaintext citizen_id rows in-place so raw citizen IDs are never kept in DB
-        cursor.execute(
-            """
-            SELECT id, citizen_id, citizen_id_hash, citizen_id_last4
-            FROM public.user_requests
-            WHERE citizen_id IS NOT NULL
-              AND citizen_id <> ''
-              AND citizen_id NOT LIKE 'gAAAAA%'
-            """
-        )
-        for legacy_row in cursor.fetchall():
-            legacy_raw = legacy_row["citizen_id"]
-            encrypted_cid = (
-                None if "•" in legacy_raw else encrypt_citizen_id(legacy_raw)
-            )
-            cid_hash = legacy_row["citizen_id_hash"]
-            cid_last4 = legacy_row["citizen_id_last4"]
-            if not cid_hash:
-                cid_hash, cid_last4 = compute_citizen_id_hmac(legacy_raw)
-            cursor.execute(
-                """
-                UPDATE public.user_requests
-                SET citizen_id = %s,
-                    citizen_id_hash = %s,
-                    citizen_id_last4 = %s
-                WHERE id = %s
-                """,
-                (encrypted_cid, cid_hash, cid_last4, legacy_row["id"]),
-            )
-
-        conn.commit()
-    finally:
-        conn.close()
-
-    seed_initial_admin(dsn=dsn)
-    _initialized_dsns.add(dsn)
 
 
 def natural_sort_key(ref_no: str):
@@ -962,9 +185,7 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
     raw_cid = record.get("เลขที่บัตรประชาชน")
     cid_digits = re.sub(r"\D", "", str(raw_cid or ""))
     citizen_id = (
-        cid_digits
-        if len(cid_digits) == 13
-        else _clean_text(str(raw_cid or ""))
+        cid_digits if len(cid_digits) == 13 else _clean_text(str(raw_cid or ""))
     )
     if citizen_id and "•" in citizen_id:
         citizen_id = None
@@ -975,10 +196,14 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
     division = _clean_text(normalize_thai_text(record.get("ฝ่าย", "")))
     department = _clean_text(normalize_thai_text(record.get("แผนก", "")))
     add_info = _clean_text(normalize_thai_text(record.get("ข้อมูลเพิ่มเติม", "")))
-    submitter_name_th = _clean_text(normalize_thai_text(record.get("ชื่อผู้เขียน (ภาษาไทย)", "")))
+    submitter_name_th = _clean_text(
+        normalize_thai_text(record.get("ชื่อผู้เขียน (ภาษาไทย)", ""))
+    )
     submitter_name_en = _clean_text(record.get("ชื่อผู้เขียน (ภาษาอังกฤษ)", ""))
     submitter_employee_id = _clean_text(record.get("รหัสพนักงานผู้เขียน", ""))
-    proxy_parse_warning = _clean_text(normalize_thai_text(record.get("proxy_parse_warning", "")))
+    proxy_parse_warning = _clean_text(
+        normalize_thai_text(record.get("proxy_parse_warning", ""))
+    )
 
     raw_hospital = record.get("โรงพยาบาล") or record.get("hospital") or ""
     hosp_labels = [
@@ -1043,7 +268,9 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
         request_id = req_row["id"]
 
         # Sync M:N hospitals
-        cursor.execute("DELETE FROM public.request_hospitals WHERE request_id = %s", (request_id,))
+        cursor.execute(
+            "DELETE FROM public.request_hospitals WHERE request_id = %s", (request_id,)
+        )
         for label in dict.fromkeys(hosp_labels):
             candidates = _hospital_lookup_candidates(label)
             cursor.execute(
@@ -1056,7 +283,9 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
             )
             hosp_row = cursor.fetchone()
             if not hosp_row:
-                auto_code = "AUTO_" + hashlib.md5(label.encode("utf-8")).hexdigest()[:8].upper()
+                auto_code = (
+                    "AUTO_" + hashlib.md5(label.encode("utf-8")).hexdigest()[:8].upper()
+                )
                 cursor.execute(
                     """
                     INSERT INTO public.hospitals (code, name_th, hospital_group)
@@ -1078,7 +307,9 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
             )
 
         # Sync M:N requested accounts
-        cursor.execute("DELETE FROM public.request_accounts WHERE request_id = %s", (request_id,))
+        cursor.execute(
+            "DELETE FROM public.request_accounts WHERE request_id = %s", (request_id,)
+        )
         for code, form_key in ACCOUNT_TYPE_KEY_MAP.items():
             raw_val = _clean_text(record.get(form_key))
             if raw_val:
@@ -1733,7 +964,9 @@ def toggle_request_status_detail(
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
-        cursor.execute("SELECT status FROM public.user_requests WHERE ref_no = %s", (ref_no,))
+        cursor.execute(
+            "SELECT status FROM public.user_requests WHERE ref_no = %s", (ref_no,)
+        )
         row = cursor.fetchone()
         if not row:
             return {
@@ -1786,7 +1019,9 @@ def toggle_request_status_detail(
         return {
             "status": updated["status"],
             "completed_by": updated["completed_by"],
-            "completed_by_username": actor_username if updated["status"] == "completed" else None,
+            "completed_by_username": actor_username
+            if updated["status"] == "completed"
+            else None,
             "completed_at": updated["completed_at"],
         }
     finally:
@@ -1866,7 +1101,9 @@ def seed_initial_admin(
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM public.system_users WHERE username = %s", (uname,))
+        cursor.execute(
+            "SELECT id FROM public.system_users WHERE username = %s", (uname,)
+        )
         existing = cursor.fetchone()
 
         if not existing:
@@ -2030,7 +1267,9 @@ def create_user(
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
-        cursor.execute("SELECT id FROM public.system_users WHERE username = %s", (uname,))
+        cursor.execute(
+            "SELECT id FROM public.system_users WHERE username = %s", (uname,)
+        )
         if cursor.fetchone():
             raise ValueError(f"Username '{uname}' already exists")
 
@@ -2199,7 +1438,9 @@ def update_user(
                 (user_id,),
             )
             other_admins = cursor.fetchall()
-            cursor.execute("SELECT role FROM public.system_users WHERE id = %s", (user_id,))
+            cursor.execute(
+                "SELECT role FROM public.system_users WHERE id = %s", (user_id,)
+            )
             cur = cursor.fetchone()
             if cur and cur["role"] == "admin" and len(other_admins) == 0:
                 raise ValueError("Cannot demote or deactivate the last Administrator")
@@ -2458,7 +1699,9 @@ def record_audit_log(
 
         safe_uid = user_id
         if safe_uid is not None:
-            cursor.execute("SELECT 1 FROM public.system_users WHERE id = %s", (safe_uid,))
+            cursor.execute(
+                "SELECT 1 FROM public.system_users WHERE id = %s", (safe_uid,)
+            )
             if not cursor.fetchone():
                 safe_uid = None
 
@@ -2520,11 +1763,15 @@ def get_audit_logs(
             params.append(username)
 
         if start_date:
-            conditions.append('"timestamp" >= (%s || \' 00:00:00\')::timestamp AT TIME ZONE \'Asia/Bangkok\'')
+            conditions.append(
+                "\"timestamp\" >= (%s || ' 00:00:00')::timestamp AT TIME ZONE 'Asia/Bangkok'"
+            )
             params.append(start_date)
 
         if end_date:
-            conditions.append('"timestamp" <= (%s || \' 23:59:59\')::timestamp AT TIME ZONE \'Asia/Bangkok\'')
+            conditions.append(
+                "\"timestamp\" <= (%s || ' 23:59:59')::timestamp AT TIME ZONE 'Asia/Bangkok'"
+            )
             params.append(end_date)
 
         if search:
@@ -2538,7 +1785,9 @@ def get_audit_logs(
 
         where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 
-        cursor.execute(f"SELECT COUNT(*) AS total FROM public.audit_logs {where_clause}", params)
+        cursor.execute(
+            f"SELECT COUNT(*) AS total FROM public.audit_logs {where_clause}", params
+        )
         total_row = cursor.fetchone()
         total = total_row["total"] if total_row else 0
 
@@ -2700,7 +1949,9 @@ def record_sync_history(
                 job_uuid,
                 scope if scope in ("all", "paolo", "phyathai") else "all",
                 source if source in ("manual", "auto") else "manual",
-                status if status in ("running", "completed", "error", "cancelled") else "error",
+                status
+                if status in ("running", "completed", "error", "cancelled")
+                else "error",
                 max(0, int(records_count or 0)),
                 _clean_text(message),
                 actor_user_id,

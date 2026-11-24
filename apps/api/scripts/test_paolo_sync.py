@@ -16,10 +16,10 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 API_DIR = os.path.dirname(SCRIPT_DIR)
 sys.path.insert(0, API_DIR)
 
-from app.config import PAOLO_PASSWORD, PAOLO_USERNAME, load_env  # noqa: E402
-from app.services.paolo_sync_service import (  # noqa: E402
+from app.config import load_env  # noqa: E402
+from app.services.automate_sync_service import (  # noqa: E402
     HOSPITAL_SCOPES,
-    PaoloSyncService,
+    AutomateSyncService,
 )
 
 
@@ -42,8 +42,8 @@ async def main():
     )
     args = parser.parse_args()
 
-    username = args.username or PAOLO_USERNAME or os.environ.get("PAOLO_USERNAME", "")
-    password = args.password or PAOLO_PASSWORD or os.environ.get("PAOLO_PASSWORD", "")
+    username = args.username
+    password = args.password
 
     print("=" * 60)
     print(" 🏥 Paolo Automate Sync - CLI Test Runner")
@@ -63,7 +63,7 @@ async def main():
 
     print("\nStarting synchronization pipeline...\n")
 
-    service = PaoloSyncService(
+    service = AutomateSyncService(
         username=username,
         password=password,
         hospital_scope=args.scope,
