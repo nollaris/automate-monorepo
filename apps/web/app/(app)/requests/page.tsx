@@ -305,21 +305,9 @@ export default function RequestsPage() {
     setDeletingRefNo(ref_no);
   };
 
-  const currentRequestsUrl = useMemo(
-    () =>
-      buildRequestsQueryString({
-        page,
-        search,
-        statusFilter,
-        hospitalFilter,
-      }),
-    [page, search, statusFilter, hospitalFilter],
-  );
-
   const getViewHref = useCallback(
-    (refNo: string) =>
-      `/requests/${encodeURIComponent(refNo)}?returnTo=${encodeURIComponent(currentRequestsUrl)}`,
-    [currentRequestsUrl],
+    (refNo: string) => `/requests/${encodeURIComponent(refNo)}`,
+    [],
   );
 
   const handleRowClick = (record: RequestRecord) => {
