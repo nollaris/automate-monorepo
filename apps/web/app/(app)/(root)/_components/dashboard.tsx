@@ -108,7 +108,12 @@ export function Dashboard() {
       ) : (
         <>
           <KpiCards stats={stats} />
-          <ProvisioningChart stats={stats} records={recentRecords} />
+          <ProvisioningChart
+            stats={stats}
+            records={recentRecords}
+            entitlementCounts={data?.entitlement_counts}
+            dailyIntake={data?.daily_intake}
+          />
           <RecentRequestsTable records={recentRecords} />
         </>
       )}

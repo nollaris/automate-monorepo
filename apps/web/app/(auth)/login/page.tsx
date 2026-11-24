@@ -7,8 +7,10 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <main className="min-h-dvh w-full flex items-center justify-center p-4 bg-background">
-      <LoginForm />
+    <main className="flex min-h-svh w-full flex-col items-center justify-center gap-6 bg-muted p-6 md:p-10">
+      <div className="flex w-full max-w-sm flex-col gap-6">
+        <LoginForm />
+      </div>
     </main>
   );
 }

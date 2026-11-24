@@ -23,11 +23,9 @@ const notoSansThai = Noto_Sans_Thai({
 
 export const metadata: Metadata = {
   title: {
-    template: "%s | AccessOps",
-    default: "AccessOps — Directory & Mailbox Provisioning",
+    template: "%s | Automate Monorepo",
+    default: "Automate Monorepo",
   },
-  description:
-    "IT Provisioning Desk for Active Directory and Exchange Mailbox Management",
 };
 
 export default function RootLayout({

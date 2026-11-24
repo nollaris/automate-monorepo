@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useMemo } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { requestService, userService } from "@/lib/api";
@@ -85,7 +86,6 @@ export function UsersView() {
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [resettingUser, setResettingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
@@ -149,14 +149,6 @@ export function UsersView() {
     setStatusFilter("all");
   };
 
-  const createUserMutation = useMutation({
-    mutationFn: (data: Parameters<typeof userService.createUser>[0]) =>
-      userService.createUser(data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: userKeys.all });
-    },
-  });
-
   const updateUserMutation = useMutation({
     mutationFn: ({
       id,
@@ -199,12 +191,6 @@ export function UsersView() {
       );
     },
   });
-
-  const handleCreateUser = async (
-    data: Parameters<typeof userService.createUser>[0],
-  ) => {
-    await createUserMutation.mutateAsync(data);
-  };
 
   const handleUpdateUser = async (
     data: Parameters<typeof userService.updateUser>[1],
@@ -260,9 +246,9 @@ export function UsersView() {
           </p>
         </div>
         <Button
-          type="button"
           size="sm"
-          onClick={() => setIsAddOpen(true)}
+          nativeButton={false}
+          render={<Link href="/users/new" />}
           className="shrink-0"
         >
           <UserPlus data-icon="inline-start" />
@@ -439,9 +425,9 @@ export function UsersView() {
                 </EmptyDescription>
               </EmptyHeader>
               <Button
-                type="button"
                 size="sm"
-                onClick={() => setIsAddOpen(true)}
+                nativeButton={false}
+                render={<Link href="/users/new" />}
               >
                 <UserPlus data-icon="inline-start" />
                 <span>Add user</span>
@@ -638,13 +624,6 @@ export function UsersView() {
           </div>
         </>
       )}
-
-      <UserFormModal
-        isOpen={isAddOpen}
-        onClose={() => setIsAddOpen(false)}
-        onSubmit={handleCreateUser}
-        hospitals={hospitals}
-      />
 
       <UserFormModal
         isOpen={!!editingUser}

@@ -1593,10 +1593,75 @@ def get_requests_summary(
         recent_rows = cursor.fetchall()
         recent_records = _hydrate_requests(cursor, recent_rows, include_history=False)
 
+        cursor.execute(
+            f"""
+            SELECT
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE at.code = 'AD' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS ad,
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE at.code = 'EMAIL' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS mailbox,
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE at.code = 'INTERNET' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS internet,
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE at.code = 'EXT_WEB_APP' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS webapp,
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE at.code = 'VPN' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS vpn
+            FROM public.user_requests ur
+            LEFT JOIN public.request_accounts ra ON ra.request_id = ur.id
+            LEFT JOIN public.account_types at ON at.id = ra.account_type_id
+            {where_clause}
+            """,
+            params,
+        )
+        ent_row = cursor.fetchone() or {}
+
+        daily_where = (
+            f"{where_clause} AND ur.created_at IS NOT NULL"
+            if where_clause
+            else "WHERE ur.created_at IS NOT NULL"
+        )
+        cursor.execute(
+            f"""
+            SELECT
+                TO_CHAR((ur.created_at AT TIME ZONE 'Asia/Bangkok')::date, 'YYYY-MM-DD') AS date_key,
+                COUNT(*) FILTER (WHERE ur.status = 'completed') AS completed,
+                COUNT(*) FILTER (WHERE COALESCE(ur.status, 'pending') <> 'completed') AS pending,
+                COUNT(*) AS total
+            FROM public.user_requests ur
+            {daily_where}
+            GROUP BY 1
+            ORDER BY 1 DESC
+            LIMIT 7
+            """,
+            params,
+        )
+        daily_rows = list(reversed(cursor.fetchall()))
+
         return {
             "total": int(counts_row.get("total") or 0),
             "completed": int(counts_row.get("completed") or 0),
             "pending": int(counts_row.get("pending") or 0),
+            "entitlement_counts": {
+                "ad": int(ent_row.get("ad") or 0),
+                "mailbox": int(ent_row.get("mailbox") or 0),
+                "internet": int(ent_row.get("internet") or 0),
+                "webapp": int(ent_row.get("webapp") or 0),
+                "vpn": int(ent_row.get("vpn") or 0),
+            },
+            "daily_intake": [
+                {
+                    "date_key": row["date_key"],
+                    "completed": int(row.get("completed") or 0),
+                    "pending": int(row.get("pending") or 0),
+                    "total": int(row.get("total") or 0),
+                }
+                for row in daily_rows
+            ],
             "recent_records": recent_records,
         }
     finally:
@@ -2499,6 +2564,38 @@ def get_audit_logs(
             params + [limit, offset],
         )
         return [dict(row) for row in cursor.fetchall()], total
+    finally:
+        conn.close()
+
+
+def get_audit_log_by_id(
+    log_id: int,
+    dsn: str | None = None,
+) -> dict[str, Any] | None:
+    """Returns a single audit log event by ID, or None if not found."""
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id,
+                   "timestamp" AS timestamp,
+                   user_id,
+                   COALESCE(username, '') AS username,
+                   COALESCE(role, '') AS role,
+                   action,
+                   COALESCE(target_type, '') AS target_type,
+                   COALESCE(target_id, '') AS target_id,
+                   COALESCE(details::text, '') AS details,
+                   COALESCE(host(ip_address), '') AS ip_address,
+                   status
+            FROM public.audit_logs
+            WHERE id = %s
+            """,
+            (log_id,),
+        )
+        row = cursor.fetchone()
+        return dict(row) if row else None
     finally:
         conn.close()
 

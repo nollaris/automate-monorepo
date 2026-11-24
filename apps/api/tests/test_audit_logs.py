@@ -63,3 +63,39 @@ def test_audit_logs_rbac_and_listing(client: TestClient):
     fresh_client = TestClient(app)
     res_unauth = fresh_client.get("/api/v1/logs")
     assert res_unauth.status_code == 401
+
+
+def test_get_audit_log_by_id(client: TestClient):
+    token = get_auth_token(client)
+    headers = {"Authorization": f"Bearer {token}"}
+
+    record_audit_log(
+        action="TEST_DETAIL_ACTION",
+        username="admin",
+        role="admin",
+        target_type="user",
+        target_id="42",
+        details={"key": "value"},
+    )
+
+    list_res = client.get("/api/v1/logs?action=TEST_DETAIL_ACTION", headers=headers)
+    assert list_res.status_code == 200
+    logs = list_res.json()["data"]["logs"]
+    assert len(logs) >= 1
+    log_id = logs[0]["id"]
+
+    detail_res = client.get(f"/api/v1/logs/{log_id}", headers=headers)
+    assert detail_res.status_code == 200
+    detail_data = detail_res.json()
+    assert detail_data["success"] is True
+    assert detail_data["data"]["id"] == log_id
+    assert detail_data["data"]["action"] == "TEST_DETAIL_ACTION"
+    assert detail_data["data"]["target_type"] == "user"
+    assert detail_data["data"]["target_id"] == "42"
+
+    not_found_res = client.get("/api/v1/logs/999999999", headers=headers)
+    assert not_found_res.status_code == 404
+
+    fresh_client = TestClient(app)
+    unauth_res = fresh_client.get(f"/api/v1/logs/{log_id}")
+    assert unauth_res.status_code == 401

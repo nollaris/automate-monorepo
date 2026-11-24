@@ -23,9 +23,8 @@ import { TeamSwitcher } from "@/components/team-switcher";
 
 const teams = [
   {
-    name: "AccessOps",
+    name: "Automate Monorepo",
     logo: <Server className="size-4" />,
-    plan: "Provisioning Desk",
   },
 ];
 

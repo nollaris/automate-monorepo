@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import type { AuditLog } from "@/lib/api";
 import { formatThaiDateTime } from "@/lib/date";
 import { Badge } from "@repo/ui/components/badge";
@@ -21,13 +22,7 @@ export const LOG_COLUMN_LABELS: Record<string, string> = {
   details: "Details",
 };
 
-interface GetLogColumnsOptions {
-  onSelectLog: (log: AuditLog) => void;
-}
-
-export function getLogColumns({
-  onSelectLog,
-}: GetLogColumnsOptions): ColumnDef<AuditLog>[] {
+export function getLogColumns(): ColumnDef<AuditLog>[] {
   return [
     {
       accessorKey: "timestamp",
@@ -131,10 +126,10 @@ export function getLogColumns({
       },
       cell: ({ row }) => (
         <Button
-          type="button"
           variant="ghost"
           size="icon-xs"
-          onClick={() => onSelectLog(row.original)}
+          nativeButton={false}
+          render={<Link href={`/logs/${row.original.id}`} />}
           aria-label={`View details for event ${row.original.id}`}
           title="View details"
         >

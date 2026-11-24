@@ -1,6 +1,6 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from .. import database as db
 from ..dependencies import require_role
@@ -54,6 +54,24 @@ def list_audit_logs(
             total_pages=total_pages,
         ),
     )
+
+
+@router.get("/{log_id}", response_model=ApiResponse[AuditLogItem])
+def get_audit_log(
+    log_id: int,
+    user: dict[str, Any] = Depends(require_role("admin", "audit")),
+):
+    """
+    Returns a single audit log event by ID.
+    Accessible to users with role 'admin' or 'audit'.
+    """
+    log = db.get_audit_log_by_id(log_id)
+    if not log:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Audit log not found for ID: {log_id}",
+        )
+    return api_success(data=AuditLogItem(**log))
 
 
 @router.delete("", response_model=ApiResponse[MessageData])

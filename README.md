@@ -6,7 +6,7 @@ A high-performance full-stack monorepo integrating **Next.js** (frontend) and **
 
 ## Architecture Overview
 
-- **`apps/web`**: Next.js 15 (App Router, React 19, TypeScript, Tailwind CSS v4, Vitest)
+- **`apps/web`**: Next.js 15 (App Router, React 19, TypeScript, Tailwind CSS v4)
   - Configured with Next.js rewrites to proxy `/api/*` to the FastAPI backend.
 - **`apps/api`**: FastAPI service (Python 3.12+, `uv`, `ruff`, `pytest`)
   - Automatic OpenAPI schema generation (`openapi.json`).

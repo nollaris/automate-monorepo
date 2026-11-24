@@ -93,14 +93,14 @@ export function NavUser() {
               <DropdownMenuItem
                 render={
                   <Link
-                    href="/change-password"
+                    href="/settings"
                     className="w-full"
                     onClick={() => setOpenMobile(false)}
                   />
                 }
               >
                 <KeyRound />
-                Change password
+                Reset password
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

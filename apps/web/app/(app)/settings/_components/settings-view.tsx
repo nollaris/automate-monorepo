@@ -25,26 +25,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/ui/components/dialog";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import { Input } from "@repo/ui/components/input";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { Spinner } from "@repo/ui/components/spinner";
+import { ChangePasswordForm } from "@/components/change-password-form";
 import { StatusAlert } from "@/components/status-alert";
 import {
   AlertTriangle,
   Calendar,
   Database,
-  FileText,
-  HardDrive,
   RefreshCw,
-  RotateCcw,
-  ShieldAlert,
   Trash2,
   Users,
 } from "lucide-react";
@@ -70,7 +59,6 @@ export function SettingsView() {
   });
 
   const stats = statsQuery.data ?? null;
-  const loading = statsQuery.isLoading || statsQuery.isFetching;
 
   const clearRequestsMutation = useMutation({
     mutationFn: () => settingsService.clearRequests(),
@@ -144,76 +132,28 @@ export function SettingsView() {
     clearSyncHistoryMutation.isPending ||
     resetDatabaseMutation.isPending;
 
-  const formatBytes = (bytes: number) => {
-    if (bytes === 0) return "0 Bytes";
-    const k = 1024;
-    const sizes = ["Bytes", "KB", "MB", "GB"];
-    const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
-  };
-
-  if (!isAdmin) {
-    return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardContent>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>Access restricted</EmptyTitle>
-              <EmptyDescription>
-                Database maintenance and system settings require administrator
-                privileges.
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardContent>
-      </Card>
-    );
-  }
-
   return (
     <div className="w-full space-y-4">
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-            System Settings
-          </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            Database maintenance, storage telemetry, and log retention
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => statsQuery.refetch()}
-          disabled={loading}
-          className="self-start sm:self-auto"
-        >
-          <RotateCcw
-            data-icon="inline-start"
-            className={cn(loading && "animate-spin")}
-          />
-          <span>Refresh stats</span>
-        </Button>
+      <div>
+        <h1 className="text-base font-semibold tracking-tight sm:text-lg">
+          Settings
+        </h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          {isAdmin
+            ? "Account credentials and system maintenance"
+            : "Manage your account credentials and security"}
+        </p>
       </div>
 
-      {(statsQuery.isError || actionError) && (
+      {isAdmin && actionError && (
         <StatusAlert
           tone="error"
-          message={
-            actionError ||
-            (statsQuery.error instanceof Error
-              ? statsQuery.error.message
-              : "Failed to load database stats")
-          }
-          onClose={actionError ? () => setActionError("") : undefined}
+          message={actionError}
+          onClose={() => setActionError("")}
         />
       )}
 
-      {actionSuccess && (
+      {isAdmin && actionSuccess && (
         <StatusAlert
           tone="success"
           message={actionSuccess}
@@ -221,207 +161,154 @@ export function SettingsView() {
         />
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>Access Requests</CardDescription>
-            {loading ? (
-              <Skeleton className="h-7 w-16" />
-            ) : (
-              <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
-                {stats?.requests_count.toLocaleString() ?? "—"}
-              </CardTitle>
-            )}
-            <CardAction>
-              <FileText className="size-4 text-muted-foreground" />
-            </CardAction>
-          </CardHeader>
-        </Card>
-
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>Audit Logs</CardDescription>
-            {loading ? (
-              <Skeleton className="h-7 w-16" />
-            ) : (
-              <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
-                {stats?.logs_count.toLocaleString() ?? "—"}
-              </CardTitle>
-            )}
-            <CardAction>
-              <Database className="size-4 text-muted-foreground" />
-            </CardAction>
-          </CardHeader>
-        </Card>
-
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>Sync History</CardDescription>
-            {loading ? (
-              <Skeleton className="h-7 w-16" />
-            ) : (
-              <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
-                {stats?.sync_history_count.toLocaleString() ?? "—"}
-              </CardTitle>
-            )}
-            <CardAction>
-              <RefreshCw className="size-4 text-muted-foreground" />
-            </CardAction>
-          </CardHeader>
-        </Card>
-
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription>System Users</CardDescription>
-            {loading ? (
-              <Skeleton className="h-7 w-16" />
-            ) : (
-              <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
-                {stats?.users_count.toLocaleString() ?? "—"}
-              </CardTitle>
-            )}
-            <CardAction>
+      <div className="space-y-4">
+        <Card>
+          <CardHeader className="border-b">
+            <CardTitle className="flex items-center gap-2 text-sm">
               <Users className="size-4 text-muted-foreground" />
-            </CardAction>
+              <span>Profile</span>
+            </CardTitle>
+            <CardDescription>Your active account details</CardDescription>
           </CardHeader>
+          <CardContent className="grid divide-y p-0 text-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
+              <span className="block text-muted-foreground">Username</span>
+              <span className="font-mono font-medium text-foreground">
+                {user?.username || "—"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
+              <span className="block text-muted-foreground">Full name</span>
+              <span className="block truncate font-medium text-foreground">
+                {user?.full_name || "—"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
+              <span className="block text-muted-foreground">Role</span>
+              <Badge variant="secondary" className="font-mono uppercase">
+                {user?.role || "—"}
+              </Badge>
+            </div>
+          </CardContent>
         </Card>
 
-        <Card size="sm" className="sm:col-span-2 lg:col-span-1">
-          <CardHeader>
-            <CardDescription>DB Size</CardDescription>
-            {loading ? (
-              <Skeleton className="h-7 w-20" />
-            ) : (
-              <CardTitle className="truncate font-mono text-2xl font-semibold tabular-nums">
-                {stats ? formatBytes(stats.db_size_bytes) : "—"}
+        <ChangePasswordForm variant="section" />
+
+        {isAdmin && (
+          <Card>
+            <CardHeader className="border-b">
+              <CardTitle className="flex items-center gap-2 text-sm">
+                <Database className="size-4 text-muted-foreground" />
+                <span>Maintenance</span>
               </CardTitle>
-            )}
-            <CardAction>
-              <HardDrive className="size-4 text-muted-foreground" />
-            </CardAction>
-          </CardHeader>
-        </Card>
+              <CardDescription>
+                Database cleanup and reset operations
+              </CardDescription>
+              <CardAction>
+                <Badge variant="outline" className="font-mono">
+                  Admin
+                </Badge>
+              </CardAction>
+            </CardHeader>
+
+            <CardContent className="divide-y p-0">
+              <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 space-y-0.5">
+                  <h3 className="text-xs font-semibold">
+                    Clear Access Requests
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Permanently removes all imported and synchronized access
+                    request entries from the database.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsClearRequestsOpen(true)}
+                  className="shrink-0 self-start sm:self-auto"
+                >
+                  <Trash2 data-icon="inline-start" />
+                  <span>
+                    Clear ({stats?.requests_count.toLocaleString() ?? 0})
+                  </span>
+                </Button>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 space-y-0.5">
+                  <h3 className="text-xs font-semibold">Prune Audit Logs</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Prune old audit records by retention window (30 days, 90
+                    days, or complete wipe).
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsClearLogsOpen(true)}
+                  className="shrink-0 self-start sm:self-auto"
+                >
+                  <Calendar data-icon="inline-start" />
+                  <span>Prune ({stats?.logs_count.toLocaleString() ?? 0})</span>
+                </Button>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 space-y-0.5">
+                  <h3 className="text-xs font-semibold">Clear Sync History</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Clears crawler execution history runs without removing
+                    ingested access requests.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsClearSyncOpen(true)}
+                  className="shrink-0 self-start sm:self-auto"
+                >
+                  <RefreshCw data-icon="inline-start" />
+                  <span>
+                    Clear ({stats?.sync_history_count.toLocaleString() ?? 0})
+                  </span>
+                </Button>
+              </div>
+
+              <div className="flex flex-col justify-between gap-3 bg-destructive/5 p-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 space-y-0.5">
+                  <h3 className="text-xs font-semibold text-destructive">
+                    Factory Database Reset
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Resets requests and sync histories to zero. Administrator
+                    accounts and audit logs are preserved.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => {
+                    setResetConfirmInput("");
+                    setIsResetDbOpen(true);
+                  }}
+                  className="shrink-0 self-start sm:self-auto"
+                >
+                  <AlertTriangle data-icon="inline-start" />
+                  <span>Reset database</span>
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <Database className="size-4 text-muted-foreground" />
-            <span>Controlled Operations &amp; Danger Zone</span>
-          </CardTitle>
-          <CardDescription>
-            Database cleanup and destructive maintenance operations
-          </CardDescription>
-          <CardAction>
-            <Badge variant="outline" className="font-mono">
-              Admin required
-            </Badge>
-          </CardAction>
-        </CardHeader>
-
-        <CardContent className="divide-y p-0">
-          <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
-            <div className="max-w-prose space-y-1">
-              <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold">Clear Access Requests</h3>
-                <Badge variant="destructive">Destructive</Badge>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Permanently removes all imported and synchronized access request
-                entries from the database. Recorded in audit log.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsClearRequestsOpen(true)}
-              className="shrink-0 self-start sm:self-auto"
-            >
-              <Trash2 data-icon="inline-start" />
-              <span>Clear ({stats?.requests_count.toLocaleString() ?? 0})</span>
-            </Button>
-          </div>
-
-          <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
-            <div className="max-w-prose space-y-1">
-              <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold">Prune Audit Logs</h3>
-                <Badge variant="secondary">Maintenance</Badge>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Prune old audit records by retention window (30 days, 90 days,
-                or complete wipe) to optimize database storage.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsClearLogsOpen(true)}
-              className="shrink-0 self-start sm:self-auto"
-            >
-              <Calendar data-icon="inline-start" />
-              <span>Prune ({stats?.logs_count.toLocaleString() ?? 0})</span>
-            </Button>
-          </div>
-
-          <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
-            <div className="max-w-prose space-y-1">
-              <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold">Clear Sync History</h3>
-                <Badge variant="secondary">Maintenance</Badge>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Clears crawler execution history runs and logged status messages
-                without removing ingested access requests.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsClearSyncOpen(true)}
-              className="shrink-0 self-start sm:self-auto"
-            >
-              <RefreshCw data-icon="inline-start" />
-              <span>
-                Clear history ({stats?.sync_history_count.toLocaleString() ?? 0})
-              </span>
-            </Button>
-          </div>
-
-          <div className="flex flex-col justify-between gap-3 bg-destructive/5 p-4 sm:flex-row sm:items-center">
-            <div className="max-w-prose space-y-1">
-              <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-destructive">
-                  Factory Database Reset
-                </h3>
-                <Badge variant="destructive">High Impact</Badge>
-              </div>
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                Resets requests and sync histories to zero. Administrator
-                accounts and security audit logs are preserved. Requires typed
-                confirmation.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              onClick={() => {
-                setResetConfirmInput("");
-                setIsResetDbOpen(true);
-              }}
-              className="shrink-0 self-start sm:self-auto"
-            >
-              <AlertTriangle data-icon="inline-start" />
-              <span>Reset database</span>
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
+      {isAdmin && (
+        <>
       <Dialog
         open={isClearRequestsOpen}
         onOpenChange={(open) => {
@@ -653,6 +540,8 @@ export function SettingsView() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+        </>
+      )}
     </div>
   );
 }

@@ -1,10 +1,5 @@
-import { Metadata } from "next";
-import { ChangePasswordForm } from "./_components/change-password-form";
-
-export const metadata: Metadata = {
-  title: "Change Password",
-};
+import { redirect } from "next/navigation";
 
 export default function ChangePasswordPage() {
-  return <ChangePasswordForm />;
+  redirect("/settings");
 }

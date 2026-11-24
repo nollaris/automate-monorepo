@@ -262,10 +262,27 @@ export interface GetRequestsQueryOptions {
   signal?: AbortSignal;
 }
 
+export interface EntitlementCounts {
+  ad: number;
+  mailbox: number;
+  internet: number;
+  webapp: number;
+  vpn: number;
+}
+
+export interface DailyIntakeBucket {
+  date_key: string;
+  completed: number;
+  pending: number;
+  total: number;
+}
+
 export interface RequestsSummaryResponse {
   total: number;
   completed: number;
   pending: number;
+  entitlement_counts?: EntitlementCounts;
+  daily_intake?: DailyIntakeBucket[];
   recent_records: RequestRecord[];
 }
 
@@ -813,6 +830,20 @@ export const auditService = {
       logs: data.data?.logs || [],
       meta: data.meta,
     };
+  },
+
+  async getLog(
+    id: number | string,
+    signal?: AbortSignal,
+  ): Promise<AuditLog> {
+    const res = await authFetch(
+      `${API_BASE}/api/v1/logs/${encodeURIComponent(String(id))}`,
+      { signal },
+    );
+    const data = await res.json().catch(() => null);
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to fetch audit log"));
+    return data.data;
   },
 
   async clearLogs(olderThanDays?: number): Promise<{ message: string }> {

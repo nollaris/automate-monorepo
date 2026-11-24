@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import type { DailyIntakeBucket, EntitlementCounts } from "@/lib/api";
 import type { KpiStats, RequestRecord } from "@/types";
 import { Badge } from "@repo/ui/components/badge";
 import {
@@ -25,6 +26,8 @@ import { BarChart3, Globe, Mail, Server, Shield, Wifi } from "lucide-react";
 interface ProvisioningChartProps {
   stats: KpiStats;
   records: RequestRecord[];
+  entitlementCounts?: EntitlementCounts;
+  dailyIntake?: DailyIntakeBucket[];
 }
 
 interface DailyBucket {
@@ -49,32 +52,56 @@ function toDayKey(isoString?: string): { key: string; label: string } | null {
   return { key: `${year}-${month}-${day}`, label };
 }
 
-export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
+function formatDateKeyLabel(dateKey: string): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  if (!year || !month || !day) return dateKey;
+  const date = new Date(year, month - 1, day);
+  if (Number.isNaN(date.getTime())) return dateKey;
+  return date.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+  });
+}
+
+export function ProvisioningChart({
+  stats,
+  records,
+  entitlementCounts,
+  dailyIntake,
+}: ProvisioningChartProps) {
   const completionPct =
     stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
   const pendingPct = stats.total > 0 ? 100 - completionPct : 0;
 
   const entitlements = useMemo(() => {
-    const counts = {
-      ad: 0,
-      mailbox: 0,
-      internet: 0,
-      webapp: 0,
-      vpn: 0,
-    };
+    const counts = entitlementCounts
+      ? { ...entitlementCounts }
+      : {
+          ad: 0,
+          mailbox: 0,
+          internet: 0,
+          webapp: 0,
+          vpn: 0,
+        };
 
-    for (const r of records) {
-      if (r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y") counts.ad += 1;
-      if (r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y")
-        counts.mailbox += 1;
-      if (r["Internet"]?.trim().toUpperCase() === "Y") counts.internet += 1;
-      if (r["External Web App"]?.trim().toUpperCase() === "Y")
-        counts.webapp += 1;
-      if (r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y")
-        counts.vpn += 1;
+    if (!entitlementCounts) {
+      for (const r of records) {
+        if (r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y")
+          counts.ad += 1;
+        if (r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y")
+          counts.mailbox += 1;
+        if (r["Internet"]?.trim().toUpperCase() === "Y") counts.internet += 1;
+        if (r["External Web App"]?.trim().toUpperCase() === "Y")
+          counts.webapp += 1;
+        if (r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y")
+          counts.vpn += 1;
+      }
     }
 
-    const totalBase = Math.max(records.length, 1);
+    const totalBase = Math.max(
+      entitlementCounts ? stats.total : records.length,
+      1,
+    );
 
     return [
       {
@@ -113,9 +140,19 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
         icon: Shield,
       },
     ];
-  }, [records]);
+  }, [entitlementCounts, records, stats.total]);
 
   const dailyBuckets = useMemo<DailyBucket[]>(() => {
+    if (dailyIntake) {
+      return dailyIntake.map((bucket) => ({
+        dateKey: bucket.date_key,
+        label: formatDateKeyLabel(bucket.date_key),
+        completed: bucket.completed,
+        pending: bucket.pending,
+        total: bucket.total,
+      }));
+    }
+
     const map = new Map<string, DailyBucket>();
     for (const r of records) {
       const info = toDayKey(r.created_at);
@@ -139,7 +176,7 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
     return Array.from(map.values())
       .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
       .slice(-7);
-  }, [records]);
+  }, [dailyIntake, records]);
 
   const maxDaily = Math.max(...dailyBuckets.map((b) => b.total), 1);
 
@@ -148,7 +185,7 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
       <CardHeader className="border-b">
         <CardTitle>Provisioning Throughput &amp; Scope</CardTitle>
         <CardDescription>
-          Queue completion and entitlement distribution across recent intake
+          Queue completion and entitlement distribution across all requests
         </CardDescription>
         <CardAction>
           <Badge variant="secondary" className="font-mono tabular-nums">
@@ -182,7 +219,8 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium">
-                Entitlements (last {records.length})
+                Entitlements ({entitlementCounts ? stats.total : records.length}{" "}
+                total)
               </span>
               <span className="font-mono text-[11px] text-muted-foreground">
                 requests

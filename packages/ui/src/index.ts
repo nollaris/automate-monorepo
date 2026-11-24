@@ -5,7 +5,6 @@ export * from "./components/badge";
 export * from "./components/breadcrumb";
 export * from "./components/button";
 export * from "./components/card";
-export * from "./components/collapsible";
 export * from "./components/data-table";
 export * from "./components/data-table-features";
 export * from "./components/dialog";

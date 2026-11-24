@@ -3,12 +3,10 @@
 import React, { useState, useMemo, useRef } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
-import { auditService, type AuditLog } from "@/lib/api";
+import { auditService } from "@/lib/api";
 import { logKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { formatThaiDateTime } from "@/lib/date";
 import { StatusAlert } from "@/components/status-alert";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent } from "@repo/ui/components/card";
 import {
@@ -16,14 +14,6 @@ import {
   DataTablePagination,
   DataTableViewOptions,
 } from "@repo/ui/components/data-table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@repo/ui/components/dialog";
 import {
   Empty,
   EmptyDescription,
@@ -46,15 +36,7 @@ import {
 } from "@repo/ui/components/select";
 import { LogsHeader } from "./logs-header";
 import { getLogColumns, LOG_COLUMN_LABELS } from "./columns";
-import {
-  Check,
-  Copy,
-  Logs,
-  RotateCcw,
-  Search,
-  ShieldAlert,
-  X,
-} from "lucide-react";
+import { Logs, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
 
 export function LogsDataTable() {
   const { user } = useAuth();
@@ -67,9 +49,6 @@ export function LogsDataTable() {
   const [selectedAction, setSelectedAction] = useState("");
 
   const debouncedSearch = useDebouncedValue(search, 300);
-
-  const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const tableContainerRef = useRef<HTMLDivElement | null>(null);
 
@@ -115,40 +94,7 @@ export function LogsDataTable() {
     setPage(1);
   };
 
-  const serializeDetails = (
-    val: string | Record<string, unknown> | null,
-  ): string => {
-    if (!val) return "";
-    if (typeof val === "object") {
-      return JSON.stringify(val, null, 2);
-    }
-    return val;
-  };
-
-  const handleCopyDetails = (val: string | Record<string, unknown> | null) => {
-    const text = serializeDetails(val);
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
-  const formatJson = (val: string | Record<string, unknown> | null) => {
-    if (!val) return "";
-    if (typeof val === "object") {
-      return JSON.stringify(val, null, 2);
-    }
-    try {
-      const parsed = JSON.parse(val);
-      return JSON.stringify(parsed, null, 2);
-    } catch {
-      return val;
-    }
-  };
-
-  const columns = useMemo(
-    () => getLogColumns({ onSelectLog: setSelectedLog }),
-    [],
-  );
+  const columns = useMemo(() => getLogColumns(), []);
 
   const hasActiveFilters = Boolean(search || selectedAction);
 
@@ -330,118 +276,6 @@ export function LogsDataTable() {
           )}
         />
       </div>
-
-      <Dialog
-        open={selectedLog !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedLog(null);
-        }}
-      >
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Audit Event Detail</DialogTitle>
-            {selectedLog && (
-              <DialogDescription className="font-mono text-xs">
-                #{selectedLog.id} ·{" "}
-                {formatThaiDateTime(selectedLog.timestamp, {
-                  includeSeconds: true,
-                })}
-              </DialogDescription>
-            )}
-          </DialogHeader>
-
-          {selectedLog && (
-            <div className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Card size="sm">
-                  <CardContent className="space-y-0.5">
-                    <span className="block text-[10px] text-muted-foreground">
-                      Event ID
-                    </span>
-                    <span className="font-mono font-semibold">
-                      #{selectedLog.id}
-                    </span>
-                  </CardContent>
-                </Card>
-                <Card size="sm">
-                  <CardContent className="space-y-0.5">
-                    <span className="block text-[10px] text-muted-foreground">
-                      Actor
-                    </span>
-                    <span className="font-mono font-medium">
-                      {selectedLog.username || "System"} (
-                      {selectedLog.role || "n/a"})
-                    </span>
-                  </CardContent>
-                </Card>
-                <Card size="sm">
-                  <CardContent className="space-y-0.5">
-                    <span className="block text-[10px] text-muted-foreground">
-                      Target
-                    </span>
-                    <span className="font-mono text-muted-foreground">
-                      {selectedLog.target_type || "-"}
-                      {selectedLog.target_id
-                        ? `:${selectedLog.target_id}`
-                        : ""}
-                    </span>
-                  </CardContent>
-                </Card>
-                <Card size="sm">
-                  <CardContent className="space-y-1">
-                    <span className="block text-[10px] text-muted-foreground">
-                      Status
-                    </span>
-                    <Badge
-                      variant={
-                        selectedLog.status === "success"
-                          ? "secondary"
-                          : "destructive"
-                      }
-                    >
-                      {selectedLog.status.toUpperCase()}
-                    </Badge>
-                  </CardContent>
-                </Card>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold">Event Payload</span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => handleCopyDetails(selectedLog.details)}
-                  >
-                    {copied ? (
-                      <Check data-icon="inline-start" />
-                    ) : (
-                      <Copy data-icon="inline-start" />
-                    )}
-                    <span>{copied ? "Copied" : "Copy payload"}</span>
-                  </Button>
-                </div>
-                <pre className="max-h-72 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-100">
-                  {selectedLog.details
-                    ? formatJson(selectedLog.details)
-                    : "(No additional payload recorded)"}
-                </pre>
-              </div>
-            </div>
-          )}
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setSelectedLog(null)}
-            >
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

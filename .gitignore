@@ -14,6 +14,7 @@ pnpm-debug.log*
 out/
 build/
 dist/
+*.tsbuildinfo
 
 # Python / uv
 __pycache__/

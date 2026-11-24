@@ -36,6 +36,8 @@ export const logKeys = {
   all: ["logs"] as const,
   lists: () => [...logKeys.all, "list"] as const,
   list: (params: LogListQueryParams) => [...logKeys.lists(), params] as const,
+  details: () => [...logKeys.all, "detail"] as const,
+  detail: (id: number | string) => [...logKeys.details(), String(id)] as const,
 };
 
 export const syncKeys = {

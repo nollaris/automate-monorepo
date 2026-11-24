@@ -7,14 +7,28 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/context/auth-context";
 import { loginSchema, type LoginFormValues } from "@/lib/schemas/auth";
-import { Card, CardContent } from "@repo/ui/components/card";
-import { FormField } from "@/components/form-field";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/card";
+import { Input } from "@repo/ui/components/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@repo/ui/components/input-group";
+import { Label } from "@repo/ui/components/label";
 import { LoadingButton } from "@/components/loading-button";
 import { StatusAlert } from "@/components/status-alert";
-import { ArrowRight, Lock, Server, User } from "lucide-react";
+import { Eye, EyeOff, Server } from "lucide-react";
 
 export function LoginForm() {
   const [serverError, setServerError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuth();
   const router = useRouter();
 
@@ -55,60 +69,84 @@ export function LoginForm() {
   };
 
   return (
-    <Card className="w-full max-w-sm py-0 shadow-xs">
-      <CardContent className="p-6 sm:p-7">
-        {/* Brand Header */}
-        <div className="mb-6">
-          <div className="flex items-center gap-2.5 mb-3">
-            <div className="w-8 h-8 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-bold shrink-0">
-              <Server className="w-4 h-4" />
-            </div>
-            <div>
-              <span className="text-sm font-semibold text-foreground tracking-tight block">
-                AccessOps
-              </span>
-              <span className="text-[11px] text-muted-foreground block -mt-0.5">
-                Provisioning Desk
-              </span>
-            </div>
-          </div>
-          <h1 className="text-base font-semibold text-foreground tracking-tight">
-            Sign in
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Directory & Mailbox provisioning management
-          </p>
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center gap-2 self-center font-medium">
+        <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
+          <Server className="size-4" />
         </div>
+        <span>Automate Monorepo</span>
+      </div>
 
-        {/* Error Alert */}
-        {serverError && (
-          <div className="mb-4">
-            <StatusAlert tone="error" message={serverError} />
-          </div>
-        )}
+      <Card>
+        <CardHeader className="text-center">
+          <CardTitle className="text-xl">Welcome back</CardTitle>
+          <CardDescription>
+            Sign in to your Automate Monorepo account
+          </CardDescription>
+        </CardHeader>
 
-        {/* Form */}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5" noValidate>
-          <FormField
-            label="Username"
-            type="text"
-            placeholder="e.g. operator"
-            icon={<User className="w-3.5 h-3.5" />}
-            error={errors.username?.message}
-            autoFocus
-            {...register("username")}
-          />
+        <CardContent>
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className="grid gap-4"
+            noValidate
+          >
+            {serverError && (
+              <StatusAlert
+                tone="error"
+                message={serverError}
+                onClose={() => setServerError("")}
+              />
+            )}
 
-          <FormField
-            label="Password"
-            type="password"
-            placeholder="••••••••"
-            icon={<Lock className="w-3.5 h-3.5" />}
-            error={errors.password?.message}
-            {...register("password")}
-          />
+            <div className="grid gap-2">
+              <Label htmlFor="login-username">Username</Label>
+              <Input
+                id="login-username"
+                type="text"
+                placeholder="e.g. operator"
+                autoComplete="username"
+                autoFocus
+                aria-invalid={Boolean(errors.username)}
+                {...register("username")}
+              />
+              {errors.username?.message && (
+                <p className="text-xs text-destructive">
+                  {errors.username.message}
+                </p>
+              )}
+            </div>
 
-          <div className="pt-2">
+            <div className="grid gap-2">
+              <Label htmlFor="login-password">Password</Label>
+              <InputGroup>
+                <InputGroupInput
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(errors.password)}
+                  {...register("password")}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={
+                      showPassword ? "Hide password" : "Show password"
+                    }
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              {errors.password?.message && (
+                <p className="text-xs text-destructive">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+
             <LoadingButton
               variant="default"
               size="default"
@@ -117,18 +155,14 @@ export function LoginForm() {
               className="w-full"
             >
               <span>Sign in</span>
-              <ArrowRight className="w-4 h-4" />
             </LoadingButton>
-          </div>
-        </form>
+          </form>
+        </CardContent>
+      </Card>
 
-        {/* System footer hint */}
-        <div className="mt-6 pt-4 border-t border-border text-center">
-          <p className="text-[11px] text-muted-foreground">
-            Authorized IT administration personnel only
-          </p>
-        </div>
-      </CardContent>
-    </Card>
+      <p className="px-6 text-center text-xs text-muted-foreground">
+        Authorized IT administration personnel only.
+      </p>
+    </div>
   );
 }
