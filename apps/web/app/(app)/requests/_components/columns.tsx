@@ -4,7 +4,8 @@ import React from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
 import { formatThaiDateTime } from "@/lib/date";
-import { StatusBadge } from "@/components/status-badge";
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
 import {
   DataTableColumnHeader,
   type ColumnDef,
@@ -16,6 +17,8 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 import {
+  CheckCircle2,
+  Clock,
   ExternalLink,
   Globe,
   Mail,
@@ -74,9 +77,9 @@ export function getRequestColumns({
         <DataTableColumnHeader column={column} title="Type" />
       ),
       cell: ({ row }) => (
-        <StatusBadge tone="neutral" className="px-1.5 py-0 text-[10px] whitespace-nowrap">
+        <Badge variant="outline" className="whitespace-nowrap">
           {row.original["ประเภทการขอ"]}
-        </StatusBadge>
+        </Badge>
       ),
     },
     {
@@ -101,13 +104,11 @@ export function getRequestColumns({
         return (
           <div className="whitespace-nowrap">
             <div className="flex items-center gap-1.5">
-              <span className="font-medium text-foreground">
-                {primaryName}
-              </span>
+              <span className="font-medium text-foreground">{primaryName}</span>
               {(r["ชื่อผู้เขียน (ภาษาไทย)"] ||
                 r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]) && (
-                <StatusBadge
-                  tone="neutral"
+                <Badge
+                  variant="secondary"
                   title={`Submitted by: ${
                     r["ชื่อผู้เขียน (ภาษาไทย)"] ||
                     r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]
@@ -116,13 +117,12 @@ export function getRequestColumns({
                       ? ` (#${r["รหัสพนักงานผู้เขียน"]})`
                       : ""
                   }`}
-                  className="px-1.5 py-0 text-[10px]"
                 >
                   ขอแทน
-                </StatusBadge>
+                </Badge>
               )}
             </div>
-            <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
+            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
               {secondaryName && <span>{secondaryName}</span>}
               {secondaryName && r["ตำแหน่ง"] && <span>•</span>}
               {r["ตำแหน่ง"] && <span>{r["ตำแหน่ง"]}</span>}
@@ -147,19 +147,19 @@ export function getRequestColumns({
                   .filter(Boolean)
               : [];
         return hospitalsList.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-1 max-w-[220px]">
+          <div className="flex max-w-[220px] flex-wrap items-center gap-1">
             {hospitalsList.map((hosp, hIdx) => (
-              <StatusBadge
+              <Badge
                 key={`${hosp}-${hIdx}`}
-                tone="neutral"
-                className="px-1.5 py-0 text-[10px] whitespace-nowrap"
+                variant="outline"
+                className="whitespace-nowrap"
               >
                 {hosp}
-              </StatusBadge>
+              </Badge>
             ))}
           </div>
         ) : (
-          <span className="text-muted-foreground text-[11px]">-</span>
+          <span className="text-xs text-muted-foreground">-</span>
         );
       },
     },
@@ -173,65 +173,63 @@ export function getRequestColumns({
         const hasEmail =
           r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
         const hasInternet = r["Internet"]?.trim().toUpperCase() === "Y";
-        const hasWebApp =
-          r["External Web App"]?.trim().toUpperCase() === "Y";
-        const hasVpn =
-          r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
+        const hasWebApp = r["External Web App"]?.trim().toUpperCase() === "Y";
+        const hasVpn = r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
 
         return (
           <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
             {hasAd && (
-              <StatusBadge
-                tone="ad"
-                className="px-1.5 py-0.5 text-[10px] font-mono"
+              <Badge
+                variant="secondary"
+                className="font-mono"
                 title="Active Directory Domain Account"
-                icon={<Server className="w-3 h-3" />}
               >
+                <Server data-icon="inline-start" />
                 AD
-              </StatusBadge>
+              </Badge>
             )}
             {hasEmail && (
-              <StatusBadge
-                tone="mailbox"
-                className="px-1.5 py-0.5 text-[10px] font-mono"
+              <Badge
+                variant="secondary"
+                className="font-mono"
                 title="Exchange Online / O365 Mailbox"
-                icon={<Mail className="w-3 h-3" />}
               >
+                <Mail data-icon="inline-start" />
                 Mailbox
-              </StatusBadge>
+              </Badge>
             )}
             {hasInternet && (
-              <StatusBadge
-                tone="neutral"
-                className="px-1.5 py-0.5 text-[10px] font-mono"
+              <Badge
+                variant="outline"
+                className="font-mono"
                 title="Internet Access"
-                icon={<Wifi className="w-2.5 h-2.5" />}
               >
+                <Wifi data-icon="inline-start" />
                 Net
-              </StatusBadge>
+              </Badge>
             )}
             {hasWebApp && (
-              <StatusBadge
-                tone="neutral"
-                className="px-1.5 py-0.5 text-[10px] font-mono"
+              <Badge
+                variant="outline"
+                className="font-mono"
                 title="External Web App"
-                icon={<Globe className="w-2.5 h-2.5" />}
               >
+                <Globe data-icon="inline-start" />
                 Web
-              </StatusBadge>
+              </Badge>
             )}
             {hasVpn && (
-              <StatusBadge
-                tone="neutral"
-                className="px-1.5 py-0.5 text-[10px] font-mono"
+              <Badge
+                variant="outline"
+                className="font-mono"
                 title="Radiology VPN"
-                icon={<Shield className="w-2.5 h-2.5" />}
               >
+                <Shield data-icon="inline-start" />
                 VPN
-              </StatusBadge>
+              </Badge>
             )}
             {!hasAd && !hasEmail && !hasInternet && !hasWebApp && !hasVpn && (
-              <span className="text-muted-foreground text-[10px]">-</span>
+              <span className="text-xs text-muted-foreground">-</span>
             )}
           </div>
         );
@@ -245,22 +243,20 @@ export function getRequestColumns({
         const assignees = row.original.assignees || [];
         if (assignees.length === 0) {
           return (
-            <span className="text-[11px] text-muted-foreground">
-              Unassigned
-            </span>
+            <span className="text-xs text-muted-foreground">Unassigned</span>
           );
         }
         return (
           <div className="flex flex-wrap gap-1">
             {assignees.map((asg) => (
-              <StatusBadge
+              <Badge
                 key={asg.user_id}
-                tone="neutral"
+                variant="outline"
                 title={asg.full_name || asg.username}
-                className="font-mono text-[10px]"
+                className="font-mono"
               >
                 {asg.username}
-              </StatusBadge>
+              </Badge>
             ))}
           </div>
         );
@@ -279,49 +275,43 @@ export function getRequestColumns({
         const r = row.original;
         const isCompleted = r.status === "completed";
         return (
-          <div onClick={(e) => e.stopPropagation()}>
+          <div onClick={(e) => e.stopPropagation()} className="inline-flex">
             {canEdit ? (
-              <button
-                type="button"
-                onClick={() =>
-                  onRequestStatusChange
-                    ? onRequestStatusChange(r)
-                    : onToggleStatus(r["Ref No"])
+              <Badge
+                variant={isCompleted ? "secondary" : "outline"}
+                className="cursor-pointer hover:bg-muted"
+                render={
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onRequestStatusChange
+                        ? onRequestStatusChange(r)
+                        : onToggleStatus(r["Ref No"])
+                    }
+                    title={
+                      isCompleted
+                        ? "Click to reopen as Pending"
+                        : "Click to mark as Provisioned"
+                    }
+                    aria-label={
+                      isCompleted
+                        ? `Status Provisioned for ${r["Ref No"]}, click to reopen`
+                        : `Status Pending for ${r["Ref No"]}, click to confirm completion`
+                    }
+                  />
                 }
-                title={
-                  isCompleted
-                    ? "Click to reopen as Pending"
-                    : "Click to mark as Provisioned"
-                }
-                aria-label={
-                  isCompleted
-                    ? `Status Provisioned for ${r["Ref No"]}, click to reopen`
-                    : `Status Pending for ${r["Ref No"]}, click to confirm completion`
-                }
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-medium border transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                  isCompleted
-                    ? "border-done/30 bg-done-surface text-done hover:bg-done/15"
-                    : "border-pending/40 bg-pending-surface text-pending hover:bg-pending/15"
-                }`}
               >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isCompleted ? "bg-done" : "bg-pending"
-                  }`}
-                />
+                {isCompleted ? (
+                  <CheckCircle2 data-icon="inline-start" />
+                ) : (
+                  <Clock data-icon="inline-start" />
+                )}
                 <span>{isCompleted ? "Provisioned" : "Pending"}</span>
-              </button>
+              </Badge>
             ) : (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium">
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    isCompleted ? "bg-done" : "bg-pending"
-                  }`}
-                />
-                <span className={isCompleted ? "text-done" : "text-pending"}>
-                  {isCompleted ? "Provisioned" : "Pending"}
-                </span>
-              </span>
+              <Badge variant={isCompleted ? "secondary" : "outline"}>
+                {isCompleted ? "Provisioned" : "Pending"}
+              </Badge>
             )}
           </div>
         );
@@ -356,11 +346,16 @@ export function getRequestColumns({
           <div onClick={(e) => e.stopPropagation()} className="inline-block">
             <DropdownMenu>
               <DropdownMenuTrigger
-                aria-label={`Actions for ${r["Ref No"]}`}
-                title="Actions"
-                className="p-1.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted transition cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Actions for ${r["Ref No"]}`}
+                    title="Actions"
+                  />
+                }
               >
-                <MoreVertical className="w-4 h-4" />
+                <MoreVertical />
               </DropdownMenuTrigger>
               <DropdownMenuContent
                 align="end"
@@ -369,7 +364,7 @@ export function getRequestColumns({
                 <DropdownMenuItem
                   render={<Link href={viewHref} className="w-full" />}
                 >
-                  <ExternalLink className="w-3.5 h-3.5 text-primary" />
+                  <ExternalLink />
                   <span>Open workspace</span>
                 </DropdownMenuItem>
                 {isAdmin && (
@@ -377,7 +372,7 @@ export function getRequestColumns({
                     variant="destructive"
                     onClick={() => onDeleteRecord(r["Ref No"])}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 />
                     <span>Delete request</span>
                   </DropdownMenuItem>
                 )}

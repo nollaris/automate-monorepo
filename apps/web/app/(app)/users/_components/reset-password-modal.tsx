@@ -1,13 +1,26 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@repo/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@repo/ui/components/input-group";
 import { Label } from "@repo/ui/components/label";
-import { AppDialog } from "@/components/app-dialog";
-import { FormField } from "@/components/form-field";
-import { LoadingButton } from "@/components/loading-button";
+import { Spinner } from "@repo/ui/components/spinner";
+import { Switch } from "@repo/ui/components/switch";
 import { StatusAlert } from "@/components/status-alert";
 import type { User } from "@/types";
 import { generateRandomPassword } from "@/lib/password";
@@ -15,15 +28,7 @@ import {
   resetPasswordSchema,
   type ResetPasswordFormValues,
 } from "@/lib/schemas/user";
-import {
-  Check,
-  Copy,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Lock,
-  Sparkles,
-} from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Sparkles } from "lucide-react";
 
 interface ResetPasswordModalProps {
   isOpen: boolean;
@@ -47,6 +52,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
 
   const {
     register,
+    control,
     handleSubmit,
     reset,
     setValue,
@@ -110,124 +116,116 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
   };
 
   return (
-    <AppDialog
+    <Dialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !isSubmitting) onClose();
       }}
-      title={
-        <div className="flex items-center gap-2">
-          <KeyRound className="w-4 h-4 text-pending" />
-          <span>Reset User Password: {user.username}</span>
-        </div>
-      }
-      maxWidth="md"
     >
-      <form
-        onSubmit={handleSubmit(onFormSubmit)}
-        className="space-y-4"
-        noValidate
-      >
-        {serverError && <StatusAlert tone="error" message={serverError} />}
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Reset Password: {user.username}</DialogTitle>
+          <DialogDescription>
+            Set a new temporary password for this account.
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="flex items-center justify-between">
-          <Label className="text-xs font-medium text-foreground">
-            New Password (at least 8 characters)
-          </Label>
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={handleGeneratePassword}
-              className="text-xs text-primary hover:text-primary px-1.5"
-            >
-              <Sparkles className="w-3 h-3" />
-              <span>Generate Secure Password</span>
-            </Button>
-            {newPasswordValue && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                onClick={handleCopy}
-                className="text-xs text-muted-foreground px-1.5"
-                title="Copy password"
-              >
-                {copied ? (
-                  <Check className="w-3 h-3 text-done" />
-                ) : (
-                  <Copy className="w-3 h-3" />
+        <form
+          onSubmit={handleSubmit(onFormSubmit)}
+          className="space-y-4"
+          noValidate
+        >
+          {serverError && <StatusAlert tone="error" message={serverError} />}
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="reset-password">New Password</Label>
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  onClick={handleGeneratePassword}
+                >
+                  <Sparkles data-icon="inline-start" />
+                  <span>Generate</span>
+                </Button>
+                {newPasswordValue && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={handleCopy}
+                  >
+                    {copied ? (
+                      <Check data-icon="inline-start" />
+                    ) : (
+                      <Copy data-icon="inline-start" />
+                    )}
+                    <span>{copied ? "Copied" : "Copy"}</span>
+                  </Button>
                 )}
-                <span>{copied ? "Copied" : "Copy"}</span>
-              </Button>
+              </div>
+            </div>
+
+            <InputGroup>
+              <InputGroupInput
+                id="reset-password"
+                type={showPassword ? "text" : "password"}
+                placeholder="At least 8 characters"
+                aria-invalid={Boolean(errors.new_password)}
+                {...register("new_password")}
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  size="icon-xs"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff /> : <Eye />}
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+            {errors.new_password?.message && (
+              <p className="text-xs text-destructive">
+                {errors.new_password.message}
+              </p>
             )}
           </div>
-        </div>
 
-        <FormField
-          type={showPassword ? "text" : "password"}
-          placeholder="••••••••"
-          icon={<Lock className="w-3.5 h-3.5" />}
-          endAdornment={
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => setShowPassword(!showPassword)}
-              tabIndex={-1}
-              aria-label={showPassword ? "Hide password" : "Show password"}
-            >
-              {showPassword ? (
-                <EyeOff className="w-3.5 h-3.5" />
-              ) : (
-                <Eye className="w-3.5 h-3.5" />
-              )}
-            </Button>
-          }
-          error={errors.new_password?.message}
-          {...register("new_password")}
-        />
-
-        <p className="text-[11px] text-muted-foreground mt-1">
-          Password must be at least 8 characters.
-        </p>
-
-        <div className="flex items-center gap-2 pt-1">
-          <input
-            type="checkbox"
-            id="resetMustChangeCheck"
-            className="rounded accent-primary focus:ring-ring"
-            {...register("must_change_password")}
+          <Controller
+            control={control}
+            name="must_change_password"
+            render={({ field }) => (
+              <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+                <Label htmlFor="resetMustChangeCheck" className="cursor-pointer">
+                  Require password change on next sign in
+                </Label>
+                <Switch
+                  id="resetMustChangeCheck"
+                  checked={Boolean(field.value)}
+                  onCheckedChange={field.onChange}
+                />
+              </div>
+            )}
           />
-          <Label
-            htmlFor="resetMustChangeCheck"
-            className="text-xs font-medium text-foreground cursor-pointer"
-          >
-            Require password change on next sign in
-          </Label>
-        </div>
 
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-border">
-          <Button
-            variant="secondary"
-            onClick={onClose}
-            disabled={isSubmitting}
-            type="button"
-            className="justify-center"
-          >
-            Cancel
-          </Button>
-          <LoadingButton
-            variant="default"
-            type="submit"
-            isLoading={isSubmitting}
-            className="justify-center"
-          >
-            Reset Password
-          </LoadingButton>
-        </div>
-      </form>
-    </AppDialog>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={onClose}
+              disabled={isSubmitting}
+              type="button"
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Spinner data-icon="inline-start" />}
+              Reset Password
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 };

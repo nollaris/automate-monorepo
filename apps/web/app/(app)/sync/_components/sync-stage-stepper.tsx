@@ -3,6 +3,7 @@
 import React from "react";
 import type { SyncJob } from "@/lib/api";
 import { cn } from "@repo/ui/lib/utils";
+import { Card, CardContent } from "@repo/ui/components/card";
 import { Check, Loader2, XCircle } from "lucide-react";
 
 export const SYNC_STAGES = [
@@ -23,9 +24,6 @@ export interface ResolvedSyncStage {
   isCancelled: boolean;
 }
 
-/**
- * Maps backend SyncJob step/progress/message into the 5 canonical UI stages.
- */
 export function resolveSyncStage(
   job: SyncJob | null,
   isSubmitting: boolean,
@@ -90,9 +88,6 @@ export function resolveSyncStage(
   };
 }
 
-/**
- * Masks credentials, tokens, or typed secret values before rendering or copying logs.
- */
 export function sanitizeSyncLogLine(line: string, secretValue?: string): string {
   let sanitized = line;
   if (secretValue && secretValue.length >= 2) {
@@ -105,9 +100,6 @@ export function sanitizeSyncLogLine(line: string, secretValue?: string): string 
   return sanitized;
 }
 
-/**
- * Detects whether an error string likely indicates portal authentication failure.
- */
 export function isAuthErrorMessage(message?: string | null): boolean {
   if (!message) return false;
   return /(auth|login|credential|password|username|unauthorized|forbidden|invalid user|401|403)/i.test(
@@ -122,63 +114,69 @@ interface SyncStageStepperProps {
 export function SyncStageStepper({ stage }: SyncStageStepperProps) {
   return (
     <nav aria-label="Synchronization progress">
-      <ol className="bg-card rounded-md border border-border px-3 py-2.5 grid grid-cols-1 sm:grid-cols-5 gap-2">
-        {SYNC_STAGES.map((item, idx) => {
-          const isDone =
-            stage.isCompleted || (!stage.isFailed && idx < stage.activeIndex);
-          const isCurrent = !stage.isCompleted && idx === stage.activeIndex;
-          const isCurrentFailed = isCurrent && stage.isFailed;
-          const isCurrentCancelled = isCurrent && stage.isCancelled;
+      <Card size="sm">
+        <CardContent>
+          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+            {SYNC_STAGES.map((item, idx) => {
+              const isDone =
+                stage.isCompleted ||
+                (!stage.isFailed && idx < stage.activeIndex);
+              const isCurrent = !stage.isCompleted && idx === stage.activeIndex;
+              const isCurrentFailed = isCurrent && stage.isFailed;
+              const isCurrentCancelled = isCurrent && stage.isCancelled;
 
-          return (
-            <li
-              key={item.key}
-              aria-current={isCurrent ? "step" : undefined}
-              className={cn(
-                "flex items-center gap-2 text-xs rounded px-2 py-1 min-w-0",
-                isCurrent &&
-                  !isCurrentFailed &&
-                  !isCurrentCancelled &&
-                  "bg-ad-blue-surface text-ad-blue font-medium",
-                isCurrentFailed &&
-                  "bg-destructive-surface text-destructive font-medium",
-                isCurrentCancelled &&
-                  "bg-pending-surface text-pending font-medium",
-                isDone && "text-done font-medium",
-                !isDone && !isCurrent && "text-muted-foreground",
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-4 rounded-full flex items-center justify-center shrink-0 border text-[10px] font-mono tabular-nums",
-                  isDone && "border-done bg-done text-primary-foreground",
-                  isCurrent &&
-                    !isCurrentFailed &&
-                    !isCurrentCancelled &&
-                    "border-primary bg-primary text-primary-foreground",
-                  isCurrentFailed &&
-                    "border-destructive bg-destructive text-destructive-foreground",
-                  isCurrentCancelled &&
-                    "border-pending bg-pending text-primary-foreground",
-                  !isDone && !isCurrent && "border-border bg-background",
-                )}
-              >
-                {isDone ? (
-                  <Check className="w-2.5 h-2.5" />
-                ) : isCurrentFailed ? (
-                  <XCircle className="w-2.5 h-2.5" />
-                ) : isCurrent && !isCurrentCancelled ? (
-                  <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                ) : (
-                  idx + 1
-                )}
-              </span>
-              <span className="truncate">{item.label}</span>
-            </li>
-          );
-        })}
-      </ol>
+              return (
+                <li
+                  key={item.key}
+                  aria-current={isCurrent ? "step" : undefined}
+                  className={cn(
+                    "flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs",
+                    isCurrent &&
+                      !isCurrentFailed &&
+                      !isCurrentCancelled &&
+                      "bg-muted font-medium text-foreground",
+                    isCurrentFailed &&
+                      "bg-destructive/10 font-medium text-destructive",
+                    isCurrentCancelled &&
+                      "bg-muted font-medium text-muted-foreground",
+                    isDone && "font-medium text-foreground",
+                    !isDone && !isCurrent && "text-muted-foreground",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-[10px] tabular-nums",
+                      isDone &&
+                        "border-primary bg-primary text-primary-foreground",
+                      isCurrent &&
+                        !isCurrentFailed &&
+                        !isCurrentCancelled &&
+                        "border-primary bg-primary text-primary-foreground",
+                      isCurrentFailed &&
+                        "border-destructive bg-destructive text-destructive-foreground",
+                      isCurrentCancelled &&
+                        "border-border bg-muted text-foreground",
+                      !isDone && !isCurrent && "border-border bg-background",
+                    )}
+                  >
+                    {isDone ? (
+                      <Check className="size-3" />
+                    ) : isCurrentFailed ? (
+                      <XCircle className="size-3" />
+                    ) : isCurrent && !isCurrentCancelled ? (
+                      <Loader2 className="size-3 animate-spin" />
+                    ) : (
+                      idx + 1
+                    )}
+                  </span>
+                  <span className="truncate">{item.label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </CardContent>
+      </Card>
     </nav>
   );
 }

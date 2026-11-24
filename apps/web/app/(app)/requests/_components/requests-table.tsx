@@ -6,9 +6,25 @@ import type {
   RequestAssigneeFilterOption,
   RequestHospitalFilterOption,
 } from "@/lib/api";
-import { Button, buttonVariants } from "@repo/ui/components/button";
-import { FormField } from "@/components/form-field";
-import { LoadingButton } from "@/components/loading-button";
+import { Button } from "@repo/ui/components/button";
+import {
+  DataTable,
+  DataTablePagination,
+  DataTableViewOptions,
+} from "@repo/ui/components/data-table";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@repo/ui/components/empty";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@repo/ui/components/input-group";
 import {
   Select,
   SelectContent,
@@ -16,14 +32,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
+import { Spinner } from "@repo/ui/components/spinner";
+import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import {
-  DataTable,
-  DataTablePagination,
-  DataTableViewOptions,
-} from "@repo/ui/components/data-table";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@repo/ui/components/dropdown-menu";
 import {
   FileSpreadsheet,
   Inbox,
+  MoreHorizontal,
   Search,
   Upload,
   UserCheck,
@@ -307,37 +327,48 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       features={{ enableSorting: false, enableHiding: true }}
       onRowClick={handleRowClickAction}
       toolbar={(table) => (
-        // <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between">
-          {/* Left: Search & Dropdown Filters */}
-          <div className="flex flex-col lg:flex-row lg:items-center gap-2 flex-1 min-w-0">
-            <div className="w-full lg:w-72 shrink-0">
-              <FormField
-                type="text"
-                value={search}
-                onChange={(e) => handleSearchInputChange(e.target.value)}
-                placeholder="Search..."
-                aria-label="Search requests"
-                icon={<Search className="w-3.5 h-3.5" />}
-                endAdornment={
-                  search ? (
-                    <Button
-                      size='icon-xs'
-                      variant='ghost'
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-col justify-between gap-2.5 lg:flex-row lg:items-center">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <InputGroup className="w-full sm:w-72">
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput
+                  type="text"
+                  value={search}
+                  onChange={(e) => handleSearchInputChange(e.target.value)}
+                  placeholder="Search requests..."
+                  aria-label="Search requests"
+                />
+                {search && (
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
                       onClick={handleClearSearch}
                       aria-label="Clear search"
-                      className='p-0'
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </Button>
+                      <X />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
 
-                  ) : undefined
-                }
-                className="py-1 text-xs h-8"
-              />
-            </div>
+              <Tabs
+                value={statusFilter}
+                onValueChange={(val) => {
+                  if (val === "all" || val === "pending" || val === "completed") {
+                    setStatusFilter(val);
+                  }
+                }}
+              >
+                <TabsList>
+                  <TabsTrigger value="pending">Pending</TabsTrigger>
+                  <TabsTrigger value="completed">Provisioned</TabsTrigger>
+                  <TabsTrigger value="all">All</TabsTrigger>
+                </TabsList>
+              </Tabs>
 
-            {/* <div className="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:items-center gap-2">
               <Select
                 value={hospitalFilter}
                 onValueChange={(val) => {
@@ -346,35 +377,17 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               >
                 <SelectTrigger
                   aria-label="Filter by hospital"
-                  className="max-w-full sm:max-w-[180px]"
+                  className="w-full sm:w-[200px]"
                 >
-                  <SelectValue placeholder="โรงพยาบาล: ทั้งหมด" />
+                  <SelectValue placeholder="All hospitals" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">โรงพยาบาล: ทั้งหมด</SelectItem>
+                  <SelectItem value="all">All hospitals</SelectItem>
                   {hospitalOptions.map((hosp) => (
                     <SelectItem key={hosp.code} value={hosp.code}>
                       {hosp.label}
                     </SelectItem>
                   ))}
-                </SelectContent>
-              </Select>
-
-              <Select
-                value={statusFilter}
-                onValueChange={(val) => {
-                  if (val) {
-                    setStatusFilter(val as "all" | "pending" | "completed");
-                  }
-                }}
-              >
-                <SelectTrigger aria-label="Filter by status">
-                  <SelectValue placeholder="สถานะ: ทั้งหมด" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">สถานะ: ทั้งหมด</SelectItem>
-                  <SelectItem value="pending">สถานะ: Pending</SelectItem>
-                  <SelectItem value="completed">สถานะ: Provisioned</SelectItem>
                 </SelectContent>
               </Select>
 
@@ -387,13 +400,13 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 >
                   <SelectTrigger
                     aria-label="Filter by assignee"
-                    className="max-w-full sm:max-w-[180px]"
+                    className="w-full sm:w-[180px]"
                   >
-                    <SelectValue placeholder="ผู้รับผิดชอบ: ทั้งหมด" />
+                    <SelectValue placeholder="All assignees" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">ผู้รับผิดชอบ: ทั้งหมด</SelectItem>
-                    <SelectItem value="me">งานของฉัน</SelectItem>
+                    <SelectItem value="all">All assignees</SelectItem>
+                    <SelectItem value="me">Assigned to me</SelectItem>
                     {assigneeOptions.map((opt) => (
                       <SelectItem key={opt.id} value={String(opt.id)}>
                         {opt.username}
@@ -403,60 +416,74 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                   </SelectContent>
                 </Select>
               )}
-            </div> */}
-          </div>
+            </div>
 
-          {/* Right: Column Visibility, Auto-assign, Import & Export */}
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0 self-end xl:self-auto">
-            <DataTableViewOptions
-              table={table}
-              columnLabels={REQUEST_COLUMN_LABELS}
-            />
-            {isAdmin && onAutoAssign && (
-              <LoadingButton
-                variant="secondary"
-                onClick={onAutoAssign}
-                isLoading={isAutoAssigning}
-                title="Auto-assign unassigned requests based on hospital responsibilities"
-              >
-                <UserCheck className="w-3 h-3" />
-                <span>Auto-assign</span>
-              </LoadingButton>
-            )}
-            {canEdit && (
-              <LoadingButton
-                variant="secondary"
-                onClick={onOpenUpload}
-                title="Import PDF Request Form"
-              >
-                <Upload className="w-3 h-3" />
-                <span>Import PDF</span>
-              </LoadingButton>
-            )}
-            <a
-              href={exportUrl}
-              download
-              title="Export CSV"
-              className={buttonVariants({ variant: "outline", size: "xs" })}
-            >
-              <FileSpreadsheet className="w-3 h-3 text-done" />
-              <span>Export CSV</span>
-            </a>
+            <div className="flex items-center gap-2 shrink-0">
+              <DataTableViewOptions
+                table={table}
+                columnLabels={REQUEST_COLUMN_LABELS}
+              />
+              {canEdit && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={onOpenUpload}
+                  title="Import PDF Request Form"
+                >
+                  <Upload data-icon="inline-start" />
+                  <span>Import PDF</span>
+                </Button>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="More actions"
+                    />
+                  }
+                >
+                  {isAutoAssigning ? <Spinner /> : <MoreHorizontal />}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  {isAdmin && onAutoAssign && (
+                    <DropdownMenuItem
+                      disabled={isAutoAssigning}
+                      onClick={onAutoAssign}
+                    >
+                      <UserCheck />
+                      <span>
+                        {isAutoAssigning ? "Auto-assigning..." : "Auto-assign"}
+                      </span>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuItem
+                    render={<a href={exportUrl} download />}
+                  >
+                    <FileSpreadsheet />
+                    <span>Export CSV</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
         </div>
       )}
       emptyState={
-        <div className="px-6 py-16 text-center text-muted-foreground">
-          <Inbox className="w-6 h-6 mx-auto mb-2 text-muted-foreground" />
-          <p className="text-xs font-semibold text-foreground">
-            No access requests found
-          </p>
-          <p className="text-[11px] text-muted-foreground mt-1 max-w-sm mx-auto">
-            {hasActiveFilters
-              ? "No requests match the current search or filter criteria."
-              : "The requests queue is currently clear."}
-          </p>
-        </div>
+        <Empty className="py-12">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <Inbox />
+            </EmptyMedia>
+            <EmptyTitle>No access requests found</EmptyTitle>
+            <EmptyDescription>
+              {hasActiveFilters
+                ? "No requests match the current search or filter criteria."
+                : "The requests queue is currently clear."}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       }
       footer={() => (
         <DataTablePagination

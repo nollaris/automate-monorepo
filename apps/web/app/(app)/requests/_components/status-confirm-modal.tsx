@@ -2,9 +2,18 @@
 
 import React from "react";
 import type { RequestRecord } from "@/types";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { AppDialog } from "@/components/app-dialog";
-import { LoadingButton } from "@/components/loading-button";
+import { Card, CardContent } from "@repo/ui/components/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
+import { Spinner } from "@repo/ui/components/spinner";
 import { ArrowRight, CheckCircle2, Clock } from "lucide-react";
 
 export interface StatusConfirmModalProps {
@@ -39,94 +48,79 @@ export const StatusConfirmModal: React.FC<StatusConfirmModalProps> = ({
     : "Mark Provisioned";
 
   return (
-    <AppDialog
+    <Dialog
       open={isOpen}
       onOpenChange={(open) => {
         if (!open && !isLoading) onClose();
       }}
-      preventDismiss={isLoading}
-      title={title}
-      maxWidth="sm"
     >
-      <div className="space-y-4">
-        <div className="rounded-md border border-border bg-background/70 p-3 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-semibold text-foreground">
-              {record["Ref No"]}
-            </span>
-            {record["รหัสพนักงานผู้ขอ"] && (
-              <span className="font-mono text-[11px] text-muted-foreground">
-                ID: #{record["รหัสพนักงานผู้ขอ"]}
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>
+            {isCurrentlyCompleted
+              ? "This will move the request back to the Pending queue so provisioning work can continue."
+              : "Confirm that account provisioning for this request is finished and mark it as Provisioned."}
+          </DialogDescription>
+        </DialogHeader>
+
+        <Card size="sm">
+          <CardContent className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-xs font-semibold">
+                {record["Ref No"]}
               </span>
-            )}
-          </div>
-          <p className="text-xs text-foreground font-medium">
-            {requesterName}
-          </p>
-
-          <div className="flex items-center gap-2 pt-1 text-[11px] font-medium">
-            <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border ${
-                isCurrentlyCompleted
-                  ? "border-done/30 bg-done-surface text-done"
-                  : "border-pending/30 bg-pending-surface text-pending"
-              }`}
-            >
-              {isCurrentlyCompleted ? (
-                <CheckCircle2 className="w-3 h-3" />
-              ) : (
-                <Clock className="w-3 h-3" />
+              {record["รหัสพนักงานผู้ขอ"] && (
+                <span className="font-mono text-[11px] text-muted-foreground">
+                  ID: #{record["รหัสพนักงานผู้ขอ"]}
+                </span>
               )}
-              <span>{isCurrentlyCompleted ? "Provisioned" : "Pending"}</span>
-            </span>
+            </div>
+            <p className="text-xs font-medium">{requesterName}</p>
 
-            <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
+            <div className="flex items-center gap-2 pt-1">
+              <Badge variant={isCurrentlyCompleted ? "secondary" : "outline"}>
+                {isCurrentlyCompleted ? (
+                  <CheckCircle2 data-icon="inline-start" />
+                ) : (
+                  <Clock data-icon="inline-start" />
+                )}
+                {isCurrentlyCompleted ? "Provisioned" : "Pending"}
+              </Badge>
 
-            <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border ${
-                isCurrentlyCompleted
-                  ? "border-pending/30 bg-pending-surface text-pending"
-                  : "border-done/30 bg-done-surface text-done"
-              }`}
-            >
-              {isCurrentlyCompleted ? (
-                <Clock className="w-3 h-3" />
-              ) : (
-                <CheckCircle2 className="w-3 h-3" />
-              )}
-              <span>{isCurrentlyCompleted ? "Pending" : "Provisioned"}</span>
-            </span>
-          </div>
-        </div>
+              <ArrowRight className="size-3.5 text-muted-foreground" />
 
-        <p className="text-xs text-muted-foreground leading-relaxed max-w-prose">
-          {isCurrentlyCompleted
-            ? "This will move the request back to the Pending queue so provisioning work can continue."
-            : "Confirm that account provisioning for this request is finished and mark it as Provisioned."}
-        </p>
+              <Badge variant={isCurrentlyCompleted ? "outline" : "secondary"}>
+                {isCurrentlyCompleted ? (
+                  <Clock data-icon="inline-start" />
+                ) : (
+                  <CheckCircle2 data-icon="inline-start" />
+                )}
+                {isCurrentlyCompleted ? "Pending" : "Provisioned"}
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
 
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+        <DialogFooter>
           <Button
             type="button"
             variant="outline"
-            size="sm"
             onClick={onClose}
             disabled={isLoading}
           >
             Cancel
           </Button>
-          <LoadingButton
+          <Button
             type="button"
-            variant="default"
-            tone={isCurrentlyCompleted ? undefined : "done"}
-            size="sm"
-            isLoading={isLoading}
+            disabled={isLoading}
             onClick={() => onConfirm(record["Ref No"])}
           >
+            {isLoading && <Spinner data-icon="inline-start" />}
             {confirmLabel}
-          </LoadingButton>
-        </div>
-      </div>
-    </AppDialog>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };

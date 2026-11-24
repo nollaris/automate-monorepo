@@ -9,6 +9,7 @@ import { syncService, type SyncJob } from "@/lib/api";
 import { requestKeys, syncKeys } from "@/lib/query-keys";
 import { syncJobSchema, type SyncJobFormValues } from "@/lib/schemas/sync";
 import { cn } from "@repo/ui/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,11 +20,27 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { Card, CardContent } from "@repo/ui/components/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/card";
+import { Input } from "@repo/ui/components/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@repo/ui/components/input-group";
+import { Label } from "@repo/ui/components/label";
 import { Progress } from "@repo/ui/components/progress";
-import { FormField } from "@/components/form-field";
-import { LoadingButton } from "@/components/loading-button";
+import { Spinner } from "@repo/ui/components/spinner";
+import { Switch } from "@repo/ui/components/switch";
 import { StatusAlert } from "@/components/status-alert";
 import {
   SyncStageStepper,
@@ -139,14 +156,12 @@ export function SyncView() {
 
   const isRunning = currentJob?.status === "running";
 
-  // Auto-expand monitor when running or failed
   useEffect(() => {
     if (currentJob?.status === "running" || currentJob?.status === "error") {
       setIsMonitorExpanded(true);
     }
   }, [currentJob?.id, currentJob?.status]);
 
-  // Refresh requests & history when job finishes
   useEffect(() => {
     const status = currentJob?.status;
     const jobKey = currentJob?.id ? `${currentJob.id}:${status}` : null;
@@ -253,23 +268,14 @@ export function SyncView() {
     setTimeout(() => setCopiedLogs(false), 2000);
   };
 
-  const progressClassName = isRunning
-    ? "[&_[data-slot=progress-indicator]]:bg-primary"
-    : currentJob?.status === "completed"
-      ? "[&_[data-slot=progress-indicator]]:bg-done"
-      : currentJob?.status === "cancelled"
-        ? "[&_[data-slot=progress-indicator]]:bg-pending"
-        : "[&_[data-slot=progress-indicator]]:bg-destructive";
-
-  const statusDotClass = isRunning
-    ? "bg-primary"
-    : currentJob?.status === "completed"
-      ? "bg-done"
-      : currentJob?.status === "cancelled"
-        ? "bg-pending"
+  const statusBadgeVariant: "default" | "secondary" | "destructive" | "outline" =
+    isRunning
+      ? "default"
+      : currentJob?.status === "completed"
+        ? "secondary"
         : currentJob?.status === "error"
-          ? "bg-destructive"
-          : "bg-muted-foreground/60";
+          ? "destructive"
+          : "outline";
 
   const startButtonLabel = isStarting
     ? "Connecting to portal..."
@@ -280,31 +286,25 @@ export function SyncView() {
         : "Start portal synchronization";
 
   return (
-    <div className="space-y-4 w-full">
-      {/* Page Header */}
+    <div className="w-full space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
+          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
             Portal Synchronization
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5 max-w-prose">
+          <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
             Synchronize employee IT access requests from Paolo and Phyathai
             portals
           </p>
         </div>
 
         {currentJob && (
-          <div className="inline-flex items-center gap-1.5 text-xs font-mono text-foreground shrink-0 pt-0.5">
-            <span
-              aria-hidden="true"
-              className={cn("size-2 rounded-full", statusDotClass)}
-            />
-            <span>{currentJob.status}</span>
-          </div>
+          <Badge variant={statusBadgeVariant} className="font-mono">
+            {currentJob.status}
+          </Badge>
         )}
       </div>
 
-      {/* 5-Stage Synchronization Feedback */}
       {activeStage && (isRunning || isStarting || activeJobId) && (
         <SyncStageStepper stage={activeStage} />
       )}
@@ -317,186 +317,182 @@ export function SyncView() {
         />
       )}
 
-      {/* Compact Scope & Credentials Card */}
       <Card>
-        <CardContent className="p-3.5 sm:p-4">
+        <CardContent>
           <form
             onSubmit={handleSubmit(onStartSync)}
-            className="space-y-3"
+            className="space-y-4"
             noValidate
           >
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
-              {/* Scope Selection */}
-              <div className="lg:col-span-6 space-y-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
-                  <Building className="w-3.5 h-3.5 text-primary shrink-0" />
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+              <div className="space-y-2.5 lg:col-span-6">
+                <div className="flex items-center gap-2 text-xs font-semibold">
+                  <Building className="size-3.5 shrink-0 text-muted-foreground" />
                   <span>Target portal network</span>
                 </div>
-                <div className="grid grid-cols-1 gap-1.5">
+                <div className="grid grid-cols-1 gap-2">
                   {NETWORK_SCOPES.map((item) => {
                     const isSelected = selectedScope === item.key;
                     return (
                       <label
                         key={item.key}
                         className={cn(
-                          "flex items-center justify-between px-3 py-2 rounded-md border text-xs transition-colors cursor-pointer",
+                          "flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2.5 text-xs transition-colors",
                           isSelected
-                            ? "border-primary bg-ad-blue-surface text-foreground font-medium"
-                            : "border-border hover:bg-muted/60 text-foreground",
+                            ? "border-primary bg-muted/60 font-medium"
+                            : "border-border hover:bg-muted/40",
                         )}
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <input
                             type="radio"
                             value={item.key}
                             disabled={isRunning || isStarting}
-                            className="accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="accent-primary"
                             {...register("scope")}
                           />
                           <div className="min-w-0">
                             <span className="block truncate">{item.name}</span>
-                            <span className="text-[11px] text-muted-foreground font-normal block truncate">
+                            <span className="block truncate text-[11px] font-normal text-muted-foreground">
                               {item.desc}
                             </span>
                           </div>
                         </div>
-                        <span className="font-mono text-[11px] text-muted-foreground shrink-0 ml-2">
+                        <Badge variant="outline" className="ml-2 shrink-0 font-mono">
                           {item.key}
-                        </span>
+                        </Badge>
                       </label>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Credential Handling */}
-              <div className="lg:col-span-6 p-3 rounded-md bg-background border border-border space-y-2.5 flex flex-col justify-between">
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground min-w-0">
-                      <KeyRound className="w-3.5 h-3.5 text-primary shrink-0" />
-                      <span className="truncate">
-                        Credentials for {activeScopeMeta.name}
-                      </span>
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground shrink-0">
-                      <Lock className="w-3 h-3" />
-                      <span>Not stored</span>
+              <Card size="sm" className="lg:col-span-6">
+                <CardHeader className="border-b">
+                  <CardTitle className="flex items-center gap-1.5 text-xs font-semibold">
+                    <KeyRound className="size-3.5 text-muted-foreground" />
+                    <span className="truncate">
+                      Credentials for {activeScopeMeta.name}
                     </span>
-                  </div>
-
-                  {hasAuthError && (
-                    <StatusAlert
-                      tone="error"
-                      title="Portal authentication failed"
-                      message={`${rawError}. Verify your ${activeScopeMeta.name} username and password, then retry.`}
-                      onClose={
-                        actionError ? () => setActionError("") : undefined
-                      }
-                    />
-                  )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <FormField
-                      label="Portal username / ID"
-                      type="text"
-                      autoComplete="username"
-                      disabled={isRunning || isStarting}
-                      placeholder="Enter username or ID"
-                      error={errors.username?.message}
-                      {...register("username")}
-                    />
-                    <FormField
-                      label="Portal password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      disabled={isRunning || isStarting}
-                      placeholder="Enter portal password"
-                      error={errors.password?.message}
-                      endAdornment={
-                        <button
-                          type="button"
-                          onClick={() => setShowPassword((prev) => !prev)}
-                          aria-label={
-                            showPassword ? "Hide password" : "Show password"
-                          }
-                          className="text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm p-0.5"
-                        >
-                          {showPassword ? (
-                            <EyeOff className="w-3.5 h-3.5" />
-                          ) : (
-                            <Eye className="w-3.5 h-3.5" />
-                          )}
-                        </button>
-                      }
-                      {...register("password")}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col xs:flex-row xs:items-center justify-between gap-2 pt-1">
-                  <p className="text-[11px] text-muted-foreground max-w-prose">
-                    Used only in memory for this sync run. Redacted from logs.
-                  </p>
-                  <LoadingButton
-                    type="submit"
-                    variant="default"
-                    size="sm"
-                    isLoading={isStarting}
-                    loadingText="Connecting to portal..."
-                    disabled={isRunning || isStarting || !canSync}
-                    className="gap-1.5 shrink-0"
-                  >
-                    {isRunning ? (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>{startButtonLabel}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Play className="w-3.5 h-3.5" />
-                        <span>{startButtonLabel}</span>
-                      </>
+                  </CardTitle>
+                  <CardAction>
+                    <Badge variant="outline" className="text-[11px]">
+                      <Lock data-icon="inline-start" />
+                      Not stored
+                    </Badge>
+                  </CardAction>
+                </CardHeader>
+                <CardContent className="flex flex-1 flex-col justify-between space-y-3">
+                  <div className="space-y-3">
+                    {hasAuthError && (
+                      <StatusAlert
+                        tone="error"
+                        title="Portal authentication failed"
+                        message={`${rawError}. Verify your ${activeScopeMeta.name} username and password, then retry.`}
+                        onClose={
+                          actionError ? () => setActionError("") : undefined
+                        }
+                      />
                     )}
-                  </LoadingButton>
-                </div>
-              </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="sync-username">Portal username / ID</Label>
+                        <Input
+                          id="sync-username"
+                          type="text"
+                          autoComplete="username"
+                          disabled={isRunning || isStarting}
+                          placeholder="Enter username or ID"
+                          aria-invalid={Boolean(errors.username)}
+                          {...register("username")}
+                        />
+                        {errors.username?.message && (
+                          <p className="text-xs text-destructive">
+                            {errors.username.message}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label htmlFor="sync-password">Portal password</Label>
+                        <InputGroup>
+                          <InputGroupInput
+                            id="sync-password"
+                            type={showPassword ? "text" : "password"}
+                            autoComplete="current-password"
+                            disabled={isRunning || isStarting}
+                            placeholder="Enter portal password"
+                            aria-invalid={Boolean(errors.password)}
+                            {...register("password")}
+                          />
+                          <InputGroupAddon align="inline-end">
+                            <InputGroupButton
+                              size="icon-xs"
+                              onClick={() => setShowPassword((prev) => !prev)}
+                              aria-label={
+                                showPassword ? "Hide password" : "Show password"
+                              }
+                            >
+                              {showPassword ? <EyeOff /> : <Eye />}
+                            </InputGroupButton>
+                          </InputGroupAddon>
+                        </InputGroup>
+                        {errors.password?.message && (
+                          <p className="text-xs text-destructive">
+                            {errors.password.message}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col justify-between gap-2 pt-1 xs:flex-row xs:items-center">
+                    <p className="max-w-prose text-[11px] text-muted-foreground">
+                      Used only in memory for this sync run. Redacted from logs.
+                    </p>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={isRunning || isStarting || !canSync}
+                      className="shrink-0"
+                    >
+                      {isStarting ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : isRunning ? (
+                        <RefreshCw
+                          data-icon="inline-start"
+                          className="animate-spin"
+                        />
+                      ) : (
+                        <Play data-icon="inline-start" />
+                      )}
+                      <span>{startButtonLabel}</span>
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </form>
         </CardContent>
       </Card>
 
-      {/* Collapsible Live Execution Monitor */}
-      <Card>
-        <div
-          className={cn(
-            "px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2",
-            isMonitorExpanded && "border-b border-border",
-          )}
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-6 h-6 rounded bg-terminal text-done flex items-center justify-center shrink-0">
-              <Terminal className="w-3.5 h-3.5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xs font-semibold text-foreground">
-                  Live execution monitor
-                </h2>
-                <span className="font-mono text-[11px] text-muted-foreground truncate">
-                  {currentJob
-                    ? `#${currentJob.id.slice(0, 8)} · ${currentJob.scope}`
-                    : "Idle"}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
+      <Card size="sm">
+        <CardHeader className={cn(isMonitorExpanded && "border-b")}>
+          <CardTitle className="flex items-center gap-2 text-xs font-semibold">
+            <Terminal className="size-4 text-muted-foreground" />
+            <span>Live execution monitor</span>
+          </CardTitle>
+          <CardDescription className="font-mono text-xs">
+            {currentJob
+              ? `#${currentJob.id.slice(0, 8)} · ${currentJob.scope}`
+              : "Idle"}
+          </CardDescription>
+          <CardAction className="flex items-center gap-2">
             {currentJob && (
-              <span className="font-mono text-[11px] font-medium text-foreground tabular-nums">
+              <Badge variant="secondary" className="font-mono tabular-nums">
                 {currentJob.progress ?? 0}%
-              </span>
+              </Badge>
             )}
 
             {isRunning && (
@@ -506,7 +502,7 @@ export function SyncView() {
                 size="xs"
                 onClick={() => setIsCancelConfirmOpen(true)}
               >
-                <XCircle className="w-3 h-3" />
+                <XCircle data-icon="inline-start" />
                 <span>Cancel sync</span>
               </Button>
             )}
@@ -517,50 +513,40 @@ export function SyncView() {
               size="xs"
               onClick={() => setIsMonitorExpanded((prev) => !prev)}
               aria-expanded={isMonitorExpanded}
-              className="gap-1"
             >
               <span>{isMonitorExpanded ? "Collapse" : "Expand"}</span>
               {isMonitorExpanded ? (
-                <ChevronUp className="w-3 h-3" />
+                <ChevronUp data-icon="inline-end" />
               ) : (
-                <ChevronDown className="w-3 h-3" />
+                <ChevronDown data-icon="inline-end" />
               )}
             </Button>
-          </div>
-        </div>
+          </CardAction>
+        </CardHeader>
 
         {isMonitorExpanded && (
-          <CardContent className="p-3.5 space-y-3">
-            {/* Progress Bar */}
-            <div className="space-y-1">
+          <CardContent className="space-y-3">
+            <div className="space-y-1.5">
               <div className="flex justify-between text-xs text-muted-foreground">
-                <span className="truncate max-w-md">
+                <span className="max-w-md truncate">
                   {currentJob?.message || "Ready"}
                 </span>
                 <span className="font-mono font-semibold text-foreground tabular-nums">
                   {currentJob?.progress ?? 0}%
                 </span>
               </div>
-              <Progress
-                value={currentJob?.progress ?? 0}
-                className={progressClassName}
-              />
+              <Progress value={currentJob?.progress ?? 0} />
             </div>
 
-            {/* Sanitized Terminal Console */}
-            <div className="rounded-md bg-terminal border border-terminal-border overflow-hidden text-xs font-mono">
-              <div className="px-3 py-1.5 bg-terminal-surface border-b border-terminal-border flex items-center justify-between text-terminal-muted-foreground text-[11px]">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-done" />
-                  <span>crawler.stdout</span>
-                </div>
+            <div className="overflow-hidden rounded-lg border border-terminal-border bg-terminal font-mono text-xs">
+              <div className="flex items-center justify-between border-b border-terminal-border bg-terminal-surface px-3 py-1.5 text-[11px] text-terminal-muted-foreground">
+                <span>crawler.stdout</span>
                 <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-1 text-[11px] cursor-pointer select-none">
-                    <input
-                      type="checkbox"
+                  <label className="flex cursor-pointer items-center gap-1.5 text-[11px] select-none">
+                    <Switch
+                      size="sm"
                       checked={autoScroll}
-                      onChange={(e) => setAutoScroll(e.target.checked)}
-                      className="rounded accent-primary"
+                      onCheckedChange={setAutoScroll}
                     />
                     <span>Auto-scroll</span>
                   </label>
@@ -570,12 +556,12 @@ export function SyncView() {
                       variant="ghost"
                       size="xs"
                       onClick={handleCopyLogs}
-                      className="text-terminal-muted-foreground hover:text-terminal-foreground hover:bg-transparent h-auto px-1 py-0 text-[11px]"
+                      className="text-terminal-muted-foreground hover:text-terminal-foreground"
                     >
                       {copiedLogs ? (
-                        <Check className="w-3 h-3 text-done" />
+                        <Check data-icon="inline-start" />
                       ) : (
-                        <Copy className="w-3 h-3" />
+                        <Copy data-icon="inline-start" />
                       )}
                       <span>{copiedLogs ? "Copied" : "Copy"}</span>
                     </Button>
@@ -585,24 +571,20 @@ export function SyncView() {
 
               <div
                 ref={terminalContainerRef}
-                className="p-3 h-48 overflow-y-auto space-y-0.5 text-terminal-foreground text-[11px] leading-relaxed"
+                className="h-48 space-y-0.5 overflow-y-auto p-3 text-[11px] leading-relaxed text-terminal-foreground"
               >
                 {sanitizedLogs.length > 0 ? (
                   sanitizedLogs.map((line, idx) => (
                     <div
                       key={idx}
-                      className="hover:bg-terminal-surface/60 px-1 py-0.5 rounded"
+                      className="rounded px-1 py-0.5 hover:bg-terminal-surface/60"
                     >
-                      <span className="text-terminal-muted-foreground select-none mr-2">
+                      <span className="mr-2 select-none text-terminal-muted-foreground">
                         ›
                       </span>
                       <span
                         className={
-                          line.includes("ERROR")
-                            ? "text-destructive"
-                            : line.includes("completed") || line.includes("100%")
-                              ? "text-done"
-                              : ""
+                          line.includes("ERROR") ? "text-destructive" : ""
                         }
                       >
                         {line}
@@ -610,7 +592,7 @@ export function SyncView() {
                     </div>
                   ))
                 ) : (
-                  <div className="text-terminal-muted-foreground italic py-6 text-center">
+                  <div className="py-6 text-center italic text-terminal-muted-foreground">
                     Awaiting crawler events. Start synchronization to stream
                     logs.
                   </div>
@@ -621,7 +603,6 @@ export function SyncView() {
         )}
       </Card>
 
-      {/* Synchronization History */}
       <SyncHistoryTable
         items={historyQuery.data ?? []}
         isLoading={historyQuery.isLoading}
@@ -637,7 +618,6 @@ export function SyncView() {
         secretToMask={typedPassword}
       />
 
-      {/* Cancel Sync Confirmation AlertDialog */}
       <AlertDialog
         open={isCancelConfirmOpen}
         onOpenChange={(open) => !cancelling && setIsCancelConfirmOpen(open)}
@@ -645,19 +625,20 @@ export function SyncView() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm cancellation</AlertDialogTitle>
-            <AlertDialogDescription className="max-w-prose">
+            <AlertDialogDescription>
               The crawler will immediately halt fetching remaining records and
               safely disconnect. Records imported so far remain saved in the
               database.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <div className="p-3 rounded-md bg-pending-surface border border-pending/30 text-pending flex gap-2.5 text-xs">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>
+          <Alert>
+            <AlertTriangle />
+            <AlertTitle>In-flight pages</AlertTitle>
+            <AlertDescription>
               In-flight portal pages may not be recorded until the next
               synchronization run.
-            </span>
-          </div>
+            </AlertDescription>
+          </Alert>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={cancelling}>
               Keep running

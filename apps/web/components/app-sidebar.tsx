@@ -1,52 +1,54 @@
 "use client";
 
-import React from "react";
-import Link from "next/link";
+import * as React from "react";
+import {
+  History,
+  Layers,
+  LayoutDashboard,
+  RefreshCw,
+  Server,
+  Settings,
+  Users,
+} from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarRail,
-  useSidebar,
 } from "@repo/ui/components/sidebar";
-import { NavMain, type NavItem } from "./nav-main";
-import { NavUser } from "./nav-user";
-import {
-  Server,
-  LayoutDashboard,
-  Layers,
-  Users,
-  Settings,
-  History,
-  RefreshCw,
-} from "lucide-react";
+import { NavMain, type NavItem } from "@/components/nav-main";
+import { NavUser } from "@/components/nav-user";
+import { TeamSwitcher } from "@/components/team-switcher";
 
-export function AppSidebar() {
+const teams = [
+  {
+    name: "AccessOps",
+    logo: <Server className="size-4" />,
+    plan: "Provisioning Desk",
+  },
+];
+
+export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user } = useAuth();
-  const { setOpenMobile } = useSidebar();
 
   const provisioningItems: NavItem[] = [
     {
-      href: "/",
-      label: "Overview",
+      title: "Overview",
+      url: "/",
       icon: LayoutDashboard,
       exact: true,
     },
     {
-      href: "/requests",
-      label: "Requests Queue",
+      title: "Requests Queue",
+      url: "/requests",
       icon: Layers,
     },
     ...(user?.role === "admin" || user?.role === "operator"
       ? [
           {
-            href: "/sync",
-            label: "Portal Sync",
+            title: "Portal Sync",
+            url: "/sync",
             icon: RefreshCw,
           },
         ]
@@ -57,8 +59,8 @@ export function AppSidebar() {
     ...(user?.role === "admin"
       ? [
           {
-            href: "/users",
-            label: "IAM Directory",
+            title: "Users",
+            url: "/users",
             icon: Users,
           },
         ]
@@ -66,8 +68,8 @@ export function AppSidebar() {
     ...(user?.role === "admin" || user?.role === "audit"
       ? [
           {
-            href: "/logs",
-            label: "Audit Logs",
+            title: "Audit Logs",
+            url: "/logs",
             icon: History,
           },
         ]
@@ -75,8 +77,8 @@ export function AppSidebar() {
     ...(user?.role === "admin"
       ? [
           {
-            href: "/settings",
-            label: "Settings",
+            title: "Settings",
+            url: "/settings",
             icon: Settings,
           },
         ]
@@ -84,43 +86,17 @@ export function AppSidebar() {
   ];
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader className="p-2">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              size="lg"
-              tooltip="AccessOps Provisioning Desk"
-              render={
-                <Link href="/" onClick={() => setOpenMobile(false)} />
-              }
-            >
-              <div className="flex aspect-square size-8 items-center justify-center rounded-md bg-sidebar-primary text-sidebar-primary-foreground shrink-0">
-                <Server className="size-4" />
-              </div>
-              <div className="grid flex-1 text-left text-xs leading-tight group-data-[collapsible=icon]/sidebar:hidden">
-                <span className="truncate font-semibold text-sidebar-foreground">
-                  AccessOps
-                </span>
-                <span className="truncate text-[11px] text-muted-foreground">
-                  Provisioning Desk
-                </span>
-              </div>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+    <Sidebar collapsible="icon" {...props}>
+      <SidebarHeader>
+        <TeamSwitcher teams={teams} />
       </SidebarHeader>
-
       <SidebarContent>
         <NavMain label="Provisioning" items={provisioningItems} />
         <NavMain label="Administration" items={adminItems} />
       </SidebarContent>
-
       <SidebarFooter>
         <NavUser />
       </SidebarFooter>
-
-      <SidebarRail />
     </Sidebar>
   );
 }

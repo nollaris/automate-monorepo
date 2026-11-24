@@ -2,8 +2,25 @@
 
 import React, { useMemo } from "react";
 import type { KpiStats, RequestRecord } from "@/types";
-import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
-import { Globe, Mail, Server, Shield, Wifi } from "lucide-react";
+import { Badge } from "@repo/ui/components/badge";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/card";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@repo/ui/components/empty";
+import { Progress } from "@repo/ui/components/progress";
+import { Separator } from "@repo/ui/components/separator";
+import { BarChart3, Globe, Mail, Server, Shield, Wifi } from "lucide-react";
 
 interface ProvisioningChartProps {
   stats: KpiStats;
@@ -65,7 +82,6 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
         label: "AD Domain",
         count: counts.ad,
         pct: Math.round((counts.ad / totalBase) * 100),
-        barClass: "bg-ad-blue",
         icon: Server,
       },
       {
@@ -73,7 +89,6 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
         label: "Mailbox",
         count: counts.mailbox,
         pct: Math.round((counts.mailbox / totalBase) * 100),
-        barClass: "bg-mail-violet",
         icon: Mail,
       },
       {
@@ -81,7 +96,6 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
         label: "Internet",
         count: counts.internet,
         pct: Math.round((counts.internet / totalBase) * 100),
-        barClass: "bg-muted-foreground",
         icon: Wifi,
       },
       {
@@ -89,7 +103,6 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
         label: "Web App",
         count: counts.webapp,
         pct: Math.round((counts.webapp / totalBase) * 100),
-        barClass: "bg-muted-foreground",
         icon: Globe,
       },
       {
@@ -97,7 +110,6 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
         label: "VPN",
         count: counts.vpn,
         pct: Math.round((counts.vpn / totalBase) * 100),
-        barClass: "bg-muted-foreground",
         icon: Shield,
       },
     ];
@@ -132,65 +144,44 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
   const maxDaily = Math.max(...dailyBuckets.map((b) => b.total), 1);
 
   return (
-    <Card className="py-0 shadow-xs h-full">
-      <CardHeader className="px-4 py-3 border-b border-border flex flex-row items-center justify-between gap-2 space-y-0">
-        <div>
-          <CardTitle className="text-xs sm:text-sm font-semibold text-foreground">
-            Provisioning Throughput & Scope
-          </CardTitle>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
-            Queue completion and entitlement distribution across recent intake
-          </p>
-        </div>
-        <span className="font-mono text-xs font-semibold text-done tabular-nums shrink-0">
-          {completionPct}% done
-        </span>
+    <Card size="sm">
+      <CardHeader className="border-b">
+        <CardTitle>Provisioning Throughput &amp; Scope</CardTitle>
+        <CardDescription>
+          Queue completion and entitlement distribution across recent intake
+        </CardDescription>
+        <CardAction>
+          <Badge variant="secondary" className="font-mono tabular-nums">
+            {completionPct}% done
+          </Badge>
+        </CardAction>
       </CardHeader>
 
-      <CardContent className="p-4 space-y-5">
-        {/* Queue Completion Bar */}
-        <div className="space-y-2">
+      <CardContent className="space-y-3">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-medium text-foreground">
-              Queue completion ratio
-            </span>
-            <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums">
-              <span className="inline-flex items-center gap-1.5 text-done">
-                <span className="size-2 rounded-full bg-done" />
+            <span className="font-medium">Queue completion ratio</span>
+            <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums text-muted-foreground">
+              <span>
                 Provisioned {stats.completed} ({completionPct}%)
               </span>
-              <span className="inline-flex items-center gap-1.5 text-pending">
-                <span className="size-2 rounded-full bg-pending" />
+              <span>
                 Needs action {stats.pending} ({pendingPct}%)
               </span>
             </div>
           </div>
-
-          <div
-            role="img"
+          <Progress
+            value={completionPct}
             aria-label={`Queue completion: ${stats.completed} provisioned (${completionPct}%), ${stats.pending} pending (${pendingPct}%)`}
-            className="h-2.5 w-full rounded-md bg-muted overflow-hidden flex"
-          >
-            {completionPct > 0 && (
-              <div
-                className="h-full bg-done transition-all"
-                style={{ width: `${completionPct}%` }}
-              />
-            )}
-            {pendingPct > 0 && (
-              <div
-                className="h-full bg-pending transition-all"
-                style={{ width: `${pendingPct}%` }}
-              />
-            )}
-          </div>
+          />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-1 border-t border-border">
-          {/* Entitlement Breakdown */}
-          <div className="space-y-2.5">
+        <Separator />
+
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-foreground">
+              <span className="font-medium">
                 Entitlements (last {records.length})
               </span>
               <span className="font-mono text-[11px] text-muted-foreground">
@@ -198,53 +189,53 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
               </span>
             </div>
 
-            <div className="space-y-2">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
               {entitlements.map((item) => {
                 const Icon = item.icon;
                 return (
                   <div key={item.key} className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span className="inline-flex items-center gap-1.5 text-foreground font-medium">
-                        <Icon className="w-3 h-3 text-muted-foreground" />
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Icon className="size-3.5 text-muted-foreground" />
                         <span>{item.label}</span>
                       </span>
-                      <span className="font-mono text-muted-foreground tabular-nums">
+                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
                         {item.count} ({item.pct}%)
                       </span>
                     </div>
-                    <div className="h-1.5 w-full rounded bg-muted overflow-hidden">
-                      <div
-                        className={`h-full rounded ${item.barClass} transition-all`}
-                        style={{ width: `${item.pct}%` }}
-                      />
-                    </div>
+                    <Progress value={item.pct} aria-label={item.label} />
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* Daily Intake Bar Chart (SVG) */}
-          <div className="space-y-2.5 flex flex-col justify-between">
+          <div className="flex flex-col justify-between space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-foreground">
-                Recent daily intake
-              </span>
+              <span className="font-medium">Recent daily intake</span>
               <span className="font-mono text-[11px] text-muted-foreground">
                 {dailyBuckets.length}d
               </span>
             </div>
 
             {dailyBuckets.length === 0 ? (
-              <div className="flex-1 flex items-center justify-center rounded-md border border-dashed border-border py-8 text-xs text-muted-foreground">
-                No dated requests in recent queue
-              </div>
+              <Empty className="border py-4">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <BarChart3 />
+                  </EmptyMedia>
+                  <EmptyTitle>No dated requests</EmptyTitle>
+                  <EmptyDescription>
+                    No dated requests in the recent queue.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
             ) : (
-              <div className="flex-1 flex flex-col justify-end">
+              <div className="flex flex-1 flex-col justify-end">
                 <div
                   role="img"
                   aria-label="Daily request volume chart"
-                  className="h-32 flex items-end gap-2 pt-4 pb-1 px-1 border-b border-border"
+                  className="flex h-20 items-end gap-2 border-b px-1 pt-2 pb-1"
                 >
                   {dailyBuckets.map((bucket) => {
                     const completedHeightPct = Math.round(
@@ -257,15 +248,15 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
                       <div
                         key={bucket.dateKey}
                         title={`${bucket.label}: ${bucket.total} total (${bucket.completed} provisioned, ${bucket.pending} pending)`}
-                        className="flex-1 h-full flex flex-col justify-end items-center gap-1 min-w-0"
+                        className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
                       >
                         <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
                           {bucket.total}
                         </span>
-                        <div className="w-full max-w-8 flex-1 flex flex-col justify-end gap-0.5">
+                        <div className="flex w-full max-w-8 flex-1 flex-col justify-end gap-0.5">
                           {bucket.pending > 0 && (
                             <div
-                              className="w-full rounded-t-xs bg-pending transition-all"
+                              className="w-full rounded-t-xs bg-muted-foreground/40 transition-all"
                               style={{
                                 height: `${Math.max(pendingHeightPct, 8)}%`,
                               }}
@@ -273,7 +264,7 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
                           )}
                           {bucket.completed > 0 && (
                             <div
-                              className="w-full rounded-xs bg-done transition-all"
+                              className="w-full rounded-xs bg-primary transition-all"
                               style={{
                                 height: `${Math.max(completedHeightPct, 8)}%`,
                               }}
@@ -284,11 +275,11 @@ export function ProvisioningChart({ stats, records }: ProvisioningChartProps) {
                     );
                   })}
                 </div>
-                <div className="flex items-center gap-2 pt-1.5 px-1">
+                <div className="flex items-center gap-2 px-1 pt-1.5">
                   {dailyBuckets.map((bucket) => (
                     <span
                       key={bucket.dateKey}
-                      className="flex-1 text-center font-mono text-[10px] text-muted-foreground truncate"
+                      className="flex-1 truncate text-center font-mono text-[10px] text-muted-foreground"
                     >
                       {bucket.label}
                     </span>

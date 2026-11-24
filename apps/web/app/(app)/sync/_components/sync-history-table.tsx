@@ -3,20 +3,29 @@
 import React, { useMemo, useState } from "react";
 import type { SyncHistoryItem } from "@/lib/api";
 import { cn } from "@repo/ui/lib/utils";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
+import { Card, CardContent } from "@repo/ui/components/card";
 import {
   DataTable,
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
+import {
   Empty,
   EmptyDescription,
+  EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { AppDialog } from "@/components/app-dialog";
 import { sanitizeSyncLogLine } from "./sync-stage-stepper";
 import { FileText, History, RefreshCw } from "lucide-react";
 
@@ -41,49 +50,35 @@ function formatTimestamp(iso?: string | null): string {
   return `${dd}/${mm} ${hh}:${min}:${ss}`;
 }
 
-function getStatusMeta(status: string): {
-  label: string;
-  dotClass: string;
-  textClass: string;
-  leftEdgeClass: string;
-} {
+function getStatusVariant(
+  status: string,
+): "default" | "secondary" | "destructive" | "outline" {
   switch (status.toLowerCase()) {
     case "completed":
-      return {
-        label: "Completed",
-        dotClass: "bg-done",
-        textClass: "text-foreground font-medium",
-        leftEdgeClass: "border-l-done",
-      };
+      return "secondary";
     case "running":
-      return {
-        label: "Running",
-        dotClass: "bg-primary",
-        textClass: "text-ad-blue font-medium",
-        leftEdgeClass: "border-l-primary",
-      };
-    case "cancelled":
-      return {
-        label: "Cancelled",
-        dotClass: "bg-pending",
-        textClass: "text-pending font-medium",
-        leftEdgeClass: "border-l-pending",
-      };
+      return "default";
     case "error":
     case "failed":
-      return {
-        label: "Failed",
-        dotClass: "bg-destructive",
-        textClass: "text-destructive font-medium",
-        leftEdgeClass: "border-l-destructive",
-      };
+      return "destructive";
     default:
-      return {
-        label: status || "Unknown",
-        dotClass: "bg-muted-foreground/60",
-        textClass: "text-muted-foreground",
-        leftEdgeClass: "border-l-border",
-      };
+      return "outline";
+  }
+}
+
+function getStatusLabel(status: string): string {
+  switch (status.toLowerCase()) {
+    case "completed":
+      return "Completed";
+    case "running":
+      return "Running";
+    case "cancelled":
+      return "Cancelled";
+    case "error":
+    case "failed":
+      return "Failed";
+    default:
+      return status || "Unknown";
   }
 }
 
@@ -130,11 +125,11 @@ export function SyncHistoryTable({
         meta: { headerClassName: "text-left", cellClassName: "text-left" },
         cell: ({ row }) => (
           <div className="flex items-center gap-1.5">
-            <span className="font-mono text-xs text-foreground">
+            <Badge variant="outline" className="font-mono">
               {row.original.scope || "-"}
-            </span>
+            </Badge>
             {row.original.source && (
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 ({row.original.source})
               </span>
             )}
@@ -188,12 +183,12 @@ export function SyncHistoryTable({
           const { success, failure } = getSuccessFailureCounts(row.original);
           return (
             <span className="font-mono text-xs tabular-nums">
-              <span className="text-done font-medium">{success}</span>
-              <span className="text-muted-foreground mx-1">/</span>
+              <span className="font-medium text-foreground">{success}</span>
+              <span className="mx-1 text-muted-foreground">/</span>
               <span
                 className={
                   failure > 0
-                    ? "text-destructive font-medium"
+                    ? "font-medium text-destructive"
                     : "text-muted-foreground"
                 }
               >
@@ -207,30 +202,20 @@ export function SyncHistoryTable({
         accessorKey: "status",
         header: "Status",
         meta: { headerClassName: "text-left", cellClassName: "text-left" },
-        cell: ({ row }) => {
-          const meta = getStatusMeta(row.original.status);
-          return (
-            <span
-              className={cn(
-                "inline-flex items-center gap-1.5 text-xs",
-                meta.textClass,
-              )}
-              title={row.original.message || undefined}
-            >
-              <span
-                aria-hidden="true"
-                className={cn("size-1.5 rounded-full shrink-0", meta.dotClass)}
-              />
-              <span>{meta.label}</span>
-            </span>
-          );
-        },
+        cell: ({ row }) => (
+          <Badge
+            variant={getStatusVariant(row.original.status)}
+            title={row.original.message || undefined}
+          >
+            {getStatusLabel(row.original.status)}
+          </Badge>
+        ),
       },
       {
         id: "logs",
         enableSorting: false,
         header: "Logs",
-        meta: { headerClassName: "text-right w-16", cellClassName: "text-right" },
+        meta: { headerClassName: "w-16 text-right", cellClassName: "text-right" },
         cell: ({ row }) =>
           row.original.logs ? (
             <Button
@@ -241,7 +226,7 @@ export function SyncHistoryTable({
               aria-label={`View logs for execution ${row.original.id}`}
               title="View sanitized logs"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText />
             </Button>
           ) : (
             <span className="text-xs text-muted-foreground">-</span>
@@ -260,136 +245,125 @@ export function SyncHistoryTable({
   }, [selectedLogsItem?.logs, secretToMask]);
 
   return (
-    <section aria-labelledby="sync-history-heading" className="space-y-2.5">
+    <section aria-labelledby="sync-history-heading" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <History className="w-4 h-4 text-muted-foreground shrink-0" />
-          <h2
-            id="sync-history-heading"
-            className="text-sm font-semibold text-foreground"
-          >
+        <div className="flex min-w-0 items-center gap-2">
+          <History className="size-4 shrink-0 text-muted-foreground" />
+          <h2 id="sync-history-heading" className="text-sm font-semibold">
             Synchronization history
           </h2>
           {!isLoading && (
-            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-              ({items.length})
-            </span>
+            <Badge variant="secondary" className="font-mono tabular-nums">
+              {items.length}
+            </Badge>
           )}
         </div>
 
         <Button
           type="button"
           variant="outline"
-          size="xs"
+          size="sm"
           onClick={onRefresh}
           disabled={isFetching}
-          className="gap-1.5"
         >
           <RefreshCw
-            className={cn("w-3 h-3", isFetching && "animate-spin")}
+            data-icon="inline-start"
+            className={cn(isFetching && "animate-spin")}
           />
           <span>Refresh</span>
         </Button>
       </div>
 
       {isLoading ? (
-        <div className="bg-card rounded-md border border-border overflow-hidden divide-y divide-border/70">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="px-4 py-2.5 flex items-center justify-between gap-4"
-            >
-              <Skeleton className="h-4 w-20" />
-              <Skeleton className="h-4 w-28" />
-              <Skeleton className="h-4 w-32 flex-1" />
-              <Skeleton className="h-4 w-16" />
-            </div>
-          ))}
-        </div>
+        <Card>
+          <CardContent className="space-y-3">
+            {[0, 1, 2].map((i) => (
+              <div
+                key={i}
+                className="flex items-center justify-between gap-4 py-1"
+              >
+                <Skeleton className="h-4 w-20" />
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-4 w-32 flex-1" />
+                <Skeleton className="h-4 w-16" />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
       ) : errorMessage ? (
-        <div className="bg-card rounded-md border border-border px-4 py-6 text-center text-xs text-destructive">
-          {errorMessage}
-        </div>
+        <Card>
+          <CardContent className="py-6 text-center text-xs text-destructive">
+            {errorMessage}
+          </CardContent>
+        </Card>
       ) : items.length === 0 ? (
-        <div className="bg-card rounded-md border border-border overflow-hidden">
-          <Empty className="border-0 rounded-none py-8">
-            <EmptyMedia>
-              <History className="w-5 h-5" />
-            </EmptyMedia>
-            <EmptyTitle>No synchronization runs yet</EmptyTitle>
-            <EmptyDescription className="max-w-prose">
-              Completed, failed, and cancelled portal synchronization runs will
-              appear here.
-            </EmptyDescription>
-          </Empty>
-        </div>
+        <Card>
+          <CardContent>
+            <Empty className="py-8">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <History />
+                </EmptyMedia>
+                <EmptyTitle>No synchronization runs yet</EmptyTitle>
+                <EmptyDescription>
+                  Completed, failed, and cancelled portal synchronization runs
+                  will appear here.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </CardContent>
+        </Card>
       ) : (
         <>
-          {/* Mobile History List */}
-          <div className="block md:hidden bg-card rounded-md border border-border overflow-hidden divide-y divide-border">
+          <div className="space-y-2 md:hidden">
             {items.map((item) => {
-              const meta = getStatusMeta(item.status);
               const { success, failure } = getSuccessFailureCounts(item);
               return (
-                <div
-                  key={item.id}
-                  className={cn(
-                    "p-3 space-y-1.5 text-xs border-l-2",
-                    meta.leftEdgeClass,
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono font-semibold text-foreground">
-                        #{item.id.slice(0, 8)}
+                <Card key={item.id} size="sm">
+                  <CardContent className="space-y-2 text-xs">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className="font-mono font-semibold">
+                          #{item.id.slice(0, 8)}
+                        </span>
+                        <Badge variant="outline" className="font-mono">
+                          {item.scope}
+                        </Badge>
+                      </div>
+                      <Badge variant={getStatusVariant(item.status)}>
+                        {getStatusLabel(item.status)}
+                      </Badge>
+                    </div>
+
+                    <div className="flex items-center justify-between font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <span>
+                        {formatTimestamp(item.started_at)} →{" "}
+                        {formatTimestamp(item.finished_at)}
                       </span>
-                      <span className="font-mono text-muted-foreground truncate">
-                        {item.scope}
+                      <span>
+                        {item.records_count ?? 0} req ({success}/{failure})
                       </span>
                     </div>
-                    <span
-                      className={cn(
-                        "inline-flex items-center gap-1.5 shrink-0",
-                        meta.textClass,
-                      )}
-                    >
-                      <span
-                        aria-hidden="true"
-                        className={cn("size-1.5 rounded-full", meta.dotClass)}
-                      />
-                      <span>{meta.label}</span>
-                    </span>
-                  </div>
 
-                  <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono tabular-nums">
-                    <span>
-                      {formatTimestamp(item.started_at)} →{" "}
-                      {formatTimestamp(item.finished_at)}
-                    </span>
-                    <span>
-                      {item.records_count ?? 0} req ({success}/{failure})
-                    </span>
-                  </div>
-
-                  {item.logs && (
-                    <div className="pt-1 flex justify-end">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => setSelectedLogsItem(item)}
-                      >
-                        <FileText className="w-3 h-3" />
-                        <span>View logs</span>
-                      </Button>
-                    </div>
-                  )}
-                </div>
+                    {item.logs && (
+                      <div className="flex justify-end">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="xs"
+                          onClick={() => setSelectedLogsItem(item)}
+                        >
+                          <FileText data-icon="inline-start" />
+                          <span>View logs</span>
+                        </Button>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
               );
             })}
           </div>
 
-          {/* Desktop History Table */}
           <div className="hidden md:block">
             <DataTable
               columns={columns}
@@ -401,41 +375,42 @@ export function SyncHistoryTable({
         </>
       )}
 
-      {/* Sanitized Historical Logs Modal */}
-      <AppDialog
+      <Dialog
         open={!!selectedLogsItem}
         onOpenChange={(open) => {
           if (!open) setSelectedLogsItem(null);
         }}
-        title={
-          <span className="font-mono text-sm">
-            Execution #{selectedLogsItem?.id.slice(0, 8)} logs
-          </span>
-        }
-        description={
-          selectedLogsItem
-            ? `Scope: ${selectedLogsItem.scope} · Started ${formatTimestamp(selectedLogsItem.started_at)}`
-            : undefined
-        }
-        maxWidth="2xl"
       >
-        <div className="rounded-md bg-terminal border border-terminal-border p-3 max-h-80 overflow-y-auto font-mono text-[11px] text-terminal-foreground space-y-0.5">
-          {sanitizedDialogLogs.length > 0 ? (
-            sanitizedDialogLogs.map((line, i) => (
-              <div key={i} className="leading-relaxed">
-                <span className="text-terminal-muted-foreground select-none mr-2">
-                  ›
-                </span>
-                <span>{line}</span>
+        <DialogContent className="sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-mono text-sm">
+              Execution #{selectedLogsItem?.id.slice(0, 8)} logs
+            </DialogTitle>
+            {selectedLogsItem && (
+              <DialogDescription>
+                Scope: {selectedLogsItem.scope} · Started{" "}
+                {formatTimestamp(selectedLogsItem.started_at)}
+              </DialogDescription>
+            )}
+          </DialogHeader>
+          <div className="max-h-80 overflow-y-auto rounded-lg border border-terminal-border bg-terminal p-3 font-mono text-[11px] text-terminal-foreground space-y-0.5">
+            {sanitizedDialogLogs.length > 0 ? (
+              sanitizedDialogLogs.map((line, i) => (
+                <div key={i} className="leading-relaxed">
+                  <span className="mr-2 select-none text-terminal-muted-foreground">
+                    ›
+                  </span>
+                  <span>{line}</span>
+                </div>
+              ))
+            ) : (
+              <div className="py-4 text-center italic text-terminal-muted-foreground">
+                No log lines recorded for this execution.
               </div>
-            ))
-          ) : (
-            <div className="text-terminal-muted-foreground italic py-4 text-center">
-              No log lines recorded for this execution.
-            </div>
-          )}
-        </div>
-      </AppDialog>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

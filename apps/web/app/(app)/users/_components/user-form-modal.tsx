@@ -3,12 +3,24 @@
 import React, { useState, useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
+import { Input } from "@repo/ui/components/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@repo/ui/components/input-group";
 import { Label } from "@repo/ui/components/label";
-import { AppDialog } from "@/components/app-dialog";
-import { FormField } from "@/components/form-field";
-import { LoadingButton } from "@/components/loading-button";
-import { StatusAlert } from "@/components/status-alert";
 import {
   Select,
   SelectContent,
@@ -16,6 +28,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
+import { Spinner } from "@repo/ui/components/spinner";
+import { Switch } from "@repo/ui/components/switch";
+import { StatusAlert } from "@/components/status-alert";
 import type { User } from "@/types";
 import type { RequestHospitalFilterOption } from "@/lib/api";
 import { generateRandomPassword } from "@/lib/password";
@@ -23,16 +38,7 @@ import {
   createUserSchema,
   updateUserSchema,
 } from "@/lib/schemas/user";
-import {
-  User as UserIcon,
-  Lock,
-  Sparkles,
-  Copy,
-  Check,
-  Eye,
-  EyeOff,
-  Contact,
-} from "lucide-react";
+import { Check, Copy, Eye, EyeOff, Sparkles } from "lucide-react";
 
 type UserRole = User["role"];
 
@@ -162,247 +168,250 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
   };
 
   return (
-    <AppDialog
+    <Dialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open && !isSubmitting) onClose();
       }}
-      title={isEdit ? "Edit User" : "Add New User"}
-      maxWidth="md"
     >
-      <form
-        onSubmit={handleSubmit(handleFormSubmit)}
-        className="space-y-4"
-        noValidate
-      >
-        {serverError && <StatusAlert tone="error" message={serverError} />}
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{isEdit ? "Edit User" : "Add New User"}</DialogTitle>
+          <DialogDescription>
+            {isEdit
+              ? `Update role, status, and hospital assignments for ${user?.username}.`
+              : "Create a new account with role and hospital access scope."}
+          </DialogDescription>
+        </DialogHeader>
 
-        {!isEdit && (
-          <FormField
-            label="Username"
-            placeholder="e.g. john.doe"
-            icon={<UserIcon className="w-3.5 h-3.5" />}
-            error={errors.username?.message}
-            {...register("username")}
-          />
-        )}
+        <form
+          onSubmit={handleSubmit(handleFormSubmit)}
+          className="space-y-4"
+          noValidate
+        >
+          {serverError && <StatusAlert tone="error" message={serverError} />}
 
-        {!isEdit && (
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <Label className="text-xs font-medium text-foreground">
-                Default Password (at least 8 characters)
-              </Label>
-              <div className="flex items-center gap-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={handleGeneratePassword}
-                  className="text-xs text-primary hover:text-primary px-1.5"
-                >
-                  <Sparkles className="w-3 h-3" />
-                  <span>Generate Secure Password</span>
-                </Button>
-                {passwordValue && (
+          {!isEdit && (
+            <div className="space-y-1.5">
+              <Label htmlFor="user-username">Username</Label>
+              <Input
+                id="user-username"
+                placeholder="e.g. john.doe"
+                aria-invalid={Boolean(errors.username)}
+                {...register("username")}
+              />
+              {errors.username?.message && (
+                <p className="text-xs text-destructive">
+                  {errors.username.message}
+                </p>
+              )}
+            </div>
+          )}
+
+          {!isEdit && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="user-password">Default Password</Label>
+                <div className="flex items-center gap-1">
                   <Button
                     type="button"
                     variant="ghost"
                     size="xs"
-                    onClick={handleCopy}
-                    className="text-xs text-muted-foreground px-1.5"
-                    title="Copy password"
+                    onClick={handleGeneratePassword}
                   >
-                    {copied ? (
-                      <Check className="w-3 h-3 text-done" />
-                    ) : (
-                      <Copy className="w-3 h-3" />
-                    )}
-                    <span>{copied ? "Copied" : "Copy"}</span>
+                    <Sparkles data-icon="inline-start" />
+                    <span>Generate</span>
                   </Button>
-                )}
+                  {passwordValue && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      onClick={handleCopy}
+                    >
+                      {copied ? (
+                        <Check data-icon="inline-start" />
+                      ) : (
+                        <Copy data-icon="inline-start" />
+                      )}
+                      <span>{copied ? "Copied" : "Copy"}</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <InputGroup>
+                <InputGroupInput
+                  id="user-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="At least 8 characters"
+                  aria-invalid={Boolean(errors.password)}
+                  {...register("password")}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              {errors.password?.message && (
+                <p className="text-xs text-destructive">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="user-fullname">Full Name</Label>
+            <Input
+              id="user-fullname"
+              placeholder="e.g. John Doe"
+              aria-invalid={Boolean(errors.full_name)}
+              {...register("full_name")}
+            />
+            {errors.full_name?.message && (
+              <p className="text-xs text-destructive">
+                {errors.full_name.message}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Role</Label>
+            <Controller
+              control={control}
+              name="role"
+              render={({ field }) => (
+                <Select
+                  value={field.value}
+                  onValueChange={(val) => {
+                    if (val) field.onChange(val as UserRole);
+                  }}
+                >
+                  <SelectTrigger className="w-full" aria-label="Role">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="operator">
+                      Operator (Upload, view, toggle status)
+                    </SelectItem>
+                    <SelectItem value="admin">
+                      Administrator (Manage users, full privileges)
+                    </SelectItem>
+                    <SelectItem value="audit">
+                      Auditor (Read-only access)
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            />
+            {errors.role?.message && (
+              <p className="text-xs text-destructive">{errors.role.message}</p>
+            )}
+          </div>
+
+          {hospitals.length > 0 && (
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label>Responsible Hospitals</Label>
+                <Badge variant="secondary" className="font-mono">
+                  {selectedHospitalCodes.length} selected
+                </Badge>
+              </div>
+              <div className="grid max-h-36 grid-cols-1 gap-1.5 overflow-y-auto rounded-lg border p-2 sm:grid-cols-2">
+                {hospitals.map((h) => {
+                  const checked = selectedHospitalCodes.includes(h.code);
+                  const inputId = `hosp-${h.code}`;
+                  return (
+                    <label
+                      key={h.code}
+                      htmlFor={inputId}
+                      className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-xs transition hover:bg-muted/60"
+                    >
+                      <input
+                        id={inputId}
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => {
+                          const next = e.target.checked
+                            ? [...selectedHospitalCodes, h.code]
+                            : selectedHospitalCodes.filter((c) => c !== h.code);
+                          setValue("hospital_codes", next, {
+                            shouldDirty: true,
+                          });
+                        }}
+                        className="accent-primary"
+                      />
+                      <span className="shrink-0 font-mono font-semibold">
+                        {h.code}
+                      </span>
+                      <span className="truncate text-muted-foreground">
+                        {h.name_th}
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
             </div>
-
-            <FormField
-              type={showPassword ? "text" : "password"}
-              placeholder="••••••••"
-              icon={<Lock className="w-3.5 h-3.5" />}
-              endAdornment={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="w-3.5 h-3.5" />
-                  ) : (
-                    <Eye className="w-3.5 h-3.5" />
-                  )}
-                </Button>
-              }
-              error={errors.password?.message}
-              {...register("password")}
-            />
-
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Password must be at least 8 characters.
-            </p>
-          </div>
-        )}
-
-        <FormField
-          label="Full Name"
-          placeholder="e.g. John Doe"
-          icon={<Contact className="w-3.5 h-3.5" />}
-          error={errors.full_name?.message}
-          {...register("full_name")}
-        />
-
-        <div>
-          <label className="block text-xs font-medium text-foreground mb-1.5">
-            Role
-          </label>
-          <Controller
-            control={control}
-            name="role"
-            render={({ field }) => (
-              <Select
-                value={field.value}
-                onValueChange={(val) => {
-                  if (val) field.onChange(val as UserRole);
-                }}
-              >
-                <SelectTrigger
-                  className="w-full h-9 text-xs sm:text-sm"
-                  aria-label="Role"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="operator">
-                    Operator (Upload, view, toggle status)
-                  </SelectItem>
-                  <SelectItem value="admin">
-                    Administrator (Manage users, full privileges)
-                  </SelectItem>
-                  <SelectItem value="audit">
-                    Auditor (Read-only access)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            )}
-          />
-          {errors.role?.message && (
-            <p className="mt-1 text-xs text-destructive font-medium">
-              {errors.role.message}
-            </p>
           )}
-        </div>
 
-        {hospitals.length > 0 && (
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-medium text-foreground">
-                Responsible Hospitals
-              </label>
-              <span className="text-[11px] font-mono text-muted-foreground">
-                {selectedHospitalCodes.length} selected
-              </span>
-            </div>
-            <div className="max-h-36 overflow-y-auto rounded-md border border-border bg-muted/20 p-2 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-              {hospitals.map((h) => {
-                const checked = selectedHospitalCodes.includes(h.code);
-                const inputId = `hosp-${h.code}`;
-                return (
-                  <label
-                    key={h.code}
-                    htmlFor={inputId}
-                    className="flex items-center gap-2 rounded px-2 py-1 text-xs cursor-pointer hover:bg-muted/60 transition"
-                  >
-                    <input
-                      id={inputId}
-                      type="checkbox"
-                      checked={checked}
-                      onChange={(e) => {
-                        const next = e.target.checked
-                          ? [...selectedHospitalCodes, h.code]
-                          : selectedHospitalCodes.filter((c) => c !== h.code);
-                        setValue("hospital_codes", next, { shouldDirty: true });
-                      }}
-                      className="rounded accent-primary focus:ring-ring"
-                    />
-                    <span className="font-mono font-semibold text-foreground shrink-0">
-                      {h.code}
-                    </span>
-                    <span className="text-muted-foreground truncate">
-                      {h.name_th}
-                    </span>
-                  </label>
-                );
-              })}
-            </div>
-            <p className="text-[11px] text-muted-foreground mt-1">
-              Incoming requests from selected hospitals are auto-assigned to this user.
-            </p>
-          </div>
-        )}
-
-        {isEdit ? (
-          <div className="flex items-center gap-2 pt-1">
-            <input
-              type="checkbox"
-              id="isActiveCheck"
-              className="rounded accent-primary focus:ring-ring"
-              {...register("is_active")}
+          {isEdit ? (
+            <Controller
+              control={control}
+              name="is_active"
+              render={({ field }) => (
+                <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+                  <Label htmlFor="isActiveCheck" className="cursor-pointer">
+                    Active Account
+                  </Label>
+                  <Switch
+                    id="isActiveCheck"
+                    checked={Boolean(field.value)}
+                    onCheckedChange={field.onChange}
+                  />
+                </div>
+              )}
             />
-            <label
-              htmlFor="isActiveCheck"
-              className="text-xs font-medium text-foreground cursor-pointer"
-            >
-              Active Account
-            </label>
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 pt-1">
-            <input
-              type="checkbox"
-              id="mustChangeCheck"
-              className="rounded accent-primary focus:ring-ring"
-              {...register("must_change_password")}
+          ) : (
+            <Controller
+              control={control}
+              name="must_change_password"
+              render={({ field }) => (
+                <div className="flex items-center justify-between rounded-lg border px-3 py-2">
+                  <Label htmlFor="mustChangeCheck" className="cursor-pointer">
+                    Require password change on first sign in
+                  </Label>
+                  <Switch
+                    id="mustChangeCheck"
+                    checked={Boolean(field.value)}
+                    onCheckedChange={field.onChange}
+                  />
+                </div>
+              )}
             />
-            <label
-              htmlFor="mustChangeCheck"
-              className="text-xs font-medium text-foreground cursor-pointer"
-            >
-              Require password change on first sign in
-            </label>
-          </div>
-        )}
+          )}
 
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 pt-3 border-t border-border">
-          <Button
-            variant="secondary"
-            onClick={onClose}
-            disabled={isSubmitting}
-            type="button"
-            className="justify-center"
-          >
-            Cancel
-          </Button>
-          <LoadingButton
-            variant="default"
-            type="submit"
-            isLoading={isSubmitting}
-            className="justify-center"
-          >
-            {isEdit ? "Save Changes" : "Create User"}
-          </LoadingButton>
-        </div>
-      </form>
-    </AppDialog>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={onClose}
+              disabled={isSubmitting}
+              type="button"
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={isSubmitting}>
+              {isSubmitting && <Spinner data-icon="inline-start" />}
+              {isEdit ? "Save Changes" : "Create User"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 };

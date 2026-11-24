@@ -2,14 +2,23 @@
 
 import React from "react";
 import type { User } from "@/types";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@repo/ui/components/dropdown-menu";
+import {
   ClipboardCheck,
   KeyRound,
+  MoreVertical,
   Pencil,
   Shield,
   Trash2,
@@ -31,27 +40,27 @@ export function RoleIndicator({ role }: { role: string }) {
   switch (role) {
     case "admin":
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
-          <Shield className="w-3.5 h-3.5 text-foreground shrink-0" />
-          <span>Admin</span>
-        </span>
+        <Badge variant="default">
+          <Shield data-icon="inline-start" />
+          Admin
+        </Badge>
       );
     case "operator":
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
-          <UserCog className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-          <span>Operator</span>
-        </span>
+        <Badge variant="secondary">
+          <UserCog data-icon="inline-start" />
+          Operator
+        </Badge>
       );
     case "audit":
       return (
-        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-          <ClipboardCheck className="w-3.5 h-3.5 shrink-0" />
-          <span>Audit</span>
-        </span>
+        <Badge variant="outline">
+          <ClipboardCheck data-icon="inline-start" />
+          Audit
+        </Badge>
       );
     default:
-      return <span className="text-xs text-muted-foreground">{role}</span>;
+      return <Badge variant="outline">{role}</Badge>;
   }
 }
 
@@ -67,17 +76,14 @@ export function HospitalScopeList({ codes }: { codes?: string[] }) {
   return (
     <div className="flex flex-wrap items-center gap-1" title={list.join(", ")}>
       {visible.map((code) => (
-        <span
-          key={code}
-          className="inline-flex items-center rounded border border-border bg-secondary px-1.5 py-0.5 font-mono text-[11px] leading-none text-secondary-foreground"
-        >
+        <Badge key={code} variant="secondary" className="font-mono">
           {code}
-        </span>
+        </Badge>
       ))}
       {overflow > 0 && (
-        <span className="inline-flex items-center rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] leading-none text-muted-foreground">
+        <Badge variant="outline" className="font-mono">
           +{overflow}
-        </span>
+        </Badge>
       )}
     </div>
   );
@@ -103,9 +109,9 @@ export function getUserColumns({
       enableHiding: false,
       header: "#",
       meta: {
-        headerClassName: "text-right w-12 font-mono",
+        headerClassName: "w-12 text-right font-mono",
         cellClassName:
-          "text-right text-muted-foreground font-mono text-[11px] tabular-nums",
+          "text-right font-mono text-[11px] text-muted-foreground tabular-nums",
       },
       cell: ({ row }) => row.index + 1,
     },
@@ -123,9 +129,9 @@ export function getUserColumns({
               {u.username}
             </span>
             {u.id === currentUserId && (
-              <span className="text-[10px] bg-primary/10 text-primary px-1.5 py-0.5 rounded font-mono">
+              <Badge variant="secondary" className="font-mono">
                 You
-              </span>
+              </Badge>
             )}
           </div>
         );
@@ -163,21 +169,9 @@ export function getUserColumns({
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) =>
         row.original.is_active ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-done shrink-0"
-            />
-            <span>Active</span>
-          </span>
+          <Badge variant="secondary">Active</Badge>
         ) : (
-          <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-muted-foreground/60 shrink-0"
-            />
-            <span>Disabled</span>
-          </span>
+          <Badge variant="outline">Disabled</Badge>
         ),
     },
     {
@@ -186,13 +180,7 @@ export function getUserColumns({
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) =>
         row.original.must_change_password ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-pending">
-            <span
-              aria-hidden="true"
-              className="size-1.5 rounded-full bg-pending shrink-0"
-            />
-            <span>Must change</span>
-          </span>
+          <Badge variant="outline">Must change</Badge>
         ) : (
           <span className="text-xs text-muted-foreground">Normal</span>
         ),
@@ -202,46 +190,46 @@ export function getUserColumns({
       enableSorting: false,
       enableHiding: false,
       header: "Actions",
-      meta: { headerClassName: "text-right w-28", cellClassName: "text-right" },
+      meta: { headerClassName: "w-16 text-right", cellClassName: "text-right" },
       cell: ({ row }) => {
         const u = row.original;
         return (
-          <div className="flex items-center justify-end gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => onEdit(u)}
-              title="Edit user"
-              aria-label={`Edit ${u.username}`}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={`Actions for ${u.username}`}
+                />
+              }
             >
-              <Pencil className="w-3.5 h-3.5" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => onResetPassword(u)}
-              title="Reset password"
-              aria-label={`Reset password for ${u.username}`}
-              className="text-pending hover:bg-pending-surface hover:text-pending"
-            >
-              <KeyRound className="w-3.5 h-3.5" />
-            </Button>
-            {u.id !== currentUserId && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => onDelete(u)}
-                title="Delete user"
-                aria-label={`Delete ${u.username}`}
-                className="text-muted-foreground hover:text-destructive hover:bg-destructive-surface"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </Button>
-            )}
-          </div>
+              <MoreVertical />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => onEdit(u)}>
+                <Pencil />
+                <span>Edit user</span>
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => onResetPassword(u)}>
+                <KeyRound />
+                <span>Reset password</span>
+              </DropdownMenuItem>
+              {u.id !== currentUserId && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => onDelete(u)}
+                  >
+                    <Trash2 />
+                    <span>Delete user</span>
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         );
       },
     },

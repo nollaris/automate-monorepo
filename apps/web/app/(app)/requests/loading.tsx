@@ -1,9 +1,14 @@
+import { Card, CardContent, CardHeader } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 export default function RequestsLoading() {
   return (
-    <div className="space-y-4 w-full" aria-busy="true" aria-label="Loading requests">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div
+      className="w-full space-y-4"
+      aria-busy="true"
+      aria-label="Loading requests"
+    >
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div className="space-y-1.5">
           <Skeleton className="h-5 w-40" />
           <Skeleton className="h-3.5 w-64" />
@@ -14,22 +19,25 @@ export default function RequestsLoading() {
         </div>
       </div>
 
-      <div className="bg-card rounded-md border border-border p-3 flex flex-wrap items-center gap-2">
-        <Skeleton className="h-8 w-64" />
-        <Skeleton className="h-8 w-28" />
-        <Skeleton className="h-8 w-28" />
-      </div>
-
-      <div className="bg-card rounded-md border border-border overflow-hidden divide-y divide-border/70">
-        {Array.from({ length: 8 }).map((_, i) => (
-          <div key={i} className="px-4 py-3 flex items-center justify-between gap-4">
-            <Skeleton className="h-4 w-28" />
-            <Skeleton className="h-4 w-48 flex-1" />
-            <Skeleton className="h-4 w-24" />
-            <Skeleton className="h-4 w-20" />
+      <Card>
+        <CardHeader className="border-b">
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-8 w-44" />
+            <Skeleton className="h-8 w-36" />
           </div>
-        ))}
-      </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className="flex items-center justify-between gap-4 py-1">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-4 w-48 flex-1" />
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-4 w-20" />
+            </div>
+          ))}
+        </CardContent>
+      </Card>
     </div>
   );
 }

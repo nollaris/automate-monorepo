@@ -1,38 +1,43 @@
+import { Card, CardContent, CardHeader } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 export default function DashboardLoading() {
   return (
-    <div className="space-y-4 w-full" aria-busy="true" aria-label="Loading dashboard">
-      <div className="space-y-1.5">
-        <Skeleton className="h-5 w-44" />
-        <Skeleton className="h-3.5 w-64" />
+    <div
+      className="w-full space-y-4"
+      aria-busy="true"
+      aria-label="Loading dashboard"
+    >
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {[0, 1, 2, 3].map((idx) => (
+          <Card key={idx} size="sm">
+            <CardHeader>
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="h-7 w-16" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-3.5 w-32" />
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
-      {/* One-line count strip skeleton */}
-      <div className="bg-card rounded-md border border-border px-4 py-3 flex flex-wrap items-center gap-4">
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-4 w-28" />
-      </div>
-
-      {/* Queue table skeleton */}
-      <div className="bg-card rounded-md border border-border overflow-hidden">
-        <div className="px-4 py-3 border-b border-border flex items-center justify-between">
+      <Card>
+        <CardHeader className="border-b">
           <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-3.5 w-20" />
-        </div>
-        <div className="divide-y divide-border/70">
+        </CardHeader>
+        <CardContent className="space-y-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="px-4 py-3 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 flex-1 min-w-0">
+            <div key={i} className="flex items-center justify-between gap-4 py-1">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
                 <Skeleton className="h-4 w-24 shrink-0" />
                 <Skeleton className="h-4 w-44" />
               </div>
               <Skeleton className="h-4 w-20 shrink-0" />
             </div>
           ))}
-        </div>
-      </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

@@ -4,11 +4,12 @@ import React from "react";
 import Link from "next/link";
 import type { RequestRecord } from "@/types";
 import { formatThaiDateTime } from "@/lib/date";
+import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
 import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
-import { StatusBadge } from "@/components/status-badge";
 import { Globe, Mail, Server, Shield, Wifi } from "lucide-react";
 
 export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
@@ -23,7 +24,7 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
       return (
         <Link
           href={`/requests/${encodeURIComponent(refNo)}`}
-          className="font-mono font-medium text-foreground hover:text-primary hover:underline whitespace-nowrap"
+          className="font-mono font-medium text-foreground hover:underline whitespace-nowrap"
         >
           {refNo}
         </Link>
@@ -39,7 +40,7 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
       <DataTableColumnHeader column={column} title="Requester" />
     ),
     cell: ({ row }) => (
-      <span className="text-foreground font-medium whitespace-nowrap">
+      <span className="font-medium whitespace-nowrap">
         {row.original["ชื่อผู้ขอ (ภาษาไทย)"] ||
           row.original["ชื่อผู้ขอ (ภาษาอังกฤษ)"] ||
           "-"}
@@ -64,57 +65,57 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
       return (
         <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
           {hasAd && (
-            <StatusBadge
-              tone="ad"
-              className="px-1.5 py-0.5 text-[10px] font-mono"
+            <Badge
+              variant="secondary"
               title="Active Directory Domain Account"
-              icon={<Server className="w-3 h-3" />}
+              className="font-mono"
             >
+              <Server data-icon="inline-start" />
               AD
-            </StatusBadge>
+            </Badge>
           )}
           {hasEmail && (
-            <StatusBadge
-              tone="mailbox"
-              className="px-1.5 py-0.5 text-[10px] font-mono"
+            <Badge
+              variant="secondary"
               title="Exchange Online / O365 Mailbox"
-              icon={<Mail className="w-3 h-3" />}
+              className="font-mono"
             >
+              <Mail data-icon="inline-start" />
               Mailbox
-            </StatusBadge>
+            </Badge>
           )}
           {hasInternet && (
-            <StatusBadge
-              tone="neutral"
-              className="px-1.5 py-0.5 text-[10px] font-mono"
+            <Badge
+              variant="outline"
               title="Internet Access"
-              icon={<Wifi className="w-2.5 h-2.5" />}
+              className="font-mono"
             >
+              <Wifi data-icon="inline-start" />
               Net
-            </StatusBadge>
+            </Badge>
           )}
           {hasWebApp && (
-            <StatusBadge
-              tone="neutral"
-              className="px-1.5 py-0.5 text-[10px] font-mono"
+            <Badge
+              variant="outline"
               title="External Web App"
-              icon={<Globe className="w-2.5 h-2.5" />}
+              className="font-mono"
             >
+              <Globe data-icon="inline-start" />
               Web
-            </StatusBadge>
+            </Badge>
           )}
           {hasVpn && (
-            <StatusBadge
-              tone="neutral"
-              className="px-1.5 py-0.5 text-[10px] font-mono"
+            <Badge
+              variant="outline"
               title="Radiology VPN"
-              icon={<Shield className="w-2.5 h-2.5" />}
+              className="font-mono"
             >
+              <Shield data-icon="inline-start" />
               VPN
-            </StatusBadge>
+            </Badge>
           )}
           {!hasAd && !hasEmail && !hasInternet && !hasWebApp && !hasVpn && (
-            <span className="text-muted-foreground text-[10px]">-</span>
+            <span className="text-muted-foreground text-xs">-</span>
           )}
         </div>
       );
@@ -131,21 +132,14 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
       const r = row.original;
       const isCompleted = r.status === "completed";
       return (
-        <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isCompleted ? "bg-done" : "bg-pending"
-              }`}
-            />
-            <span className={isCompleted ? "text-done" : "text-pending"}>
-              {isCompleted ? "Provisioned" : "Pending"}
-            </span>
-          </span>
+        <div className="inline-flex flex-col items-center gap-0.5">
+          <Badge variant={isCompleted ? "secondary" : "outline"}>
+            {isCompleted ? "Provisioned" : "Pending"}
+          </Badge>
           {isCompleted && r.completed_by_username && (
-            <div className="font-mono text-[10px] text-muted-foreground mt-0.5">
+            <span className="font-mono text-[10px] text-muted-foreground">
               by {r.completed_by_username}
-            </div>
+            </span>
           )}
         </div>
       );
@@ -175,12 +169,14 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
       const r = row.original;
       const isCompleted = r.status === "completed";
       return (
-        <Link
-          href={`/requests/${encodeURIComponent(r["Ref No"])}`}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium bg-secondary hover:bg-muted/80 text-secondary-foreground transition"
+        <Button
+          variant="secondary"
+          size="xs"
+          nativeButton={false}
+          render={<Link href={`/requests/${encodeURIComponent(r["Ref No"])}`} />}
         >
-          <span>{isCompleted ? "View" : "Provision"}</span>
-        </Link>
+          {isCompleted ? "View" : "Provision"}
+        </Button>
       );
     },
   },

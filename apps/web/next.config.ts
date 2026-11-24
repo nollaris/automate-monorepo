@@ -17,20 +17,6 @@ const nextConfig: NextConfig = {
     };
     return config;
   },
-  async redirects() {
-    return [
-      {
-        source: "/request",
-        destination: "/requests",
-        permanent: true,
-      },
-      {
-        source: "/request/:path*",
-        destination: "/requests/:path*",
-        permanent: true,
-      },
-    ];
-  },
 };
 
 export default nextConfig;

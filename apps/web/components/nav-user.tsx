@@ -1,6 +1,5 @@
 "use client";
 
-import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronsUpDown, KeyRound, LogOut } from "lucide-react";
@@ -9,7 +8,9 @@ import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
@@ -22,9 +23,11 @@ import {
 
 export function NavUser() {
   const { user, logout } = useAuth();
-  const { setOpenMobile } = useSidebar();
+  const { isMobile, setOpenMobile } = useSidebar();
   const router = useRouter();
 
+  const displayName = user?.full_name || user?.username || "Account";
+  const displayRole = user?.role || "operator";
   const initials = user?.username
     ? user.username.substring(0, 2).toUpperCase()
     : "OP";
@@ -44,66 +47,66 @@ export function NavUser() {
             render={
               <SidebarMenuButton
                 size="lg"
-                tooltip={user?.full_name || user?.username || "Account"}
-                className="data-[popup-open]:bg-sidebar-accent data-[popup-open]:text-sidebar-accent-foreground"
+                tooltip={displayName}
+                className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
               />
             }
           >
-            <Avatar className="h-8 w-8 rounded-md shrink-0">
-              <AvatarFallback className="rounded-md bg-primary text-primary-foreground text-xs">
+            <Avatar className="h-8 w-8 rounded-lg">
+              <AvatarFallback className="rounded-lg bg-primary text-primary-foreground text-xs">
                 {initials}
               </AvatarFallback>
             </Avatar>
-            <div className="grid flex-1 text-left text-xs leading-tight group-data-[collapsible=icon]/sidebar:hidden">
-              <span className="truncate font-semibold text-sidebar-foreground">
-                {user?.full_name || user?.username || "Account"}
-              </span>
-              <span className="truncate text-[11px] font-mono text-muted-foreground">
-                {user?.role || "operator"}
+            <div className="grid flex-1 text-left text-sm leading-tight">
+              <span className="truncate font-medium">{displayName}</span>
+              <span className="truncate text-xs font-mono text-muted-foreground">
+                {displayRole}
               </span>
             </div>
-            <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]/sidebar:hidden" />
+            <ChevronsUpDown className="ml-auto size-4" />
           </DropdownMenuTrigger>
-
           <DropdownMenuContent
-            className="w-56 rounded-md p-1.5"
+            className="w-(--anchor-width) min-w-56 rounded-lg"
+            side={isMobile ? "bottom" : "right"}
             align="end"
-            sideOffset={6}
+            sideOffset={4}
           >
-            <div className="flex items-center gap-2 p-2 rounded bg-background mb-1 border border-border/60">
-              <Avatar className="h-7 w-7 rounded-md shrink-0">
-                <AvatarFallback className="rounded-md bg-primary text-primary-foreground text-[11px]">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
-              <div className="grid flex-1 text-left text-xs leading-tight min-w-0">
-                <span className="truncate font-semibold text-foreground">
-                  {user?.full_name || user?.username}
-                </span>
-                <span className="truncate text-[11px] font-mono text-primary">
-                  {user?.role}
-                </span>
-              </div>
-            </div>
-
-            <DropdownMenuItem
-              render={
-                <Link
-                  href="/change-password"
-                  className="w-full"
-                  onClick={() => setOpenMobile(false)}
-                />
-              }
-            >
-              <KeyRound className="w-3.5 h-3.5 text-muted-foreground" />
-              <span>Change password</span>
-            </DropdownMenuItem>
-
+            <DropdownMenuGroup>
+              <DropdownMenuLabel className="p-0 font-normal">
+                <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
+                  <Avatar className="h-8 w-8 rounded-lg">
+                    <AvatarFallback className="rounded-lg bg-primary text-primary-foreground text-xs">
+                      {initials}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="grid flex-1 text-left text-sm leading-tight">
+                    <span className="truncate font-medium">{displayName}</span>
+                    <span className="truncate text-xs font-mono text-muted-foreground">
+                      {displayRole}
+                    </span>
+                  </div>
+                </div>
+              </DropdownMenuLabel>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
-
+            <DropdownMenuGroup>
+              <DropdownMenuItem
+                render={
+                  <Link
+                    href="/change-password"
+                    className="w-full"
+                    onClick={() => setOpenMobile(false)}
+                  />
+                }
+              >
+                <KeyRound />
+                Change password
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+            <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={handleLogout}>
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Sign out</span>
+              <LogOut />
+              Log out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
