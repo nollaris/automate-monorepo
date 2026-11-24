@@ -11,7 +11,7 @@ from urllib.parse import urlsplit, urlunsplit
 import psycopg
 from psycopg.rows import dict_row
 
-from ..config import DATABASE_URL
+from .. import config
 
 
 def _pg_dict_row(cursor: psycopg.Cursor[Any]):
@@ -44,7 +44,7 @@ def _resolve_dsn(dsn: str | None = None) -> str:
                 "Only PostgreSQL DSNs (postgresql:// or postgres://) are supported."
             )
         return dsn
-    return DATABASE_URL
+    return config.DATABASE_URL
 
 
 def _mask_dsn(dsn: str) -> str:

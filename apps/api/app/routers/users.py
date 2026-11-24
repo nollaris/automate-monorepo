@@ -1,8 +1,9 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, status
 
 from .. import database as db
+from ..core.exceptions import NotFoundError
 from ..dependencies import require_role
 from ..schemas.common import ApiResponse, MessageData, api_success
 from ..schemas.user import (
@@ -51,44 +52,36 @@ def list_users(admin: dict[str, Any] = Depends(require_role("admin"))):
 def create_user(
     payload: UserCreateRequest, admin: dict[str, Any] = Depends(require_role("admin"))
 ):
-    try:
-        must_change = 1 if payload.must_change_password else 0
-        new_id = db.create_user(
+    must_change = 1 if payload.must_change_password else 0
+    new_id = db.create_user(
+        username=payload.username.strip(),
+        password=payload.password,
+        full_name=payload.full_name.strip() if payload.full_name else "",
+        role=payload.role.strip(),
+        must_change_password=must_change,
+        hospital_codes=payload.hospital_codes,
+    )
+    db.record_audit_log(
+        action="USER_CREATE",
+        user_id=admin.get("id"),
+        username=admin.get("username", ""),
+        role=admin.get("role", "admin"),
+        target_type="user",
+        target_id=str(new_id),
+        details={
+            "username": payload.username.strip(),
+            "role": payload.role.strip(),
+            "hospital_codes": payload.hospital_codes,
+        },
+        status="success",
+    )
+    return api_success(
+        data=UserCreatedData(
+            user_id=new_id,
             username=payload.username.strip(),
-            password=payload.password,
-            full_name=payload.full_name.strip() if payload.full_name else "",
             role=payload.role.strip(),
-            must_change_password=must_change,
-            hospital_codes=payload.hospital_codes,
         )
-        db.record_audit_log(
-            action="USER_CREATE",
-            user_id=admin.get("id"),
-            username=admin.get("username", ""),
-            role=admin.get("role", "admin"),
-            target_type="user",
-            target_id=str(new_id),
-            details={
-                "username": payload.username.strip(),
-                "role": payload.role.strip(),
-                "hospital_codes": payload.hospital_codes,
-            },
-            status="success",
-        )
-        return api_success(
-            data=UserCreatedData(
-                user_id=new_id,
-                username=payload.username.strip(),
-                role=payload.role.strip(),
-            )
-        )
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error: {str(e)}",
-        )
+    )
 
 
 @router.put("/{user_id}", response_model=ApiResponse[MessageData])
@@ -97,39 +90,29 @@ def update_user(
     payload: UserUpdateRequest,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
-    try:
-        is_active = 1 if payload.is_active else 0
-        db.update_user(
-            user_id=user_id,
-            full_name=payload.full_name.strip() if payload.full_name else "",
-            role=payload.role.strip(),
-            is_active=is_active,
-            hospital_codes=payload.hospital_codes,
-        )
-        db.record_audit_log(
-            action="USER_UPDATE",
-            user_id=admin.get("id"),
-            username=admin.get("username", ""),
-            role=admin.get("role", "admin"),
-            target_type="user",
-            target_id=str(user_id),
-            details={
-                "role": payload.role.strip(),
-                "is_active": is_active,
-                "hospital_codes": payload.hospital_codes,
-            },
-            status="success",
-        )
-        return api_success(
-            data=MessageData(message="User profile updated successfully")
-        )
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error: {str(e)}",
-        )
+    is_active = 1 if payload.is_active else 0
+    db.update_user(
+        user_id=user_id,
+        full_name=payload.full_name.strip() if payload.full_name else "",
+        role=payload.role.strip(),
+        is_active=is_active,
+        hospital_codes=payload.hospital_codes,
+    )
+    db.record_audit_log(
+        action="USER_UPDATE",
+        user_id=admin.get("id"),
+        username=admin.get("username", ""),
+        role=admin.get("role", "admin"),
+        target_type="user",
+        target_id=str(user_id),
+        details={
+            "role": payload.role.strip(),
+            "is_active": is_active,
+            "hospital_codes": payload.hospital_codes,
+        },
+        status="success",
+    )
+    return api_success(data=MessageData(message="User profile updated successfully"))
 
 
 @router.post("/{user_id}/reset-password", response_model=ApiResponse[MessageData])
@@ -138,65 +121,40 @@ def reset_password(
     payload: UserResetPasswordRequest,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
-    try:
-        must_change = 1 if payload.must_change_password else 0
-        updated = db.reset_user_password(
-            user_id=user_id,
-            temp_password=payload.new_password,
-            must_change_password=must_change,
-        )
-        if not updated:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found",
-            )
-        db.record_audit_log(
-            action="USER_RESET_PASSWORD",
-            user_id=admin.get("id"),
-            username=admin.get("username", ""),
-            role=admin.get("role", "admin"),
-            target_type="user",
-            target_id=str(user_id),
-            details="Admin reset password for user",
-            status="success",
-        )
-        return api_success(data=MessageData(message="Password reset successfully"))
-    except HTTPException:
-        raise
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error: {str(e)}",
-        )
+    must_change = 1 if payload.must_change_password else 0
+    updated = db.reset_user_password(
+        user_id=user_id,
+        temp_password=payload.new_password,
+        must_change_password=must_change,
+    )
+    if not updated:
+        raise NotFoundError("User not found")
+    db.record_audit_log(
+        action="USER_RESET_PASSWORD",
+        user_id=admin.get("id"),
+        username=admin.get("username", ""),
+        role=admin.get("role", "admin"),
+        target_type="user",
+        target_id=str(user_id),
+        details="Admin reset password for user",
+        status="success",
+    )
+    return api_success(data=MessageData(message="Password reset successfully"))
 
 
 @router.delete("/{user_id}", response_model=ApiResponse[MessageData])
 def delete_user(user_id: int, admin: dict[str, Any] = Depends(require_role("admin"))):
-    try:
-        deleted = db.delete_user(user_id)
-        if not deleted:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND, detail="User to delete not found"
-            )
-        db.record_audit_log(
-            action="USER_DELETE",
-            user_id=admin.get("id"),
-            username=admin.get("username", ""),
-            role=admin.get("role", "admin"),
-            target_type="user",
-            target_id=str(user_id),
-            details=f"Admin deleted user ID: {user_id}",
-            status="success",
-        )
-        return api_success(data=MessageData(message="User deleted successfully"))
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error: {str(e)}",
-        )
+    deleted = db.delete_user(user_id)
+    if not deleted:
+        raise NotFoundError("User to delete not found")
+    db.record_audit_log(
+        action="USER_DELETE",
+        user_id=admin.get("id"),
+        username=admin.get("username", ""),
+        role=admin.get("role", "admin"),
+        target_type="user",
+        target_id=str(user_id),
+        details=f"Admin deleted user ID: {user_id}",
+        status="success",
+    )
+    return api_success(data=MessageData(message="User deleted successfully"))

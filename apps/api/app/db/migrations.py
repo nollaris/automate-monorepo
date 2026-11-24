@@ -5,9 +5,9 @@ from .security import compute_citizen_id_hmac, encrypt_citizen_id
 
 
 def _seed_initial_admin(dsn: str) -> None:
-    from .. import database
+    from .users import seed_initial_admin
 
-    database.seed_initial_admin(dsn=dsn)
+    seed_initial_admin(dsn=dsn)
 
 
 def _init_db_locked(dsn: str) -> None:

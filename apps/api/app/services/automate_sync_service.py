@@ -1777,14 +1777,18 @@ class AutomateSyncService:
             self.session.close()
             q.put(None)
 
+    def run_sync_events(self, event_queue: queue.Queue[dict[str, Any] | None]) -> None:
+        """Public synchronous entry point that publishes progress events to a queue."""
+        self._run_sync_worker(event_queue)
+
     async def run_sync_stream(self) -> AsyncGenerator[dict[str, Any], None]:
         """
         Asynchronous generator that runs the sync worker in a dedicated Proactor thread,
         streaming SSE events back to the async loop without blocking or NotImplementedError.
         """
-        q: queue.Queue = queue.Queue()
+        q: queue.Queue[dict[str, Any] | None] = queue.Queue(maxsize=512)
         worker_thread = threading.Thread(
-            target=self._run_sync_worker,
+            target=self.run_sync_events,
             args=(q,),
             daemon=True,
         )

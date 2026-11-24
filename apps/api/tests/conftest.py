@@ -44,6 +44,27 @@ def _require_postgres_test_dsn() -> str:
     return test_dsn
 
 
+@pytest.fixture
+def migrated_postgres_db(monkeypatch: pytest.MonkeyPatch):
+    """Provides a clean PostgreSQL database with schema/migrations only (no default users)."""
+    test_dsn = _require_postgres_test_dsn()
+
+    monkeypatch.setattr("app.config.DATABASE_URL", test_dsn)
+    monkeypatch.setattr("app.database.DATABASE_URL", test_dsn)
+    monkeypatch.setattr("app.seed.DATABASE_URL", test_dsn)
+
+    seed.reset_database(test_dsn)
+    db.init_db(test_dsn)
+    yield test_dsn
+
+
+@pytest.fixture
+def seeded_postgres_db(migrated_postgres_db: str):
+    """Provides a migrated PostgreSQL database with default operator/audit users seeded."""
+    seed.seed_default_users(migrated_postgres_db, quiet=True)
+    yield migrated_postgres_db
+
+
 @pytest.fixture(autouse=True)
 def isolated_postgres_db(monkeypatch: pytest.MonkeyPatch):
     """Provides an isolated PostgreSQL database and seeded default users for every test."""

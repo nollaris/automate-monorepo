@@ -15,11 +15,11 @@ The plan is not yet executing the database or router extraction phases. The
 following prerequisite renaming work is complete:
 
 - [x] Rename `app.services.paolo_sync_service` to
-  `app.services.automate_sync_service`.
+      `app.services.automate_sync_service`.
 - [x] Rename `PaoloSyncService` to `AutomateSyncService`.
 - [x] Rename `PaoloSession` to `AutomateSession`.
 - [x] Update sync router, sync job manager, CLI diagnostic script, and sync tests
-  to use the new imports.
+      to use the new imports.
 - [x] Update the refactor plan's sync module examples and references.
 
 The hospital scope, endpoint route, CLI script filename, and test names that
@@ -130,7 +130,7 @@ Keep psycopg SQL explicit and move it with behavior-preserving tests.
 
 ## Phase 0: Characterization and safety
 
-**Status:** Not started.
+**Status:** Completed (`tests/test_characterization.py`, fixed stale test assertions and `request_accounts` scope filter; 76 passed, lint/format/OpenAPI diff clean).
 
 1. Record a passing baseline for the API suite:
    - `pnpm --filter @repo/api lint`
@@ -154,7 +154,7 @@ Exit criteria:
 
 ## Phase 1: Split database infrastructure
 
-**Status:** Implemented (`app/db/connection.py`, `migrations.py`, `security.py`); `database.py` re-exports. Not verified against PostgreSQL: no `TEST_DATABASE_URL`/Docker was available.
+**Status:** Completed (`app/db/{connection,migrations,security}.py`; `database.py` re-exports; verified against `automate_test`).
 
 Move infrastructure from `database.py` without changing function signatures:
 
@@ -181,7 +181,7 @@ Exit criteria:
 
 ## Phase 2: Extract domain database modules
 
-**Status:** Not started.
+**Status:** Completed (`app/db/{common,requests,request_queries,users,auth,audit,sync}.py`; `database.py` is a 35-line re-export facade; verified against `automate_test`).
 
 Move one aggregate at a time and immediately update `database.py` re-exports:
 
@@ -219,7 +219,7 @@ Exit criteria:
 
 ## Phase 3: Add domain exceptions and central error handling
 
-**Status:** Not started.
+**Status:** Completed (`app/core/{exceptions,error_handlers}.py`, `app/main.py`, routers, `tests/test_error_handling.py`; verified against `automate_test`).
 
 Create explicit exceptions in `core/exceptions.py`, such as:
 
@@ -252,7 +252,7 @@ Exit criteria:
 
 ## Phase 4: Thin routers and extract HTTP-independent services
 
-**Status:** Not started.
+**Status:** Implemented (`app/services/{auth_service,request_service,sync_service}.py`, thinned `app/routers/{auth,requests,sync}.py`, added `tests/test_services_unit.py`).
 
 Create service functions for operations that have more than CRUD/database work:
 
@@ -289,10 +289,7 @@ Exit criteria:
 
 ## Phase 5: Refactor sync execution
 
-**Status:** Partially completed only at module/type naming level. The sync
-jobs, router, tests, and CLI script now use `AutomateSyncService` and
-`AutomateSession`; lifecycle, queue, persistence, and threading boundaries
-remain unchanged and are not yet refactored.
+**Status:** Completed (`SyncJobStatus` enum, `AutomateSyncService.run_sync_events`, bounded event queue, observable persistence/audit helpers, race-safe cancellation, and `tests/test_sync_job_manager.py`).
 
 Preserve single-job behavior and all `SyncJob.to_dict()` fields.
 
@@ -316,7 +313,7 @@ Exit criteria:
 
 ## Phase 6: Refactor configuration and application startup
 
-**Status:** Not started.
+**Status:** Completed (`app/core/config.py`, `app/config.py` facade, `create_app` composition in `app/main.py`, and `tests/test_app_startup.py`).
 
 1. Move settings loading to `core/config.py`.
 2. Keep `app.config.settings` and module constants as compatibility exports.
@@ -336,7 +333,7 @@ Exit criteria:
 
 ## Phase 7: Test organization
 
-**Status:** Not started.
+**Status:** Completed (`tests/unit/`, `tests/integration/test_database_domains.py`, `migrated_postgres_db` & `seeded_postgres_db` fixtures in `tests/conftest.py`).
 
 Split tests around boundaries rather than only by route:
 
@@ -376,7 +373,7 @@ Additional checks:
 
 Use short-lived commits by logical slice:
 
-1. `refactor(api): rename Paolo sync implementation to Automate` â€” completed
+1. `refactor(api): rename Paolo sync implementation to Automate`
 2. `test: add API characterization coverage`
 3. `refactor(api): extract database connection and migrations`
 4. `refactor(api): move request database operations`

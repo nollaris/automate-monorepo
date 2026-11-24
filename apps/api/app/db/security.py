@@ -7,13 +7,13 @@ import re
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from ..config import SECRET_KEY
+from .. import config
 
 
 def _resolve_pepper_bytes() -> bytes:
     """Derives citizen ID HMAC key bytes deterministically from SECRET_KEY."""
     derived = hmac.new(
-        SECRET_KEY.encode("utf-8"), b"citizen_id_pepper_v1", hashlib.sha256
+        config.SECRET_KEY.encode("utf-8"), b"citizen_id_pepper_v1", hashlib.sha256
     ).hexdigest()
     return derived.encode("utf-8")
 
@@ -21,7 +21,7 @@ def _resolve_pepper_bytes() -> bytes:
 def _get_citizen_id_fernet() -> Fernet:
     """Derives a Fernet encryption key deterministically from SECRET_KEY."""
     key_bytes = hmac.new(
-        SECRET_KEY.encode("utf-8"), b"citizen_id_enc_v1", hashlib.sha256
+        config.SECRET_KEY.encode("utf-8"), b"citizen_id_enc_v1", hashlib.sha256
     ).digest()
     return Fernet(base64.urlsafe_b64encode(key_bytes))
 

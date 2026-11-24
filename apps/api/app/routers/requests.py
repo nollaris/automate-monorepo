@@ -1,141 +1,25 @@
-import re
+"""User request HTTP routes (thin adapter over `request_service`)."""
+
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, Query, Request
 
 from .. import database as db
 from ..dependencies import get_current_user, require_role
-from ..form_parser import COLUMNS, is_empty_or_no_data
+from ..form_parser import COLUMNS
 from ..schemas.common import ApiMeta, ApiResponse, MessageData, api_success
 from ..schemas.request import (
     AutoAssignResultData,
     CandidatesData,
     StatusUpdateData,
 )
+from ..services import request_service
+from ..services.request_service import (  # noqa: F401
+    clean_english_name,
+    generate_username_candidates,
+)
 
 router = APIRouter(prefix="/api/v1/requests", tags=["requests"])
-
-
-def _resolve_assigned_user_id(
-    current_user: dict[str, Any], assignee: str | None
-) -> int | None:
-    """Operators always see only their assigned requests; admin/audit may filter by assignee."""
-    if current_user.get("role") == "operator":
-        return int(current_user["id"])
-    if not assignee or assignee == "all":
-        return None
-    clean = assignee.strip()
-    if clean == "me":
-        return int(current_user["id"])
-    if clean.isdigit():
-        return int(clean)
-    target = db.get_user_by_username(clean)
-    return int(target["id"]) if target else -1
-
-
-def _ensure_operator_can_access(ref_no: str, current_user: dict[str, Any]) -> None:
-    """Raises 403 if an operator tries to access or modify a request not assigned to them."""
-    if current_user.get("role") != "operator":
-        return
-    if not db.is_user_assigned_to_request(ref_no, int(current_user["id"])):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="You are not assigned to this request",
-        )
-
-
-TITLE_PREFIX_PATTERN = re.compile(
-    r"^(?:"
-    r"Adjunct|Clinical|Acting|Visiting|Honorary|"
-    r"Assoc(?:iate)?\.?\s*Prof(?:essor)?|Asst(?:istant)?\.?\s*Prof(?:essor)?|Prof(?:essor)?|"
-    r"Doctor|Dr|Mr|Mrs|Ms|Miss|Khun|"
-    r"Pol\.?\s*(?:Gen|Lt|Col|Maj)?|Gen|Col|Capt|Lt"
-    r")(?:\.|\s)+",
-    re.IGNORECASE,
-)
-
-CREDENTIAL_SUFFIX_PATTERN = re.compile(
-    r"(?:[\s,.]+(?:M\.?\s*D\.?|Ph\.?\s*D\.?|M\.?\s*S\.?|Dr\.?))+\s*$",
-    re.IGNORECASE,
-)
-
-TITLE_PREFIXES = (
-    "adjunct_",
-    "assoc_",
-    "asst_",
-    "prof_",
-    "dr_",
-    "doctor_",
-    "mr_",
-    "mrs_",
-    "ms_",
-    "miss_",
-    "khun_",
-    "gen_",
-    "col_",
-    "capt_",
-    "pol_",
-)
-
-
-def clean_english_name(raw_name: str) -> str:
-    """
-    Strips academic, honorific, and general titles as well as credential suffixes
-    from an English name string. Supports chained titles like 'Adjunct Assoc.Prof.Dr.John Doe'.
-    """
-    if not raw_name:
-        return ""
-    cleaned = raw_name.strip()
-    while True:
-        cleaned = re.sub(r"^[\s.,]+", "", cleaned)
-        new_cleaned = TITLE_PREFIX_PATTERN.sub("", cleaned).strip()
-        if new_cleaned == cleaned:
-            break
-        cleaned = new_cleaned
-
-    cleaned = CREDENTIAL_SUFFIX_PATTERN.sub("", cleaned).strip()
-    return cleaned
-
-
-def generate_username_candidates(en_name: str, emp_id: str) -> list[str]:
-    safe_emp_id = "" if is_empty_or_no_data(emp_id) else emp_id.strip()
-    fallback = safe_emp_id.lower() if safe_emp_id else "user.gen"
-
-    if is_empty_or_no_data(en_name):
-        return [fallback]
-
-    clean = clean_english_name(en_name)
-    if is_empty_or_no_data(clean):
-        return [fallback]
-
-    parts = clean.split()
-    if not parts:
-        return [fallback]
-
-    first_name = re.sub(r"[^a-zA-Z]", "", parts[0] or "").lower()[:9]
-    if len(parts) < 2:
-        return [first_name[:12] or fallback]
-
-    last_name = re.sub(r"[^a-zA-Z]", "", parts[-1] or "").lower()
-    if not last_name and len(parts) > 2:
-        last_name = re.sub(r"[^a-zA-Z]", "", parts[1] or "").lower()
-
-    if not first_name or not last_name:
-        return [fallback]
-
-    candidates = []
-
-    def add(val: str):
-        if val and val not in candidates:
-            candidates.append(val)
-
-    add(f"{first_name}_{last_name[:3]}")
-    for i in range(3, len(last_name)):
-        add(f"{first_name}_{last_name[:2]}{last_name[i]}")
-    for length in range(4, len(last_name) + 1):
-        add(f"{first_name}_{last_name[:length]}")
-
-    return candidates
 
 
 @router.get("", response_model=ApiResponse[list[dict[str, Any]]])
@@ -159,7 +43,7 @@ def get_requests(
     """
     List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.
     """
-    assigned_user_id = _resolve_assigned_user_id(current_user, assignee)
+    assigned_user_id = request_service.resolve_assigned_user_id(current_user, assignee)
     paginated = db.get_paginated_records(
         search_query=q or "",
         status_filter=status_filter,
@@ -202,8 +86,7 @@ def get_request_filters(
     """
     Returns available hospital and scope filter options from the database.
     """
-    options = db.get_request_filter_options()
-    return api_success(data=options)
+    return api_success(data=db.get_request_filter_options())
 
 
 @router.post("/auto-assign", response_model=ApiResponse[AutoAssignResultData])
@@ -215,18 +98,7 @@ def auto_assign_unassigned_requests(
     Auto-assigns existing unassigned requests based on user_hospitals mapping. (Admin only)
     """
     client_ip = request.client.host if request.client else ""
-    assigned_count = db.backfill_unassigned_requests()
-    db.record_audit_log(
-        action="REQUEST_AUTO_ASSIGN_BACKFILL",
-        user_id=admin.get("id"),
-        username=admin.get("username", ""),
-        role=admin.get("role", "admin"),
-        target_type="request",
-        target_id="unassigned",
-        details={"assigned_requests": assigned_count},
-        ip_address=client_ip,
-        status="success",
-    )
+    assigned_count = request_service.auto_assign_requests(admin, client_ip=client_ip)
     return api_success(
         data=AutoAssignResultData(
             assigned_requests=assigned_count,
@@ -244,48 +116,22 @@ def clear_all_requests(
     """
     Deletes all user request records in bulk. (Admin only)
     """
-    try:
-        client_ip = request.client.host if request.client else ""
-        db.clear_all_records()
-        db.record_audit_log(
-            action="DB_CLEAR_REQUESTS",
-            user_id=admin.get("id"),
-            username=admin.get("username", ""),
-            role=admin.get("role", "admin"),
-            target_type="database",
-            target_id="user_requests",
-            details="All records in PostgreSQL database cleared",
-            ip_address=client_ip,
-            status="success",
+    client_ip = request.client.host if request.client else ""
+    request_service.clear_all_request_records(admin, client_ip=client_ip)
+    return api_success(
+        data=MessageData(
+            message="All records in PostgreSQL database cleared successfully"
         )
-        return api_success(
-            data=MessageData(
-                message="All records in PostgreSQL database cleared successfully"
-            )
-        )
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error: {str(e)}",
-        )
+    )
 
 
 @router.get("/{ref_no:path}/candidates", response_model=ApiResponse[CandidatesData])
 def get_candidates(
     ref_no: str, current_user: dict[str, Any] = Depends(get_current_user)
 ):
-    record = db.get_record_by_ref_no(ref_no)
-    if not record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Request record not found for Ref No: {ref_no}",
-        )
-    _ensure_operator_can_access(ref_no, current_user)
-
-    candidates = generate_username_candidates(
-        record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)", ""), record.get("รหัสพนักงานผู้ขอ", "")
+    return api_success(
+        data=request_service.get_candidates_for_request(ref_no, current_user)
     )
-    return api_success(data=CandidatesData(ref_no=ref_no, candidates=candidates))
 
 
 @router.get("/{ref_no:path}/audit-trails")
@@ -293,14 +139,7 @@ def get_request_audit_trails(
     ref_no: str, current_user: dict[str, Any] = Depends(get_current_user)
 ):
     """Returns portal Audit Trails synced for a given request Ref No."""
-    record = db.get_record_by_ref_no(ref_no)
-    if not record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Request record not found for Ref No: {ref_no}",
-        )
-    _ensure_operator_can_access(ref_no, current_user)
-    trails = db.get_request_audit_trails(ref_no)
+    trails = request_service.get_audit_trails_for_request(ref_no, current_user)
     return api_success(data={"ref_no": ref_no, "audit_trails": trails})
 
 
@@ -313,65 +152,16 @@ def patch_status(
     """
     Toggles the request status between pending and completed and tracks who closed the case.
     """
-    try:
-        record = db.get_record_by_ref_no(ref_no)
-        if not record:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Request record not found for Ref No: {ref_no}",
-            )
-        _ensure_operator_can_access(ref_no, user)
-
-        client_ip = request.client.host if request.client else ""
-        result = db.toggle_request_status_detail(
-            ref_no=ref_no,
-            actor_user_id=user.get("id"),
-            actor_username=user.get("username", ""),
-        )
-        db.record_audit_log(
-            action="REQUEST_STATUS_UPDATE",
-            user_id=user.get("id"),
-            username=user.get("username", ""),
-            role=user.get("role", ""),
-            target_type="request",
-            target_id=ref_no,
-            details={
-                "status": result["status"],
-                "completed_by": result["completed_by"],
-                "completed_by_username": result["completed_by_username"],
-            },
-            ip_address=client_ip,
-            status="success",
-        )
-        return api_success(
-            data=StatusUpdateData(
-                ref_no=ref_no,
-                status=result["status"],
-                completed_by=result["completed_by"],
-                completed_by_username=result["completed_by_username"],
-                completed_at=result["completed_at"],
-            )
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error: {str(e)}",
-        )
+    client_ip = request.client.host if request.client else ""
+    data = request_service.update_request_status(ref_no, user, client_ip=client_ip)
+    return api_success(data=data)
 
 
 @router.get("/{ref_no:path}", response_model=ApiResponse[dict[str, Any]])
 def get_request_detail(
     ref_no: str, current_user: dict[str, Any] = Depends(get_current_user)
 ):
-    record = db.get_record_by_ref_no(ref_no)
-    if not record:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Request record not found for Ref No: {ref_no}",
-        )
-    _ensure_operator_can_access(ref_no, current_user)
+    record = request_service.get_authorized_request(ref_no, current_user)
     return api_success(data={"record": record, "columns": COLUMNS})
 
 
@@ -384,34 +174,8 @@ def delete_request(
     """
     Deletes a specific user request by Ref No. (Admin only)
     """
-    try:
-        client_ip = request.client.host if request.client else ""
-        deleted = db.delete_record_by_ref_no(ref_no)
-        if not deleted:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Request record not found for Ref No: {ref_no}",
-            )
-
-        db.record_audit_log(
-            action="REQUEST_DELETE",
-            user_id=admin.get("id"),
-            username=admin.get("username", ""),
-            role=admin.get("role", "admin"),
-            target_type="request",
-            target_id=ref_no,
-            details=f"Admin deleted request Ref No: {ref_no}",
-            ip_address=client_ip,
-            status="success",
-        )
-
-        return api_success(
-            data=MessageData(message=f"Deleted record Ref No: {ref_no} successfully")
-        )
-    except HTTPException:
-        raise
-    except Exception as e:
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Internal error: {str(e)}",
-        )
+    client_ip = request.client.host if request.client else ""
+    request_service.delete_request_record(ref_no, admin, client_ip=client_ip)
+    return api_success(
+        data=MessageData(message=f"Deleted record Ref No: {ref_no} successfully")
+    )

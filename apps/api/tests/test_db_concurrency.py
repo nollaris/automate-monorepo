@@ -35,6 +35,7 @@ def test_ensure_db_initialized_runs_once_per_dsn_concurrently():
     db._initialized_dsns.discard(fake_dsn)
     try:
         with patch.object(migrations, "_init_db_locked", side_effect=fake_init_locked):
+
             def worker():
                 start_barrier.wait(timeout=5)
                 db.ensure_db_initialized(fake_dsn)
@@ -49,7 +50,9 @@ def test_ensure_db_initialized_runs_once_per_dsn_concurrently():
         db._initialized_dsns.discard(fake_dsn)
 
 
-def test_concurrent_sync_saves_and_reads_no_tuple_concurrently_updated(isolated_postgres_db):
+def test_concurrent_sync_saves_and_reads_no_tuple_concurrently_updated(
+    isolated_postgres_db,
+):
     """
     Simulates syncing multiple items while concurrent API reads and init_db() calls run.
     Ensures PostgreSQL never raises "tuple concurrently updated".

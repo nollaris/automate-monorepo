@@ -122,7 +122,7 @@ def test_paolo_sync_endpoint_stream(auth_headers):
     ):
         res = client.post(
             "/api/v1/sync/paolo",
-            json={"hospital": "paolo"},
+            json={"hospital": "paolo", "username": "u", "password": "p"},
             headers=auth_headers,
         )
         assert res.status_code == 200
@@ -213,11 +213,15 @@ def test_sync_job_rejects_parallel_runs(auth_headers):
 
     with patch.object(AutomateSyncService, "_run_sync_worker", slow_worker):
         first = client.post(
-            "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
+            "/api/v1/sync/jobs",
+            json={"hospital": "paolo", "username": "u", "password": "p"},
+            headers=auth_headers,
         )
         assert first.status_code == 202
         second = client.post(
-            "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
+            "/api/v1/sync/jobs",
+            json={"hospital": "paolo", "username": "u", "password": "p"},
+            headers=auth_headers,
         )
         assert second.status_code == 409  # never two Cloudflare sessions at once
 
@@ -238,7 +242,9 @@ def test_sync_job_error_keeps_last_progress(auth_headers):
 
     with patch.object(AutomateSyncService, "_run_sync_worker", failing_worker):
         res = client.post(
-            "/api/v1/sync/jobs", json={"hospital": "paolo"}, headers=auth_headers
+            "/api/v1/sync/jobs",
+            json={"hospital": "paolo", "username": "u", "password": "p"},
+            headers=auth_headers,
         )
         data = _poll(auth_headers, res.json()["data"]["id"], "error")
         assert data["progress"] == 60
@@ -498,7 +504,9 @@ def test_upload_pdf_filters_non_itu_documents(auth_headers):
 
     with (
         patch("app.routers.upload.parse_form_pdf", side_effect=fake_parse),
-        patch("app.routers.upload.db.save_or_update_batch", return_value=1) as mock_save,
+        patch(
+            "app.routers.upload.db.save_or_update_batch", return_value=1
+        ) as mock_save,
         patch("app.routers.upload.db.get_all_records", return_value=[]),
         patch("app.routers.upload.db.record_audit_log"),
     ):
@@ -531,7 +539,7 @@ def test_upload_pdf_filters_non_itu_documents(auth_headers):
             headers=auth_headers,
         )
         assert res_only_itn.status_code == 400
-        assert "ITNPYT-26-00001" in res_only_itn.json()["detail"]
+        assert "ITNPYT-26-00001" in res_only_itn.json()["error"]["message"]
         mock_save.assert_not_called()
 
 
@@ -624,6 +632,3 @@ def test_paolo_sync_worker_filters_non_itu_rows():
     assert "2 non-ITU" in completed[0]["message"]
     mock_save.assert_called_once()
     assert mock_save.call_args[0][0][0]["Ref No"] == "ITUPYT-26-00002"
-
-
-

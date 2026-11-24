@@ -96,7 +96,7 @@ def test_candidates_endpoint():
 def test_get_paginated_records_scope_and_hospital_filters():
     db.init_db()
 
-    db.save_record(
+    db.save_or_update_record(
         {
             "Ref No": "REQ-FILTER-001",
             "ชื่อผู้ขอ (ภาษาอังกฤษ)": "Alice One",
@@ -105,7 +105,7 @@ def test_get_paginated_records_scope_and_hospital_filters():
             "โรงพยาบาล": "โรงพยาบาลพญาไท 1",
         }
     )
-    db.save_record(
+    db.save_or_update_record(
         {
             "Ref No": "REQ-FILTER-002",
             "ชื่อผู้ขอ (ภาษาอังกฤษ)": "Bob Two",
@@ -217,4 +217,3 @@ def test_backfill_unassigned_requests():
     assert [r["Ref No"] for r in db.get_all_records(assigned_user_id=pt1_user_id)] == [
         "ITU-BACKFILL-001"
     ]
-
