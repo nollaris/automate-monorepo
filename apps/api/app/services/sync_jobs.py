@@ -242,13 +242,14 @@ class SyncJobManager:
                 self._active_service = None
 
             # Persist finished state into PostgreSQL sync_history
+            records_count = job.result.get("saved_count", 0) if job.result else 0
             try:
                 db.record_sync_history(
                     job_id=job.id,
                     scope=job.scope,
                     status=job.status,
                     source=job.source,
-                    records_count=job.result.get("saved_count", 0) if job.result else 0,
+                    records_count=records_count,
                     message=job.message,
                     triggered_by=job.triggered_by,
                     finished_at=datetime.fromtimestamp(job.finished_at).strftime(
@@ -258,6 +259,23 @@ class SyncJobManager:
                 )
             except Exception:
                 pass
+
+            if job.status in ("completed", "error"):
+                try:
+                    db.record_audit_log(
+                        action="SYNC_COMPLETED" if job.status == "completed" else "SYNC_FAILED",
+                        username=job.triggered_by or "system",
+                        target_type="sync_job",
+                        target_id=job.id,
+                        details={
+                            "scope": job.scope,
+                            "records_count": records_count,
+                            "message": job.error or job.message,
+                        },
+                        status="success" if job.status == "completed" else "failure",
+                    )
+                except Exception:
+                    pass
 
 
 job_manager = SyncJobManager()

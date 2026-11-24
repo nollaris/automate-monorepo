@@ -3,34 +3,6 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  /* Provisioning Desk Tokens */
-  --color-paper: #f6f6f3;
-  --color-graphite: #1d2330;
-
-  --color-ad-blue: #2f5bea;
-  --color-ad-blue-hover: #2449bf;
-  --color-ad-blue-surface: #eff3fe;
-
-  --color-mail-violet: #7a4fd6;
-  --color-mail-violet-hover: #653bbd;
-  --color-mail-violet-surface: #f5f0fc;
-
-  --color-done: #1f8f5f;
-  --color-done-surface: #edf8f3;
-  --color-pending: #d98a00;
-  --color-pending-surface: #fdf6ea;
-  --color-destructive-token: #dc2626;
-  --color-destructive-surface: #fef2f2;
-
-  /* Terminal Panel Tokens */
-  --color-terminal: #11151c;
-  --color-terminal-surface: #181e28;
-  --color-terminal-muted: #151a23;
-  --color-terminal-border: #283244;
-  --color-terminal-foreground: #e5e7eb;
-  --color-terminal-muted-foreground: #94a3b8;
-
-  /* Default shadcn/ui Neutral Theme */
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -56,8 +28,6 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-
-  /* Default shadcn/ui Sidebar Tokens */
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
@@ -66,27 +36,6 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
-
-  /* Legacy surface aliases */
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-primary: var(--primary);
-  --color-primary-hover: #2449bf;
-  --color-accent: #7a4fd6;
-
-  /* Density & Precision Spacing */
-  --space-2xs: 2px;
-  --space-xs: 4px;
-  --space-sm: 8px;
-  --space-md: 12px;
-  --space-lg: 16px;
-  --space-xl: 24px;
-  --space-2xl: 32px;
 }
 
 .dark {
@@ -114,21 +63,6 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-
-  --color-ad-blue-surface: #1e2844;
-  --color-mail-violet-surface: #261f3d;
-  --color-done-surface: #142a22;
-  --color-pending-surface: #2b2210;
-  --color-destructive-surface: #2e1313;
-
   --sidebar: oklch(0.205 0 0);
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -137,10 +71,6 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
-}
-
-@theme {
-  --breakpoint-xs: 30rem;
 }
 
 @theme inline {
@@ -168,25 +98,6 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --color-ad-blue: var(--color-ad-blue);
-  --color-ad-blue-hover: var(--color-ad-blue-hover);
-  --color-ad-blue-surface: var(--color-ad-blue-surface);
-  --color-mail-violet: var(--color-mail-violet);
-  --color-mail-violet-hover: var(--color-mail-violet-hover);
-  --color-mail-violet-surface: var(--color-mail-violet-surface);
-  --color-done: var(--color-done);
-  --color-done-surface: var(--color-done-surface);
-  --color-pending: var(--color-pending);
-  --color-pending-surface: var(--color-pending-surface);
-  --color-destructive-surface: var(--color-destructive-surface);
-  --color-paper: var(--color-paper);
-  --color-graphite: var(--color-graphite);
-  --color-terminal: var(--color-terminal);
-  --color-terminal-surface: var(--color-terminal-surface);
-  --color-terminal-muted: var(--color-terminal-muted);
-  --color-terminal-border: var(--color-terminal-border);
-  --color-terminal-foreground: var(--color-terminal-foreground);
-  --color-terminal-muted-foreground: var(--color-terminal-muted-foreground);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -195,7 +106,17 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
 }

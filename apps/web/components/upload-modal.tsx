@@ -112,7 +112,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       preventDismiss={isLoading}
       title={
         <div className="flex items-center gap-2">
-          <div className="w-6 h-6 rounded bg-ad-blue-surface text-primary flex items-center justify-center text-xs">
+          <div className="w-6 h-6 rounded bg-muted text-foreground flex items-center justify-center text-xs">
             <UploadCloud className="w-3.5 h-3.5" />
           </div>
           <span>Import Request Forms (PDF)</span>
@@ -139,7 +139,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           }}
           className={`border-2 border-dashed rounded-md p-6 text-center cursor-pointer transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
             isDragging
-              ? "drag-active"
+              ? "border-primary bg-primary/5"
               : "border-border hover:border-primary bg-background/50"
           }`}
         >

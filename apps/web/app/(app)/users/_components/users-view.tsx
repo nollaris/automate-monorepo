@@ -336,7 +336,7 @@ export function UsersView() {
       )}
 
       {!loading && users.length > 0 && (
-        <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
+        <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center md:hidden">
           <InputGroup className="w-full sm:max-w-xs">
             <InputGroupAddon>
               <Search />
@@ -561,12 +561,73 @@ export function UsersView() {
               getRowId={(u) => String(u.id)}
               features={{ enableSorting: true, enableHiding: true }}
               toolbar={(table) => (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                    {hasActiveFilters
-                      ? `Showing ${filteredUsers.length} of ${users.length} accounts`
-                      : `${users.length} accounts`}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-1 flex-wrap items-center gap-2">
+                    <InputGroup className="w-full sm:w-72">
+                      <InputGroupAddon>
+                        <Search />
+                      </InputGroupAddon>
+                      <InputGroupInput
+                        type="search"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search username or full name..."
+                        aria-label="Search username or full name"
+                      />
+                      {search && (
+                        <InputGroupAddon align="inline-end">
+                          <InputGroupButton
+                            size="icon-xs"
+                            onClick={() => setSearch("")}
+                            aria-label="Clear search"
+                          >
+                            <X />
+                          </InputGroupButton>
+                        </InputGroupAddon>
+                      )}
+                    </InputGroup>
+
+                    <Tabs
+                      value={roleFilter}
+                      onValueChange={(val) => {
+                        if (
+                          val === "all" ||
+                          val === "admin" ||
+                          val === "operator" ||
+                          val === "audit"
+                        ) {
+                          setRoleFilter(val);
+                        }
+                      }}
+                    >
+                      <TabsList>
+                        <TabsTrigger value="all">All</TabsTrigger>
+                        <TabsTrigger value="admin">Admin</TabsTrigger>
+                        <TabsTrigger value="operator">Operator</TabsTrigger>
+                        <TabsTrigger value="audit">Audit</TabsTrigger>
+                      </TabsList>
+                    </Tabs>
+
+                    <Select
+                      value={statusFilter}
+                      onValueChange={(val) =>
+                        setStatusFilter(val as StatusFilter)
+                      }
+                    >
+                      <SelectTrigger
+                        aria-label="Filter by account status"
+                        className="w-[140px]"
+                      >
+                        <SelectValue placeholder="Status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">All statuses</SelectItem>
+                        <SelectItem value="active">Active only</SelectItem>
+                        <SelectItem value="disabled">Disabled only</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
                   <DataTableViewOptions
                     table={table}
                     columnLabels={USER_COLUMN_LABELS}

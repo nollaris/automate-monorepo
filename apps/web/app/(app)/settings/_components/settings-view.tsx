@@ -5,14 +5,37 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/context/auth-context";
 import { settingsService } from "@/lib/api";
 import { logKeys, requestKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
+import { cn } from "@repo/ui/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@repo/ui/components/empty";
 import { Input } from "@repo/ui/components/input";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { AppDialog } from "@/components/app-dialog";
-import { LoadingButton } from "@/components/loading-button";
+import { Spinner } from "@repo/ui/components/spinner";
 import { StatusAlert } from "@/components/status-alert";
-import { StatusBadge } from "@/components/status-badge";
 import {
   AlertTriangle,
   Calendar,
@@ -131,30 +154,33 @@ export function SettingsView() {
 
   if (!isAdmin) {
     return (
-      <Card className="py-0 shadow-xs max-w-md mx-auto my-12">
-        <CardContent className="p-8 text-center">
-          <ShieldAlert className="w-10 h-10 text-destructive mx-auto mb-2" />
-          <h2 className="text-sm font-semibold text-foreground">
-            Access restricted
-          </h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Database maintenance and system settings require administrator
-            privileges.
-          </p>
+      <Card className="mx-auto my-12 max-w-md">
+        <CardContent>
+          <Empty className="py-8">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <ShieldAlert />
+              </EmptyMedia>
+              <EmptyTitle>Access restricted</EmptyTitle>
+              <EmptyDescription>
+                Database maintenance and system settings require administrator
+                privileges.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <div className="space-y-4 w-full">
-      {/* Header Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="w-full space-y-4">
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
+          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
             System Settings
           </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
+          <p className="mt-0.5 text-xs text-muted-foreground">
             Database maintenance, storage telemetry, and log retention
           </p>
         </div>
@@ -164,10 +190,11 @@ export function SettingsView() {
           size="sm"
           onClick={() => statsQuery.refetch()}
           disabled={loading}
-          className="gap-1.5 self-start sm:self-auto"
+          className="self-start sm:self-auto"
         >
           <RotateCcw
-            className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+            data-icon="inline-start"
+            className={cn(loading && "animate-spin")}
           />
           <span>Refresh stats</span>
         </Button>
@@ -194,136 +221,112 @@ export function SettingsView() {
         />
       )}
 
-      {/* Database Diagnostic KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <Card className="py-0 shadow-xs">
-          <CardContent className="p-3.5 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-ad-blue-surface text-primary flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-muted-foreground">
-                Access Requests
-              </p>
-              {loading ? (
-                <Skeleton className="h-5 w-14 mt-1" />
-              ) : (
-                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5">
-                  {stats?.requests_count.toLocaleString() ?? "—"}
-                </h3>
-              )}
-            </div>
-          </CardContent>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>Access Requests</CardDescription>
+            {loading ? (
+              <Skeleton className="h-7 w-16" />
+            ) : (
+              <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
+                {stats?.requests_count.toLocaleString() ?? "—"}
+              </CardTitle>
+            )}
+            <CardAction>
+              <FileText className="size-4 text-muted-foreground" />
+            </CardAction>
+          </CardHeader>
         </Card>
 
-        <Card className="py-0 shadow-xs">
-          <CardContent className="p-3.5 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-done-surface text-done flex items-center justify-center shrink-0">
-              <Database className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-muted-foreground">
-                Audit Logs
-              </p>
-              {loading ? (
-                <Skeleton className="h-5 w-14 mt-1" />
-              ) : (
-                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5">
-                  {stats?.logs_count.toLocaleString() ?? "—"}
-                </h3>
-              )}
-            </div>
-          </CardContent>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>Audit Logs</CardDescription>
+            {loading ? (
+              <Skeleton className="h-7 w-16" />
+            ) : (
+              <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
+                {stats?.logs_count.toLocaleString() ?? "—"}
+              </CardTitle>
+            )}
+            <CardAction>
+              <Database className="size-4 text-muted-foreground" />
+            </CardAction>
+          </CardHeader>
         </Card>
 
-        <Card className="py-0 shadow-xs">
-          <CardContent className="p-3.5 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-mail-violet-surface text-mail-violet flex items-center justify-center shrink-0">
-              <RefreshCw className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-muted-foreground">
-                Sync History
-              </p>
-              {loading ? (
-                <Skeleton className="h-5 w-14 mt-1" />
-              ) : (
-                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5">
-                  {stats?.sync_history_count.toLocaleString() ?? "—"}
-                </h3>
-              )}
-            </div>
-          </CardContent>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>Sync History</CardDescription>
+            {loading ? (
+              <Skeleton className="h-7 w-16" />
+            ) : (
+              <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
+                {stats?.sync_history_count.toLocaleString() ?? "—"}
+              </CardTitle>
+            )}
+            <CardAction>
+              <RefreshCw className="size-4 text-muted-foreground" />
+            </CardAction>
+          </CardHeader>
         </Card>
 
-        <Card className="py-0 shadow-xs">
-          <CardContent className="p-3.5 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-pending-surface text-pending flex items-center justify-center shrink-0">
-              <Users className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-muted-foreground">
-                System Users
-              </p>
-              {loading ? (
-                <Skeleton className="h-5 w-14 mt-1" />
-              ) : (
-                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5">
-                  {stats?.users_count.toLocaleString() ?? "—"}
-                </h3>
-              )}
-            </div>
-          </CardContent>
+        <Card size="sm">
+          <CardHeader>
+            <CardDescription>System Users</CardDescription>
+            {loading ? (
+              <Skeleton className="h-7 w-16" />
+            ) : (
+              <CardTitle className="font-mono text-2xl font-semibold tabular-nums">
+                {stats?.users_count.toLocaleString() ?? "—"}
+              </CardTitle>
+            )}
+            <CardAction>
+              <Users className="size-4 text-muted-foreground" />
+            </CardAction>
+          </CardHeader>
         </Card>
 
-        <Card className="py-0 shadow-xs col-span-2 lg:col-span-1">
-          <CardContent className="p-3.5 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-md bg-muted text-muted-foreground flex items-center justify-center shrink-0">
-              <HardDrive className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-muted-foreground">
-                DB Size
-              </p>
-              {loading ? (
-                <Skeleton className="h-5 w-16 mt-1" />
-              ) : (
-                <h3 className="text-base sm:text-lg font-semibold font-mono text-foreground mt-0.5 truncate">
-                  {stats ? formatBytes(stats.db_size_bytes) : "—"}
-                </h3>
-              )}
-            </div>
-          </CardContent>
+        <Card size="sm" className="sm:col-span-2 lg:col-span-1">
+          <CardHeader>
+            <CardDescription>DB Size</CardDescription>
+            {loading ? (
+              <Skeleton className="h-7 w-20" />
+            ) : (
+              <CardTitle className="truncate font-mono text-2xl font-semibold tabular-nums">
+                {stats ? formatBytes(stats.db_size_bytes) : "—"}
+              </CardTitle>
+            )}
+            <CardAction>
+              <HardDrive className="size-4 text-muted-foreground" />
+            </CardAction>
+          </CardHeader>
         </Card>
       </div>
 
-      {/* Danger Zone Operations */}
-      <Card className="py-0 shadow-xs overflow-hidden gap-0">
-        <CardHeader className="px-4 py-3 border-b border-border flex flex-row items-center justify-between bg-background/60 space-y-0">
-          <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-destructive" />
-            <CardTitle className="text-xs sm:text-sm font-semibold text-foreground">
-              Controlled Operations & Danger Zone
-            </CardTitle>
-          </div>
-          <span className="text-[11px] text-muted-foreground font-mono">
-            Admin authorization required
-          </span>
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <Database className="size-4 text-muted-foreground" />
+            <span>Controlled Operations &amp; Danger Zone</span>
+          </CardTitle>
+          <CardDescription>
+            Database cleanup and destructive maintenance operations
+          </CardDescription>
+          <CardAction>
+            <Badge variant="outline" className="font-mono">
+              Admin required
+            </Badge>
+          </CardAction>
         </CardHeader>
 
-        <div className="divide-y divide-border/70">
-          {/* Action 1: Clear All Requests */}
-          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-2 border-l-destructive hover:bg-muted/30 transition">
-            <div className="space-y-0.5 max-w-prose">
+        <CardContent className="divide-y p-0">
+          <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
+            <div className="max-w-prose space-y-1">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-foreground">
-                  Clear Access Requests
-                </h3>
-                <StatusBadge tone="destructive" className="text-[10px] font-mono">
-                  Destructive
-                </StatusBadge>
+                <h3 className="text-xs font-semibold">Clear Access Requests</h3>
+                <Badge variant="destructive">Destructive</Badge>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Permanently removes all imported and synchronized access request
                 entries from the database. Recorded in audit log.
               </p>
@@ -333,25 +336,20 @@ export function SettingsView() {
               variant="outline"
               size="sm"
               onClick={() => setIsClearRequestsOpen(true)}
-              className="text-destructive hover:bg-destructive/10 border-destructive/30 self-start sm:self-auto shrink-0 gap-1.5"
+              className="shrink-0 self-start sm:self-auto"
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 data-icon="inline-start" />
               <span>Clear ({stats?.requests_count.toLocaleString() ?? 0})</span>
             </Button>
           </div>
 
-          {/* Action 2: Clean Audit Logs */}
-          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-2 border-l-pending hover:bg-muted/30 transition">
-            <div className="space-y-0.5 max-w-prose">
+          <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
+            <div className="max-w-prose space-y-1">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-foreground">
-                  Prune Audit Logs
-                </h3>
-                <StatusBadge tone="pending" className="text-[10px] font-mono">
-                  Maintenance
-                </StatusBadge>
+                <h3 className="text-xs font-semibold">Prune Audit Logs</h3>
+                <Badge variant="secondary">Maintenance</Badge>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Prune old audit records by retention window (30 days, 90 days,
                 or complete wipe) to optimize database storage.
               </p>
@@ -361,25 +359,20 @@ export function SettingsView() {
               variant="outline"
               size="sm"
               onClick={() => setIsClearLogsOpen(true)}
-              className="text-pending hover:bg-pending/10 border-pending/30 self-start sm:self-auto shrink-0 gap-1.5"
+              className="shrink-0 self-start sm:self-auto"
             >
-              <Calendar className="w-3.5 h-3.5" />
+              <Calendar data-icon="inline-start" />
               <span>Prune ({stats?.logs_count.toLocaleString() ?? 0})</span>
             </Button>
           </div>
 
-          {/* Action 3: Clean Sync History */}
-          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-2 border-l-mail-violet hover:bg-muted/30 transition">
-            <div className="space-y-0.5 max-w-prose">
+          <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
+            <div className="max-w-prose space-y-1">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-foreground">
-                  Clear Sync History
-                </h3>
-                <StatusBadge tone="mailbox" className="text-[10px] font-mono">
-                  Maintenance
-                </StatusBadge>
+                <h3 className="text-xs font-semibold">Clear Sync History</h3>
+                <Badge variant="secondary">Maintenance</Badge>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Clears crawler execution history runs and logged status messages
                 without removing ingested access requests.
               </p>
@@ -389,27 +382,24 @@ export function SettingsView() {
               variant="outline"
               size="sm"
               onClick={() => setIsClearSyncOpen(true)}
-              className="text-mail-violet hover:bg-mail-violet/10 border-mail-violet/30 self-start sm:self-auto shrink-0 gap-1.5"
+              className="shrink-0 self-start sm:self-auto"
             >
-              <RefreshCw className="w-3.5 h-3.5" />
+              <RefreshCw data-icon="inline-start" />
               <span>
                 Clear history ({stats?.sync_history_count.toLocaleString() ?? 0})
               </span>
             </Button>
           </div>
 
-          {/* Action 4: Full Database Reset */}
-          <div className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-l-2 border-l-destructive bg-destructive-surface/40 hover:bg-destructive-surface/60 transition">
-            <div className="space-y-0.5 max-w-prose">
+          <div className="flex flex-col justify-between gap-3 bg-destructive/5 p-4 sm:flex-row sm:items-center">
+            <div className="max-w-prose space-y-1">
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-semibold text-destructive">
                   Factory Database Reset
                 </h3>
-                <StatusBadge tone="destructive" className="text-[10px] font-mono">
-                  High Impact
-                </StatusBadge>
+                <Badge variant="destructive">High Impact</Badge>
               </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
+              <p className="text-xs leading-relaxed text-muted-foreground">
                 Resets requests and sync histories to zero. Administrator
                 accounts and security audit logs are preserved. Requires typed
                 confirmation.
@@ -423,79 +413,76 @@ export function SettingsView() {
                 setResetConfirmInput("");
                 setIsResetDbOpen(true);
               }}
-              className="self-start sm:self-auto shrink-0 gap-1.5"
+              className="shrink-0 self-start sm:self-auto"
             >
-              <AlertTriangle className="w-3.5 h-3.5" />
+              <AlertTriangle data-icon="inline-start" />
               <span>Reset database</span>
             </Button>
           </div>
-        </div>
+        </CardContent>
       </Card>
 
-      {/* MODAL: Clear Requests Confirmation */}
-      <AppDialog
+      <Dialog
         open={isClearRequestsOpen}
         onOpenChange={(open) => {
           if (!open && !actionLoading) setIsClearRequestsOpen(false);
         }}
-        preventDismiss={actionLoading}
-        title="Clear Access Requests"
-        maxWidth="md"
       >
-        <div className="space-y-3.5 text-xs">
-          <div className="p-3 rounded-md bg-destructive-surface border border-destructive/30 text-destructive flex gap-2.5">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-xs text-foreground">
-                Delete all {stats?.requests_count.toLocaleString() ?? 0} request
-                records?
-              </p>
-              <p className="mt-1 leading-relaxed">
-                This will delete all employee access requests from the database.
-                This action cannot be reversed.
-              </p>
-            </div>
-          </div>
-          <div className="flex justify-end gap-2 pt-2 border-t border-border">
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Clear Access Requests</DialogTitle>
+            <DialogDescription>
+              This action permanently deletes all employee access requests.
+            </DialogDescription>
+          </DialogHeader>
+          <Alert variant="destructive">
+            <AlertTriangle />
+            <AlertTitle>
+              Delete all {stats?.requests_count.toLocaleString() ?? 0} request
+              records?
+            </AlertTitle>
+            <AlertDescription>
+              This action cannot be reversed.
+            </AlertDescription>
+          </Alert>
+          <DialogFooter>
             <Button
               type="button"
-              variant="secondary"
-              size="sm"
+              variant="outline"
               disabled={actionLoading}
               onClick={() => setIsClearRequestsOpen(false)}
             >
               Cancel
             </Button>
-            <LoadingButton
+            <Button
               type="button"
               variant="destructive"
-              size="sm"
-              isLoading={clearRequestsMutation.isPending}
-              loadingText="Clearing..."
+              disabled={clearRequestsMutation.isPending}
               onClick={() => clearRequestsMutation.mutate()}
             >
+              {clearRequestsMutation.isPending && (
+                <Spinner data-icon="inline-start" />
+              )}
               Confirm delete all
-            </LoadingButton>
-          </div>
-        </div>
-      </AppDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      {/* MODAL: Clean Audit Logs */}
-      <AppDialog
+      <Dialog
         open={isClearLogsOpen}
         onOpenChange={(open) => {
           if (!open && !actionLoading) setIsClearLogsOpen(false);
         }}
-        preventDismiss={actionLoading}
-        title="Prune Audit Logs"
-        maxWidth="md"
       >
-        <div className="space-y-3.5 text-xs">
-          <p className="text-xs text-muted-foreground">
-            Select the retention period for security and activity audit logs:
-          </p>
-
-          <div className="space-y-1.5">
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Prune Audit Logs</DialogTitle>
+            <DialogDescription>
+              Select the retention period for security and activity audit logs.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
             {[
               {
                 days: 30,
@@ -517,167 +504,155 @@ export function SettingsView() {
               return (
                 <label
                   key={idx}
-                  className={`flex items-center justify-between px-3 py-2 rounded-md border text-xs transition cursor-pointer ${isSelected
-                    ? opt.days === null
-                      ? "border-destructive bg-destructive-surface text-destructive"
-                      : "border-primary bg-primary/10 text-foreground font-semibold"
-                    : "border-border hover:bg-muted text-foreground"
-                    }`}
+                  className={cn(
+                    "flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-xs transition",
+                    isSelected
+                      ? opt.days === null
+                        ? "border-destructive bg-destructive/10 text-destructive"
+                        : "border-primary bg-muted/60 font-medium"
+                      : "border-border hover:bg-muted/40",
+                  )}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <input
-                      type="radio"
-                      name="log_retention"
-                      checked={isSelected}
-                      onChange={() => setLogsRetention(opt.days)}
-                      className={
-                        opt.days === null
-                          ? "accent-destructive"
-                          : "accent-primary"
-                      }
-                    />
-                    <div>
-                      <span className="block font-medium">{opt.label}</span>
-                      <span className="text-[11px] text-muted-foreground block">
-                        {opt.desc}
-                      </span>
-                    </div>
+                  <input
+                    type="radio"
+                    name="log_retention"
+                    checked={isSelected}
+                    onChange={() => setLogsRetention(opt.days)}
+                    className={
+                      opt.days === null
+                        ? "accent-destructive"
+                        : "accent-primary"
+                    }
+                  />
+                  <div>
+                    <span className="block font-medium">{opt.label}</span>
+                    <span className="block text-[11px] text-muted-foreground">
+                      {opt.desc}
+                    </span>
                   </div>
                 </label>
               );
             })}
           </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-border">
+          <DialogFooter>
             <Button
               type="button"
-              variant="secondary"
-              size="sm"
+              variant="outline"
               disabled={actionLoading}
               onClick={() => setIsClearLogsOpen(false)}
             >
               Cancel
             </Button>
-            <LoadingButton
+            <Button
               type="button"
               variant={logsRetention === null ? "destructive" : "default"}
-              size="sm"
-              isLoading={clearLogsMutation.isPending}
-              loadingText="Processing..."
+              disabled={clearLogsMutation.isPending}
               onClick={() =>
                 clearLogsMutation.mutate(logsRetention ?? undefined)
               }
             >
+              {clearLogsMutation.isPending && (
+                <Spinner data-icon="inline-start" />
+              )}
               Prune selected logs
-            </LoadingButton>
-          </div>
-        </div>
-      </AppDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      {/* MODAL: Clear Sync History */}
-      <AppDialog
+      <Dialog
         open={isClearSyncOpen}
         onOpenChange={(open) => {
           if (!open && !actionLoading) setIsClearSyncOpen(false);
         }}
-        preventDismiss={actionLoading}
-        title="Clear Sync History"
-        maxWidth="md"
       >
-        <div className="space-y-3.5 text-xs">
-          <p className="text-xs text-muted-foreground leading-relaxed">
-            Are you sure you want to clear all{" "}
-            {stats?.sync_history_count.toLocaleString() ?? 0} sync execution
-            logs? This will wipe past crawler run entries from the history
-            table. Active requests will remain untouched.
-          </p>
-          <div className="flex justify-end gap-2 pt-2 border-t border-border">
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Clear Sync History</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to clear all{" "}
+              {stats?.sync_history_count.toLocaleString() ?? 0} sync execution
+              logs? Active requests will remain untouched.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
             <Button
               type="button"
-              variant="secondary"
-              size="sm"
+              variant="outline"
               disabled={actionLoading}
               onClick={() => setIsClearSyncOpen(false)}
             >
               Cancel
             </Button>
-            <LoadingButton
+            <Button
               type="button"
-              variant="default"
-              size="sm"
-              isLoading={clearSyncHistoryMutation.isPending}
-              loadingText="Clearing..."
+              disabled={clearSyncHistoryMutation.isPending}
               onClick={() => clearSyncHistoryMutation.mutate()}
             >
+              {clearSyncHistoryMutation.isPending && (
+                <Spinner data-icon="inline-start" />
+              )}
               Clear sync history
-            </LoadingButton>
-          </div>
-        </div>
-      </AppDialog>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      {/* MODAL: Factory Database Reset */}
-      <AppDialog
+      <Dialog
         open={isResetDbOpen}
         onOpenChange={(open) => {
           if (!open && !actionLoading) setIsResetDbOpen(false);
         }}
-        preventDismiss={actionLoading}
-        title="Confirm Factory Reset"
-        maxWidth="md"
       >
-        <div className="space-y-3.5 text-xs">
-          <div className="p-3 rounded-md bg-destructive-surface border border-destructive/30 text-destructive space-y-1.5">
-            <div className="flex items-center gap-1.5 font-bold text-xs">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>Extreme Impact Operation</span>
-            </div>
-            <p className="text-xs leading-relaxed">
-              This will wipe all <strong>user requests</strong> and{" "}
-              <strong>sync job records</strong>. User accounts and audit logs
-              will be kept.
-            </p>
-            <p className="text-[11px] font-medium">
-              To proceed, please type{" "}
-              <span className="font-mono font-bold bg-destructive/20 px-1 py-0.5 rounded">
-                RESET
-              </span>{" "}
-              below:
-            </p>
-          </div>
-
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Confirm Factory Reset</DialogTitle>
+            <DialogDescription>
+              Type RESET below to wipe all user requests and sync job records.
+            </DialogDescription>
+          </DialogHeader>
+          <Alert variant="destructive">
+            <AlertTriangle />
+            <AlertTitle>Extreme Impact Operation</AlertTitle>
+            <AlertDescription>
+              This will wipe all user requests and sync job records. User
+              accounts and audit logs will be kept.
+            </AlertDescription>
+          </Alert>
           <Input
             type="text"
             value={resetConfirmInput}
             onChange={(e) => setResetConfirmInput(e.target.value)}
             placeholder="Type RESET to confirm"
             aria-label="Type RESET to confirm"
-            className="border-destructive/50 bg-card text-xs font-mono focus-visible:ring-destructive/40"
+            className="font-mono"
           />
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-border">
+          <DialogFooter>
             <Button
               type="button"
-              variant="secondary"
-              size="sm"
+              variant="outline"
               disabled={actionLoading}
               onClick={() => setIsResetDbOpen(false)}
             >
               Cancel
             </Button>
-            <LoadingButton
+            <Button
               type="button"
               variant="destructive"
-              size="sm"
-              isLoading={resetDatabaseMutation.isPending}
-              loadingText="Resetting..."
-              disabled={resetConfirmInput.trim().toUpperCase() !== "RESET"}
+              disabled={
+                resetDatabaseMutation.isPending ||
+                resetConfirmInput.trim().toUpperCase() !== "RESET"
+              }
               onClick={() => resetDatabaseMutation.mutate()}
             >
-              Confirm & reset database
-            </LoadingButton>
-          </div>
-        </div>
-      </AppDialog>
+              {resetDatabaseMutation.isPending && (
+                <Spinner data-icon="inline-start" />
+              )}
+              Confirm &amp; reset database
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

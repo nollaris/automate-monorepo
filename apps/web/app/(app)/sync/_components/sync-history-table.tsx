@@ -393,18 +393,18 @@ export function SyncHistoryTable({
               </DialogDescription>
             )}
           </DialogHeader>
-          <div className="max-h-80 overflow-y-auto rounded-lg border border-terminal-border bg-terminal p-3 font-mono text-[11px] text-terminal-foreground space-y-0.5">
+          <div className="max-h-80 overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-[11px] text-zinc-100 space-y-0.5">
             {sanitizedDialogLogs.length > 0 ? (
               sanitizedDialogLogs.map((line, i) => (
                 <div key={i} className="leading-relaxed">
-                  <span className="mr-2 select-none text-terminal-muted-foreground">
+                  <span className="mr-2 select-none text-zinc-500">
                     ›
                   </span>
                   <span>{line}</span>
                 </div>
               ))
             ) : (
-              <div className="py-4 text-center italic text-terminal-muted-foreground">
+              <div className="py-4 text-center italic text-zinc-400">
                 No log lines recorded for this execution.
               </div>
             )}

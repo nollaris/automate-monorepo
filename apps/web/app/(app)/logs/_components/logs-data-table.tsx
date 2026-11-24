@@ -7,11 +7,36 @@ import { auditService, type AuditLog } from "@/lib/api";
 import { logKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { formatThaiDateTime } from "@/lib/date";
-import { AppDialog } from "@/components/app-dialog";
-import { FormField } from "@/components/form-field";
 import { StatusAlert } from "@/components/status-alert";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { Input } from "@repo/ui/components/input";
+import { Card, CardContent } from "@repo/ui/components/card";
+import {
+  DataTable,
+  DataTablePagination,
+  DataTableViewOptions,
+} from "@repo/ui/components/data-table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@repo/ui/components/dialog";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@repo/ui/components/empty";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@repo/ui/components/input-group";
 import {
   Select,
   SelectContent,
@@ -19,42 +44,30 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import {
-  DataTable,
-  DataTablePagination,
-  DataTableViewOptions,
-} from "@repo/ui/components/data-table";
 import { LogsHeader } from "./logs-header";
 import { getLogColumns, LOG_COLUMN_LABELS } from "./columns";
 import {
-  Logs,
-  Search,
-  RotateCcw,
-  Copy,
   Check,
+  Copy,
+  Logs,
+  RotateCcw,
+  Search,
   ShieldAlert,
+  X,
 } from "lucide-react";
-
-const LIMIT_OPTIONS = [10, 20, 50, 100];
 
 export function LogsDataTable() {
   const { user } = useAuth();
   const canViewLogs = user?.role === "admin" || user?.role === "audit";
 
   const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [limit] = useState(20);
 
-  // Filters
   const [search, setSearch] = useState("");
   const [selectedAction, setSelectedAction] = useState("");
-  const [selectedUser, setSelectedUser] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
 
   const debouncedSearch = useDebouncedValue(search, 300);
-  const debouncedUser = useDebouncedValue(selectedUser, 300);
 
-  // Detail Modal
   const [selectedLog, setSelectedLog] = useState<AuditLog | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -66,22 +79,11 @@ export function LogsDataTable() {
       limit,
       search: debouncedSearch || undefined,
       action: selectedAction || undefined,
-      username: debouncedUser || undefined,
-      start_date: startDate || undefined,
-      end_date: endDate || undefined,
     }),
-    [
-      page,
-      limit,
-      debouncedSearch,
-      selectedAction,
-      debouncedUser,
-      startDate,
-      endDate,
-    ],
+    [page, limit, debouncedSearch, selectedAction],
   );
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
+  const { data, isLoading, isFetching, isError, error } = useQuery({
     queryKey: logKeys.list(queryParams),
     queryFn: ({ signal }) => auditService.getLogs(queryParams, signal),
     enabled: canViewLogs,
@@ -107,18 +109,9 @@ export function LogsDataTable() {
     }
   };
 
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setPage(1);
-    refetch();
-  };
-
   const handleResetFilters = () => {
     setSearch("");
     setSelectedAction("");
-    setSelectedUser("");
-    setStartDate("");
-    setEndDate("");
     setPage(1);
   };
 
@@ -157,25 +150,33 @@ export function LogsDataTable() {
     [],
   );
 
+  const hasActiveFilters = Boolean(search || selectedAction);
+
   if (!canViewLogs) {
     return (
-      <div className="p-8 text-center bg-card rounded-md border border-border shadow-xs max-w-md mx-auto my-12">
-        <ShieldAlert className="w-10 h-10 text-destructive mx-auto mb-2" />
-        <h2 className="text-sm font-semibold text-foreground">
-          Access restricted
-        </h2>
-        <p className="text-xs text-muted-foreground mt-1">
-          Audit logs are strictly restricted to administrators and audit roles.
-        </p>
-      </div>
+      <Card className="mx-auto my-12 max-w-md">
+        <CardContent>
+          <Empty className="py-8">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <ShieldAlert />
+              </EmptyMedia>
+              <EmptyTitle>Access restricted</EmptyTitle>
+              <EmptyDescription>
+                Audit logs are strictly restricted to administrators and audit
+                roles.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <div className="space-y-4 w-full">
-      <LogsHeader totalLogs={totalLogs} />
+    <div className="w-full space-y-4">
+      <LogsHeader />
 
-      {/* Query Error Banner */}
       {isError && (
         <StatusAlert
           tone="error"
@@ -185,65 +186,6 @@ export function LogsDataTable() {
         />
       )}
 
-      {/* Filter Toolbar */}
-      <div className="bg-card rounded-md border border-border p-3 shadow-xs space-y-2.5">
-        <form
-          onSubmit={handleSearchSubmit}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 text-xs"
-        >
-          {/* Free-text Search (4 cols) */}
-          <div className="lg:col-span-4">
-            <FormField
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setPage(1);
-              }}
-              placeholder="Search action, username, IP..."
-              icon={<Search className="w-3.5 h-3.5" />}
-              className="py-1 text-xs sm:text-xs h-8"
-            />
-          </div>
-
-          {/* Action Filter (2 cols) */}
-          <div className="lg:col-span-2">
-            <Select
-              value={selectedAction || "__all__"}
-              onValueChange={(val) => {
-                setSelectedAction(val === "__all__" || !val ? "" : val);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-full" aria-label="Filter by action">
-                <SelectValue placeholder="All Actions">{selectedAction || "All Actions"}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__all__">All Actions</SelectItem>
-                <SelectItem value="AUTH_LOGIN">AUTH_LOGIN</SelectItem>
-                <SelectItem value="AUTH_LOGIN_FAILED">AUTH_LOGIN_FAILED</SelectItem>
-                <SelectItem value="AUTH_LOGOUT">AUTH_LOGOUT</SelectItem>
-                <SelectItem value="AUTH_CHANGE_PASSWORD">AUTH_CHANGE_PASSWORD</SelectItem>
-                <SelectItem value="USER_CREATE">USER_CREATE</SelectItem>
-                <SelectItem value="USER_UPDATE">USER_UPDATE</SelectItem>
-                <SelectItem value="USER_RESET_PASSWORD">USER_RESET_PASSWORD</SelectItem>
-                <SelectItem value="USER_DELETE">USER_DELETE</SelectItem>
-                <SelectItem value="REQUEST_STATUS_UPDATE">REQUEST_STATUS_UPDATE</SelectItem>
-                <SelectItem value="REQUEST_DELETE">REQUEST_DELETE</SelectItem>
-                <SelectItem value="DB_CLEAR_REQUESTS">DB_CLEAR_REQUESTS</SelectItem>
-                <SelectItem value="DB_CLEAR_LOGS">DB_CLEAR_LOGS</SelectItem>
-                <SelectItem value="DB_CLEAR_SYNC_HISTORY">DB_CLEAR_SYNC_HISTORY</SelectItem>
-                <SelectItem value="DB_RESET">DB_RESET</SelectItem>
-                <SelectItem value="SYNC_STARTED">SYNC_STARTED</SelectItem>
-                <SelectItem value="SYNC_CANCELLED">SYNC_CANCELLED</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </form>
-
-      </div>
-
-      {/* Logs Table */}
       <div ref={tableContainerRef}>
         <DataTable
           columns={columns}
@@ -252,11 +194,128 @@ export function LogsDataTable() {
           features={{ enableSorting: false, enableHiding: true }}
           isLoading={loading}
           loadingRows={6}
-          emptyState={
-            <div className="py-10 text-center text-muted-foreground">
-              <Logs className="w-6 h-6 mx-auto mb-1 opacity-40" />
-              <span>No audit records match active criteria.</span>
+          toolbar={(table) => (
+            <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
+              <div className="flex flex-1 flex-wrap items-center gap-2">
+                <InputGroup className="w-full sm:w-72">
+                  <InputGroupAddon>
+                    <Search />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    type="text"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Search action, username, IP..."
+                    aria-label="Search audit logs"
+                  />
+                  {search && (
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        size="icon-xs"
+                        onClick={() => {
+                          setSearch("");
+                          setPage(1);
+                        }}
+                        aria-label="Clear search"
+                      >
+                        <X />
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  )}
+                </InputGroup>
+
+                <Select
+                  value={selectedAction || "__all__"}
+                  onValueChange={(val) => {
+                    setSelectedAction(val === "__all__" || !val ? "" : val);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger
+                    className="w-full sm:w-56"
+                    aria-label="Filter by action"
+                  >
+                    <SelectValue placeholder="All Actions">
+                      {selectedAction || "All Actions"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All Actions</SelectItem>
+                    <SelectItem value="AUTH_LOGIN">AUTH_LOGIN</SelectItem>
+                    <SelectItem value="AUTH_LOGIN_FAILED">
+                      AUTH_LOGIN_FAILED
+                    </SelectItem>
+                    <SelectItem value="AUTH_LOGOUT">AUTH_LOGOUT</SelectItem>
+                    <SelectItem value="AUTH_CHANGE_PASSWORD">
+                      AUTH_CHANGE_PASSWORD
+                    </SelectItem>
+                    <SelectItem value="USER_CREATE">USER_CREATE</SelectItem>
+                    <SelectItem value="USER_UPDATE">USER_UPDATE</SelectItem>
+                    <SelectItem value="USER_RESET_PASSWORD">
+                      USER_RESET_PASSWORD
+                    </SelectItem>
+                    <SelectItem value="USER_DELETE">USER_DELETE</SelectItem>
+                    <SelectItem value="REQUEST_STATUS_UPDATE">
+                      REQUEST_STATUS_UPDATE
+                    </SelectItem>
+                    <SelectItem value="REQUEST_DELETE">
+                      REQUEST_DELETE
+                    </SelectItem>
+                    <SelectItem value="DB_CLEAR_REQUESTS">
+                      DB_CLEAR_REQUESTS
+                    </SelectItem>
+                    <SelectItem value="DB_CLEAR_LOGS">DB_CLEAR_LOGS</SelectItem>
+                    <SelectItem value="DB_CLEAR_SYNC_HISTORY">
+                      DB_CLEAR_SYNC_HISTORY
+                    </SelectItem>
+                    <SelectItem value="DB_RESET">DB_RESET</SelectItem>
+                    <SelectItem value="SYNC_STARTED">SYNC_STARTED</SelectItem>
+                    <SelectItem value="SYNC_COMPLETED">
+                      SYNC_COMPLETED
+                    </SelectItem>
+                    <SelectItem value="SYNC_FAILED">SYNC_FAILED</SelectItem>
+                    <SelectItem value="SYNC_CANCELLED">
+                      SYNC_CANCELLED
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetFilters}
+                  >
+                    <RotateCcw data-icon="inline-start" />
+                    <span>Reset</span>
+                  </Button>
+                )}
+              </div>
+
+              <div className="shrink-0">
+                <DataTableViewOptions
+                  table={table}
+                  columnLabels={LOG_COLUMN_LABELS}
+                />
+              </div>
             </div>
+          )}
+          emptyState={
+            <Empty className="py-10">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <Logs />
+                </EmptyMedia>
+                <EmptyTitle>No audit records</EmptyTitle>
+                <EmptyDescription>
+                  No audit records match the active criteria.
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           }
           footer={() => (
             <DataTablePagination
@@ -272,120 +331,117 @@ export function LogsDataTable() {
         />
       </div>
 
-      {/* Audit Log Detail Modal */}
-      <AppDialog
+      <Dialog
         open={selectedLog !== null}
         onOpenChange={(open) => {
           if (!open) setSelectedLog(null);
         }}
-        title="Audit Event Detail"
-        maxWidth="lg"
       >
-        {selectedLog && (
-          <div className="space-y-3 text-xs">
-            {/* Metadata strip */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div className="p-2 rounded bg-background border border-border">
-                <span className="text-[10px] text-muted-foreground block">
-                  Event ID
-                </span>
-                <span className="font-mono font-bold text-foreground">
-                  #{selectedLog.id}
-                </span>
-              </div>
-              <div className="p-2 rounded bg-background border border-border">
-                <span className="text-[10px] text-muted-foreground block">
-                  Timestamp
-                </span>
-                <span className="font-mono text-[11px] text-foreground">
-                  {formatThaiDateTime(selectedLog.timestamp, {
-                    includeSeconds: true,
-                  })}
-                </span>
-              </div>
-              <div className="p-2 rounded bg-background border border-border">
-                <span className="text-[10px] text-muted-foreground block">Actor</span>
-                <span className="font-mono font-medium text-foreground">
-                  {selectedLog.username || "System"} (
-                  {selectedLog.role || "n/a"})
-                </span>
-              </div>
-              <div className="p-2 rounded bg-background border border-border">
-                <span className="text-[10px] text-muted-foreground block">Status</span>
-                <span
-                  className={`font-semibold ${selectedLog.status === "success"
-                    ? "text-done"
-                    : "text-destructive"
-                    }`}
-                >
-                  {selectedLog.status.toUpperCase()}
-                </span>
-              </div>
-            </div>
+        <DialogContent className="sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>Audit Event Detail</DialogTitle>
+            {selectedLog && (
+              <DialogDescription className="font-mono text-xs">
+                #{selectedLog.id} ·{" "}
+                {formatThaiDateTime(selectedLog.timestamp, {
+                  includeSeconds: true,
+                })}
+              </DialogDescription>
+            )}
+          </DialogHeader>
 
-            <div className="p-2.5 rounded bg-background border border-border flex items-center justify-between text-xs">
-              <div>
-                <span className="text-[10px] text-muted-foreground block">
-                  Action Event
-                </span>
-                <span className="font-mono font-bold text-foreground">
-                  {selectedLog.action}
-                </span>
+          {selectedLog && (
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <Card size="sm">
+                  <CardContent className="space-y-0.5">
+                    <span className="block text-[10px] text-muted-foreground">
+                      Event ID
+                    </span>
+                    <span className="font-mono font-semibold">
+                      #{selectedLog.id}
+                    </span>
+                  </CardContent>
+                </Card>
+                <Card size="sm">
+                  <CardContent className="space-y-0.5">
+                    <span className="block text-[10px] text-muted-foreground">
+                      Actor
+                    </span>
+                    <span className="font-mono font-medium">
+                      {selectedLog.username || "System"} (
+                      {selectedLog.role || "n/a"})
+                    </span>
+                  </CardContent>
+                </Card>
+                <Card size="sm">
+                  <CardContent className="space-y-0.5">
+                    <span className="block text-[10px] text-muted-foreground">
+                      Target
+                    </span>
+                    <span className="font-mono text-muted-foreground">
+                      {selectedLog.target_type || "-"}
+                      {selectedLog.target_id
+                        ? `:${selectedLog.target_id}`
+                        : ""}
+                    </span>
+                  </CardContent>
+                </Card>
+                <Card size="sm">
+                  <CardContent className="space-y-1">
+                    <span className="block text-[10px] text-muted-foreground">
+                      Status
+                    </span>
+                    <Badge
+                      variant={
+                        selectedLog.status === "success"
+                          ? "secondary"
+                          : "destructive"
+                      }
+                    >
+                      {selectedLog.status.toUpperCase()}
+                    </Badge>
+                  </CardContent>
+                </Card>
               </div>
-              <div className="text-right">
-                <span className="text-[10px] text-muted-foreground block">Target</span>
-                <span className="font-mono text-muted-foreground">
-                  {selectedLog.target_type}: {selectedLog.target_id || "none"}
-                </span>
-              </div>
-            </div>
 
-            {/* JSON / Text Payload */}
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-xs font-semibold text-foreground">
-                  Event Payload
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => handleCopyDetails(selectedLog.details)}
-                  className="text-[11px] text-muted-foreground hover:text-foreground"
-                >
-                  {copied ? (
-                    <>
-                      <Check className="w-3 h-3 text-done" />
-                      <span>Copied</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3" />
-                      <span>Copy payload</span>
-                    </>
-                  )}
-                </Button>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold">Event Payload</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => handleCopyDetails(selectedLog.details)}
+                  >
+                    {copied ? (
+                      <Check data-icon="inline-start" />
+                    ) : (
+                      <Copy data-icon="inline-start" />
+                    )}
+                    <span>{copied ? "Copied" : "Copy payload"}</span>
+                  </Button>
+                </div>
+                <pre className="max-h-72 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-100">
+                  {selectedLog.details
+                    ? formatJson(selectedLog.details)
+                    : "(No additional payload recorded)"}
+                </pre>
               </div>
-              <pre className="p-3 rounded-md bg-terminal text-terminal-foreground font-mono text-[11px] overflow-x-auto max-h-72 border border-terminal-border leading-relaxed whitespace-pre-wrap break-all">
-                {selectedLog.details
-                  ? formatJson(selectedLog.details)
-                  : "(No additional payload recorded)"}
-              </pre>
             </div>
+          )}
 
-            <div className="flex justify-end pt-2 border-t border-border">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setSelectedLog(null)}
-              >
-                Close
-              </Button>
-            </div>
-          </div>
-        )}
-      </AppDialog>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSelectedLog(null)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

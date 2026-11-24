@@ -3,6 +3,7 @@
 import React from "react";
 import type { AuditLog } from "@/lib/api";
 import { formatThaiDateTime } from "@/lib/date";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   DataTableColumnHeader,
@@ -19,20 +20,6 @@ export const LOG_COLUMN_LABELS: Record<string, string> = {
   status: "Status",
   details: "Details",
 };
-
-function getActionDotColor(action: string) {
-  if (action.startsWith("AUTH_")) return "bg-ad-blue";
-  if (
-    action.startsWith("DB_") ||
-    action.includes("DELETE") ||
-    action.includes("CLEAR")
-  ) {
-    return "bg-destructive";
-  }
-  if (action.startsWith("USER_")) return "bg-done";
-  if (action.startsWith("SYNC_")) return "bg-mail-violet";
-  return "bg-muted-foreground";
-}
 
 interface GetLogColumnsOptions {
   onSelectLog: (log: AuditLog) => void;
@@ -63,17 +50,11 @@ export function getLogColumns({
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Action" />
       ),
-      cell: ({ row }) => {
-        const action = row.original.action;
-        return (
-          <span className="inline-flex items-center gap-1.5 text-xs font-mono font-medium text-foreground whitespace-nowrap">
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${getActionDotColor(action)}`}
-            />
-            <span>{action}</span>
-          </span>
-        );
-      },
+      cell: ({ row }) => (
+        <Badge variant="outline" className="font-mono whitespace-nowrap">
+          {row.original.action}
+        </Badge>
+      ),
     },
     {
       accessorKey: "username",
@@ -88,9 +69,9 @@ export function getLogColumns({
               {log.username || "System"}
             </span>
             {log.role && (
-              <span className="text-[10px] px-1 py-0.5 rounded bg-muted text-muted-foreground font-mono uppercase">
+              <Badge variant="secondary" className="font-mono uppercase">
                 {log.role}
-              </span>
+              </Badge>
             )}
           </div>
         );
@@ -133,16 +114,9 @@ export function getLogColumns({
         const status = row.original.status;
         const isSuccess = status === "success";
         return (
-          <span className="inline-flex items-center gap-1 text-[11px] font-medium">
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isSuccess ? "bg-done" : "bg-destructive"
-              }`}
-            />
-            <span className={isSuccess ? "text-done" : "text-destructive"}>
-              {status}
-            </span>
-          </span>
+          <Badge variant={isSuccess ? "secondary" : "destructive"}>
+            {status}
+          </Badge>
         );
       },
     },
@@ -158,12 +132,13 @@ export function getLogColumns({
       cell: ({ row }) => (
         <Button
           type="button"
-          variant="outline"
-          size="xs"
+          variant="ghost"
+          size="icon-xs"
           onClick={() => onSelectLog(row.original)}
+          aria-label={`View details for event ${row.original.id}`}
+          title="View details"
         >
-          <Eye className="w-3 h-3 text-muted-foreground" />
-          <span>View</span>
+          <Eye />
         </Button>
       ),
     },

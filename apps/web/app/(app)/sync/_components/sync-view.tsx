@@ -538,8 +538,8 @@ export function SyncView() {
               <Progress value={currentJob?.progress ?? 0} />
             </div>
 
-            <div className="overflow-hidden rounded-lg border border-terminal-border bg-terminal font-mono text-xs">
-              <div className="flex items-center justify-between border-b border-terminal-border bg-terminal-surface px-3 py-1.5 text-[11px] text-terminal-muted-foreground">
+            <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 font-mono text-xs">
+              <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[11px] text-zinc-400">
                 <span>crawler.stdout</span>
                 <div className="flex items-center gap-3">
                   <label className="flex cursor-pointer items-center gap-1.5 text-[11px] select-none">
@@ -556,7 +556,7 @@ export function SyncView() {
                       variant="ghost"
                       size="xs"
                       onClick={handleCopyLogs}
-                      className="text-terminal-muted-foreground hover:text-terminal-foreground"
+                      className="text-zinc-400 hover:text-zinc-100"
                     >
                       {copiedLogs ? (
                         <Check data-icon="inline-start" />
@@ -571,15 +571,15 @@ export function SyncView() {
 
               <div
                 ref={terminalContainerRef}
-                className="h-48 space-y-0.5 overflow-y-auto p-3 text-[11px] leading-relaxed text-terminal-foreground"
+                className="h-48 space-y-0.5 overflow-y-auto p-3 text-[11px] leading-relaxed text-zinc-100"
               >
                 {sanitizedLogs.length > 0 ? (
                   sanitizedLogs.map((line, idx) => (
                     <div
                       key={idx}
-                      className="rounded px-1 py-0.5 hover:bg-terminal-surface/60"
+                      className="rounded px-1 py-0.5 hover:bg-zinc-900/60"
                     >
-                      <span className="mr-2 select-none text-terminal-muted-foreground">
+                      <span className="mr-2 select-none text-zinc-500">
                         ›
                       </span>
                       <span
@@ -592,7 +592,7 @@ export function SyncView() {
                     </div>
                   ))
                 ) : (
-                  <div className="py-6 text-center italic text-terminal-muted-foreground">
+                  <div className="py-6 text-center italic text-zinc-400">
                     Awaiting crawler events. Start synchronization to stream
                     logs.
                   </div>
