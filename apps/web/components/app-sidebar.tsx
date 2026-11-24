@@ -73,15 +73,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           },
         ]
       : []),
-    ...(user?.role === "admin"
-      ? [
-          {
-            title: "Settings",
-            url: "/settings",
-            icon: Settings,
-          },
-        ]
-      : []),
+    {
+      title: "Settings",
+      url: "/settings",
+      icon: Settings,
+    },
   ];
 
   return (
