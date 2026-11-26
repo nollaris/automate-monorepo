@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState, useMemo, useCallback } from "react";
+import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import type { RequestRecord } from "@/types";
 import type {
   RequestAssigneeFilterOption,
   RequestHospitalFilterOption,
+  RequestsSummaryResponse,
 } from "@/lib/api";
+import type { RequestScopeFilter } from "../page";
 import { Button } from "@repo/ui/components/button";
 import {
   DataTable,
@@ -14,6 +16,7 @@ import {
 } from "@repo/ui/components/data-table";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
@@ -35,24 +38,31 @@ import {
 import { Spinner } from "@repo/ui/components/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/components/dropdown-menu";
-import {
-  FileSpreadsheet,
+  ArrowUpDown,
+  Globe,
   Inbox,
-  MoreHorizontal,
+  Mail,
+  RotateCcw,
   Search,
+  Server,
+  Shield,
   Upload,
-  UserCheck,
+  Wifi,
   X,
 } from "lucide-react";
 import { getRequestColumns, REQUEST_COLUMN_LABELS } from "./columns";
 
+export type RequestSortOption =
+  | "ref_no_asc"
+  | "ref_no_desc"
+  | "created_at_desc"
+  | "created_at_asc";
+
 interface RequestsTableProps {
   records: RequestRecord[];
+  isLoading?: boolean;
+  isFetching?: boolean;
+  summary?: RequestsSummaryResponse;
   selectedRefNo?: string;
   onSelectRecord?: (record: RequestRecord) => void;
   onToggleStatus: (ref_no: string) => void;
@@ -73,12 +83,17 @@ interface RequestsTableProps {
   searchValue?: string;
   statusFilter?: "all" | "pending" | "completed";
   onStatusFilterChange?: (status: "all" | "pending" | "completed") => void;
+  scopeFilter?: RequestScopeFilter;
+  onScopeFilterChange?: (scope: RequestScopeFilter) => void;
   hospitalFilter?: string;
   onHospitalFilterChange?: (hospital: string) => void;
   hospitalOptions?: RequestHospitalFilterOption[];
   assigneeFilter?: string;
   onAssigneeFilterChange?: (assignee: string) => void;
   assigneeOptions?: RequestAssigneeFilterOption[];
+  sortOption?: RequestSortOption;
+  onSortOptionChange?: (sort: RequestSortOption) => void;
+  onResetFilters?: () => void;
   isOperator?: boolean;
   onAutoAssign?: () => void;
   isAutoAssigning?: boolean;
@@ -104,6 +119,27 @@ const HOSPITAL_CODE_TO_NAME: Record<string, string> = {
 const HOSPITAL_NAME_TO_CODE: Record<string, string> = Object.fromEntries(
   Object.entries(HOSPITAL_CODE_TO_NAME).map(([code, name]) => [name, code]),
 );
+
+const SCOPE_OPTIONS: {
+  value: RequestScopeFilter;
+  label: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  countKey?: "ad" | "mailbox" | "internet" | "webapp" | "vpn";
+}[] = [
+  { value: "all", label: "All scopes" },
+  { value: "ad", label: "AD", icon: Server, countKey: "ad" },
+  { value: "email", label: "Mailbox", icon: Mail, countKey: "mailbox" },
+  { value: "internet", label: "Internet", icon: Wifi, countKey: "internet" },
+  { value: "webapp", label: "Web App", icon: Globe, countKey: "webapp" },
+  { value: "vpn", label: "VPN", icon: Shield, countKey: "vpn" },
+];
+
+const SORT_LABELS: Record<RequestSortOption, string> = {
+  ref_no_asc: "Ref No (A–Z)",
+  ref_no_desc: "Ref No (Z–A)",
+  created_at_desc: "Newest first",
+  created_at_asc: "Oldest first",
+};
 
 function getRecordHospitalEntries(
   r: RequestRecord,
@@ -131,16 +167,15 @@ function getRecordHospitalEntries(
 
 export const RequestsTable: React.FC<RequestsTableProps> = ({
   records,
+  isLoading = false,
+  isFetching = false,
+  summary,
   onToggleStatus,
   onRequestStatusChange,
-  onDeleteRecord,
   onOpenUpload,
   onOpenView,
   onRowClick,
-  getViewHref,
   canEdit,
-  isAdmin,
-  exportUrl,
   page = 1,
   totalPages = 1,
   totalRecords,
@@ -149,27 +184,58 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   searchValue = "",
   statusFilter: controlledStatusFilter,
   onStatusFilterChange,
+  scopeFilter: controlledScopeFilter,
+  onScopeFilterChange,
   hospitalFilter: controlledHospitalFilter,
   onHospitalFilterChange,
   hospitalOptions: apiHospitalOptions,
   assigneeFilter = "all",
   onAssigneeFilterChange,
   assigneeOptions = [],
+  sortOption = "ref_no_asc",
+  onSortOptionChange,
+  onResetFilters,
   isOperator = false,
-  onAutoAssign,
-  isAutoAssigning = false,
 }) => {
   const [internalSearch, setInternalSearch] = useState("");
   const [internalStatusFilter, setInternalStatusFilter] = useState<
     "all" | "pending" | "completed"
   >("pending");
+  const [internalScopeFilter, setInternalScopeFilter] =
+    useState<RequestScopeFilter>("all");
   const [internalHospitalFilter, setInternalHospitalFilter] = useState("all");
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   const search = onSearchChange !== undefined ? searchValue : internalSearch;
   const statusFilter =
     controlledStatusFilter !== undefined
       ? controlledStatusFilter
       : internalStatusFilter;
+  const scopeFilter =
+    controlledScopeFilter !== undefined
+      ? controlledScopeFilter
+      : internalScopeFilter;
   const hospitalFilter =
     controlledHospitalFilter !== undefined
       ? controlledHospitalFilter
@@ -180,6 +246,14 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       onStatusFilterChange(nextStatus);
     } else {
       setInternalStatusFilter(nextStatus);
+    }
+  };
+
+  const setScopeFilter = (nextScope: RequestScopeFilter) => {
+    if (onScopeFilterChange) {
+      onScopeFilterChange(nextScope);
+    } else {
+      setInternalScopeFilter(nextScope);
     }
   };
 
@@ -204,6 +278,18 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       onSearchChange("");
     } else {
       setInternalSearch("");
+    }
+  };
+
+  const handleResetAll = () => {
+    if (onResetFilters) {
+      onResetFilters();
+    } else {
+      handleClearSearch();
+      setScopeFilter("all");
+      setHospitalFilter("all");
+      onAssigneeFilterChange?.("all");
+      setStatusFilter("pending");
     }
   };
 
@@ -301,47 +387,46 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     () =>
       getRequestColumns({
         canEdit,
-        isAdmin,
-        getViewHref,
         onToggleStatus,
         onRequestStatusChange,
-        onDeleteRecord,
       }),
-    [
-      canEdit,
-      getViewHref,
-      isAdmin,
-      onDeleteRecord,
-      onRequestStatusChange,
-      onToggleStatus,
-    ],
+    [canEdit, onRequestStatusChange, onToggleStatus],
   );
 
-  const hasActiveFilters = hospitalFilter !== "all" || Boolean(search);
+  const hasActiveFilters =
+    hospitalFilter !== "all" ||
+    scopeFilter !== "all" ||
+    (!isOperator && assigneeFilter !== "all") ||
+    Boolean(search);
 
   return (
     <DataTable
       columns={columns}
       data={filteredRecords}
+      isLoading={isLoading}
+      loadingRows={8}
       getRowId={(r, idx) => r["Ref No"] || String(idx)}
       features={{ enableSorting: false, enableHiding: true }}
       onRowClick={handleRowClickAction}
+      rowClassName={() => "group transition-colors"}
       toolbar={(table) => (
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-col justify-between gap-2.5 lg:flex-row lg:items-center">
-            <div className="flex flex-1 flex-wrap items-center gap-2">
-              <InputGroup className="w-full sm:w-72">
+        <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
+          {/* Primary Command Row: Search + Status Tabs + Sort & Columns */}
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+              <InputGroup className="w-full sm:max-w-xs">
                 <InputGroupAddon>
                   <Search />
                 </InputGroupAddon>
                 <InputGroupInput
+                  ref={searchInputRef}
                   type="text"
                   value={search}
                   onChange={(e) => handleSearchInputChange(e.target.value)}
-                  placeholder="Search requests..."
+                  placeholder="Search ref, name, ID, department..."
                   aria-label="Search requests"
                 />
-                {search && (
+                {search ? (
                   <InputGroupAddon align="inline-end">
                     <InputGroupButton
                       size="icon-xs"
@@ -350,6 +435,12 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                     >
                       <X />
                     </InputGroupButton>
+                  </InputGroupAddon>
+                ) : (
+                  <InputGroupAddon align="inline-end" className="hidden sm:flex">
+                    <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                      /
+                    </kbd>
                   </InputGroupAddon>
                 )}
               </InputGroup>
@@ -372,7 +463,92 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                   <TabsTrigger value="all">All</TabsTrigger>
                 </TabsList>
               </Tabs>
+            </div>
 
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {isFetching && !isLoading && (
+                <span
+                  className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                  aria-live="polite"
+                >
+                  <Spinner className="size-3.5" />
+                  <span className="hidden sm:inline">Updating</span>
+                </span>
+              )}
+
+              {onSortOptionChange && (
+                <Select
+                  value={sortOption}
+                  onValueChange={(val) => {
+                    if (val) onSortOptionChange(val as RequestSortOption);
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label="Sort requests"
+                    className="h-8 w-40 text-xs"
+                  >
+                    <ArrowUpDown className="size-3.5 text-muted-foreground mr-1 shrink-0" />
+                    <SelectValue>{SORT_LABELS[sortOption]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    <SelectItem value="ref_no_asc">Ref No (A–Z)</SelectItem>
+                    <SelectItem value="ref_no_desc">Ref No (Z–A)</SelectItem>
+                    <SelectItem value="created_at_desc">Newest first</SelectItem>
+                    <SelectItem value="created_at_asc">Oldest first</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+
+              <DataTableViewOptions
+                table={table}
+                columnLabels={REQUEST_COLUMN_LABELS}
+              />
+            </div>
+          </div>
+
+          {/* Secondary Filter Strip: Scope Pills + Hospital + Assignee + Reset */}
+          <div className="flex flex-col gap-2 border-t border-border/70 pt-2.5 xl:flex-row xl:items-center xl:justify-between">
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label="Filter by entitlement scope"
+            >
+              {SCOPE_OPTIONS.map((opt) => {
+                const Icon = opt.icon;
+                const isActive = scopeFilter === opt.value;
+                const count =
+                  opt.countKey && summary?.entitlement_counts
+                    ? summary.entitlement_counts[opt.countKey]
+                    : undefined;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setScopeFilter(opt.value)}
+                    aria-pressed={isActive}
+                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                      isActive
+                        ? "border-foreground/20 bg-foreground text-background"
+                        : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
+                    }`}
+                  >
+                    {Icon && <Icon className="size-3" />}
+                    <span>{opt.label}</span>
+                    {count !== undefined && (
+                      <span
+                        className={`font-mono text-[10px] tabular-nums ${
+                          isActive ? "text-background/80" : "text-muted-foreground/80"
+                        }`}
+                      >
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
               <Select
                 value={hospitalFilter}
                 onValueChange={(val) => {
@@ -381,7 +557,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               >
                 <SelectTrigger
                   aria-label="Filter by hospital"
-                  className="w-full sm:w-50"
+                  className="h-8 w-full sm:w-52 text-xs"
                 >
                   <SelectValue placeholder="All hospitals" />
                 </SelectTrigger>
@@ -404,7 +580,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 >
                   <SelectTrigger
                     aria-label="Filter by assignee"
-                    className="w-full sm:w-45"
+                    className="h-8 w-full sm:w-44 text-xs"
                   >
                     <SelectValue placeholder="All assignees" />
                   </SelectTrigger>
@@ -420,60 +596,25 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                   </SelectContent>
                 </Select>
               )}
-            </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <DataTableViewOptions
-                table={table}
-                columnLabels={REQUEST_COLUMN_LABELS}
-              />
-              {canEdit && (
+              {hasActiveFilters && (
                 <Button
                   type="button"
+                  variant="ghost"
                   size="sm"
-                  onClick={onOpenUpload}
-                  title="Import PDF Request Form"
+                  onClick={handleResetAll}
+                  className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
                 >
-                  <Upload data-icon="inline-start" />
-                  <span>Import PDF</span>
+                  <RotateCcw data-icon="inline-start" />
+                  <span>Reset</span>
                 </Button>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="outline"
-                      size="icon-sm"
-                      aria-label="More actions"
-                    />
-                  }
-                >
-                  {isAutoAssigning ? <Spinner /> : <MoreHorizontal />}
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  {isAdmin && onAutoAssign && (
-                    <DropdownMenuItem
-                      disabled={isAutoAssigning}
-                      onClick={onAutoAssign}
-                    >
-                      <UserCheck />
-                      <span>
-                        {isAutoAssigning ? "Auto-assigning..." : "Auto-assign"}
-                      </span>
-                    </DropdownMenuItem>
-                  )}
-                  <DropdownMenuItem render={<a href={exportUrl} download />}>
-                    <FileSpreadsheet />
-                    <span>Export CSV</span>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
             </div>
           </div>
         </div>
       )}
       emptyState={
-        <Empty className="py-12">
+        <Empty className="py-14">
           <EmptyHeader>
             <EmptyMedia variant="icon">
               <Inbox />
@@ -481,10 +622,32 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             <EmptyTitle>No access requests found</EmptyTitle>
             <EmptyDescription>
               {hasActiveFilters
-                ? "No requests match the current search or filter criteria."
-                : "The requests queue is currently clear."}
+                ? "No requests match your current search or filter selection."
+                : statusFilter === "pending"
+                  ? "No pending requests in the queue right now."
+                  : "The requests queue is currently empty."}
             </EmptyDescription>
           </EmptyHeader>
+          <EmptyContent>
+            {hasActiveFilters ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleResetAll}
+              >
+                <RotateCcw data-icon="inline-start" />
+                <span>Reset filters</span>
+              </Button>
+            ) : (
+              canEdit && (
+                <Button type="button" size="sm" onClick={onOpenUpload}>
+                  <Upload data-icon="inline-start" />
+                  <span>Import PDF</span>
+                </Button>
+              )
+            )}
+          </EmptyContent>
         </Empty>
       }
       footer={() => (
@@ -494,7 +657,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
           totalRecords={totalRecords}
           visibleCount={filteredRecords.length}
           onPageChange={onPageChange}
-          itemLabel="items"
+          isLoading={isLoading || isFetching}
+          itemLabel="requests"
         />
       )}
     />

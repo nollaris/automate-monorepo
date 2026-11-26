@@ -2,14 +2,14 @@
 FROM node:22-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
-RUN corepack enable
+RUN corepack enable && corepack prepare pnpm@11.5.2 --activate
 
 FROM base AS builder
 RUN apk add --no-cache libc6-compat
 WORKDIR /app
 
-# Install turbo globally
-RUN pnpm add -g turbo@^2.4.4
+# Install repo-pinned turbo version for deterministic pruning
+RUN pnpm add -g turbo@2.11.10
 
 # Copy monorepo files
 COPY . .

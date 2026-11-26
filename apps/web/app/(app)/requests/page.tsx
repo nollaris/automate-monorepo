@@ -19,10 +19,12 @@ import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { RequestRecord } from "@/types";
-import { RequestsTable } from "./_components/requests-table";
+import { RequestsTable, type RequestSortOption } from "./_components/requests-table";
 import { StatusConfirmModal } from "./_components/status-confirm-modal";
 import { UploadModal } from "./_components/upload-modal";
 import { StatusAlert } from "@/components/status-alert";
+import { Button } from "@repo/ui/components/button";
+import { Spinner } from "@repo/ui/components/spinner";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,8 +35,26 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
+import { FileSpreadsheet, Upload, UserCheck } from "lucide-react";
 
 const VALID_STATUSES = ["all", "pending", "completed"] as const;
+const VALID_SCOPES = [
+  "all",
+  "ad",
+  "email",
+  "internet",
+  "webapp",
+  "vpn",
+] as const;
+const VALID_SORTS = [
+  "ref_no_asc",
+  "ref_no_desc",
+  "created_at_desc",
+  "created_at_asc",
+] as const;
+
+export type RequestScopeFilter = (typeof VALID_SCOPES)[number];
+
 const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
 const ASCII_PRINTABLE_PATTERN = /^[\x20-\x7E]+$/;
 
@@ -63,11 +83,30 @@ function decodeBase64Url(encoded: string): string | null {
   }
 }
 
+function parseSortOption(sortOption: RequestSortOption): {
+  sortBy: string;
+  order: "asc" | "desc";
+} {
+  switch (sortOption) {
+    case "ref_no_desc":
+      return { sortBy: "ref_no", order: "desc" };
+    case "created_at_desc":
+      return { sortBy: "created_at", order: "desc" };
+    case "created_at_asc":
+      return { sortBy: "created_at", order: "asc" };
+    case "ref_no_asc":
+    default:
+      return { sortBy: "ref_no", order: "asc" };
+  }
+}
+
 function buildRequestsQueryString(options: {
   page: number;
   search: string;
   statusFilter: "all" | "pending" | "completed";
+  scopeFilter: RequestScopeFilter;
   hospitalFilter: string;
+  sortOption: RequestSortOption;
 }): string {
   const params = new URLSearchParams();
   if (options.page > 1) params.set("page", String(options.page));
@@ -81,11 +120,17 @@ function buildRequestsQueryString(options: {
   if (options.statusFilter !== "pending") {
     params.set("status", options.statusFilter);
   }
+  if (options.scopeFilter !== "all") {
+    params.set("scope", options.scopeFilter);
+  }
   if (
     options.hospitalFilter !== "all" &&
     ASCII_CODE_PATTERN.test(options.hospitalFilter)
   ) {
     params.set("hospital", options.hospitalFilter);
+  }
+  if (options.sortOption !== "ref_no_asc") {
+    params.set("sort", options.sortOption);
   }
   const qs = params.toString();
   return qs ? `/requests?${qs}` : "/requests";
@@ -95,15 +140,20 @@ export default function RequestsPage() {
   const { user } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
+
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "completed"
   >("pending");
+  const [scopeFilter, setScopeFilter] = useState<RequestScopeFilter>("all");
   const [hospitalFilter, setHospitalFilter] = useState("all");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
+  const [sortOption, setSortOption] = useState<RequestSortOption>("ref_no_asc");
   const [pendingStatusRecord, setPendingStatusRecord] =
     useState<RequestRecord | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+
   const hasInitializedUrlRef = useRef(false);
   const debouncedSearch = useDebouncedValue(search, 300);
 
@@ -128,9 +178,17 @@ export default function RequestsPage() {
     ) {
       setStatusFilter(urlStatus as "all" | "pending" | "completed");
     }
+    const urlScope = params.get("scope");
+    if (urlScope && (VALID_SCOPES as readonly string[]).includes(urlScope)) {
+      setScopeFilter(urlScope as RequestScopeFilter);
+    }
     const urlHospital = params.get("hospital");
     if (urlHospital && ASCII_CODE_PATTERN.test(urlHospital)) {
       setHospitalFilter(urlHospital);
+    }
+    const urlSort = params.get("sort");
+    if (urlSort && (VALID_SORTS as readonly string[]).includes(urlSort)) {
+      setSortOption(urlSort as RequestSortOption);
     }
     hasInitializedUrlRef.current = true;
   }, []);
@@ -141,10 +199,21 @@ export default function RequestsPage() {
       page,
       search: debouncedSearch,
       statusFilter,
+      scopeFilter,
       hospitalFilter,
+      sortOption,
     });
     router.replace(targetUrl, { scroll: false });
-  }, [page, debouncedSearch, statusFilter, hospitalFilter, router]);
+  }, [
+    page,
+    debouncedSearch,
+    statusFilter,
+    scopeFilter,
+    hospitalFilter,
+    sortOption,
+    router,
+  ]);
+
   // Modals state
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [deletingRefNo, setDeletingRefNo] = useState<string | null>(null);
@@ -153,22 +222,33 @@ export default function RequestsPage() {
   const isAdmin = user?.role === "admin";
   const isOperator = user?.role === "operator";
 
+  const { sortBy, order } = useMemo(
+    () => parseSortOption(sortOption),
+    [sortOption],
+  );
+
   const queryParams = useMemo(
     () => ({
       page,
       limit: 20,
       q: debouncedSearch,
       status: statusFilter,
+      scope: scopeFilter,
       hospital: hospitalFilter,
       assignee: isOperator ? undefined : assigneeFilter,
+      sortBy,
+      order,
     }),
     [
       page,
       debouncedSearch,
       statusFilter,
+      scopeFilter,
       hospitalFilter,
       assigneeFilter,
       isOperator,
+      sortBy,
+      order,
     ],
   );
 
@@ -177,7 +257,7 @@ export default function RequestsPage() {
     [queryParams],
   );
 
-  const { data, isError, error } = useQuery({
+  const { data, isLoading, isFetching, isError, error } = useQuery({
     queryKey: listQueryKey,
     queryFn: ({ signal }) =>
       requestService.getData({
@@ -189,6 +269,13 @@ export default function RequestsPage() {
     refetchOnWindowFocus: true,
     refetchInterval: 45_000,
     refetchIntervalInBackground: false,
+  });
+
+  const { data: summaryData } = useQuery({
+    queryKey: requestKeys.summary(),
+    queryFn: ({ signal }) => requestService.getSummary(signal),
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
   });
 
   const { data: filterOptions } = useQuery({
@@ -252,6 +339,7 @@ export default function RequestsPage() {
     mutationFn: (ref_no: string) => requestService.deleteRecord(ref_no),
     onSuccess: (_res, ref_no) => {
       setDeletingRefNo(null);
+      setActionNotice(`Removed request ${ref_no}.`);
       queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
       queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
       queryClient.removeQueries({ queryKey: requestKeys.detail(ref_no) });
@@ -260,7 +348,10 @@ export default function RequestsPage() {
 
   const autoAssignMutation = useMutation({
     mutationFn: () => requestService.autoAssignUnassigned(),
-    onSuccess: () => {
+    onSuccess: (res) => {
+      setActionNotice(
+        res.message || `Assigned ${res.assigned_requests} unassigned request(s).`,
+      );
       queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
       queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
     },
@@ -288,8 +379,28 @@ export default function RequestsPage() {
     setPage(1);
   };
 
+  const handleScopeFilterChange = (nextScope: RequestScopeFilter) => {
+    setScopeFilter(nextScope);
+    setPage(1);
+  };
+
   const handleHospitalFilterChange = (nextHospital: string) => {
     setHospitalFilter(nextHospital);
+    setPage(1);
+  };
+
+  const handleSortOptionChange = (nextSort: RequestSortOption) => {
+    setSortOption(nextSort);
+    setPage(1);
+  };
+
+  const handleResetFilters = () => {
+    setSearch("");
+    setScopeFilter("all");
+    setHospitalFilter("all");
+    setAssigneeFilter("all");
+    setStatusFilter("pending");
+    setSortOption("ref_no_asc");
     setPage(1);
   };
 
@@ -316,21 +427,75 @@ export default function RequestsPage() {
     }
   };
 
+  const exportUrl = requestService.getExportUrl();
+
   return (
-    <div className="space-y-4 w-full">
-      {/* Header Strip */}
-      <div>
-        <h1 className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
-          Provisioning Desk
-        </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          {isOperator
-            ? "Showing access requests assigned to your responsible hospitals"
-            : "Active Directory & Exchange mailbox requests queue and provisioning workbench"}
-        </p>
+    <div className="w-full space-y-5">
+      {/* Workbench Header */}
+      <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            Provisioning Desk
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            {isOperator
+              ? "Access requests assigned to your responsible hospitals"
+              : "Active Directory & Exchange mailbox provisioning queue"}
+          </p>
+        </div>
+
+        {/* Primary Workbench Actions */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {isAdmin && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={autoAssignMutation.isPending}
+              onClick={() => autoAssignMutation.mutate()}
+              title="Automatically assign unassigned requests by hospital"
+            >
+              {autoAssignMutation.isPending ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <UserCheck data-icon="inline-start" />
+              )}
+              <span>
+                {autoAssignMutation.isPending ? "Assigning..." : "Auto-assign"}
+              </span>
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<a href={exportUrl} download />}
+          >
+            <FileSpreadsheet data-icon="inline-start" />
+            <span>Export CSV</span>
+          </Button>
+          {canEdit && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setIsUploadOpen(true)}
+              title="Import PDF Request Form"
+            >
+              <Upload data-icon="inline-start" />
+              <span>Import PDF</span>
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Query Error Banner */}
+      {/* Feedback & Error Alerts */}
+      {actionNotice && (
+        <StatusAlert
+          tone="success"
+          message={actionNotice}
+          onClose={() => setActionNotice(null)}
+        />
+      )}
       {isError && (
         <StatusAlert
           tone="error"
@@ -360,10 +525,13 @@ export default function RequestsPage() {
         />
       )}
 
-      {/* Full-Width Requests Table */}
+      {/* Queue Workbench Table */}
       <div className="w-full">
         <RequestsTable
           records={records}
+          isLoading={isLoading}
+          isFetching={isFetching}
+          summary={summaryData}
           onToggleStatus={handleToggleStatus}
           onRequestStatusChange={(record) => setPendingStatusRecord(record)}
           onDeleteRecord={handleDeleteRecord}
@@ -373,7 +541,7 @@ export default function RequestsPage() {
           getViewHref={getViewHref}
           canEdit={canEdit}
           isAdmin={isAdmin}
-          exportUrl={requestService.getExportUrl()}
+          exportUrl={exportUrl}
           page={page}
           totalPages={totalPages}
           totalRecords={totalRecords}
@@ -382,6 +550,8 @@ export default function RequestsPage() {
           searchValue={search}
           statusFilter={statusFilter}
           onStatusFilterChange={handleStatusFilterChange}
+          scopeFilter={scopeFilter}
+          onScopeFilterChange={handleScopeFilterChange}
           hospitalFilter={hospitalFilter}
           onHospitalFilterChange={handleHospitalFilterChange}
           hospitalOptions={filterOptions?.hospitals}
@@ -391,10 +561,10 @@ export default function RequestsPage() {
             setPage(1);
           }}
           assigneeOptions={filterOptions?.assignees}
+          sortOption={sortOption}
+          onSortOptionChange={handleSortOptionChange}
+          onResetFilters={handleResetFilters}
           isOperator={isOperator}
-          onAutoAssign={isAdmin ? () => autoAssignMutation.mutate() : undefined}
-          isAutoAssigning={autoAssignMutation.isPending}
-          compact={false}
         />
       </div>
 
@@ -411,8 +581,9 @@ export default function RequestsPage() {
       <UploadModal
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
-        onSuccess={async () => {
+        onSuccess={async (msg) => {
           setPage(1);
+          if (msg) setActionNotice(msg);
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
             queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),

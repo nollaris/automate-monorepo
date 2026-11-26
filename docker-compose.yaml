@@ -7,7 +7,6 @@ x-logging: &default-logging
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: automate-postgres
     restart: unless-stopped
     init: true
     security_opt:
@@ -32,8 +31,7 @@ services:
       start_period: 5s
 
   api:
-    image: ${API_IMAGE:-automate-api}:${IMAGE_TAG:-latest}
-    container_name: automate-api
+    image: ${IMAGE_REGISTRY:+${IMAGE_REGISTRY}/}${API_IMAGE:-automate-api}:${IMAGE_TAG:-latest}
     restart: unless-stopped
     init: true
     security_opt:
@@ -53,7 +51,6 @@ services:
       DATABASE_NAME: ${DATABASE_NAME:-automate}
       DATABASE_URL: ${DATABASE_URL:-}
       NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:?Set NEXT_PUBLIC_URL to the public web URL}
-      API_PORT: "8000"
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:?Set FORWARDED_ALLOW_IPS to trusted proxy IPs}
       PAOLO_BASE_URL: ${PAOLO_BASE_URL:-https://automate.paolohospital.com}
       PAOLO_AUTH_URL: ${PAOLO_AUTH_URL:-https://automate-auth.phyathai.com}
@@ -76,18 +73,15 @@ services:
       start_period: 10s
 
   web:
-    image: ${WEB_IMAGE:-automate-web}:${IMAGE_TAG:-latest}
-    container_name: automate-web
+    image: ${IMAGE_REGISTRY:+${IMAGE_REGISTRY}/}${WEB_IMAGE:-automate-web}:${IMAGE_TAG:-latest}
     restart: unless-stopped
     init: true
     security_opt:
       - no-new-privileges:true
     ports:
-      - "127.0.0.1:${WEB_PORT:-3000}:3000"
+      - "${WEB_BIND_IP:-127.0.0.1}:${WEB_PORT:-3000}:3000"
     environment:
       API_URL: http://api:8000
-      NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:?Set NEXT_PUBLIC_URL to the public web URL}
-      PORT: 3000
       TZ: ${TZ:-Asia/Bangkok}
     depends_on:
       api:
@@ -108,8 +102,4 @@ services:
 
 volumes:
   postgres-data:
-    name: automate-postgres-data
-
-networks:
-  default:
-    name: automate-network
+    name: ${POSTGRES_VOLUME_NAME:-automate-postgres-data}

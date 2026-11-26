@@ -1,31 +1,19 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import type { RequestRecord } from "@/types";
 import { formatThaiDateTime } from "@/lib/date";
 import { Badge } from "@repo/ui/components/badge";
-import { Button } from "@repo/ui/components/button";
 import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui/components/dropdown-menu";
-import {
   CheckCircle2,
-  Clock,
-  ExternalLink,
   Globe,
   Mail,
-  MoreVertical,
   Server,
   Shield,
-  Trash2,
   Wifi,
 } from "lucide-react";
 
@@ -38,25 +26,18 @@ export const REQUEST_COLUMN_LABELS: Record<string, string> = {
   assignees: "Assignees",
   status: "Status",
   created_at: "Logged At",
-  actions: "Actions",
 };
 
 interface GetRequestColumnsOptions {
   canEdit: boolean;
-  isAdmin: boolean;
-  getViewHref?: (refNo: string) => string;
   onToggleStatus: (refNo: string) => void;
   onRequestStatusChange?: (record: RequestRecord) => void;
-  onDeleteRecord: (refNo: string) => void;
 }
 
 export function getRequestColumns({
   canEdit,
-  isAdmin,
-  getViewHref,
   onToggleStatus,
   onRequestStatusChange,
-  onDeleteRecord,
 }: GetRequestColumnsOptions): ColumnDef<RequestRecord>[] {
   return [
     {
@@ -66,7 +47,7 @@ export function getRequestColumns({
         <DataTableColumnHeader column={column} title="Request No." />
       ),
       cell: ({ row }) => (
-        <span className="font-mono font-semibold text-foreground whitespace-nowrap">
+        <span className="font-mono text-xs font-semibold text-foreground whitespace-nowrap group-hover:text-primary transition-colors">
           {row.original["Ref No"]}
         </span>
       ),
@@ -77,9 +58,9 @@ export function getRequestColumns({
         <DataTableColumnHeader column={column} title="Type" />
       ),
       cell: ({ row }) => (
-        <Badge variant="outline" className="whitespace-nowrap">
-          {row.original["ประเภทการขอ"]}
-        </Badge>
+        <span className="inline-flex items-center rounded-md border border-border/70 bg-muted/50 px-2 py-0.5 text-[11px] font-medium text-muted-foreground whitespace-nowrap">
+          {row.original["ประเภทการขอ"] || "-"}
+        </span>
       ),
     },
     {
@@ -101,14 +82,27 @@ export function getRequestColumns({
           r["ชื่อผู้ขอ (ภาษาอังกฤษ)"] && r["ชื่อผู้ขอ (ภาษาไทย)"]
             ? r["ชื่อผู้ขอ (ภาษาไทย)"]
             : null;
+        const employeeId = r["รหัสพนักงานผู้ขอ"];
+        const roleOrDept = r["ตำแหน่ง"] || r["แผนก"];
+        const hasProxy = Boolean(
+          r["ชื่อผู้เขียน (ภาษาไทย)"] || r["ชื่อผู้เขียน (ภาษาอังกฤษ)"],
+        );
+
         return (
-          <div className="whitespace-nowrap">
+          <div className="min-w-44 max-w-68 py-0.5">
             <div className="flex items-center gap-1.5">
-              <span className="font-medium text-foreground">{primaryName}</span>
-              {(r["ชื่อผู้เขียน (ภาษาไทย)"] ||
-                r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]) && (
+              <span className="font-medium text-foreground truncate">
+                {primaryName}
+              </span>
+              {employeeId && (
+                <span className="font-mono text-[11px] text-muted-foreground shrink-0">
+                  #{employeeId}
+                </span>
+              )}
+              {hasProxy && (
                 <Badge
                   variant="secondary"
+                  className="h-4 px-1.5 text-[10px] shrink-0"
                   title={`Submitted by: ${
                     r["ชื่อผู้เขียน (ภาษาไทย)"] ||
                     r["ชื่อผู้เขียน (ภาษาอังกฤษ)"]
@@ -122,11 +116,17 @@ export function getRequestColumns({
                 </Badge>
               )}
             </div>
-            <div className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
-              {secondaryName && <span>{secondaryName}</span>}
-              {secondaryName && r["ตำแหน่ง"] && <span>•</span>}
-              {r["ตำแหน่ง"] && <span>{r["ตำแหน่ง"]}</span>}
-            </div>
+            {(secondaryName || roleOrDept) && (
+              <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground truncate">
+                {secondaryName && (
+                  <span className="truncate">{secondaryName}</span>
+                )}
+                {secondaryName && roleOrDept && (
+                  <span className="text-border shrink-0">/</span>
+                )}
+                {roleOrDept && <span className="truncate">{roleOrDept}</span>}
+              </div>
+            )}
           </div>
         );
       },
@@ -139,27 +139,50 @@ export function getRequestColumns({
         const r = row.original;
         const hospitalsList =
           r.hospitals && r.hospitals.length > 0
-            ? r.hospitals.map((h) => h.name_th || h.code).filter(Boolean)
+            ? r.hospitals.map((h) => ({
+                code: h.code || h.name_th,
+                name: h.name_th || h.code,
+              }))
             : r["โรงพยาบาล"]
               ? r["โรงพยาบาล"]
                   .split(",")
                   .map((h) => h.trim())
                   .filter(Boolean)
+                  .map((name) => ({ code: name, name }))
               : [];
-        return hospitalsList.length > 0 ? (
-          <div className="flex max-w-55 flex-wrap items-center gap-1">
+
+        if (hospitalsList.length === 0) {
+          return <span className="text-xs text-muted-foreground">-</span>;
+        }
+
+        if (hospitalsList.length === 1) {
+          const h = hospitalsList[0]!;
+          return (
+            <div className="flex items-center gap-1.5 max-w-44" title={h.name}>
+              {h.code !== h.name && (
+                <span className="font-mono text-[11px] font-semibold text-foreground bg-muted px-1.5 py-0.5 rounded shrink-0">
+                  {h.code}
+                </span>
+              )}
+              <span className="text-xs text-muted-foreground truncate">
+                {h.name}
+              </span>
+            </div>
+          );
+        }
+
+        return (
+          <div className="flex max-w-44 flex-wrap items-center gap-1">
             {hospitalsList.map((hosp, hIdx) => (
-              <Badge
-                key={`${hosp}-${hIdx}`}
-                variant="outline"
-                className="whitespace-nowrap"
+              <span
+                key={`${hosp.code}-${hIdx}`}
+                title={hosp.name}
+                className="font-mono text-[11px] font-medium text-foreground bg-muted/70 border border-border/60 px-1.5 py-0.5 rounded whitespace-nowrap"
               >
-                {hosp}
-              </Badge>
+                {hosp.code}
+              </span>
             ))}
           </div>
-        ) : (
-          <span className="text-xs text-muted-foreground">-</span>
         );
       },
     },
@@ -179,54 +202,49 @@ export function getRequestColumns({
         return (
           <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
             {hasAd && (
-              <Badge
-                variant="secondary"
-                className="font-mono"
+              <span
+                className="inline-flex items-center gap-1 rounded border border-primary/20 bg-primary/8 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground"
                 title="Active Directory Domain Account"
               >
-                <Server data-icon="inline-start" />
+                <Server className="size-3 text-primary" />
                 AD
-              </Badge>
+              </span>
             )}
             {hasEmail && (
-              <Badge
-                variant="secondary"
-                className="font-mono"
+              <span
+                className="inline-flex items-center gap-1 rounded border border-primary/20 bg-primary/8 px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground"
                 title="Exchange Online / O365 Mailbox"
               >
-                <Mail data-icon="inline-start" />
+                <Mail className="size-3 text-primary" />
                 Mailbox
-              </Badge>
+              </span>
             )}
             {hasInternet && (
-              <Badge
-                variant="outline"
-                className="font-mono"
+              <span
+                className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
                 title="Internet Access"
               >
-                <Wifi data-icon="inline-start" />
+                <Wifi className="size-3" />
                 Net
-              </Badge>
+              </span>
             )}
             {hasWebApp && (
-              <Badge
-                variant="outline"
-                className="font-mono"
+              <span
+                className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
                 title="External Web App"
               >
-                <Globe data-icon="inline-start" />
+                <Globe className="size-3" />
                 Web
-              </Badge>
+              </span>
             )}
             {hasVpn && (
-              <Badge
-                variant="outline"
-                className="font-mono"
+              <span
+                className="inline-flex items-center gap-1 rounded border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground"
                 title="Radiology VPN"
               >
-                <Shield data-icon="inline-start" />
+                <Shield className="size-3" />
                 VPN
-              </Badge>
+              </span>
             )}
             {!hasAd && !hasEmail && !hasInternet && !hasWebApp && !hasVpn && (
               <span className="text-xs text-muted-foreground">-</span>
@@ -243,20 +261,19 @@ export function getRequestColumns({
         const assignees = row.original.assignees || [];
         if (assignees.length === 0) {
           return (
-            <span className="text-xs text-muted-foreground">Unassigned</span>
+            <span className="text-xs text-muted-foreground/70">Unassigned</span>
           );
         }
         return (
           <div className="flex flex-wrap gap-1">
             {assignees.map((asg) => (
-              <Badge
+              <span
                 key={asg.user_id}
-                variant="outline"
                 title={asg.full_name || asg.username}
-                className="font-mono"
+                className="inline-flex items-center rounded-md border border-border bg-muted/40 px-1.5 py-0.5 font-mono text-[11px] text-foreground"
               >
-                {asg.username}
-              </Badge>
+                @{asg.username}
+              </span>
             ))}
           </div>
         );
@@ -274,44 +291,56 @@ export function getRequestColumns({
       cell: ({ row }) => {
         const r = row.original;
         const isCompleted = r.status === "completed";
+        const pillClasses = isCompleted
+          ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+          : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400";
+
         return (
           <div onClick={(e) => e.stopPropagation()} className="inline-flex">
             {canEdit ? (
-              <Badge
-                variant={isCompleted ? "secondary" : "outline"}
-                className="cursor-pointer hover:bg-muted"
-                render={
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onRequestStatusChange
-                        ? onRequestStatusChange(r)
-                        : onToggleStatus(r["Ref No"])
-                    }
-                    title={
-                      isCompleted
-                        ? "Click to reopen as Pending"
-                        : "Click to mark as Provisioned"
-                    }
-                    aria-label={
-                      isCompleted
-                        ? `Status Provisioned for ${r["Ref No"]}, click to reopen`
-                        : `Status Pending for ${r["Ref No"]}, click to confirm completion`
-                    }
-                  />
+              <button
+                type="button"
+                onClick={() =>
+                  onRequestStatusChange
+                    ? onRequestStatusChange(r)
+                    : onToggleStatus(r["Ref No"])
                 }
+                title={
+                  isCompleted
+                    ? "Click to reopen as Pending"
+                    : "Click to mark as Provisioned"
+                }
+                aria-label={
+                  isCompleted
+                    ? `Status Provisioned for ${r["Ref No"]}, click to reopen`
+                    : `Status Pending for ${r["Ref No"]}, click to confirm completion`
+                }
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors cursor-pointer hover:brightness-95 dark:hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${pillClasses}`}
               >
                 {isCompleted ? (
-                  <CheckCircle2 data-icon="inline-start" />
+                  <CheckCircle2 className="size-3.5" />
                 ) : (
-                  <Clock data-icon="inline-start" />
+                  <span
+                    className="size-1.5 rounded-full bg-amber-500"
+                    aria-hidden="true"
+                  />
                 )}
                 <span>{isCompleted ? "Provisioned" : "Pending"}</span>
-              </Badge>
+              </button>
             ) : (
-              <Badge variant={isCompleted ? "secondary" : "outline"}>
-                {isCompleted ? "Provisioned" : "Pending"}
-              </Badge>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium ${pillClasses}`}
+              >
+                {isCompleted ? (
+                  <CheckCircle2 className="size-3.5" />
+                ) : (
+                  <span
+                    className="size-1.5 rounded-full bg-amber-500"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>{isCompleted ? "Provisioned" : "Pending"}</span>
+              </span>
             )}
           </div>
         );
@@ -323,64 +352,10 @@ export function getRequestColumns({
         <DataTableColumnHeader column={column} title="Logged At" />
       ),
       cell: ({ row }) => (
-        <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+        <span className="font-mono text-[11px] tabular-nums text-muted-foreground whitespace-nowrap">
           {formatThaiDateTime(row.original.created_at)}
         </span>
       ),
-    },
-    {
-      id: "actions",
-      enableSorting: false,
-      enableHiding: false,
-      header: "Actions",
-      meta: {
-        headerClassName: "text-right",
-        cellClassName: "text-right whitespace-nowrap",
-      },
-      cell: ({ row }) => {
-        const r = row.original;
-        const viewHref = getViewHref
-          ? getViewHref(r["Ref No"])
-          : `/requests/${encodeURIComponent(r["Ref No"])}`;
-        return (
-          <div onClick={(e) => e.stopPropagation()} className="inline-block">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={`Actions for ${r["Ref No"]}`}
-                    title="Actions"
-                  />
-                }
-              >
-                <MoreVertical />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                aria-label={`Row actions for ${r["Ref No"]}`}
-              >
-                <DropdownMenuItem
-                  render={<Link href={viewHref} className="w-full" />}
-                >
-                  <ExternalLink />
-                  <span>Open workspace</span>
-                </DropdownMenuItem>
-                {isAdmin && (
-                  <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => onDeleteRecord(r["Ref No"])}
-                  >
-                    <Trash2 />
-                    <span>Delete request</span>
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        );
-      },
     },
   ];
 }
