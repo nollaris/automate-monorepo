@@ -10,7 +10,7 @@ import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
-import { Globe, Mail, Server, Shield, Wifi } from "lucide-react";
+import { ScopeBadgesList } from "@/components/scope-badges";
 
 export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
   {
@@ -51,72 +51,7 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
     id: "scope",
     enableSorting: false,
     header: "Scope",
-    cell: ({ row }) => {
-      const r = row.original;
-      const hasAd = r["Domain Phyathai (AD)"]?.trim().toUpperCase() === "Y";
-      const hasEmail = r["E-mail (มีค่าใช้จ่าย)"]?.trim().toUpperCase() === "Y";
-      const hasInternet = r["Internet"]?.trim().toUpperCase() === "Y";
-      const hasWebApp = r["External Web App"]?.trim().toUpperCase() === "Y";
-      const hasVpn = r["VPN (เฉพาะรังสีแพทย์)"]?.trim().toUpperCase() === "Y";
-
-      return (
-        <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
-          {hasAd && (
-            <Badge
-              variant="secondary"
-              title="Active Directory Domain Account"
-              className="font-mono"
-            >
-              <Server data-icon="inline-start" />
-              AD
-            </Badge>
-          )}
-          {hasEmail && (
-            <Badge
-              variant="secondary"
-              title="Exchange Online / O365 Mailbox"
-              className="font-mono"
-            >
-              <Mail data-icon="inline-start" />
-              Mailbox
-            </Badge>
-          )}
-          {hasInternet && (
-            <Badge
-              variant="outline"
-              title="Internet Access"
-              className="font-mono"
-            >
-              <Wifi data-icon="inline-start" />
-              Net
-            </Badge>
-          )}
-          {hasWebApp && (
-            <Badge
-              variant="outline"
-              title="External Web App"
-              className="font-mono"
-            >
-              <Globe data-icon="inline-start" />
-              Web
-            </Badge>
-          )}
-          {hasVpn && (
-            <Badge
-              variant="outline"
-              title="Radiology VPN"
-              className="font-mono"
-            >
-              <Shield data-icon="inline-start" />
-              VPN
-            </Badge>
-          )}
-          {!hasAd && !hasEmail && !hasInternet && !hasWebApp && !hasVpn && (
-            <span className="text-muted-foreground text-xs">-</span>
-          )}
-        </div>
-      );
-    },
+    cell: ({ row }) => <ScopeBadgesList record={row.original} />,
   },
   {
     accessorKey: "status",

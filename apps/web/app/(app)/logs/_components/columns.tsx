@@ -45,9 +45,9 @@ export function getLogColumns(): ColumnDef<AuditLog>[] {
         <DataTableColumnHeader column={column} title="Action" />
       ),
       cell: ({ row }) => (
-        <Badge variant="outline" className="font-mono whitespace-nowrap">
+        <span className="font-mono text-xs font-medium text-foreground whitespace-nowrap">
           {row.original.action}
-        </Badge>
+        </span>
       ),
     },
     {
@@ -55,21 +55,11 @@ export function getLogColumns(): ColumnDef<AuditLog>[] {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title="Actor" />
       ),
-      cell: ({ row }) => {
-        const log = row.original;
-        return (
-          <div className="flex items-center gap-1.5 whitespace-nowrap">
-            <span className="font-mono font-medium text-foreground">
-              {log.username || "System"}
-            </span>
-            {log.role && (
-              <Badge variant="secondary" className="font-mono uppercase">
-                {log.role}
-              </Badge>
-            )}
-          </div>
-        );
-      },
+      cell: ({ row }) => (
+        <span className="font-mono font-medium text-foreground whitespace-nowrap">
+          {row.original.username || "System"}
+        </span>
+      ),
     },
     {
       id: "target",

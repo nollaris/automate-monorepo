@@ -46,7 +46,9 @@ import {
   TabsTrigger,
 } from "@repo/ui/components/tabs";
 import { StatusAlert } from "@/components/status-alert";
+import { ScopeBadgesList } from "@/components/scope-badges";
 import { StatusConfirmModal } from "../_components/status-confirm-modal";
+import { AuditTrailCard } from "../_components/audit-trail-card";
 import {
   generateAdScript,
   generateEmailScript,
@@ -61,14 +63,8 @@ import {
   Copy,
   ExternalLink,
   FileText,
-  Globe,
-  History,
-  Mail,
   RotateCw,
-  Server,
-  Shield,
   Terminal,
-  Wifi,
 } from "lucide-react";
 
 export interface RequestDetailViewProps {
@@ -442,44 +438,6 @@ export default function RequestDetailPage({
         ? `•••••••••${citizenIdLast4}`
         : "-";
 
-  const services = [
-    {
-      label: "Active Directory Account",
-      badge: "AD Domain",
-      key: "Domain Phyathai (AD)",
-      isPrimary: true,
-      icon: Server,
-    },
-    {
-      label: "Exchange Mailbox",
-      badge: "Mailbox",
-      key: "E-mail (มีค่าใช้จ่าย)",
-      isPrimary: true,
-      icon: Mail,
-    },
-    {
-      label: "Internet Access",
-      badge: "Internet",
-      key: "Internet",
-      isPrimary: false,
-      icon: Wifi,
-    },
-    {
-      label: "External Web App",
-      badge: "Web App",
-      key: "External Web App",
-      isPrimary: false,
-      icon: Globe,
-    },
-    {
-      label: "Radiology VPN",
-      badge: "VPN",
-      key: "VPN (เฉพาะรังสีแพทย์)",
-      isPrimary: false,
-      icon: Shield,
-    },
-  ];
-
   return (
     <div className="w-full space-y-4">
       {toggleStatusMutation.error && (
@@ -729,23 +687,7 @@ export default function RequestDetailPage({
             <span className="mr-1 text-xs text-muted-foreground">
               Entitlements:
             </span>
-            {services.map((svc, i) => {
-              const val = record[svc.key as keyof RequestRecord] as string;
-              const isGranted = val && val.trim().toUpperCase() === "Y";
-              if (!isGranted) return null;
-
-              const Icon = svc.icon;
-              return (
-                <Badge
-                  key={i}
-                  variant={svc.isPrimary ? "secondary" : "outline"}
-                  className="font-mono"
-                >
-                  <Icon data-icon="inline-start" />
-                  {svc.badge}
-                </Badge>
-              );
-            })}
+            <ScopeBadgesList record={record} variant="detail" />
           </div>
 
           {hasAdditionalNotes && (
@@ -981,105 +923,10 @@ export default function RequestDetailPage({
         </Card>
       </Tabs>
 
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <History className="size-4 text-muted-foreground" />
-            <span>Automate Audit Trails</span>
-          </CardTitle>
-          <CardAction>
-            <Badge variant="secondary" className="font-mono tabular-nums">
-              {auditTrails.length}{" "}
-              {auditTrails.length === 1 ? "entry" : "entries"}
-            </Badge>
-          </CardAction>
-        </CardHeader>
-
-        <CardContent>
-          {auditTrailsLoading ? (
-            <div
-              aria-busy="true"
-              aria-label="Loading audit trails"
-              className="space-y-3"
-            >
-              {[0, 1, 2].map((item) => (
-                <div key={item} className="space-y-1.5 border-l pl-4">
-                  <div className="flex items-center justify-between gap-3">
-                    <Skeleton className="h-3.5 w-44" />
-                    <Skeleton className="h-3 w-28" />
-                  </div>
-                  <Skeleton className="h-3 w-36" />
-                </div>
-              ))}
-            </div>
-          ) : auditTrails.length === 0 ? (
-            <Empty className="py-6">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <History />
-                </EmptyMedia>
-                <EmptyTitle>No audit trails</EmptyTitle>
-                <EmptyDescription>
-                  No audit trails synced from Automate for this request.
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <ol className="space-y-2.5">
-              {auditTrails.map((trail, idx) => {
-                const statusText = `${trail.status || ""} ${trail.action || ""}`;
-                const isApproved = /อนุมัติ|completed|done|save/i.test(
-                  statusText,
-                );
-                const isRejected = /ไม่อนุมัติ|reject|cancel|ยกเลิก/i.test(
-                  statusText,
-                );
-                const dotColor = isRejected
-                  ? "bg-destructive"
-                  : isApproved
-                    ? "bg-primary"
-                    : "bg-muted-foreground";
-
-                return (
-                  <li
-                    key={trail.id ?? `${trail.seq}-${idx}`}
-                    className="relative border-l pl-4 pb-1 last:pb-0"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`absolute top-1.5 left-[-4.5px] size-2 rounded-full ${dotColor}`}
-                    />
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold">
-                          {trail.action || trail.status || "Updated"}
-                        </span>
-                        {trail.status && trail.status !== trail.action && (
-                          <Badge variant="outline">{trail.status}</Badge>
-                        )}
-                      </div>
-                      <span className="font-mono text-[11px] text-muted-foreground">
-                        {trail.action_at || "-"}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-muted-foreground">
-                      <span>By: </span>
-                      <span className="font-medium text-foreground">
-                        {trail.action_by || "-"}
-                      </span>
-                    </div>
-                    {trail.comment && trail.comment !== "-" && (
-                      <p className="mt-1 max-w-[75ch] rounded-md border bg-muted/30 px-2.5 py-1.5 text-xs leading-relaxed">
-                        {trail.comment}
-                      </p>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </CardContent>
-      </Card>
+      <AuditTrailCard
+        auditTrails={auditTrails}
+        isLoading={auditTrailsLoading}
+      />
 
       <StatusConfirmModal
         record={record}

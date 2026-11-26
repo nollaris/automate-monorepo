@@ -19,7 +19,10 @@ import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { RequestRecord } from "@/types";
-import { RequestsTable, type RequestSortOption } from "./_components/requests-table";
+import {
+  RequestsTable,
+  type RequestSortOption,
+} from "./_components/requests-table";
 import { StatusConfirmModal } from "./_components/status-confirm-modal";
 import { UploadModal } from "./_components/upload-modal";
 import { StatusAlert } from "@/components/status-alert";
@@ -350,7 +353,8 @@ export default function RequestsPage() {
     mutationFn: () => requestService.autoAssignUnassigned(),
     onSuccess: (res) => {
       setActionNotice(
-        res.message || `Assigned ${res.assigned_requests} unassigned request(s).`,
+        res.message ||
+          `Assigned ${res.assigned_requests} unassigned request(s).`,
       );
       queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
       queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
@@ -432,7 +436,7 @@ export default function RequestsPage() {
   return (
     <div className="w-full space-y-5">
       {/* Workbench Header */}
-      <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-xl font-semibold tracking-tight text-foreground">
             Provisioning Desk

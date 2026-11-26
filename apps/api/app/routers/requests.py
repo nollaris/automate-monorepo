@@ -43,13 +43,21 @@ def get_requests(
     """
     List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.
     """
-    assigned_user_id = request_service.resolve_assigned_user_id(current_user, assignee)
+    operator_user_id = (
+        int(current_user["id"]) if current_user.get("role") == "operator" else None
+    )
+    assigned_user_id = (
+        None
+        if operator_user_id is not None
+        else request_service.resolve_assigned_user_id(current_user, assignee)
+    )
     paginated = db.get_paginated_records(
         search_query=q or "",
         status_filter=status_filter,
         scope_filter=scope,
         hospital_filter=hospital,
         assigned_user_id=assigned_user_id,
+        operator_user_id=operator_user_id,
         page=page,
         limit=limit,
         sort_by=sort_by,
@@ -72,10 +80,10 @@ def get_requests_summary(
     """
     Returns aggregate counts (total, completed, pending) and top 10 recent records.
     """
-    assigned_user_id = (
+    operator_user_id = (
         int(current_user["id"]) if current_user.get("role") == "operator" else None
     )
-    summary = db.get_requests_summary(assigned_user_id=assigned_user_id)
+    summary = db.get_requests_summary(operator_user_id=operator_user_id)
     return api_success(data=summary)
 
 
@@ -86,7 +94,12 @@ def get_request_filters(
     """
     Returns available hospital and scope filter options from the database.
     """
-    return api_success(data=db.get_request_filter_options())
+    operator_user_id = (
+        int(current_user["id"]) if current_user.get("role") == "operator" else None
+    )
+    return api_success(
+        data=db.get_request_filter_options(operator_user_id=operator_user_id)
+    )
 
 
 @router.post("/auto-assign", response_model=ApiResponse[AutoAssignResultData])

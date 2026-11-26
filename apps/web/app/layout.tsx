@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, JetBrains_Mono, Noto_Sans_Thai } from "next/font/google";
+import { Geist, JetBrains_Mono, Noto_Sans_Thai, Inter } from "next/font/google";
 import { Providers } from "./_components/provider";
 import "./globals.css";
+import { cn } from "@repo/ui/lib/utils";
+
+const inter = Inter({subsets:['latin'],variable:'--font-sans'});
 
 const geistSans = Geist({
   subsets: ["latin"],
@@ -37,7 +40,7 @@ export default function RootLayout({
     <html
       lang="th"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${jetbrainsMono.variable} ${notoSansThai.variable}`}
+      className={cn(geistSans.variable, jetbrainsMono.variable, notoSansThai.variable, "font-sans", inter.variable)}
     >
       <body className="min-h-screen bg-background text-foreground flex selection:bg-primary/15 selection:text-primary antialiased">
         <Providers>{children}</Providers>

@@ -5,6 +5,7 @@ from typing import Any
 
 from .. import database as db
 from ..core.exceptions import AuthorizationError, NotFoundError
+from ..db import request_queries
 from ..form_parser import is_empty_or_no_data
 from ..schemas.request import CandidatesData, StatusUpdateData
 
@@ -103,10 +104,14 @@ def resolve_assigned_user_id(
 
 
 def ensure_operator_can_access(ref_no: str, current_user: dict[str, Any]) -> None:
-    """Raises AuthorizationError if an operator accesses a request not assigned to them."""
+    """Raises AuthorizationError if an operator accesses a request outside their assigned hospital sites."""
     if current_user.get("role") != "operator":
         return
-    if not db.is_user_assigned_to_request(ref_no, int(current_user["id"])):
+    user_id = int(current_user["id"])
+    if not (
+        db.is_user_assigned_to_request(ref_no, user_id)
+        or request_queries.does_user_cover_request_hospital(ref_no, user_id)
+    ):
         raise AuthorizationError("You are not assigned to this request")
 
 

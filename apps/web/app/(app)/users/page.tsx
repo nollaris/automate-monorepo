@@ -17,19 +17,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   Card,
   CardAction,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
 import {
   DataTable,
+  DataTablePagination,
+  DataTableToolbar,
   DataTableViewOptions,
+  type ColumnFiltersState,
 } from "@repo/ui/components/data-table";
 import {
   Empty,
@@ -51,23 +52,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import { Skeleton } from "@repo/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { StatusAlert } from "@/components/status-alert";
 import {
   getUserColumns,
-  HospitalScopeList,
-  RoleIndicator,
   USER_COLUMN_LABELS,
 } from "./_components/columns";
 import { UserFormModal } from "./_components/user-form-modal";
 import { ResetPasswordModal } from "./_components/reset-password-modal";
 import {
-  KeyRound,
-  Pencil,
   Search,
   ShieldAlert,
-  Trash2,
   UserCheck,
   UserPlus,
   Users,
@@ -125,20 +120,16 @@ export default function UsersPage() {
     };
   }, [users]);
 
-  const filteredUsers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return users.filter((u) => {
-      if (roleFilter !== "all" && u.role !== roleFilter) return false;
-      if (statusFilter === "active" && !u.is_active) return false;
-      if (statusFilter === "disabled" && u.is_active) return false;
-      if (q) {
-        const matchesUsername = u.username.toLowerCase().includes(q);
-        const matchesName = (u.full_name || "").toLowerCase().includes(q);
-        if (!matchesUsername && !matchesName) return false;
-      }
-      return true;
-    });
-  }, [users, search, roleFilter, statusFilter]);
+  const columnFilters = useMemo<ColumnFiltersState>(() => {
+    const filters: ColumnFiltersState = [];
+    if (roleFilter !== "all") {
+      filters.push({ id: "role", value: roleFilter });
+    }
+    if (statusFilter !== "all") {
+      filters.push({ id: "is_active", value: statusFilter });
+    }
+    return filters;
+  }, [roleFilter, statusFilter]);
 
   const hasActiveFilters =
     search.trim() !== "" || roleFilter !== "all" || statusFilter !== "all";
@@ -321,33 +312,55 @@ export default function UsersPage() {
         />
       )}
 
-      {!loading && users.length > 0 && (
-        <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center md:hidden">
-          <InputGroup className="w-full sm:max-w-xs">
-            <InputGroupAddon>
-              <Search />
-            </InputGroupAddon>
-            <InputGroupInput
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search username or full name..."
-              aria-label="Search username or full name"
-            />
-            {search && (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  onClick={() => setSearch("")}
-                  aria-label="Clear search"
-                >
-                  <X />
-                </InputGroupButton>
+      <DataTable
+        columns={columns}
+        data={users}
+        isLoading={loading}
+        loadingRows={5}
+        getRowId={(u) => String(u.id)}
+        globalFilter={search}
+        onGlobalFilterChange={setSearch}
+        columnFilters={columnFilters}
+        initialPagination={{ pageIndex: 0, pageSize: 10 }}
+        features={{
+          enableSorting: true,
+          enableFiltering: true,
+          enableHiding: true,
+          enablePagination: true,
+        }}
+        toolbar={(table) => (
+          <DataTableToolbar
+            actions={
+              <DataTableViewOptions
+                table={table}
+                columnLabels={USER_COLUMN_LABELS}
+              />
+            }
+          >
+            <InputGroup className="w-full sm:w-72">
+              <InputGroupAddon>
+                <Search />
               </InputGroupAddon>
-            )}
-          </InputGroup>
+              <InputGroupInput
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search username or full name..."
+                aria-label="Search username or full name"
+              />
+              {search && (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear search"
+                  >
+                    <X />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
 
-          <div className="flex flex-wrap items-center gap-2">
             <Tabs
               value={roleFilter}
               onValueChange={(val) => {
@@ -377,7 +390,13 @@ export default function UsersPage() {
                 aria-label="Filter by account status"
                 className="w-35"
               >
-                <SelectValue placeholder="Status" />
+                <SelectValue>
+                  {statusFilter === "all"
+                    ? "All statuses"
+                    : statusFilter === "active"
+                      ? "Active only"
+                      : "Disabled only"}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
@@ -385,34 +404,10 @@ export default function UsersPage() {
                 <SelectItem value="disabled">Disabled only</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-        </div>
-      )}
-
-      {loading ? (
-        <Card>
-          <CardContent className="space-y-3">
-            {[0, 1, 2, 3, 4].map((row) => (
-              <div
-                key={row}
-                className="flex items-center justify-between gap-4 py-1"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <Skeleton className="h-4 w-8 shrink-0" />
-                  <Skeleton className="h-4 w-28 shrink-0" />
-                  <Skeleton className="h-4 w-40" />
-                </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <Skeleton className="h-5 w-16" />
-                  <Skeleton className="h-6 w-14" />
-                </div>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-      ) : users.length === 0 ? (
-        <Card>
-          <CardContent>
+          </DataTableToolbar>
+        )}
+        emptyState={
+          users.length === 0 ? (
             <Empty className="py-10">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -433,11 +428,7 @@ export default function UsersPage() {
                 <span>Add user</span>
               </Button>
             </Empty>
-          </CardContent>
-        </Card>
-      ) : filteredUsers.length === 0 ? (
-        <Card>
-          <CardContent>
+          ) : (
             <Empty className="py-10">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -460,170 +451,18 @@ export default function UsersPage() {
                 </Button>
               )}
             </Empty>
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <div className="space-y-2 md:hidden">
-            {filteredUsers.map((u, idx) => (
-              <Card key={u.id} size="sm">
-                <CardContent className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span className="font-mono text-muted-foreground tabular-nums">
-                        #{idx + 1}
-                      </span>
-                      <span className="truncate font-mono font-semibold">
-                        {u.username}
-                      </span>
-                      {u.id === currentUser?.id && (
-                        <Badge variant="secondary" className="font-mono">
-                          You
-                        </Badge>
-                      )}
-                    </div>
-                    <RoleIndicator role={u.role} />
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-muted-foreground">
-                      {u.full_name || "-"}
-                    </span>
-                    <Badge variant={u.is_active ? "secondary" : "outline"}>
-                      {u.is_active ? "Active" : "Disabled"}
-                    </Badge>
-                  </div>
-
-                  {u.hospital_codes && u.hospital_codes.length > 0 && (
-                    <HospitalScopeList codes={u.hospital_codes} />
-                  )}
-
-                  <div className="flex items-center justify-between border-t pt-2 text-[11px] text-muted-foreground">
-                    <span>
-                      Password:{" "}
-                      {u.must_change_password ? "Must change" : "Normal"}
-                    </span>
-                    <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => setEditingUser(u)}
-                      >
-                        <Pencil data-icon="inline-start" />
-                        <span>Edit</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={() => setResettingUser(u)}
-                      >
-                        <KeyRound data-icon="inline-start" />
-                        <span>Reset</span>
-                      </Button>
-                      {u.id !== currentUser?.id && (
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="icon-xs"
-                          onClick={() => requestDeleteUser(u)}
-                          aria-label={`Delete ${u.username}`}
-                        >
-                          <Trash2 />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          <div className="hidden md:block">
-            <DataTable
-              columns={columns}
-              data={filteredUsers}
-              getRowId={(u) => String(u.id)}
-              features={{ enableSorting: true, enableHiding: true }}
-              toolbar={(table) => (
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-1 flex-wrap items-center gap-2">
-                    <InputGroup className="w-full sm:w-72">
-                      <InputGroupAddon>
-                        <Search />
-                      </InputGroupAddon>
-                      <InputGroupInput
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search username or full name..."
-                        aria-label="Search username or full name"
-                      />
-                      {search && (
-                        <InputGroupAddon align="inline-end">
-                          <InputGroupButton
-                            size="icon-xs"
-                            onClick={() => setSearch("")}
-                            aria-label="Clear search"
-                          >
-                            <X />
-                          </InputGroupButton>
-                        </InputGroupAddon>
-                      )}
-                    </InputGroup>
-
-                    <Tabs
-                      value={roleFilter}
-                      onValueChange={(val) => {
-                        if (
-                          val === "all" ||
-                          val === "admin" ||
-                          val === "operator" ||
-                          val === "audit"
-                        ) {
-                          setRoleFilter(val);
-                        }
-                      }}
-                    >
-                      <TabsList>
-                        <TabsTrigger value="all">All</TabsTrigger>
-                        <TabsTrigger value="admin">Admin</TabsTrigger>
-                        <TabsTrigger value="operator">Operator</TabsTrigger>
-                        <TabsTrigger value="audit">Audit</TabsTrigger>
-                      </TabsList>
-                    </Tabs>
-
-                    <Select
-                      value={statusFilter}
-                      onValueChange={(val) =>
-                        setStatusFilter(val as StatusFilter)
-                      }
-                    >
-                      <SelectTrigger
-                        aria-label="Filter by account status"
-                        className="w-35"
-                      >
-                        <SelectValue placeholder="Status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="all">All statuses</SelectItem>
-                        <SelectItem value="active">Active only</SelectItem>
-                        <SelectItem value="disabled">Disabled only</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <DataTableViewOptions
-                    table={table}
-                    columnLabels={USER_COLUMN_LABELS}
-                  />
-                </div>
-              )}
+          )
+        }
+        footer={(table) =>
+          table.getFilteredRowModel().rows.length > 0 ? (
+            <DataTablePagination
+              table={table}
+              pageSizeOptions={[10, 20, 50]}
+              itemLabel="users"
             />
-          </div>
-        </>
-      )}
+          ) : null
+        }
+      />
 
       <UserFormModal
         isOpen={!!editingUser}

@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import React, {
+  useState,
+  useMemo,
+  useCallback,
+  useEffect,
+  useRef,
+} from "react";
 import type { RequestRecord } from "@/types";
 import type {
   RequestAssigneeFilterOption,
@@ -12,7 +18,9 @@ import { Button } from "@repo/ui/components/button";
 import {
   DataTable,
   DataTablePagination,
+  DataTableToolbar,
   DataTableViewOptions,
+  type SortingState,
 } from "@repo/ui/components/data-table";
 import {
   Empty,
@@ -38,7 +46,6 @@ import {
 import { Spinner } from "@repo/ui/components/spinner";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import {
-  ArrowUpDown,
   Globe,
   Inbox,
   Mail,
@@ -53,10 +60,7 @@ import {
 import { getRequestColumns, REQUEST_COLUMN_LABELS } from "./columns";
 
 export type RequestSortOption =
-  | "ref_no_asc"
-  | "ref_no_desc"
-  | "created_at_desc"
-  | "created_at_asc";
+  "ref_no_asc" | "ref_no_desc" | "created_at_desc" | "created_at_asc";
 
 interface RequestsTableProps {
   records: RequestRecord[];
@@ -133,13 +137,6 @@ const SCOPE_OPTIONS: {
   { value: "webapp", label: "Web App", icon: Globe, countKey: "webapp" },
   { value: "vpn", label: "VPN", icon: Shield, countKey: "vpn" },
 ];
-
-const SORT_LABELS: Record<RequestSortOption, string> = {
-  ref_no_asc: "Ref No (A–Z)",
-  ref_no_desc: "Ref No (Z–A)",
-  created_at_desc: "Newest first",
-  created_at_asc: "Oldest first",
-};
 
 function getRecordHospitalEntries(
   r: RequestRecord,
@@ -294,32 +291,30 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   };
 
   const hospitalOptions = useMemo(() => {
-    const map = new Map<string, string>(
+    const codes = new Set<string>(
       apiHospitalOptions && apiHospitalOptions.length > 0
-        ? apiHospitalOptions.map((h) => [h.code, h.name_th || h.code])
-        : Object.entries(HOSPITAL_CODE_TO_NAME),
+        ? apiHospitalOptions.map((h) => h.code)
+        : isOperator
+          ? []
+          : Object.keys(HOSPITAL_CODE_TO_NAME),
     );
     records.forEach((r) => {
       getRecordHospitalEntries(r).forEach((h) => {
-        if (!map.has(h.code)) {
-          map.set(h.code, h.label);
+        if (h.code) {
+          codes.add(h.code);
         }
       });
     });
-    if (hospitalFilter !== "all" && !map.has(hospitalFilter)) {
-      map.set(
-        hospitalFilter,
-        HOSPITAL_CODE_TO_NAME[hospitalFilter] || hospitalFilter,
-      );
+    if (hospitalFilter !== "all") {
+      codes.add(hospitalFilter);
     }
-    return Array.from(map.entries())
-      .map(([code, name]) => ({
+    return Array.from(codes)
+      .map((code) => ({
         code,
-        label: name !== code ? `${name} (${code})` : name,
-        sortKey: name,
+        label: code,
       }))
-      .sort((a, b) => a.sortKey.localeCompare(b.sortKey, "th"));
-  }, [apiHospitalOptions, records, hospitalFilter]);
+      .sort((a, b) => a.code.localeCompare(b.code));
+  }, [apiHospitalOptions, records, hospitalFilter, isOperator]);
 
   const filteredRecords = useMemo(() => {
     return records.filter((r) => {
@@ -399,6 +394,38 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     (!isOperator && assigneeFilter !== "all") ||
     Boolean(search);
 
+  const sorting = useMemo<SortingState>(() => {
+    switch (sortOption) {
+      case "ref_no_desc":
+        return [{ id: "Ref No", desc: true }];
+      case "created_at_desc":
+        return [{ id: "created_at", desc: true }];
+      case "created_at_asc":
+        return [{ id: "created_at", desc: false }];
+      case "ref_no_asc":
+      default:
+        return [{ id: "Ref No", desc: false }];
+    }
+  }, [sortOption]);
+
+  const handleSortingChange = useCallback(
+    (updater: SortingState | ((prev: SortingState) => SortingState)) => {
+      if (!onSortOptionChange) return;
+      const next = typeof updater === "function" ? updater(sorting) : updater;
+      const first = next[0];
+      if (!first) {
+        onSortOptionChange("ref_no_asc");
+        return;
+      }
+      if (first.id === "created_at") {
+        onSortOptionChange(first.desc ? "created_at_desc" : "created_at_asc");
+      } else {
+        onSortOptionChange(first.desc ? "ref_no_desc" : "ref_no_asc");
+      }
+    },
+    [onSortOptionChange, sorting],
+  );
+
   return (
     <DataTable
       columns={columns}
@@ -406,105 +433,83 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       isLoading={isLoading}
       loadingRows={8}
       getRowId={(r, idx) => r["Ref No"] || String(idx)}
-      features={{ enableSorting: false, enableHiding: true }}
+      sorting={sorting}
+      onSortingChange={handleSortingChange}
+      features={{
+        enableSorting: Boolean(onSortOptionChange),
+        manualSorting: true,
+        enableHiding: true,
+      }}
       onRowClick={handleRowClickAction}
       rowClassName={() => "group transition-colors"}
       toolbar={(table) => (
         <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
-          {/* Primary Command Row: Search + Status Tabs + Sort & Columns */}
-          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
-              <InputGroup className="w-full sm:max-w-xs">
-                <InputGroupAddon>
-                  <Search />
-                </InputGroupAddon>
-                <InputGroupInput
-                  ref={searchInputRef}
-                  type="text"
-                  value={search}
-                  onChange={(e) => handleSearchInputChange(e.target.value)}
-                  placeholder="Search ref, name, ID, department..."
-                  aria-label="Search requests"
-                />
-                {search ? (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      onClick={handleClearSearch}
-                      aria-label="Clear search"
-                    >
-                      <X />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                ) : (
-                  <InputGroupAddon align="inline-end" className="hidden sm:flex">
-                    <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
-                      /
-                    </kbd>
-                  </InputGroupAddon>
-                )}
-              </InputGroup>
-
-              <Tabs
-                value={statusFilter}
-                onValueChange={(val) => {
-                  if (
-                    val === "all" ||
-                    val === "pending" ||
-                    val === "completed"
-                  ) {
-                    setStatusFilter(val);
-                  }
-                }}
-              >
-                <TabsList>
-                  <TabsTrigger value="pending">Pending</TabsTrigger>
-                  <TabsTrigger value="completed">Provisioned</TabsTrigger>
-                  <TabsTrigger value="all">All</TabsTrigger>
-                </TabsList>
-              </Tabs>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {isFetching && !isLoading && (
-                <span
-                  className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
-                  aria-live="polite"
-                >
-                  <Spinner className="size-3.5" />
-                  <span className="hidden sm:inline">Updating</span>
-                </span>
-              )}
-
-              {onSortOptionChange && (
-                <Select
-                  value={sortOption}
-                  onValueChange={(val) => {
-                    if (val) onSortOptionChange(val as RequestSortOption);
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label="Sort requests"
-                    className="h-8 w-40 text-xs"
+          {/* Primary Command Row: Search + Status Tabs + Columns */}
+          <DataTableToolbar
+            actions={
+              <>
+                {isFetching && !isLoading && (
+                  <span
+                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                    aria-live="polite"
                   >
-                    <ArrowUpDown className="size-3.5 text-muted-foreground mr-1 shrink-0" />
-                    <SelectValue>{SORT_LABELS[sortOption]}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent align="end">
-                    <SelectItem value="ref_no_asc">Ref No (A–Z)</SelectItem>
-                    <SelectItem value="ref_no_desc">Ref No (Z–A)</SelectItem>
-                    <SelectItem value="created_at_desc">Newest first</SelectItem>
-                    <SelectItem value="created_at_asc">Oldest first</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-
-              <DataTableViewOptions
-                table={table}
-                columnLabels={REQUEST_COLUMN_LABELS}
+                    <Spinner className="size-3.5" />
+                    <span className="hidden sm:inline">Updating</span>
+                  </span>
+                )}
+                <DataTableViewOptions
+                  table={table}
+                  columnLabels={REQUEST_COLUMN_LABELS}
+                />
+              </>
+            }
+          >
+            <InputGroup className="w-full sm:max-w-xs">
+              <InputGroupAddon>
+                <Search />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={searchInputRef}
+                type="text"
+                value={search}
+                onChange={(e) => handleSearchInputChange(e.target.value)}
+                placeholder="Search ref, name, ID, department..."
+                aria-label="Search requests"
               />
-            </div>
-          </div>
+              {search ? (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={handleClearSearch}
+                    aria-label="Clear search"
+                  >
+                    <X />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              ) : (
+                <InputGroupAddon align="inline-end" className="hidden sm:flex">
+                  <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                    /
+                  </kbd>
+                </InputGroupAddon>
+              )}
+            </InputGroup>
+
+            <Tabs
+              value={statusFilter}
+              onValueChange={(val) => {
+                if (val === "all" || val === "pending" || val === "completed") {
+                  setStatusFilter(val);
+                }
+              }}
+            >
+              <TabsList>
+                <TabsTrigger value="pending">Pending</TabsTrigger>
+                <TabsTrigger value="completed">Provisioned</TabsTrigger>
+                <TabsTrigger value="all">All</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </DataTableToolbar>
 
           {/* Secondary Filter Strip: Scope Pills + Hospital + Assignee + Reset */}
           <div className="flex flex-col gap-2 border-t border-border/70 pt-2.5 xl:flex-row xl:items-center xl:justify-between">
@@ -521,29 +526,28 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                     ? summary.entitlement_counts[opt.countKey]
                     : undefined;
                 return (
-                  <button
+                  <Button
                     key={opt.value}
                     type="button"
+                    size="xs"
+                    variant={isActive ? "default" : "outline"}
                     onClick={() => setScopeFilter(opt.value)}
                     aria-pressed={isActive}
-                    className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      isActive
-                        ? "border-foreground/20 bg-foreground text-background"
-                        : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
                   >
-                    {Icon && <Icon className="size-3" />}
+                    {Icon && <Icon data-icon="inline-start" />}
                     <span>{opt.label}</span>
                     {count !== undefined && (
                       <span
                         className={`font-mono text-[10px] tabular-nums ${
-                          isActive ? "text-background/80" : "text-muted-foreground/80"
+                          isActive
+                            ? "text-primary-foreground/80"
+                            : "text-muted-foreground"
                         }`}
                       >
                         {count}
                       </span>
                     )}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -559,7 +563,12 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                   aria-label="Filter by hospital"
                   className="h-8 w-full sm:w-52 text-xs"
                 >
-                  <SelectValue placeholder="All hospitals" />
+                  <SelectValue>
+                    {hospitalFilter === "all"
+                      ? "All hospitals"
+                      : hospitalOptions.find((h) => h.code === hospitalFilter)
+                          ?.label || hospitalFilter}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All hospitals</SelectItem>
@@ -582,7 +591,20 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                     aria-label="Filter by assignee"
                     className="h-8 w-full sm:w-44 text-xs"
                   >
-                    <SelectValue placeholder="All assignees" />
+                    <SelectValue>
+                    {assigneeFilter === "all"
+                      ? "All assignees"
+                      : assigneeFilter === "me"
+                        ? "Assigned to me"
+                        : (() => {
+                            const match = assigneeOptions.find(
+                              (opt) => String(opt.id) === assigneeFilter,
+                            );
+                            return match
+                              ? `${match.username}${match.full_name ? ` (${match.full_name})` : ""}`
+                              : assigneeFilter;
+                          })()}
+                  </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All assignees</SelectItem>
@@ -656,6 +678,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
           totalPages={totalPages}
           totalRecords={totalRecords}
           visibleCount={filteredRecords.length}
+          pageSize={20}
           onPageChange={onPageChange}
           isLoading={isLoading || isFetching}
           itemLabel="requests"

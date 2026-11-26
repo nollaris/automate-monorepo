@@ -16,10 +16,10 @@ def export_csv(current_user: dict[str, Any] = Depends(get_current_user)):
     Exports user request records to CSV with UTF-8 BOM encoding.
     """
     current_mmyyyy = datetime.now().strftime("%m%Y")
-    assigned_user_id = (
+    operator_user_id = (
         int(current_user["id"]) if current_user.get("role") == "operator" else None
     )
-    records = db.get_all_records(assigned_user_id=assigned_user_id)
+    records = db.get_all_records(operator_user_id=operator_user_id)
     filename = f"Automate_{current_mmyyyy}.csv"
 
     csv_content = db.export_records_to_csv_string(records)

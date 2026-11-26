@@ -149,12 +149,15 @@ export function getUserColumns({
     {
       accessorKey: "role",
       header: "Role",
+      enableGlobalFilter: false,
+      filterFn: "equals",
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) => <RoleIndicator role={row.original.role} />,
     },
     {
       id: "hospitals",
       enableSorting: false,
+      enableGlobalFilter: false,
       header: "Hospitals",
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) => (
@@ -164,6 +167,12 @@ export function getUserColumns({
     {
       accessorKey: "is_active",
       header: "Status",
+      enableGlobalFilter: false,
+      filterFn: (row, _columnId, filterValue) => {
+        if (filterValue === "active") return Boolean(row.original.is_active);
+        if (filterValue === "disabled") return !row.original.is_active;
+        return true;
+      },
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) =>
         row.original.is_active ? (

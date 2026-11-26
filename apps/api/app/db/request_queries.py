@@ -183,19 +183,33 @@ SCOPE_TO_ACCOUNT_CODE: dict[str, str] = {
 }
 
 
-def get_request_filter_options(dsn: str | None = None) -> dict[str, Any]:
+def get_request_filter_options(
+    operator_user_id: int | None = None, dsn: str | None = None
+) -> dict[str, Any]:
     """Returns hospital and scope (account type) filter options from PostgreSQL."""
     ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT code, name_th, name_en, hospital_group
-            FROM public.hospitals
-            ORDER BY name_th ASC
-            """
-        )
+        if operator_user_id is not None:
+            cursor.execute(
+                """
+                SELECT h.code, h.name_th, h.name_en, h.hospital_group
+                FROM public.hospitals h
+                INNER JOIN public.user_hospitals uh ON uh.hospital_id = h.id
+                WHERE uh.user_id = %s
+                ORDER BY h.name_th ASC
+                """,
+                (operator_user_id,),
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT code, name_th, name_en, hospital_group
+                FROM public.hospitals
+                ORDER BY name_th ASC
+                """
+            )
         hospitals = [dict(row) for row in cursor.fetchall()]
 
         cursor.execute(
@@ -232,6 +246,7 @@ def get_all_records(
     scope_filter: str | None = None,
     hospital_filter: str | None = None,
     assigned_user_id: int | None = None,
+    operator_user_id: int | None = None,
     dsn: str | None = None,
 ) -> list[dict[str, Any]]:
     """Retrieves normalized request records formatted for backward compatibility + v2 metadata."""
@@ -254,6 +269,16 @@ def get_all_records(
                   AND req_a.user_id = %s
             )"""
             params.append(assigned_user_id)
+
+        if operator_user_id is not None:
+            sql += """ AND EXISTS (
+                SELECT 1
+                FROM public.request_hospitals rh
+                INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
+                WHERE rh.request_id = ur.id
+                  AND uh.user_id = %s
+            )"""
+            params.append(operator_user_id)
 
         if status_filter in ("pending", "completed"):
             sql += " AND COALESCE(ur.status, 'pending') = %s"
@@ -321,6 +346,7 @@ def get_paginated_records(
     scope_filter: str = "all",
     hospital_filter: str | None = None,
     assigned_user_id: int | None = None,
+    operator_user_id: int | None = None,
     page: int = 1,
     limit: int = 20,
     sort_by: str = "ref_no",
@@ -333,6 +359,7 @@ def get_paginated_records(
         scope_filter=scope_filter,
         hospital_filter=hospital_filter,
         assigned_user_id=assigned_user_id,
+        operator_user_id=operator_user_id,
         dsn=dsn,
     )
     reverse = order.lower() == "desc"
@@ -366,24 +393,38 @@ def get_paginated_records(
 
 
 def get_requests_summary(
-    assigned_user_id: int | None = None, dsn: str | None = None
+    assigned_user_id: int | None = None,
+    operator_user_id: int | None = None,
+    dsn: str | None = None,
 ) -> dict[str, Any]:
     """Returns aggregate counts and top 10 recent records (pending first, then newest)."""
     ensure_db_initialized(dsn)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
-        where_clause = ""
+        clauses: list[str] = []
         params: list[Any] = []
         if assigned_user_id is not None:
-            where_clause = """
-                WHERE EXISTS (
+            clauses.append(
+                """EXISTS (
                     SELECT 1 FROM public.request_assignees req_a
                     WHERE req_a.request_id = ur.id
                       AND req_a.user_id = %s
-                )
-            """
-            params = [assigned_user_id]
+                )"""
+            )
+            params.append(assigned_user_id)
+        if operator_user_id is not None:
+            clauses.append(
+                """EXISTS (
+                    SELECT 1
+                    FROM public.request_hospitals rh
+                    INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
+                    WHERE rh.request_id = ur.id
+                      AND uh.user_id = %s
+                )"""
+            )
+            params.append(operator_user_id)
+        where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
 
         cursor.execute(
             f"""
@@ -505,6 +546,31 @@ def is_user_assigned_to_request(
             INNER JOIN public.request_assignees ra ON ra.request_id = ur.id
             WHERE ur.ref_no = %s
               AND ra.user_id = %s
+            LIMIT 1
+            """,
+            (ref_no, user_id),
+        )
+        return cursor.fetchone() is not None
+    finally:
+        conn.close()
+
+
+def does_user_cover_request_hospital(
+    ref_no: str, user_id: int, dsn: str | None = None
+) -> bool:
+    """Checks whether the given user_id is assigned to at least one hospital on the request."""
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT 1
+            FROM public.user_requests ur
+            INNER JOIN public.request_hospitals rh ON rh.request_id = ur.id
+            INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
+            WHERE ur.ref_no = %s
+              AND uh.user_id = %s
             LIMIT 1
             """,
             (ref_no, user_id),
