@@ -45,7 +45,7 @@ USER appuser
 EXPOSE 8000
 
 HEALTHCHECK --interval=15s --timeout=5s --start-period=10s --retries=3 \
-    CMD ["python", "-c", "import os, urllib.parse, urllib.request; raw = os.environ.get('API_PORT') or os.environ.get('API_URL') or os.environ.get('NEXT_PUBLIC_API_URL') or os.environ.get('NEXT_PUBLIC_API') or ''; p = raw if str(raw).isdigit() else (urllib.parse.urlparse(raw).port or 8000); urllib.request.urlopen(f'http://127.0.0.1:{p}/health')"]
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
 
 # Single worker is required because sync job state (job_manager) is stored in-memory
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port $(python -c \"import os, urllib.parse; raw = os.environ.get('API_PORT') or os.environ.get('API_URL') or os.environ.get('NEXT_PUBLIC_API_URL') or os.environ.get('NEXT_PUBLIC_API') or ''; print(raw if str(raw).isdigit() else (urllib.parse.urlparse(raw).port or 8000))\") --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-*}\" --workers 1"]
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--workers", "1"]

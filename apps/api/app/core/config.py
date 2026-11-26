@@ -36,6 +36,17 @@ def load_env(env_path: str | None = None) -> None:
                 pass
 
 
+# Hardcoded internal defaults (not exposed as user-configurable env settings)
+JWT_ALGORITHM = "HS256"
+ACCESS_TOKEN_EXPIRE_MINUTES = 5
+REFRESH_TOKEN_EXPIRE_DAYS = 1
+COOKIE_SECURE = False
+ADMIN_USERNAME = "admin"
+PAOLO_BASE_URL = "https://automate.paolohospital.com"
+PAOLO_AUTH_URL = "https://automate-auth.phyathai.com"
+PAOLO_SKIP_EXISTING = True
+
+
 class Settings(BaseSettings):
     """Application settings validated via pydantic-settings with fail-fast secrets."""
 
@@ -46,12 +57,7 @@ class Settings(BaseSettings):
     )
 
     SECRET_KEY: str = ""
-    JWT_ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 5
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 1
-    COOKIE_SECURE: bool = False
 
-    ADMIN_USERNAME: str = "admin"
     ADMIN_PASSWORD: str = ""
 
     DATABASE_HOST: str = "localhost"
@@ -60,12 +66,6 @@ class Settings(BaseSettings):
     DATABASE_PASSWORD: str = ""
     DATABASE_NAME: str = "automate"
     DATABASE_URL: str | None = None
-
-    NEXT_PUBLIC_URL: str = ""
-
-    PAOLO_BASE_URL: str = "https://automate.paolohospital.com"
-    PAOLO_AUTH_URL: str = "https://automate-auth.phyathai.com"
-    PAOLO_SKIP_EXISTING: bool = True
 
     @model_validator(mode="after")
     def validate_and_build_settings(self) -> "Settings":

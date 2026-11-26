@@ -21,7 +21,7 @@ import {
 import { Label } from "@repo/ui/components/label";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import type { User } from "@/types";
 import { generateRandomPassword } from "@/lib/password";
 import {
@@ -135,7 +135,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
           className="space-y-4"
           noValidate
         >
-          {serverError && <StatusAlert tone="error" message={serverError} />}
+          {serverError && <StatusToast tone="error" message={serverError} />}
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">

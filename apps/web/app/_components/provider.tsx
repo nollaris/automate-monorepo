@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "next-themes";
+import { Toaster } from "sonner";
 import { AuthProvider } from "../_lib/auth-context";
 import { GlobalLoadingBar } from "./global-loading-bar";
 
@@ -31,6 +32,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <AuthProvider>
           <GlobalLoadingBar />
           {children}
+          <Toaster richColors closeButton position="top-right" />
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>

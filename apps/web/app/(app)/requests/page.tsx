@@ -25,7 +25,7 @@ import {
 } from "./_components/requests-table";
 import { StatusConfirmModal } from "./_components/status-confirm-modal";
 import { UploadModal } from "./_components/upload-modal";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
 import {
@@ -438,7 +438,7 @@ export default function RequestsPage() {
       {/* Workbench Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
             Provisioning Desk
           </h1>
           <p className="text-xs text-muted-foreground">
@@ -494,14 +494,14 @@ export default function RequestsPage() {
 
       {/* Feedback & Error Alerts */}
       {actionNotice && (
-        <StatusAlert
+        <StatusToast
           tone="success"
           message={actionNotice}
           onClose={() => setActionNotice(null)}
         />
       )}
       {isError && (
-        <StatusAlert
+        <StatusToast
           tone="error"
           message={
             error instanceof Error
@@ -513,7 +513,7 @@ export default function RequestsPage() {
       {(toggleStatusMutation.error ||
         deleteRecordMutation.error ||
         autoAssignMutation.error) && (
-        <StatusAlert
+        <StatusToast
           tone="error"
           message={
             toggleStatusMutation.error?.message ||

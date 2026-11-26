@@ -38,23 +38,12 @@ services:
       - no-new-privileges:true
     environment:
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
-      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
-      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-5}
-      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-1}
-      COOKIE_SECURE: "true"
-      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?ADMIN_PASSWORD is required}
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
       DATABASE_USER: ${DATABASE_USER:-automate}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD is required}
       DATABASE_NAME: ${DATABASE_NAME:-automate}
       DATABASE_URL: ${DATABASE_URL:-}
-      NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:?Set NEXT_PUBLIC_URL to the public web URL}
-      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:?Set FORWARDED_ALLOW_IPS to trusted proxy IPs}
-      PAOLO_BASE_URL: ${PAOLO_BASE_URL:-https://automate.paolohospital.com}
-      PAOLO_AUTH_URL: ${PAOLO_AUTH_URL:-https://automate-auth.phyathai.com}
-      PAOLO_SKIP_EXISTING: ${PAOLO_SKIP_EXISTING:-true}
       TZ: ${TZ:-Asia/Bangkok}
     shm_size: "1gb"
     depends_on:
@@ -64,8 +53,10 @@ services:
     healthcheck:
       test:
         [
-          "CMD-SHELL",
-          'python -c ''import os, urllib.parse, urllib.request; raw = os.environ.get("API_PORT") or os.environ.get("API_URL") or os.environ.get("NEXT_PUBLIC_API_URL") or os.environ.get("NEXT_PUBLIC_API") or ""; p = raw if str(raw).isdigit() else (urllib.parse.urlparse(raw).port or 8000); urllib.request.urlopen(f"http://127.0.0.1:{p}/health")''',
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
         ]
       interval: 10s
       timeout: 5s
@@ -79,9 +70,10 @@ services:
     security_opt:
       - no-new-privileges:true
     ports:
-      - "${WEB_BIND_IP:-127.0.0.1}:${WEB_PORT:-3000}:3000"
+      - "${WEB_BIND_IP:-127.0.0.1}:3000:3000"
     environment:
       API_URL: http://api:8000
+      PORT: 3000
       TZ: ${TZ:-Asia/Bangkok}
     depends_on:
       api:

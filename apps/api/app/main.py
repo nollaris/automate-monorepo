@@ -1,7 +1,6 @@
 """FastAPI application composition root."""
 
 import asyncio
-import os
 import sys
 from contextlib import asynccontextmanager
 
@@ -51,19 +50,10 @@ async def lifespan(app: FastAPI):
     yield
 
 
-def _register_middleware(app: FastAPI, active_settings: Settings) -> None:
-    cors_origins = list(_DEFAULT_CORS_ORIGINS)
-    public_web_url = (
-        (active_settings.NEXT_PUBLIC_URL or os.environ.get("NEXT_PUBLIC_URL") or "")
-        .strip()
-        .rstrip("/")
-    )
-    if public_web_url and public_web_url not in cors_origins:
-        cors_origins.append(public_web_url)
-
+def _register_middleware(app: FastAPI) -> None:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=cors_origins,
+        allow_origins=list(_DEFAULT_CORS_ORIGINS),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -114,7 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.settings = active_settings
-    _register_middleware(application, active_settings)
+    _register_middleware(application)
     register_exception_handlers(application)
     _register_health_routes(application)
     _register_routers(application)

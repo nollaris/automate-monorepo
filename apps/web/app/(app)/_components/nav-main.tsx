@@ -19,7 +19,13 @@ export interface NavItem {
   exact?: boolean;
 }
 
-export function NavMain({ label, items }: { label: string; items: NavItem[] }) {
+export function NavMain({
+  label,
+  items,
+}: {
+  label?: string;
+  items: NavItem[];
+}) {
   const pathname = usePathname();
   const { setOpenMobile } = useSidebar();
 
@@ -27,7 +33,7 @@ export function NavMain({ label, items }: { label: string; items: NavItem[] }) {
 
   return (
     <SidebarGroup>
-      <SidebarGroupLabel>{label}</SidebarGroupLabel>
+      {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
       <SidebarMenu>
         {items.map((item) => {
           const Icon = item.icon;

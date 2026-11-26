@@ -23,7 +23,7 @@ import {
 import { Label } from "@repo/ui/components/label";
 import { FormField } from "@/components/form-field";
 import { LoadingButton } from "@/components/loading-button";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import {
   Check,
   CheckCheck,
@@ -123,7 +123,7 @@ export function ChangePasswordForm({
       {/* Alerts */}
       {serverError && (
         <div className="mb-4">
-          <StatusAlert
+          <StatusToast
             tone="error"
             message={serverError}
             onClose={() => setServerError("")}
@@ -132,7 +132,7 @@ export function ChangePasswordForm({
       )}
       {success && (
         <div className="mb-4">
-          <StatusAlert
+          <StatusToast
             tone="success"
             message={success}
             onClose={variant === "section" ? () => setSuccess("") : undefined}

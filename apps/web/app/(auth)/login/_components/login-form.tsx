@@ -23,7 +23,7 @@ import {
 } from "@repo/ui/components/input-group";
 import { Label } from "@repo/ui/components/label";
 import { LoadingButton } from "@/components/loading-button";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import { Eye, EyeOff, Server } from "lucide-react";
 
 export function LoginForm() {
@@ -92,7 +92,7 @@ export function LoginForm() {
             noValidate
           >
             {serverError && (
-              <StatusAlert
+              <StatusToast
                 tone="error"
                 message={serverError}
                 onClose={() => setServerError("")}

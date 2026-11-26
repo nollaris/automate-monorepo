@@ -7,7 +7,7 @@ import { requestKeys } from "@/lib/query-keys";
 import type { KpiStats } from "@/types";
 import { Card, CardContent, CardHeader } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import { KpiCards } from "./kpi-cards";
 import { ProvisioningChart } from "./provisioning-chart";
 import { RecentRequestsTable } from "./recent-requests-table";
@@ -41,7 +41,7 @@ export function Dashboard() {
   return (
     <div className="w-full min-w-0 space-y-4">
       {isError && (
-        <StatusAlert
+        <StatusToast
           tone="error"
           message={
             error instanceof Error

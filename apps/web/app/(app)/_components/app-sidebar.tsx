@@ -31,7 +31,7 @@ const teams = [
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { user } = useAuth();
 
-  const provisioningItems: NavItem[] = [
+  const navItems: NavItem[] = [
     {
       title: "Overview",
       url: "/",
@@ -43,7 +43,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       url: "/requests",
       icon: Layers,
     },
-    ...(user?.role === "admin" || user?.role === "operator"
+    ...(user?.role === "admin"
       ? [
           {
             title: "Portal Sync",
@@ -52,9 +52,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           },
         ]
       : []),
-  ];
-
-  const adminItems: NavItem[] = [
     ...(user?.role === "admin"
       ? [
           {
@@ -86,8 +83,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <TeamSwitcher teams={teams} />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain label="Provisioning" items={provisioningItems} />
-        <NavMain label="Administration" items={adminItems} />
+        <NavMain items={navItems} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser />

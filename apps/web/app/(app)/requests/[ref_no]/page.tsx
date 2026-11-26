@@ -45,7 +45,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui/components/tabs";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import { ScopeBadgesList } from "@/components/scope-badges";
 import { StatusConfirmModal } from "../_components/status-confirm-modal";
 import { AuditTrailCard } from "../_components/audit-trail-card";
@@ -441,7 +441,7 @@ export default function RequestDetailPage({
   return (
     <div className="w-full space-y-4">
       {toggleStatusMutation.error && (
-        <StatusAlert
+        <StatusToast
           tone="error"
           message={
             toggleStatusMutation.error instanceof Error

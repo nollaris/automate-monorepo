@@ -53,7 +53,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import {
   getUserColumns,
   USER_COLUMN_LABELS,
@@ -300,7 +300,7 @@ export default function UsersPage() {
       )}
 
       {(usersQuery.isError || actionError) && (
-        <StatusAlert
+        <StatusToast
           tone="error"
           message={
             actionError ||

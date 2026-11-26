@@ -8,7 +8,7 @@ import { useAuth } from "@/app/_lib/auth-context";
 import { auditService } from "@/lib/api";
 import { logKeys } from "@/lib/query-keys";
 import { formatThaiDateTime } from "@/lib/date";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -143,7 +143,7 @@ export default function LogDetailPage() {
       )}
 
       {isError && (
-        <StatusAlert
+        <StatusToast
           tone="error"
           message={
             error instanceof Error

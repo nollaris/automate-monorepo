@@ -16,7 +16,6 @@ def test_create_app_is_deterministic_with_explicit_settings():
     custom = Settings(
         SECRET_KEY="x" * 32,
         DATABASE_URL="postgresql://user:pass@localhost:5432/custom_db",
-        NEXT_PUBLIC_URL="https://app.example.com/",
     )
     app_a = create_app(settings=custom)
     app_b = create_app(settings=custom)
@@ -33,10 +32,10 @@ def test_create_app_is_deterministic_with_explicit_settings():
     cors_res = client.options(
         "/api/v1/health",
         headers={
-            "Origin": "https://app.example.com",
+            "Origin": "http://localhost:3000",
             "Access-Control-Request-Method": "GET",
         },
     )
     assert (
-        cors_res.headers.get("access-control-allow-origin") == "https://app.example.com"
+        cors_res.headers.get("access-control-allow-origin") == "http://localhost:3000"
     )

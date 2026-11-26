@@ -28,7 +28,7 @@ import {
 import { Input } from "@repo/ui/components/input";
 import { Spinner } from "@repo/ui/components/spinner";
 import { ChangePasswordForm } from "../_components/change-password-form";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import {
   AlertTriangle,
   Calendar,
@@ -148,7 +148,7 @@ export default function SettingsPage() {
       </div>
 
       {isAdmin && actionError && (
-        <StatusAlert
+        <StatusToast
           tone="error"
           message={actionError}
           onClose={() => setActionError("")}
@@ -156,7 +156,7 @@ export default function SettingsPage() {
       )}
 
       {isAdmin && actionSuccess && (
-        <StatusAlert
+        <StatusToast
           tone="success"
           message={actionSuccess}
           onClose={() => setActionSuccess("")}

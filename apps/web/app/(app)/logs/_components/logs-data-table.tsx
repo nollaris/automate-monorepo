@@ -6,7 +6,7 @@ import { useAuth } from "@/app/_lib/auth-context";
 import { auditService } from "@/lib/api";
 import { logKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent } from "@repo/ui/components/card";
 import {
@@ -125,7 +125,7 @@ export function LogsDataTable() {
       <LogsHeader />
 
       {isError && (
-        <StatusAlert
+        <StatusToast
           tone="error"
           message={
             error instanceof Error ? error.message : "Failed to load audit logs"

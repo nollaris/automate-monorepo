@@ -20,3 +20,7 @@ node_modules/
 !.env.example
 .git/
 *.log
+
+# Others
+.implement_plan
+.agents

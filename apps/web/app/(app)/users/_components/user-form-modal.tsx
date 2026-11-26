@@ -30,7 +30,7 @@ import {
 } from "@repo/ui/components/select";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import type { User } from "@/types";
 import type { RequestHospitalFilterOption } from "@/lib/api";
 import { generateRandomPassword } from "@/lib/password";
@@ -191,7 +191,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
           className="space-y-4"
           noValidate
         >
-          {serverError && <StatusAlert tone="error" message={serverError} />}
+          {serverError && <StatusToast tone="error" message={serverError} />}
 
           {!isEdit && (
             <div className="space-y-1.5">

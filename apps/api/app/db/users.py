@@ -23,11 +23,7 @@ def seed_initial_admin(
 ) -> None:
     """Seeds default Admin from .env if system_users table has no admin."""
     config.load_env()
-    uname = (
-        (admin_username or os.environ.get("ADMIN_USERNAME") or config.ADMIN_USERNAME)
-        .strip()
-        .lower()
-    )
+    uname = (admin_username or config.ADMIN_USERNAME).strip().lower()
     pword = (
         admin_password
         if admin_password is not None

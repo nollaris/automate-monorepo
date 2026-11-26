@@ -1,9 +1,17 @@
 """Compatibility facade for `app.core.config`."""
 
 from .core.config import (  # noqa: F401
+    ACCESS_TOKEN_EXPIRE_MINUTES,
+    ADMIN_USERNAME,
     API_DIR,
     APP_DIR,
+    COOKIE_SECURE,
+    JWT_ALGORITHM,
     MONOREPO_ROOT,
+    PAOLO_AUTH_URL,
+    PAOLO_BASE_URL,
+    PAOLO_SKIP_EXISTING,
+    REFRESH_TOKEN_EXPIRE_DAYS,
     Settings,
     get_settings,
     load_env,
@@ -13,12 +21,7 @@ from .core.config import (  # noqa: F401
 settings = get_settings()
 
 SECRET_KEY = settings.SECRET_KEY
-JWT_ALGORITHM = settings.JWT_ALGORITHM
-ACCESS_TOKEN_EXPIRE_MINUTES = settings.ACCESS_TOKEN_EXPIRE_MINUTES
-REFRESH_TOKEN_EXPIRE_DAYS = settings.REFRESH_TOKEN_EXPIRE_DAYS
-COOKIE_SECURE = settings.COOKIE_SECURE
 
-ADMIN_USERNAME = settings.ADMIN_USERNAME
 ADMIN_PASSWORD = settings.ADMIN_PASSWORD
 
 DATABASE_HOST = settings.DATABASE_HOST
@@ -27,7 +30,3 @@ DATABASE_USER = settings.DATABASE_USER
 DATABASE_PASSWORD = settings.DATABASE_PASSWORD
 DATABASE_NAME = settings.DATABASE_NAME
 DATABASE_URL: str = settings.DATABASE_URL or ""
-
-PAOLO_BASE_URL = settings.PAOLO_BASE_URL
-PAOLO_AUTH_URL = settings.PAOLO_AUTH_URL
-PAOLO_SKIP_EXISTING = settings.PAOLO_SKIP_EXISTING

@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@repo/ui/components/button";
 import { AppDialog } from "@/components/app-dialog";
 import { LoadingButton } from "@/components/loading-button";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { FileText, UploadCloud, X } from "lucide-react";
@@ -121,7 +121,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       maxWidth="lg"
     >
       <div className="space-y-3.5">
-        {errorMsg && <StatusAlert tone="error" message={errorMsg} />}
+        {errorMsg && <StatusToast tone="error" message={errorMsg} />}
 
         {/* Dropzone */}
         <div

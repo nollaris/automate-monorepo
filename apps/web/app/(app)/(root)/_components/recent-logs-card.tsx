@@ -22,7 +22,7 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import { ArrowRight, History } from "lucide-react";
 
 interface RecentLogsCardProps {
@@ -59,7 +59,7 @@ export function RecentLogsCard({
       <CardContent className="flex-1 p-0">
         {isError ? (
           <div className="p-4">
-            <StatusAlert
+            <StatusToast
               tone="error"
               message={errorMessage || "Failed to load recent activity logs."}
             />

@@ -41,7 +41,7 @@ import { Label } from "@repo/ui/components/label";
 import { Progress } from "@repo/ui/components/progress";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { StatusAlert } from "@/components/status-alert";
+import { StatusToast } from "@/components/status-toast";
 import {
   SyncStageStepper,
   isAuthErrorMessage,
@@ -86,7 +86,7 @@ const NETWORK_SCOPES = [
 
 export default function SyncPage() {
   const { user } = useAuth();
-  const canSync = user?.role === "admin" || user?.role === "operator";
+  const canSync = user?.role === "admin";
   const queryClient = useQueryClient();
 
   const {
@@ -312,7 +312,7 @@ export default function SyncPage() {
       )}
 
       {nonAuthError && (
-        <StatusAlert
+        <StatusToast
           tone="error"
           message={nonAuthError}
           onClose={actionError ? () => setActionError("") : undefined}
@@ -390,7 +390,7 @@ export default function SyncPage() {
                 <CardContent className="flex flex-1 flex-col justify-between space-y-3">
                   <div className="space-y-3">
                     {hasAuthError && (
-                      <StatusAlert
+                      <StatusToast
                         tone="error"
                         title="Portal authentication failed"
                         message={`${rawError}. Verify your ${activeScopeMeta.name} username and password, then retry.`}

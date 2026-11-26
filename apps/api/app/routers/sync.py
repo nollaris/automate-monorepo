@@ -17,7 +17,7 @@ router = APIRouter(prefix="/api/v1/sync", tags=["sync"])
 
 @router.get("/scopes", response_model=ApiResponse[list[SyncScopeItem]])
 async def get_sync_scopes(
-    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+    user: dict[str, Any] = Depends(require_role("admin")),
 ):
     """Returns available hospital scopes for synchronization."""
     return api_success(data=sync_service.list_sync_scopes())
@@ -26,7 +26,7 @@ async def get_sync_scopes(
 @router.post("/jobs", status_code=status.HTTP_202_ACCEPTED)
 async def start_sync_job(
     payload: SyncRequest,
-    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+    user: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Starts a background sync job and returns immediately. Poll
@@ -45,7 +45,7 @@ async def start_sync_job(
 @router.post("/cancel")
 async def cancel_sync_job(
     job_id: str | None = None,
-    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+    user: dict[str, Any] = Depends(require_role("admin")),
 ):
     """Cancels a running sync job."""
     return api_success(data=sync_service.cancel_sync_job(job_id, actor=user))
@@ -54,7 +54,7 @@ async def cancel_sync_job(
 @router.get("/history", response_model=ApiResponse[list[dict[str, Any]]])
 async def get_sync_history_list(
     limit: int = 30,
-    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+    user: dict[str, Any] = Depends(require_role("admin")),
 ):
     """Returns past sync history records from PostgreSQL."""
     return api_success(data=sync_service.get_sync_history(limit=limit))
@@ -62,7 +62,7 @@ async def get_sync_history_list(
 
 @router.get("/jobs/current")
 async def get_current_sync_job(
-    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+    user: dict[str, Any] = Depends(require_role("admin")),
 ):
     """Running job (or the latest finished one); null when nothing has run."""
     return api_success(data=sync_service.get_current_sync_job())
@@ -72,7 +72,7 @@ async def get_current_sync_job(
 async def get_sync_job(
     job_id: str,
     log_offset: int | None = Query(default=None, ge=0),
-    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+    user: dict[str, Any] = Depends(require_role("admin")),
 ):
     return api_success(data=sync_service.get_sync_job(job_id, log_offset=log_offset))
 
@@ -80,7 +80,7 @@ async def get_sync_job(
 @router.post("/paolo")
 async def start_paolo_sync(
     payload: SyncRequest,
-    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+    user: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
     Initiates synchronization from https://automate.paolohospital.com/
