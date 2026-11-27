@@ -13,7 +13,7 @@ import type {
   RequestHospitalFilterOption,
   RequestsSummaryResponse,
 } from "@/lib/api";
-import type { RequestScopeFilter } from "../page";
+import type { RequestScopeFilter } from "./requests-queue";
 import { Button } from "@repo/ui/components/button";
 import {
   DataTable,

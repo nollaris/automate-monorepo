@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { SidebarInset, SidebarProvider } from "@repo/ui/components/sidebar";
 import { Skeleton } from "@repo/ui/components/skeleton";
@@ -10,13 +10,22 @@ import { SiteHeader } from "./site-header";
 import { useAuth } from "@/app/_lib/auth-context";
 
 interface AppShellProps {
-  defaultOpen: boolean;
   children: React.ReactNode;
 }
 
-export function AppShell({ defaultOpen, children }: AppShellProps) {
+export function AppShell({ children }: AppShellProps) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+
+  useEffect(() => {
+    const match = document.cookie
+      .split("; ")
+      .find((row) => row.startsWith("sidebar_state="));
+    if (match) {
+      setSidebarOpen(match.split("=")[1] !== "false");
+    }
+  }, []);
 
   useEffect(() => {
     if (!isLoading && !user) {
@@ -33,7 +42,7 @@ export function AppShell({ defaultOpen, children }: AppShellProps) {
       >
         <div
           className={`hidden md:flex shrink-0 flex-col justify-between p-2 border-r border-border bg-sidebar ${
-            defaultOpen ? "w-64" : "w-12"
+            sidebarOpen ? "w-64" : "w-12"
           }`}
         >
           <div className="space-y-4">
@@ -74,7 +83,8 @@ export function AppShell({ defaultOpen, children }: AppShellProps) {
   return (
     <>
       <SidebarProvider
-        defaultOpen={defaultOpen}
+        open={sidebarOpen}
+        onOpenChange={setSidebarOpen}
         className={
           mustChangePassword
             ? "bg-background pointer-events-none select-none"

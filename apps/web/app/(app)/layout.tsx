@@ -1,14 +1,10 @@
 import React from "react";
-import { cookies } from "next/headers";
 import { AppShell } from "./_components/app-shell";
 
-export default async function AppLayout({
+export default function AppLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const cookieStore = await cookies();
-  const defaultOpen = cookieStore.get("sidebar_state")?.value !== "false";
-
-  return <AppShell defaultOpen={defaultOpen}>{children}</AppShell>;
+  return <AppShell>{children}</AppShell>;
 }
