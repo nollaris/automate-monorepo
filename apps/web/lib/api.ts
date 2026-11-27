@@ -99,10 +99,54 @@ export async function requestRefreshToken(): Promise<string | null> {
   return refreshPromise;
 }
 
+const DATA_TABLE_PATH =
+  /\/api\/v1\/(logs|requests|requests\/summary|requests\/filters)\/?$/;
+const DATA_TABLE_MAX_CALLS = 50; // keep below the API limit (60 / 10s)
+const DATA_TABLE_WINDOW_MS = 10_000;
+const dataTableCallTimes: number[] = [];
+
+function abortError(): Error {
+  return new DOMException("The operation was aborted.", "AbortError");
+}
+
+/** Client-side limiter: delays data-table GETs instead of triggering 429s. */
+async function waitForDataTableSlot(
+  url: string,
+  init: RequestInit,
+): Promise<void> {
+  const method = (init.method || "GET").toUpperCase();
+  if (method !== "GET") return;
+  let pathname: string;
+  try {
+    pathname = new URL(url, "http://localhost").pathname;
+  } catch {
+    return;
+  }
+  if (!DATA_TABLE_PATH.test(pathname)) return;
+
+  for (;;) {
+    if (init.signal?.aborted) throw abortError();
+    const now = Date.now();
+    while (
+      dataTableCallTimes.length > 0 &&
+      now - dataTableCallTimes[0]! >= DATA_TABLE_WINDOW_MS
+    ) {
+      dataTableCallTimes.shift();
+    }
+    if (dataTableCallTimes.length < DATA_TABLE_MAX_CALLS) {
+      dataTableCallTimes.push(now);
+      return;
+    }
+    const wait = DATA_TABLE_WINDOW_MS - (now - dataTableCallTimes[0]!) + 10;
+    await new Promise<void>((resolve) => setTimeout(resolve, wait));
+  }
+}
+
 export async function authFetch(
   url: string,
   init: RequestInit = {},
 ): Promise<Response> {
+  await waitForDataTableSlot(url, init);
   const token =
     typeof window !== "undefined" ? localStorage.getItem("token") : null;
   const headers = new Headers(init.headers || {});

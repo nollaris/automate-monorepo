@@ -87,9 +87,9 @@ def test_operator_request_access_and_status_transitions():
     assert completed.json()["data"]["completed_by_username"] == "op_char_pt1"
 
     reopened = op_client.patch("/api/v1/requests/CHAR-PT1-001/status")
-    assert reopened.status_code == 200
-    assert reopened.json()["data"]["status"] == "pending"
-    assert reopened.json()["data"]["completed_by"] is None
+    # Only admins may re-open a completed request
+    assert reopened.status_code == 403
+    assert reopened.json()["error"]["code"] == "FORBIDDEN"
 
 
 def test_common_http_error_envelopes():

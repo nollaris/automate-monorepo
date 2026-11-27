@@ -24,12 +24,14 @@ export const REQUEST_COLUMN_LABELS: Record<string, string> = {
 
 interface GetRequestColumnsOptions {
   canEdit: boolean;
+  canReopen?: boolean;
   onToggleStatus: (refNo: string) => void;
   onRequestStatusChange?: (record: RequestRecord) => void;
 }
 
 export function getRequestColumns({
   canEdit,
+  canReopen = false,
   onToggleStatus,
   onRequestStatusChange,
 }: GetRequestColumnsOptions): ColumnDef<RequestRecord>[] {
@@ -176,7 +178,7 @@ export function getRequestColumns({
 
         return (
           <div onClick={(e) => e.stopPropagation()} className="inline-flex">
-            {canEdit ? (
+            {canEdit && (!isCompleted || canReopen) ? (
               <Badge
                 variant="outline"
                 className={`cursor-pointer ${statusColorClass}`}

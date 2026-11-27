@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query
 
 from .. import database as db
 from ..dependencies import get_current_user, require_role
+from ..core.rate_limit import data_table_rate_limit
 from ..form_parser import COLUMNS
 from ..schemas.common import ApiMeta, ApiResponse, MessageData, api_success
 from ..schemas.request import (
@@ -22,8 +23,16 @@ from ..services.request_service import (  # noqa: F401
 router = APIRouter(prefix="/api/v1/requests", tags=["requests"])
 
 
-@router.get("", response_model=ApiResponse[list[dict[str, Any]]])
-@router.get("/", response_model=ApiResponse[list[dict[str, Any]]])
+@router.get(
+    "",
+    response_model=ApiResponse[list[dict[str, Any]]],
+    dependencies=[Depends(data_table_rate_limit)],
+)
+@router.get(
+    "/",
+    response_model=ApiResponse[list[dict[str, Any]]],
+    dependencies=[Depends(data_table_rate_limit)],
+)
 def get_requests(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=200),
@@ -73,7 +82,11 @@ def get_requests(
     return api_success(data=paginated["records"], meta=meta)
 
 
-@router.get("/summary", response_model=ApiResponse[dict[str, Any]])
+@router.get(
+    "/summary",
+    response_model=ApiResponse[dict[str, Any]],
+    dependencies=[Depends(data_table_rate_limit)],
+)
 def get_requests_summary(
     q: str | None = Query(default=None),
     status_filter: Literal["all", "pending", "completed"] = Query(
@@ -104,7 +117,11 @@ def get_requests_summary(
     return api_success(data=summary)
 
 
-@router.get("/filters", response_model=ApiResponse[dict[str, Any]])
+@router.get(
+    "/filters",
+    response_model=ApiResponse[dict[str, Any]],
+    dependencies=[Depends(data_table_rate_limit)],
+)
 def get_request_filters(
     current_user: dict[str, Any] = Depends(get_current_user),
 ):

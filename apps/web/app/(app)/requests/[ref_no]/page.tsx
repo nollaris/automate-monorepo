@@ -549,6 +549,12 @@ export default function RequestDetailPage({
                   id="provisioning-status-switch"
                   checked={isCompleted}
                   onCheckedChange={() => handleToggle()}
+                  disabled={isCompleted && user?.role !== "admin"}
+                  title={
+                    isCompleted && user?.role !== "admin"
+                      ? "Only admins can re-open a request"
+                      : undefined
+                  }
                   size="sm"
                 />
                 <span className="text-xs font-medium select-none">

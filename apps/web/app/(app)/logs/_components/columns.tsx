@@ -21,7 +21,13 @@ export const LOG_COLUMN_LABELS: Record<string, string> = {
   details: "Details",
 };
 
-export function getLogColumns(): ColumnDef<AuditLog>[] {
+export interface GetLogColumnsOptions {
+  getViewHref?: (id: number) => string;
+}
+
+export function getLogColumns(
+  options?: GetLogColumnsOptions,
+): ColumnDef<AuditLog>[] {
   return [
     {
       accessorKey: "timestamp",
@@ -104,18 +110,23 @@ export function getLogColumns(): ColumnDef<AuditLog>[] {
         headerClassName: "text-right",
         cellClassName: "text-right whitespace-nowrap",
       },
-      cell: ({ row }) => (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          nativeButton={false}
-          render={<Link href={`/logs/${row.original.id}`} />}
-          aria-label={`View details for event ${row.original.id}`}
-          title="View details"
-        >
-          <Eye />
-        </Button>
-      ),
+      cell: ({ row }) => {
+        const href = options?.getViewHref
+          ? options.getViewHref(row.original.id)
+          : `/logs/${row.original.id}`;
+        return (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            nativeButton={false}
+            render={<Link href={href} />}
+            aria-label={`View details for event ${row.original.id}`}
+            title="View details"
+          >
+            <Eye />
+          </Button>
+        );
+      },
     },
   ];
 }

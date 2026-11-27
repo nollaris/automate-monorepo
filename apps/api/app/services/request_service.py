@@ -142,7 +142,9 @@ def get_audit_trails_for_request(
 
 
 def update_request_status(ref_no: str, actor: dict[str, Any]) -> StatusUpdateData:
-    get_authorized_request(ref_no, actor)
+    record = get_authorized_request(ref_no, actor)
+    if record.get("status") == "completed" and actor.get("role") != "admin":
+        raise AuthorizationError("Only admins can re-open a completed request")
     result = db.toggle_request_status_detail(
         ref_no=ref_no,
         actor_user_id=actor.get("id"),

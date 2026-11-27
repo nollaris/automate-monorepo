@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useState, useMemo, useRef } from "react";
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+  useRef,
+  useCallback,
+} from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/app/_lib/auth-context";
 import { auditService } from "@/lib/api";
@@ -39,6 +45,23 @@ import { LogsHeader } from "./logs-header";
 import { getLogColumns, LOG_COLUMN_LABELS } from "./columns";
 import { Logs, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
 
+const VALID_LIMITS = [20, 50, 100] as const;
+
+function buildLogsQueryString(options: {
+  page: number;
+  limit: number;
+  search: string;
+  selectedAction: string;
+}): string {
+  const params = new URLSearchParams();
+  if (options.page > 1) params.set("page", String(options.page));
+  if (options.limit !== 20) params.set("limit", String(options.limit));
+  if (options.search) params.set("q", options.search);
+  if (options.selectedAction) params.set("action", options.selectedAction);
+  const qs = params.toString();
+  return qs ? `/logs?${qs}` : "/logs";
+}
+
 export function LogsDataTable() {
   const { user } = useAuth();
   const canViewLogs = user?.role === "admin" || user?.role === "audit";
@@ -49,9 +72,45 @@ export function LogsDataTable() {
   const [search, setSearch] = useState("");
   const [selectedAction, setSelectedAction] = useState("");
 
+  const hasInitializedUrlRef = useRef(false);
   const debouncedSearch = useDebouncedValue(search, 300);
 
   const tableContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlPage = Number(params.get("page"));
+    if (Number.isInteger(urlPage) && urlPage >= 1) {
+      setPage(urlPage);
+    }
+    const urlLimit = Number(params.get("limit"));
+    if ((VALID_LIMITS as readonly number[]).includes(urlLimit)) {
+      setLimit(urlLimit);
+    }
+    const urlQ = params.get("q");
+    if (urlQ !== null) {
+      setSearch(urlQ);
+    }
+    const urlAction = params.get("action");
+    if (urlAction !== null) {
+      setSelectedAction(urlAction);
+    }
+    hasInitializedUrlRef.current = true;
+  }, []);
+
+  useEffect(() => {
+    if (!hasInitializedUrlRef.current) return;
+    const targetUrl = buildLogsQueryString({
+      page,
+      limit,
+      search: debouncedSearch,
+      selectedAction,
+    });
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (currentUrl !== targetUrl) {
+      window.history.replaceState(null, "", targetUrl);
+    }
+  }, [page, limit, debouncedSearch, selectedAction]);
 
   const queryParams = useMemo(
     () => ({
@@ -63,19 +122,20 @@ export function LogsDataTable() {
     [page, limit, debouncedSearch, selectedAction],
   );
 
-  const { data, isLoading, isFetching, isError, error } = useQuery({
-    queryKey: logKeys.list(queryParams),
-    queryFn: ({ signal }) => auditService.getLogs(queryParams, signal),
-    enabled: canViewLogs,
-    placeholderData: keepPreviousData,
-    refetchOnWindowFocus: false,
-    refetchInterval: false,
-  });
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error } =
+    useQuery({
+      queryKey: logKeys.list(queryParams),
+      queryFn: ({ signal }) => auditService.getLogs(queryParams, signal),
+      enabled: canViewLogs,
+      placeholderData: keepPreviousData,
+      refetchOnWindowFocus: false,
+      refetchInterval: false,
+    });
 
   const logs = data?.logs ?? [];
   const totalPages = data?.meta?.total_pages ?? 1;
   const totalLogs = data?.meta?.total ?? 0;
-  const loading = isLoading;
+  const loading = isLoading || isPlaceholderData;
 
   const handlePageChange = (newPage: number) => {
     if (newPage < 1 || newPage > totalPages || newPage === page || isFetching)
@@ -95,7 +155,28 @@ export function LogsDataTable() {
     setPage(1);
   };
 
-  const columns = useMemo(() => getLogColumns(), []);
+  const currentListUrl = useMemo(
+    () =>
+      buildLogsQueryString({
+        page,
+        limit,
+        search: debouncedSearch,
+        selectedAction,
+      }),
+    [page, limit, debouncedSearch, selectedAction],
+  );
+
+  const getViewHref = useCallback(
+    (id: number) => {
+      const base = `/logs/${id}`;
+      return currentListUrl !== "/logs"
+        ? `${base}?returnTo=${encodeURIComponent(currentListUrl)}`
+        : base;
+    },
+    [currentListUrl],
+  );
+
+  const columns = useMemo(() => getLogColumns({ getViewHref }), [getViewHref]);
 
   const hasActiveFilters = Boolean(search || selectedAction);
 

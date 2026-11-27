@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/app/_lib/auth-context";
 import { auditService } from "@/lib/api";
@@ -54,7 +54,14 @@ function formatJson(val: string | Record<string, unknown> | null): string {
 
 export default function LogDetailPage() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const id = (params?.id as string | undefined) ?? "";
+  const rawReturnTo = searchParams.get("returnTo");
+  const backHref =
+    rawReturnTo &&
+    (rawReturnTo === "/logs" || rawReturnTo.startsWith("/logs?"))
+      ? rawReturnTo
+      : "/logs";
 
   const { user } = useAuth();
   const canViewLogs = user?.role === "admin" || user?.role === "audit";
@@ -108,7 +115,7 @@ export default function LogDetailPage() {
           variant="ghost"
           size="sm"
           nativeButton={false}
-          render={<Link href="/logs" />}
+          render={<Link href={backHref} />}
         >
           <ArrowLeft data-icon="inline-start" />
           <span>Back to Audit Logs</span>

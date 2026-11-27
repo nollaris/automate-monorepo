@@ -3,6 +3,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from .. import database as db
+from ..core.rate_limit import data_table_rate_limit
 from ..dependencies import require_role
 from ..schemas import (
     ApiMeta,
@@ -16,8 +17,16 @@ from ..schemas import (
 router = APIRouter(prefix="/api/v1/logs", tags=["Audit Logs"])
 
 
-@router.get("", response_model=ApiResponse[AuditLogListData])
-@router.get("/", response_model=ApiResponse[AuditLogListData])
+@router.get(
+    "",
+    response_model=ApiResponse[AuditLogListData],
+    dependencies=[Depends(data_table_rate_limit)],
+)
+@router.get(
+    "/",
+    response_model=ApiResponse[AuditLogListData],
+    dependencies=[Depends(data_table_rate_limit)],
+)
 def list_audit_logs(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=50, ge=1, le=200),

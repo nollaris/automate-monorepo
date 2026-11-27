@@ -219,7 +219,10 @@ export default function RequestsPage() {
       assigneeFilter,
       sortOption,
     });
-    router.replace(targetUrl, { scroll: false });
+    const currentUrl = `${window.location.pathname}${window.location.search}`;
+    if (currentUrl !== targetUrl) {
+      window.history.replaceState(null, "", targetUrl);
+    }
   }, [
     page,
     debouncedSearch,
@@ -228,7 +231,6 @@ export default function RequestsPage() {
     hospitalFilter,
     assigneeFilter,
     sortOption,
-    router,
   ]);
 
   // Modals state
@@ -274,7 +276,8 @@ export default function RequestsPage() {
     [queryParams],
   );
 
-  const { data, isLoading, isFetching, isError, error } = useQuery({
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error } =
+    useQuery({
     queryKey: listQueryKey,
     queryFn: ({ signal }) =>
       requestService.getData({
@@ -589,7 +592,7 @@ export default function RequestsPage() {
       <div className="w-full">
         <RequestsTable
           records={records}
-          isLoading={isLoading}
+          isLoading={isLoading || isPlaceholderData}
           isFetching={isFetching}
           summary={summaryData}
           onToggleStatus={handleToggleStatus}
@@ -600,6 +603,7 @@ export default function RequestsPage() {
           onRowClick={handleRowClick}
           getViewHref={getViewHref}
           canEdit={canEdit}
+          canReopen={user?.role === "admin"}
           isAdmin={isAdmin}
           exportUrl={exportUrl}
           page={page}

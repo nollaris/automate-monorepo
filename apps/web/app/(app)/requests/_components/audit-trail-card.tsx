@@ -21,16 +21,7 @@ import {
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem } from "@/types";
-import {
-  ArrowDownUp,
-  CheckCircle2,
-  CircleDot,
-  Clock,
-  History,
-  MessageSquareText,
-  Send,
-  XCircle,
-} from "lucide-react";
+import { ArrowDownUp, History, MessageSquareText } from "lucide-react";
 
 type AuditOutcome = "approved" | "rejected" | "pending" | "submitted" | "neutral";
 
@@ -62,59 +53,13 @@ function hasMeaningfulComment(comment?: string | null): boolean {
   return trimmed.length > 0 && trimmed !== "-";
 }
 
-function getActorInitials(actor?: string | null): string {
-  const cleaned = (actor || "").trim();
-  if (!cleaned || cleaned === "-") return "?";
-  const parts = cleaned.split(/\s+/).filter(Boolean);
-  if (parts.length === 1) {
-    return parts[0]!.slice(0, 2).toUpperCase();
-  }
-  return `${parts[0]![0] || ""}${parts[1]![0] || ""}`.toUpperCase();
-}
-
-const OUTCOME_STYLES: Record<
-  AuditOutcome,
-  {
-    nodeClass: string;
-    badgeClass: string;
-    commentBorderClass: string;
-    Icon: React.ComponentType<{ className?: string }>;
-  }
-> = {
-  approved: {
-    nodeClass:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-    badgeClass:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-    commentBorderClass: "border-l-emerald-500/60",
-    Icon: CheckCircle2,
-  },
-  rejected: {
-    nodeClass: "border-destructive/30 bg-destructive/10 text-destructive",
-    badgeClass: "border-destructive/30 bg-destructive/10 text-destructive",
-    commentBorderClass: "border-l-destructive",
-    Icon: XCircle,
-  },
-  pending: {
-    nodeClass:
-      "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-    badgeClass:
-      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
-    commentBorderClass: "border-l-amber-500/60",
-    Icon: Clock,
-  },
-  submitted: {
-    nodeClass: "border-primary/30 bg-primary/10 text-primary",
-    badgeClass: "border-primary/30 bg-primary/10 text-primary",
-    commentBorderClass: "border-l-primary/60",
-    Icon: Send,
-  },
-  neutral: {
-    nodeClass: "border-border bg-muted text-muted-foreground",
-    badgeClass: "border-border bg-muted/50 text-muted-foreground",
-    commentBorderClass: "border-l-border",
-    Icon: CircleDot,
-  },
+// The dot is the only place outcome color is used; everything else stays neutral.
+const DOT_CLASS: Record<AuditOutcome, string> = {
+  approved: "bg-emerald-500",
+  rejected: "bg-destructive",
+  pending: "bg-amber-500",
+  submitted: "bg-primary",
+  neutral: "bg-muted-foreground",
 };
 
 export function AuditTrailCard({
@@ -134,18 +79,20 @@ export function AuditTrailCard({
     [auditTrails],
   );
 
-  const visibleTrails = useMemo(() => {
-    if (!commentsOnly) return sortedTrails;
-    return sortedTrails.filter((t) => hasMeaningfulComment(t.comment));
-  }, [sortedTrails, commentsOnly]);
+  const visibleTrails = useMemo(
+    () =>
+      commentsOnly
+        ? sortedTrails.filter((t) => hasMeaningfulComment(t.comment))
+        : sortedTrails,
+    [sortedTrails, commentsOnly],
+  );
 
   const latestSyncedAt = useMemo(() => {
-    const syncedValues = auditTrails
+    const synced = auditTrails
       .map((t) => t.synced_at)
-      .filter((v): v is string => Boolean(v));
-    if (syncedValues.length === 0) return null;
-    syncedValues.sort();
-    return syncedValues[syncedValues.length - 1] ?? null;
+      .filter((v): v is string => Boolean(v))
+      .sort();
+    return synced[synced.length - 1] ?? null;
   }, [auditTrails]);
 
   return (
@@ -158,14 +105,15 @@ export function AuditTrailCard({
         <CardDescription>
           {latestSyncedAt
             ? `Last synced from Automate at ${formatThaiDateTime(latestSyncedAt)}`
-            : "Chronological approval and workflow events synced from Automate"}
+            : "Approval and workflow events synced from Automate"}
         </CardDescription>
         <CardAction className="flex flex-wrap items-center gap-1.5">
-          {auditTrails.length > 0 && commentCount > 0 && (
+          {commentCount > 0 && (
             <Button
               type="button"
               size="xs"
               variant={commentsOnly ? "secondary" : "outline"}
+              aria-pressed={commentsOnly}
               onClick={() => setCommentsOnly((prev) => !prev)}
             >
               <MessageSquareText data-icon="inline-start" />
@@ -186,8 +134,7 @@ export function AuditTrailCard({
             </Button>
           )}
           <Badge variant="secondary" className="font-mono tabular-nums">
-            {auditTrails.length}{" "}
-            {auditTrails.length === 1 ? "entry" : "entries"}
+            {auditTrails.length} {auditTrails.length === 1 ? "entry" : "entries"}
           </Badge>
         </CardAction>
       </CardHeader>
@@ -200,15 +147,9 @@ export function AuditTrailCard({
             className="space-y-4"
           >
             {[0, 1, 2].map((item) => (
-              <div key={item} className="flex items-start gap-3">
-                <Skeleton className="size-7 shrink-0 rounded-full" />
-                <div className="flex-1 space-y-2 pt-0.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <Skeleton className="h-4 w-48" />
-                    <Skeleton className="h-3.5 w-32" />
-                  </div>
-                  <Skeleton className="h-3.5 w-36" />
-                </div>
+              <div key={item} className="space-y-1.5 border-l pl-4">
+                <Skeleton className="h-4 w-56" />
+                <Skeleton className="h-3.5 w-32" />
               </div>
             ))}
           </div>
@@ -232,93 +173,55 @@ export function AuditTrailCard({
               </EmptyMedia>
               <EmptyTitle>No entries with notes</EmptyTitle>
               <EmptyDescription>
-                None of the {auditTrails.length} audit trail entries include a
-                comment.
+                None of the {auditTrails.length} entries include a comment.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
-          <ol className="relative space-y-0">
+          <ol className="space-y-3">
             {visibleTrails.map((trail, idx) => {
               const outcome = classifyAuditOutcome(trail);
-              const { nodeClass, badgeClass, commentBorderClass, Icon } =
-                OUTCOME_STYLES[outcome];
-              const isLast = idx === visibleTrails.length - 1;
-              const showStatusBadge =
+              const showStatus =
                 Boolean(trail.status) && trail.status !== trail.action;
               const showComment = hasMeaningfulComment(trail.comment);
-              const formattedTime = formatThaiDateTime(trail.action_at, {
-                includeSeconds: true,
-              });
 
               return (
                 <li
                   key={trail.id ?? `${trail.seq}-${idx}`}
-                  className="relative flex gap-3.5 pb-5 last:pb-0"
+                  className="relative border-l pl-4 text-xs"
                 >
-                  {!isLast && (
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-7 bottom-0 left-3.5 w-px -translate-x-1/2 bg-border"
-                    />
-                  )}
-
                   <span
                     aria-hidden="true"
-                    className={`relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border ${nodeClass}`}
-                  >
-                    <Icon className="size-3.5" />
-                  </span>
-
-                  <div className="min-w-0 flex-1 pt-0.5">
-                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {Number.isFinite(trail.seq) && (
-                          <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
-                            #{String(trail.seq).padStart(2, "0")}
-                          </span>
-                        )}
-                        <span className="text-sm font-medium text-foreground">
-                          {trail.action || trail.status || "Updated"}
+                    className={`absolute top-1.5 left-[-4.5px] size-2 rounded-full ${DOT_CLASS[outcome]}`}
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium">
+                        {showStatus
+                          ? `${trail.action} · ${trail.status}`
+                          : trail.action || trail.status || "Updated"}
+                      </span>
+                      <span className="text-muted-foreground">
+                        by{" "}
+                        <span className="font-medium text-foreground">
+                          {trail.action_by || "System"}
                         </span>
-                        {showStatusBadge && (
-                          <Badge
-                            variant="outline"
-                            className={`font-medium ${badgeClass}`}
-                          >
-                            {trail.status}
-                          </Badge>
-                        )}
-                      </div>
-
-                      <time
-                        dateTime={trail.action_at || undefined}
-                        className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground"
-                      >
-                        {formattedTime}
-                      </time>
-                    </div>
-
-                    <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex size-4.5 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] font-semibold text-foreground"
-                      >
-                        {getActorInitials(trail.action_by)}
-                      </span>
-                      <span className="truncate font-medium text-foreground/90">
-                        {trail.action_by || "System"}
                       </span>
                     </div>
-
-                    {showComment && (
-                      <div
-                        className={`mt-2 max-w-[70ch] rounded-md border border-l-2 bg-muted/35 px-3 py-2 text-xs leading-relaxed text-foreground/90 ${commentBorderClass}`}
-                      >
-                        {trail.comment}
-                      </div>
-                    )}
+                    <time
+                      dateTime={trail.action_at || undefined}
+                      className="font-mono text-[11px] text-muted-foreground"
+                    >
+                      {formatThaiDateTime(trail.action_at, {
+                        includeSeconds: true,
+                      })}
+                    </time>
                   </div>
+                  {showComment && (
+                    <p className="mt-1 max-w-prose whitespace-pre-wrap rounded-md border bg-muted/30 px-2.5 py-1 text-muted-foreground">
+                      {trail.comment.trim()}
+                    </p>
+                  )}
                 </li>
               );
             })}

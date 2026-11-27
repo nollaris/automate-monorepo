@@ -15,7 +15,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
           queries: {
             staleTime: 30_000,
             refetchOnWindowFocus: false,
-            retry: 1,
+            retry: (failureCount, error) =>
+              failureCount < 1 &&
+              !/too many requests/i.test(
+                error instanceof Error ? error.message : "",
+              ),
           },
         },
       }),

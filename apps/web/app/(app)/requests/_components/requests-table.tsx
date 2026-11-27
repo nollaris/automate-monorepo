@@ -77,6 +77,7 @@ interface RequestsTableProps {
   onRowClick?: (record: RequestRecord) => void;
   getViewHref?: (refNo: string) => string;
   canEdit: boolean;
+  canReopen?: boolean;
   isAdmin: boolean;
   exportUrl: string;
   page?: number;
@@ -173,6 +174,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   onOpenView,
   onRowClick,
   canEdit,
+  canReopen,
   page = 1,
   totalPages = 1,
   totalRecords,
@@ -382,10 +384,11 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     () =>
       getRequestColumns({
         canEdit,
+        canReopen,
         onToggleStatus,
         onRequestStatusChange,
       }),
-    [canEdit, onRequestStatusChange, onToggleStatus],
+    [canEdit, canReopen, onRequestStatusChange, onToggleStatus],
   );
 
   const hasActiveFilters =
