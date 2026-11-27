@@ -524,6 +524,16 @@ export const userService = {
     return { users };
   },
 
+  async getUser(userId: number | string): Promise<User> {
+    const res = await authFetch(
+      `${API_BASE}/api/v1/users/${encodeURIComponent(String(userId))}`,
+    );
+    const data = await res.json();
+    if (!res.ok)
+      throw new Error(extractErrorMessage(data, "Failed to retrieve user"));
+    return data.data as User;
+  },
+
   async createUser(payload: {
     username: string;
     password: string;
@@ -708,6 +718,23 @@ export const syncService = {
         extractErrorMessage(data, "Failed to fetch sync history"),
       );
     return (data.data as SyncHistoryItem[]) || [];
+  },
+
+  /** Fetches a single sync history record by ID. */
+  async getHistoryItem(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<SyncHistoryItem> {
+    const res = await authFetch(
+      `${API_BASE}/api/v1/sync/history/${encodeURIComponent(id)}`,
+      { signal },
+    );
+    const data = await res.json().catch(() => null);
+    if (!res.ok)
+      throw new Error(
+        extractErrorMessage(data, "Failed to fetch sync history detail"),
+      );
+    return data.data as SyncHistoryItem;
   },
 
   async startSync(

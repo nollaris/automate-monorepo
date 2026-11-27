@@ -129,6 +129,38 @@ def get_sync_history(
         conn.close()
 
 
+def get_sync_history_item(
+    job_id: str,
+    dsn: str | None = None,
+) -> dict[str, Any] | None:
+    """Fetches a single sync history record by ID."""
+    job_uuid = _coerce_uuid_str(job_id)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id,
+                   scope,
+                   source,
+                   status,
+                   records_count,
+                   COALESCE(message, '') AS message,
+                   COALESCE(triggered_by, '') AS triggered_by,
+                   started_at,
+                   finished_at,
+                   COALESCE(logs, '') AS logs
+            FROM public.sync_history
+            WHERE id = %s::uuid
+            """,
+            (job_uuid,),
+        )
+        row = cursor.fetchone()
+        return dict(row) if row else None
+    finally:
+        conn.close()
+
+
 def clear_sync_history(dsn: str | None = None) -> int:
     """Clears all records in sync_history."""
     conn = get_db_connection(dsn)

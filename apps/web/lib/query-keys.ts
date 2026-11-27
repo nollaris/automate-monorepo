@@ -44,6 +44,8 @@ export const syncKeys = {
   all: ["sync"] as const,
   scopes: () => [...syncKeys.all, "scopes"] as const,
   history: (limit = 30) => [...syncKeys.all, "history", limit] as const,
+  historyDetail: (id: string) =>
+    [...syncKeys.all, "history", "detail", id] as const,
   current: () => [...syncKeys.all, "current"] as const,
   job: (id: string) => [...syncKeys.all, "job", id] as const,
 };
@@ -51,6 +53,8 @@ export const syncKeys = {
 export const userKeys = {
   all: ["users"] as const,
   list: () => [...userKeys.all, "list"] as const,
+  details: () => [...userKeys.all, "detail"] as const,
+  detail: (id: number | string) => [...userKeys.details(), String(id)] as const,
 };
 
 export const settingsKeys = {

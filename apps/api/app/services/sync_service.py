@@ -71,6 +71,13 @@ def get_sync_history(limit: int = 30) -> list[dict[str, Any]]:
     return db.get_sync_history(limit=limit)
 
 
+def get_sync_history_item(job_id: str) -> dict[str, Any]:
+    item = db.get_sync_history_item(job_id)
+    if not item:
+        raise NotFoundError("Sync history record not found")
+    return item
+
+
 def get_current_sync_job() -> dict[str, Any] | None:
     job = job_manager.current()
     return job.to_dict() if job else None

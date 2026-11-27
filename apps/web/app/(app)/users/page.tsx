@@ -4,8 +4,8 @@ import React, { useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/app/_lib/auth-context";
-import { requestService, userService } from "@/lib/api";
-import { requestKeys, userKeys } from "@/lib/query-keys";
+import { userService } from "@/lib/api";
+import { userKeys } from "@/lib/query-keys";
 import type { User } from "@/types";
 import {
   AlertDialog,
@@ -58,7 +58,6 @@ import {
   getUserColumns,
   USER_COLUMN_LABELS,
 } from "./_components/columns";
-import { UserFormModal } from "./_components/user-form-modal";
 import { ResetPasswordModal } from "./_components/reset-password-modal";
 import {
   Search,
@@ -81,7 +80,6 @@ export default function UsersPage() {
   const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  const [editingUser, setEditingUser] = useState<User | null>(null);
   const [resettingUser, setResettingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [actionError, setActionError] = useState("");
@@ -91,16 +89,7 @@ export default function UsersPage() {
     queryFn: () => userService.listUsers(),
   });
 
-  const filtersQuery = useQuery({
-    queryKey: requestKeys.filters(),
-    queryFn: () =>
-      requestService
-        .getFilterOptions()
-        .catch(() => ({ hospitals: [], scopes: [] })),
-  });
-
   const users = usersQuery.data?.users ?? [];
-  const hospitals = filtersQuery.data?.hospitals ?? [];
   const loading = usersQuery.isLoading;
 
   const stats = useMemo(() => {
@@ -140,19 +129,6 @@ export default function UsersPage() {
     setStatusFilter("all");
   };
 
-  const updateUserMutation = useMutation({
-    mutationFn: ({
-      id,
-      data,
-    }: {
-      id: number;
-      data: Parameters<typeof userService.updateUser>[1];
-    }) => userService.updateUser(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: userKeys.all });
-    },
-  });
-
   const resetPasswordMutation = useMutation({
     mutationFn: ({
       userId,
@@ -183,13 +159,6 @@ export default function UsersPage() {
     },
   });
 
-  const handleUpdateUser = async (
-    data: Parameters<typeof userService.updateUser>[1],
-  ) => {
-    if (!editingUser) return;
-    await updateUserMutation.mutateAsync({ id: editingUser.id, data });
-  };
-
   const handleResetPassword = async (
     userId: number,
     payload: Parameters<typeof userService.resetPassword>[1],
@@ -218,7 +187,6 @@ export default function UsersPage() {
     () =>
       getUserColumns({
         currentUserId: currentUser?.id,
-        onEdit: setEditingUser,
         onResetPassword: setResettingUser,
         onDelete: requestDeleteUser,
       }),
@@ -462,14 +430,6 @@ export default function UsersPage() {
             />
           ) : null
         }
-      />
-
-      <UserFormModal
-        isOpen={!!editingUser}
-        onClose={() => setEditingUser(null)}
-        onSubmit={handleUpdateUser}
-        user={editingUser}
-        hospitals={hospitals}
       />
 
       <ResetPasswordModal

@@ -80,14 +80,17 @@ export default function RequestDetailPage({
   initialRecord,
   onStatusUpdated,
   isInline = false,
+  backHref: backHrefProp,
 }: RequestDetailViewProps = {}) {
   const params = useParams();
   const searchParams = useSearchParams();
   const rawReturnTo = searchParams.get("returnTo");
   const backHref =
-    rawReturnTo && rawReturnTo.startsWith("/requests")
+    backHrefProp ||
+    (rawReturnTo &&
+    (rawReturnTo === "/requests" || rawReturnTo.startsWith("/requests?"))
       ? rawReturnTo
-      : "/requests";
+      : "/requests");
   const rawRefNo = refNoOverride || (params?.ref_no as string | undefined);
   const ref_no = rawRefNo ? decodeURIComponent(rawRefNo) : "";
 
@@ -299,7 +302,7 @@ export default function RequestDetailPage({
                 variant="default"
                 size="sm"
                 nativeButton={false}
-                render={<Link href="/requests" />}
+                render={<Link href={backHref} />}
               >
                 Back to queue
               </Button>

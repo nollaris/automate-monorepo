@@ -114,3 +114,63 @@ def test_admin_can_assign_hospitals_on_create_and_update():
     list_res_2 = admin_client.get("/api/v1/users")
     updated = next(u for u in list_res_2.json()["data"] if u["id"] == user_id)
     assert updated["hospital_codes"] == ["PT1"]
+
+
+def test_update_user_hospitals_reassigns_and_removes_unheld_requests():
+    from app import database as db
+
+    db.init_db()
+    admin_client = TestClient(app)
+    _login(admin_client, "admin", os.environ["ADMIN_PASSWORD"])
+
+    create_res = admin_client.post(
+        "/api/v1/users",
+        json={
+            "username": "hosp_reassign_op",
+            "password": "Strong@Password1",
+            "full_name": "Reassign Operator",
+            "role": "operator",
+            "must_change_password": False,
+            "hospital_codes": ["PT1"],
+        },
+    )
+    assert create_res.status_code == 201, create_res.text
+    user_id = create_res.json()["data"]["user_id"]
+
+    db.save_or_update_record(
+        {
+            "Ref No": "ITU-REASSIGN-PT1",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": "PT1 Request",
+            "Domain Phyathai (AD)": "Y",
+            "โรงพยาบาล": "PT1",
+        }
+    )
+    db.save_or_update_record(
+        {
+            "Ref No": "ITU-REASSIGN-PT2",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": "PT2 Request",
+            "Domain Phyathai (AD)": "Y",
+            "โรงพยาบาล": "PT2",
+        }
+    )
+
+    assert [r["Ref No"] for r in db.get_all_records(assigned_user_id=user_id)] == [
+        "ITU-REASSIGN-PT1"
+    ]
+
+    # Change responsible hospital from PT1 -> PT2
+    update_res = admin_client.put(
+        f"/api/v1/users/{user_id}",
+        json={
+            "full_name": "Reassign Operator",
+            "role": "operator",
+            "is_active": True,
+            "hospital_codes": ["PT2"],
+        },
+    )
+    assert update_res.status_code == 200, update_res.text
+
+    # PT1 assignment should be removed and PT2 request should be assigned
+    assert [r["Ref No"] for r in db.get_all_records(assigned_user_id=user_id)] == [
+        "ITU-REASSIGN-PT2"
+    ]

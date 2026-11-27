@@ -84,6 +84,30 @@ def create_user(
     )
 
 
+@router.get("/{user_id}", response_model=ApiResponse[UserResponse])
+def get_user(
+    user_id: int,
+    admin: dict[str, Any] = Depends(require_role("admin")),
+):
+    u = db.get_user_by_id(user_id)
+    if not u:
+        raise NotFoundError("User not found")
+    return api_success(
+        data=UserResponse(
+            id=u["id"],
+            username=u["username"],
+            full_name=u.get("full_name"),
+            role=u["role"],
+            must_change_password=bool(u["must_change_password"]),
+            is_active=bool(u["is_active"]),
+            hospital_codes=u.get("hospital_codes", []),
+            hospitals=u.get("hospitals", []),
+            created_at=u.get("created_at"),
+            updated_at=u.get("updated_at"),
+        )
+    )
+
+
 @router.put("/{user_id}", response_model=ApiResponse[MessageData])
 def update_user(
     user_id: int,

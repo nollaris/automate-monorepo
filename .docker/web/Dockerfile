@@ -29,7 +29,7 @@ RUN pnpm install --frozen-lockfile
 COPY --from=builder /app/out/full/ .
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV BUILD_STANDALONE=true
-RUN mkdir -p /app/apps/web/public && pnpm turbo run build --filter=@repo/web...
+RUN mkdir -p /app/apps/web/public && pnpm --filter @repo/web... run --if-present build
 
 FROM base AS runner
 WORKDIR /app

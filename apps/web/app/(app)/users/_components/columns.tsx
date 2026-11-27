@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import type { User } from "@/types";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -91,14 +92,12 @@ export function HospitalScopeList({ codes }: { codes?: string[] }) {
 
 interface GetUserColumnsOptions {
   currentUserId?: number;
-  onEdit: (user: User) => void;
   onResetPassword: (user: User) => void;
   onDelete: (user: User) => void;
 }
 
 export function getUserColumns({
   currentUserId,
-  onEdit,
   onResetPassword,
   onDelete,
 }: GetUserColumnsOptions): ColumnDef<User>[] {
@@ -214,8 +213,10 @@ export function getUserColumns({
             >
               <MoreVertical />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => onEdit(u)}>
+            <DropdownMenuContent align="end" className="w-44">
+              <DropdownMenuItem
+                render={<Link href={`/users/${u.id}`} className="w-full" />}
+              >
                 <Pencil />
                 <span>Edit user</span>
               </DropdownMenuItem>

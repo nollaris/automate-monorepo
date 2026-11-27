@@ -620,7 +620,6 @@ export default function SyncPage() {
             : undefined
         }
         onRefresh={() => historyQuery.refetch()}
-        secretToMask={typedPassword}
       />
 
       <AlertDialog

@@ -632,3 +632,35 @@ def test_paolo_sync_worker_filters_non_itu_rows():
     assert "2 non-ITU" in completed[0]["message"]
     mock_save.assert_called_once()
     assert mock_save.call_args[0][0][0]["Ref No"] == "ITUPYT-26-00002"
+
+
+def test_get_sync_history_detail_success(auth_headers):
+    sample_item = {
+        "id": "11111111-1111-1111-1111-111111111111",
+        "scope": "all",
+        "source": "manual",
+        "status": "completed",
+        "records_count": 5,
+        "message": "Done",
+        "triggered_by": "operator",
+        "started_at": "2026-11-27T10:00:00+07:00",
+        "finished_at": "2026-11-27T10:01:00+07:00",
+        "logs": "line 1\nline 2",
+    }
+    with patch("app.services.sync_service.db.get_sync_history_item", return_value=sample_item):
+        res = client.get(
+            "/api/v1/sync/history/11111111-1111-1111-1111-111111111111",
+            headers=auth_headers,
+        )
+    assert res.status_code == 200
+    assert res.json()["data"]["id"] == sample_item["id"]
+    assert res.json()["data"]["records_count"] == 5
+
+
+def test_get_sync_history_detail_not_found(auth_headers):
+    with patch("app.services.sync_service.db.get_sync_history_item", return_value=None):
+        res = client.get(
+            "/api/v1/sync/history/22222222-2222-2222-2222-222222222222",
+            headers=auth_headers,
+        )
+    assert res.status_code == 404

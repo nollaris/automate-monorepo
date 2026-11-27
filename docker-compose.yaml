@@ -4,51 +4,60 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "5"
 
+x-security: &default-security
+  init: true
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+
 services:
   postgres:
+    <<: *default-security
     image: postgres:16-alpine
-    restart: unless-stopped
-    init: true
-    security_opt:
-      - no-new-privileges:true
     environment:
-      POSTGRES_USER: ${DATABASE_USER:-automate}
+      POSTGRES_USER: ${DATABASE_USER:?DATABASE_USER is required}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD is required}
-      POSTGRES_DB: ${DATABASE_NAME:-automate}
+      POSTGRES_DB: ${DATABASE_NAME:?DATABASE_NAME is required}
       TZ: ${TZ:-Asia/Bangkok}
+    shm_size: "256mb"
+    stop_grace_period: 30s
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    networks:
+      - backend
     logging: *default-logging
     healthcheck:
       test:
-        [
-          "CMD-SHELL",
-          'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB:-$${POSTGRES_USER}}"',
-        ]
+        ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 5s
 
   api:
-    image: ${IMAGE_REGISTRY:+${IMAGE_REGISTRY}/}${API_IMAGE:-automate-api}:${IMAGE_TAG:-latest}
-    restart: unless-stopped
-    init: true
-    security_opt:
-      - no-new-privileges:true
+    <<: *default-security
+    image: automate-api:latest
     environment:
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
-      DATABASE_USER: ${DATABASE_USER:-automate}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD is required}
-      DATABASE_NAME: ${DATABASE_NAME:-automate}
-      DATABASE_URL: ${DATABASE_URL:-}
+      DATABASE_USER: ${DATABASE_USER}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+      DATABASE_NAME: ${DATABASE_NAME}
+      DATABASE_URL: postgresql://${DATABASE_USER}:${DATABASE_PASSWORD}@postgres:5432/${DATABASE_NAME}
       TZ: ${TZ:-Asia/Bangkok}
-    shm_size: "1gb"
     depends_on:
       postgres:
         condition: service_healthy
+    networks:
+      - backend
+      - frontend
+    cap_drop:
+      - ALL
+    # ถ้าแอปไม่เขียนไฟล์นอก /tmp ให้เปิดสองบรรทัดนี้ (ทดสอบก่อน)
+    # read_only: true
+    # tmpfs:
+    #   - /tmp
     logging: *default-logging
     healthcheck:
       test:
@@ -64,20 +73,21 @@ services:
       start_period: 10s
 
   web:
-    image: ${IMAGE_REGISTRY:+${IMAGE_REGISTRY}/}${WEB_IMAGE:-automate-web}:${IMAGE_TAG:-latest}
-    restart: unless-stopped
-    init: true
-    security_opt:
-      - no-new-privileges:true
+    <<: *default-security
+    image: automate-web:latest
     ports:
-      - "${WEB_BIND_IP:-127.0.0.1}:3000:3000"
+      - "${PORT:-3000}:3000"
     environment:
-      API_URL: http://api:8000
-      PORT: 3000
+      API_URL: ${API_URL:?API_URL is required}
+      PORT: ${PORT:-3000}
       TZ: ${TZ:-Asia/Bangkok}
     depends_on:
       api:
         condition: service_healthy
+    networks:
+      - frontend
+    cap_drop:
+      - ALL
     logging: *default-logging
     healthcheck:
       test:
@@ -85,13 +95,18 @@ services:
           "CMD",
           "node",
           "-e",
-          "require('http').get('http://127.0.0.1:3000', (res) => { process.exit(res.statusCode < 400 ? 0 : 1); }).on('error', () => process.exit(1));",
+          "require('http').get('http://127.0.0.1:' + (process.env.PORT || 3000), (res) => { process.exit(res.statusCode < 400 ? 0 : 1); }).on('error', () => process.exit(1));",
         ]
       interval: 15s
       timeout: 5s
       retries: 3
       start_period: 15s
 
+networks:
+  frontend:
+  backend:
+    internal: true
+
 volumes:
   postgres-data:
-    name: ${POSTGRES_VOLUME_NAME:-automate-postgres-data}
+    name: automate_data

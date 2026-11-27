@@ -183,7 +183,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Get User */
+        get: operations["get_user_api_v1_users__user_id__get"];
         /** Update User */
         put: operations["update_user_api_v1_users__user_id__put"];
         post?: never;
@@ -490,6 +491,26 @@ export interface paths {
          * @description Returns past sync history records from PostgreSQL.
          */
         get: operations["get_sync_history_list_api_v1_sync_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sync/history/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sync History Detail
+         * @description Returns a single sync history record by ID.
+         */
+        get: operations["get_sync_history_detail_api_v1_sync_history__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -940,6 +961,16 @@ export interface components {
              */
             success: boolean;
             data?: components["schemas"]["UserInfo"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
+        /** ApiResponse[UserResponse] */
+        ApiResponse_UserResponse_: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            data?: components["schemas"]["UserResponse"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
         /** ApiResponse[dict[str, Any]] */
@@ -1650,6 +1681,37 @@ export interface operations {
             };
         };
     };
+    get_user_api_v1_users__user_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_UserResponse_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_user_api_v1_users__user_id__put: {
         parameters: {
             query?: never;
@@ -2217,6 +2279,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_list_dict_str__Any___"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_sync_history_detail_api_v1_sync_history__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_dict_str__Any__"];
                 };
             };
             /** @description Validation Error */

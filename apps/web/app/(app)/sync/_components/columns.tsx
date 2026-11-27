@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import type { SyncHistoryItem } from "@/lib/api";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -8,7 +9,7 @@ import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
-import { FileText } from "lucide-react";
+import { Eye } from "lucide-react";
 
 export const SYNC_COLUMN_LABELS: Record<string, string> = {
   id: "Execution ID",
@@ -18,7 +19,7 @@ export const SYNC_COLUMN_LABELS: Record<string, string> = {
   records_count: "Requests",
   counts: "Success / Failed",
   status: "Status",
-  logs: "Logs",
+  logs: "Details",
 };
 
 export function formatSyncTimestamp(iso?: string | null): string {
@@ -33,7 +34,7 @@ export function formatSyncTimestamp(iso?: string | null): string {
   return `${dd}/${mm} ${hh}:${min}:${ss}`;
 }
 
-function getStatusVariant(
+export function getStatusVariant(
   status: string,
 ): "default" | "secondary" | "destructive" | "outline" {
   switch (status.toLowerCase()) {
@@ -49,7 +50,7 @@ function getStatusVariant(
   }
 }
 
-function getStatusLabel(status: string): string {
+export function getStatusLabel(status: string): string {
   switch (status.toLowerCase()) {
     case "completed":
       return "Completed";
@@ -65,7 +66,7 @@ function getStatusLabel(status: string): string {
   }
 }
 
-function getSuccessFailureCounts(item: SyncHistoryItem): {
+export function getSuccessFailureCounts(item: SyncHistoryItem): {
   success: number;
   failure: number;
 } {
@@ -76,9 +77,7 @@ function getSuccessFailureCounts(item: SyncHistoryItem): {
   return { success: item.records_count ?? 0, failure: 0 };
 }
 
-export function getSyncHistoryColumns(
-  onViewLogs: (item: SyncHistoryItem) => void,
-): ColumnDef<SyncHistoryItem>[] {
+export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
   return [
     {
       accessorKey: "id",
@@ -190,26 +189,23 @@ export function getSyncHistoryColumns(
       id: "logs",
       enableSorting: false,
       enableHiding: false,
-      header: "Logs",
+      header: "Details",
       meta: {
         headerClassName: "w-16 text-right",
         cellClassName: "text-right",
       },
-      cell: ({ row }) =>
-        row.original.logs ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            onClick={() => onViewLogs(row.original)}
-            aria-label={`View logs for execution ${row.original.id}`}
-            title="View sanitized logs"
-          >
-            <FileText />
-          </Button>
-        ) : (
-          <span className="text-xs text-muted-foreground">-</span>
-        ),
+      cell: ({ row }) => (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          nativeButton={false}
+          render={<Link href={`/sync/${encodeURIComponent(row.original.id)}`} />}
+          aria-label={`View details for execution ${row.original.id}`}
+          title="View details"
+        >
+          <Eye />
+        </Button>
+      ),
     },
   ];
 }

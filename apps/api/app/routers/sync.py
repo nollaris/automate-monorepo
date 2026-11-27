@@ -60,6 +60,15 @@ async def get_sync_history_list(
     return api_success(data=sync_service.get_sync_history(limit=limit))
 
 
+@router.get("/history/{job_id}", response_model=ApiResponse[dict[str, Any]])
+async def get_sync_history_detail(
+    job_id: str,
+    user: dict[str, Any] = Depends(require_role("admin")),
+):
+    """Returns a single sync history record by ID."""
+    return api_success(data=sync_service.get_sync_history_item(job_id))
+
+
 @router.get("/jobs/current")
 async def get_current_sync_job(
     user: dict[str, Any] = Depends(require_role("admin")),

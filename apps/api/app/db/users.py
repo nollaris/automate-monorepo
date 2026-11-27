@@ -74,6 +74,45 @@ def seed_initial_admin(
         conn.close()
 
 
+def _sync_user_request_assignments_in_tx(
+    cursor: psycopg.Cursor[Any], user_id: int
+) -> None:
+    """
+    Synchronizes 'auto' request_assignees for a user based on their current
+    user_hospitals and active status. Preserves any 'manual' assignments.
+    """
+    cursor.execute(
+        """
+        DELETE FROM public.request_assignees ra
+        WHERE ra.user_id = %s
+          AND ra.assignment_source = 'auto'
+          AND NOT EXISTS (
+              SELECT 1
+              FROM public.request_hospitals rh
+              INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
+              INNER JOIN public.system_users su ON su.id = uh.user_id
+              WHERE rh.request_id = ra.request_id
+                AND uh.user_id = %s
+                AND su.is_active = TRUE
+          )
+        """,
+        (user_id, user_id),
+    )
+    cursor.execute(
+        """
+        INSERT INTO public.request_assignees (request_id, user_id, assignment_source)
+        SELECT DISTINCT rh.request_id, %s, 'auto'
+        FROM public.request_hospitals rh
+        INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
+        INNER JOIN public.system_users su ON su.id = uh.user_id
+        WHERE uh.user_id = %s
+          AND su.is_active = TRUE
+        ON CONFLICT (request_id, user_id) DO NOTHING
+        """,
+        (user_id, user_id),
+    )
+
+
 def _sync_user_hospitals_in_tx(
     cursor: psycopg.Cursor[Any], user_id: int, hospital_codes: list[str] | None
 ) -> None:
@@ -346,8 +385,10 @@ def update_user(
             (_clean_text(full_name), role, active_bool, user_id),
         )
         affected = cursor.rowcount
-        if affected > 0 and hospital_codes is not None:
-            _sync_user_hospitals_in_tx(cursor, user_id, hospital_codes)
+        if affected > 0:
+            if hospital_codes is not None:
+                _sync_user_hospitals_in_tx(cursor, user_id, hospital_codes)
+            _sync_user_request_assignments_in_tx(cursor, user_id)
         conn.commit()
         return affected > 0
     finally:

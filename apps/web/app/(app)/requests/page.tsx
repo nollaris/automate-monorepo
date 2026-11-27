@@ -109,6 +109,7 @@ function buildRequestsQueryString(options: {
   statusFilter: "all" | "pending" | "completed";
   scopeFilter: RequestScopeFilter;
   hospitalFilter: string;
+  assigneeFilter?: string;
   sortOption: RequestSortOption;
 }): string {
   const params = new URLSearchParams();
@@ -131,6 +132,13 @@ function buildRequestsQueryString(options: {
     ASCII_CODE_PATTERN.test(options.hospitalFilter)
   ) {
     params.set("hospital", options.hospitalFilter);
+  }
+  if (
+    options.assigneeFilter &&
+    options.assigneeFilter !== "all" &&
+    ASCII_CODE_PATTERN.test(options.assigneeFilter)
+  ) {
+    params.set("assignee", options.assigneeFilter);
   }
   if (options.sortOption !== "ref_no_asc") {
     params.set("sort", options.sortOption);
@@ -189,6 +197,10 @@ export default function RequestsPage() {
     if (urlHospital && ASCII_CODE_PATTERN.test(urlHospital)) {
       setHospitalFilter(urlHospital);
     }
+    const urlAssignee = params.get("assignee");
+    if (urlAssignee && ASCII_CODE_PATTERN.test(urlAssignee)) {
+      setAssigneeFilter(urlAssignee);
+    }
     const urlSort = params.get("sort");
     if (urlSort && (VALID_SORTS as readonly string[]).includes(urlSort)) {
       setSortOption(urlSort as RequestSortOption);
@@ -204,6 +216,7 @@ export default function RequestsPage() {
       statusFilter,
       scopeFilter,
       hospitalFilter,
+      assigneeFilter,
       sortOption,
     });
     router.replace(targetUrl, { scroll: false });
@@ -213,6 +226,7 @@ export default function RequestsPage() {
     statusFilter,
     scopeFilter,
     hospitalFilter,
+    assigneeFilter,
     sortOption,
     router,
   ]);
@@ -420,9 +434,36 @@ export default function RequestsPage() {
     setDeletingRefNo(ref_no);
   };
 
+  const currentListUrl = useMemo(
+    () =>
+      buildRequestsQueryString({
+        page,
+        search: debouncedSearch,
+        statusFilter,
+        scopeFilter,
+        hospitalFilter,
+        assigneeFilter,
+        sortOption,
+      }),
+    [
+      page,
+      debouncedSearch,
+      statusFilter,
+      scopeFilter,
+      hospitalFilter,
+      assigneeFilter,
+      sortOption,
+    ],
+  );
+
   const getViewHref = useCallback(
-    (refNo: string) => `/requests/${encodeURIComponent(refNo)}`,
-    [],
+    (refNo: string) => {
+      const base = `/requests/${encodeURIComponent(refNo)}`;
+      return currentListUrl !== "/requests"
+        ? `${base}?returnTo=${encodeURIComponent(currentListUrl)}`
+        : base;
+    },
+    [currentListUrl],
   );
 
   const handleRowClick = (record: RequestRecord) => {
