@@ -32,7 +32,8 @@ export default function RequestDetailLoading() {
         <CardHeader className="border-b">
           <Skeleton className="h-4 w-44" />
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
         </CardContent>

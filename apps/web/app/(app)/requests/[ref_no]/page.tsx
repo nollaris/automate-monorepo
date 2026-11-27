@@ -57,6 +57,7 @@ import {
   generateEmailScript,
   generateExchangeHybridScript,
   isVpnRequest,
+  resolveBranchMetadata,
   shouldCreateAdAccount,
 } from "@/lib/adscript";
 import {
@@ -266,7 +267,8 @@ export default function RequestDetailPage({
           <CardHeader className="border-b">
             <Skeleton className="h-4 w-44" />
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-full" />
           </CardContent>
@@ -437,6 +439,19 @@ export default function RequestDetailPage({
 
   const displayOrNoData = (value: string | undefined | null): string =>
     isMissingOrNoData(value) ? "No data" : value!.trim();
+
+  let emailDomain = "";
+  try {
+    emailDomain = resolveBranchMetadata(
+      record["Ref No"],
+      record["สังกัด"],
+    ).emailDomain;
+  } catch {
+    emailDomain = "";
+  }
+  const trimmedUsername = username.trim();
+  const emailAddress =
+    trimmedUsername && emailDomain ? `${trimmedUsername}@${emailDomain}` : "";
 
   const rawCitizenId = (
     record["เลขที่บัตรประชาชน"] ||
@@ -796,7 +811,7 @@ export default function RequestDetailPage({
             PowerShell scripts
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <div className="space-y-1.5">
             <Label htmlFor="sam-account-name-input">AD SAMAccountName</Label>
             <InputGroup>
@@ -816,6 +831,31 @@ export default function RequestDetailPage({
                 >
                   {copiedField === "user" ? <Check /> : <Copy />}
                   <span>{copiedField === "user" ? "Copied" : "Copy"}</span>
+                </InputGroupButton>
+              </InputGroupAddon>
+            </InputGroup>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="email-address-input">Email</Label>
+            <InputGroup>
+              <InputGroupInput
+                id="email-address-input"
+                type="text"
+                readOnly
+                value={emailAddress}
+                placeholder="Email unavailable"
+                className="font-mono select-all"
+              />
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  size="xs"
+                  onClick={() => copyToClipboard(emailAddress, "email")}
+                  disabled={!emailAddress}
+                  title="Copy email"
+                >
+                  {copiedField === "email" ? <Check /> : <Copy />}
+                  <span>{copiedField === "email" ? "Copied" : "Copy"}</span>
                 </InputGroupButton>
               </InputGroupAddon>
             </InputGroup>
