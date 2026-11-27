@@ -75,15 +75,32 @@ def get_requests(
 
 @router.get("/summary", response_model=ApiResponse[dict[str, Any]])
 def get_requests_summary(
+    q: str | None = Query(default=None),
+    status_filter: Literal["all", "pending", "completed"] = Query(
+        default="all", alias="status"
+    ),
+    hospital: str | None = Query(default=None),
+    assignee: str | None = Query(default=None),
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
     """
-    Returns aggregate counts (total, completed, pending) and top 10 recent records.
+    Returns aggregate counts (total, completed, pending, entitlement_counts) and top 10 recent records.
     """
     operator_user_id = (
         int(current_user["id"]) if current_user.get("role") == "operator" else None
     )
-    summary = db.get_requests_summary(operator_user_id=operator_user_id)
+    assigned_user_id = (
+        None
+        if operator_user_id is not None
+        else request_service.resolve_assigned_user_id(current_user, assignee)
+    )
+    summary = db.get_requests_summary(
+        search_query=q,
+        status_filter=status_filter,
+        hospital_filter=hospital,
+        assigned_user_id=assigned_user_id,
+        operator_user_id=operator_user_id,
+    )
     return api_success(data=summary)
 
 

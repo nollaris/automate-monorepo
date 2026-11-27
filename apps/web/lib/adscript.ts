@@ -97,11 +97,9 @@ export const RECORD_FIELD = {
 } as const;
 
 /**
- * Value written to AD when a request field is empty.
- * `null` (default) omits the attribute entirely so AD is not polluted with
- * placeholder text. Set to e.g. "No Data" to restore the legacy behaviour.
+ * Value written to AD when a request field is empty, all zeros, dashes, or a placeholder.
  */
-const MISSING_VALUE_PLACEHOLDER: string | null = null;
+const MISSING_VALUE_PLACEHOLDER: string | null = "No data";
 
 const PROXY_GROUP_NAME = "Proxy-General";
 
@@ -408,6 +406,20 @@ export function assertValidSamAccountName(username: string): void {
   }
 }
 
+/** Returns true when a value is empty, all zeros, dashes only, or a placeholder like "No data". */
+export function isMissingOrNoData(val: string | undefined | null): boolean {
+  if (!val) return true;
+  const s = val.trim();
+  if (!s || /^[-—_]+$/.test(s) || /^0+$/.test(s)) return true;
+  const lower = s.toLowerCase();
+  return (
+    lower === "no data" ||
+    lower === "n/a" ||
+    lower === "none" ||
+    lower === "null"
+  );
+}
+
 /** Trims a request value to a single line; returns "" when empty. */
 function normalizeText(value: unknown): string {
   return value == null
@@ -417,10 +429,19 @@ function normalizeText(value: unknown): string {
         .trim();
 }
 
+/** Normalises an optional field, returning the missing-value placeholder when empty/000/-. */
+function sanitizeOptionalValue(value: unknown): string {
+  const text = normalizeText(value);
+  if (!text || isMissingOrNoData(text)) {
+    return MISSING_VALUE_PLACEHOLDER ?? "";
+  }
+  return text;
+}
+
 /** Reads a record field, applying the optional missing-value placeholder. */
 function readRecordField(record: AdUserRecord, field: string): string {
   const rec = record as Record<string, unknown>;
-  return normalizeText(rec[field]) || (MISSING_VALUE_PLACEHOLDER ?? "");
+  return sanitizeOptionalValue(rec[field]);
 }
 
 /** Merges group lists, trimming and removing blanks and duplicates (order preserved). */
@@ -527,7 +548,10 @@ function buildUserAttributes(
     );
   }
 
-  const fullName = toTitleCase(cleanDoctorName(normalizeText(displayName)));
+  const cleanedDisplayName = cleanDoctorName(normalizeText(displayName));
+  const fullName = isMissingOrNoData(cleanedDisplayName)
+    ? ""
+    : toTitleCase(cleanedDisplayName);
   if (!fullName) {
     throw new ProvisioningError(
       "INVALID_DISPLAY_NAME",
@@ -541,7 +565,7 @@ function buildUserAttributes(
     displayName: fullName,
     givenName: firstName,
     surname: lastName,
-    department: normalizeText(department),
+    department: sanitizeOptionalValue(department),
     description: readRecordField(record, RECORD_FIELD.NAME_TH),
     title: readRecordField(record, RECORD_FIELD.JOB_TITLE),
     employeeId: readRecordField(record, RECORD_FIELD.EMPLOYEE_ID),

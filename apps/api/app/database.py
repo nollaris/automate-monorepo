@@ -87,6 +87,7 @@ from .db.sync import (  # noqa: F401
     clear_sync_history,
     get_database_stats,
     get_sync_history,
+    get_sync_history_item,
     record_sync_history,
 )
 from .db.users import (  # noqa: F401

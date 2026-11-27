@@ -269,7 +269,7 @@ export interface paths {
         };
         /**
          * Get Requests Summary
-         * @description Returns aggregate counts (total, completed, pending) and top 10 recent records.
+         * @description Returns aggregate counts (total, completed, pending, entitlement_counts) and top 10 recent records.
          */
         get: operations["get_requests_summary_api_v1_requests_summary_get"];
         put?: never;
@@ -1933,7 +1933,12 @@ export interface operations {
     };
     get_requests_summary_api_v1_requests_summary_get: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string | null;
+                status?: "all" | "pending" | "completed";
+                hospital?: string | null;
+                assignee?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1947,6 +1952,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_dict_str__Any__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

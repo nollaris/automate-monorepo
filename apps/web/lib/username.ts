@@ -1,17 +1,6 @@
-import { cleanDoctorName } from "./adscript";
+import { cleanDoctorName, isMissingOrNoData } from "./adscript";
 
-export function isMissingOrNoData(val: string | undefined | null): boolean {
-  if (!val) return true;
-  const s = val.trim();
-  if (!s || /^[-—_]+$/.test(s) || /^0+$/.test(s)) return true;
-  const lower = s.toLowerCase();
-  return (
-    lower === "no data" ||
-    lower === "n/a" ||
-    lower === "none" ||
-    lower === "null"
-  );
-}
+export { isMissingOrNoData };
 
 /**
  * Generates an ordered list of Active Directory username candidates from

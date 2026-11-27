@@ -288,9 +288,24 @@ export default function RequestsPage() {
     refetchIntervalInBackground: false,
   });
 
+  const summaryParams = useMemo(
+    () => ({
+      q: debouncedSearch,
+      status: statusFilter,
+      hospital: hospitalFilter,
+      assignee: isOperator ? undefined : assigneeFilter,
+    }),
+    [debouncedSearch, statusFilter, hospitalFilter, isOperator, assigneeFilter],
+  );
+
   const { data: summaryData } = useQuery({
-    queryKey: requestKeys.summary(),
-    queryFn: ({ signal }) => requestService.getSummary(signal),
+    queryKey: requestKeys.summary(summaryParams),
+    queryFn: ({ signal }) =>
+      requestService.getSummary({
+        ...summaryParams,
+        signal,
+      }),
+    placeholderData: keepPreviousData,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });

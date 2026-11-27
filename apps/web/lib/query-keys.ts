@@ -9,6 +9,13 @@ export interface RequestListQueryParams {
   order?: "asc" | "desc";
 }
 
+export interface RequestSummaryQueryParams {
+  q?: string;
+  status?: "all" | "pending" | "completed";
+  hospital?: string;
+  assignee?: string;
+}
+
 export interface LogListQueryParams {
   page?: number;
   limit?: number;
@@ -24,7 +31,10 @@ export const requestKeys = {
   lists: () => [...requestKeys.all, "list"] as const,
   list: (params: RequestListQueryParams) =>
     [...requestKeys.lists(), params] as const,
-  summary: () => [...requestKeys.all, "summary"] as const,
+  summary: (params?: RequestSummaryQueryParams) =>
+    params
+      ? ([...requestKeys.all, "summary", params] as const)
+      : ([...requestKeys.all, "summary"] as const),
   filters: () => [...requestKeys.all, "filters"] as const,
   details: () => [...requestKeys.all, "detail"] as const,
   detail: (refNo: string) => [...requestKeys.details(), refNo] as const,

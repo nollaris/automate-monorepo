@@ -240,76 +240,76 @@ def get_request_filter_options(
         conn.close()
 
 
-def get_all_records(
+def _build_request_filter_clauses(
+    *,
     search_query: str | None = None,
     status_filter: str | None = None,
     scope_filter: str | None = None,
     hospital_filter: str | None = None,
     assigned_user_id: int | None = None,
     operator_user_id: int | None = None,
-    dsn: str | None = None,
-) -> list[dict[str, Any]]:
-    """Retrieves normalized request records formatted for backward compatibility + v2 metadata."""
-    ensure_db_initialized(dsn)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        sql = """
-            SELECT ur.*, su.username AS completed_by_username
-            FROM public.user_requests ur
-            LEFT JOIN public.system_users su ON su.id = ur.completed_by
-            WHERE 1=1
-        """
-        params: list[Any] = []
+) -> tuple[list[str], list[Any]]:
+    """Builds parameterized SQL WHERE clauses for `public.user_requests ur`."""
+    clauses: list[str] = []
+    params: list[Any] = []
 
-        if assigned_user_id is not None:
-            sql += """ AND EXISTS (
+    if assigned_user_id is not None:
+        clauses.append(
+            """EXISTS (
                 SELECT 1 FROM public.request_assignees req_a
                 WHERE req_a.request_id = ur.id
                   AND req_a.user_id = %s
             )"""
-            params.append(assigned_user_id)
+        )
+        params.append(assigned_user_id)
 
-        if operator_user_id is not None:
-            sql += """ AND EXISTS (
+    if operator_user_id is not None:
+        clauses.append(
+            """EXISTS (
                 SELECT 1
                 FROM public.request_hospitals rh
                 INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
                 WHERE rh.request_id = ur.id
                   AND uh.user_id = %s
             )"""
-            params.append(operator_user_id)
+        )
+        params.append(operator_user_id)
 
-        if status_filter in ("pending", "completed"):
-            sql += " AND COALESCE(ur.status, 'pending') = %s"
-            params.append(status_filter)
+    if status_filter in ("pending", "completed"):
+        clauses.append("COALESCE(ur.status, 'pending') = %s")
+        params.append(status_filter)
 
-        if scope_filter and scope_filter != "all":
-            account_code = SCOPE_TO_ACCOUNT_CODE.get(scope_filter.lower())
-            if account_code:
-                sql += """ AND EXISTS (
+    if scope_filter and scope_filter != "all":
+        account_code = SCOPE_TO_ACCOUNT_CODE.get(scope_filter.lower())
+        if account_code:
+            clauses.append(
+                """EXISTS (
                     SELECT 1 FROM public.request_accounts ra
                     JOIN public.account_types at ON at.id = ra.account_type_id
                     WHERE ra.request_id = ur.id
                       AND UPPER(COALESCE(ra.raw_value, '')) NOT IN ('', 'N', 'NO', 'FALSE', '0')
                       AND at.code = %s
                 )"""
-                params.append(account_code)
+            )
+            params.append(account_code)
 
-        if hospital_filter and hospital_filter != "all":
-            clean_hosp = hospital_filter.strip()
-            if clean_hosp:
-                sql += """ AND EXISTS (
+    if hospital_filter and hospital_filter != "all":
+        clean_hosp = hospital_filter.strip()
+        if clean_hosp:
+            clauses.append(
+                """EXISTS (
                     SELECT 1 FROM public.request_hospitals rh
                     JOIN public.hospitals h ON h.id = rh.hospital_id
                     WHERE rh.request_id = ur.id
                       AND UPPER(h.code) = UPPER(%s)
                 )"""
-                params.append(clean_hosp)
+            )
+            params.append(clean_hosp)
 
-        if search_query:
-            sq = f"%{search_query.strip()}%"
-            sql += """ AND (
+    if search_query:
+        sq = f"%{search_query.strip()}%"
+        clauses.append(
+            """(
                 ur.ref_no ILIKE %s OR
                 COALESCE(ur.name_th, '') ILIKE %s OR
                 COALESCE(ur.name_en, '') ILIKE %s OR
@@ -328,7 +328,41 @@ def get_all_records(
                       AND (h.name_th ILIKE %s OR h.code ILIKE %s)
                 )
             )"""
-            params.extend([sq] * 13)
+        )
+        params.extend([sq] * 13)
+
+    return clauses, params
+
+
+def get_all_records(
+    search_query: str | None = None,
+    status_filter: str | None = None,
+    scope_filter: str | None = None,
+    hospital_filter: str | None = None,
+    assigned_user_id: int | None = None,
+    operator_user_id: int | None = None,
+    dsn: str | None = None,
+) -> list[dict[str, Any]]:
+    """Retrieves normalized request records formatted for backward compatibility + v2 metadata."""
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        clauses, params = _build_request_filter_clauses(
+            search_query=search_query,
+            status_filter=status_filter,
+            scope_filter=scope_filter,
+            hospital_filter=hospital_filter,
+            assigned_user_id=assigned_user_id,
+            operator_user_id=operator_user_id,
+        )
+        where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        sql = f"""
+            SELECT ur.*, su.username AS completed_by_username
+            FROM public.user_requests ur
+            LEFT JOIN public.system_users su ON su.id = ur.completed_by
+            {where_clause}
+        """
 
         cursor.execute(sql, params)
         rows = cursor.fetchall()
@@ -393,6 +427,9 @@ def get_paginated_records(
 
 
 def get_requests_summary(
+    search_query: str | None = None,
+    status_filter: str | None = None,
+    hospital_filter: str | None = None,
     assigned_user_id: int | None = None,
     operator_user_id: int | None = None,
     dsn: str | None = None,
@@ -402,28 +439,13 @@ def get_requests_summary(
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
-        clauses: list[str] = []
-        params: list[Any] = []
-        if assigned_user_id is not None:
-            clauses.append(
-                """EXISTS (
-                    SELECT 1 FROM public.request_assignees req_a
-                    WHERE req_a.request_id = ur.id
-                      AND req_a.user_id = %s
-                )"""
-            )
-            params.append(assigned_user_id)
-        if operator_user_id is not None:
-            clauses.append(
-                """EXISTS (
-                    SELECT 1
-                    FROM public.request_hospitals rh
-                    INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
-                    WHERE rh.request_id = ur.id
-                      AND uh.user_id = %s
-                )"""
-            )
-            params.append(operator_user_id)
+        clauses, params = _build_request_filter_clauses(
+            search_query=search_query,
+            status_filter=status_filter,
+            hospital_filter=hospital_filter,
+            assigned_user_id=assigned_user_id,
+            operator_user_id=operator_user_id,
+        )
         where_clause = f"WHERE {' AND '.join(clauses)}" if clauses else ""
 
         cursor.execute(

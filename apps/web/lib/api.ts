@@ -368,10 +368,39 @@ export const requestService = {
     return { records, columns, total, meta };
   },
 
-  async getSummary(signal?: AbortSignal): Promise<RequestsSummaryResponse> {
-    const res = await authFetch(`${API_BASE}/api/v1/requests/summary`, {
-      signal,
-    });
+  async getSummary(
+    optionsOrSignal?:
+      | AbortSignal
+      | {
+          q?: string;
+          status?: "all" | "pending" | "completed";
+          hospital?: string;
+          assignee?: string;
+          signal?: AbortSignal;
+        },
+  ): Promise<RequestsSummaryResponse> {
+    const params = new URLSearchParams();
+    let signal: AbortSignal | undefined;
+    if (optionsOrSignal instanceof AbortSignal) {
+      signal = optionsOrSignal;
+    } else if (optionsOrSignal && typeof optionsOrSignal === "object") {
+      if (optionsOrSignal.q) params.set("q", optionsOrSignal.q);
+      if (optionsOrSignal.status && optionsOrSignal.status !== "all") {
+        params.set("status", optionsOrSignal.status);
+      }
+      if (optionsOrSignal.hospital && optionsOrSignal.hospital !== "all") {
+        params.set("hospital", optionsOrSignal.hospital);
+      }
+      if (optionsOrSignal.assignee && optionsOrSignal.assignee !== "all") {
+        params.set("assignee", optionsOrSignal.assignee);
+      }
+      signal = optionsOrSignal.signal;
+    }
+    const qs = params.toString();
+    const url = qs
+      ? `${API_BASE}/api/v1/requests/summary?${qs}`
+      : `${API_BASE}/api/v1/requests/summary`;
+    const res = await authFetch(url, { signal });
     const data = await res.json();
     if (!res.ok)
       throw new Error(

@@ -7,7 +7,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
-import { generateUsernameCandidates } from "@/lib/username";
+import {
+  generateUsernameCandidates,
+  isMissingOrNoData,
+} from "@/lib/username";
 import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
 import { useAuth } from "@/app/_lib/auth-context";
@@ -334,7 +337,9 @@ export default function RequestDetailPage({
     setTimeout(() => setCopiedField(null), 2000);
   };
 
-  const department = record["แผนก"] || record["ฝ่าย"];
+  const department =
+    [record["แผนก"], record["ฝ่าย"]].find((v) => !isMissingOrNoData(v))?.trim() ||
+    "";
   const displayName = record["ชื่อผู้ขอ (ภาษาอังกฤษ)"];
   const adRequested = shouldCreateAdAccount(record);
   const vpnRequested = isVpnRequest(record);
@@ -356,7 +361,7 @@ export default function RequestDetailPage({
     .replace(/^\s*ยื่นคำขอแทนโดย\s*:[^\n]*\n?/gmu, "")
     .trim();
   const hasAdditionalNotes = Boolean(
-    additionalNotes && additionalNotes !== "-" && additionalNotes !== "No Data",
+    additionalNotes && !isMissingOrNoData(additionalNotes),
   );
 
   let standardScript = "";
@@ -420,13 +425,18 @@ export default function RequestDetailPage({
 
   const hospitalsList =
     record.hospitals && record.hospitals.length > 0
-      ? record.hospitals.map((h) => h.name_th || h.code).filter(Boolean)
+      ? record.hospitals
+          .map((h) => h.name_th || h.code)
+          .filter((v) => !isMissingOrNoData(v))
       : record["โรงพยาบาล"]
         ? record["โรงพยาบาล"]
             .split(",")
             .map((h) => h.trim())
-            .filter(Boolean)
+            .filter((v) => !isMissingOrNoData(v))
         : [];
+
+  const displayOrNoData = (value: string | undefined | null): string =>
+    isMissingOrNoData(value) ? "No data" : value!.trim();
 
   const rawCitizenId = (
     record["เลขที่บัตรประชาชน"] ||
@@ -434,12 +444,11 @@ export default function RequestDetailPage({
     ""
   ).trim();
   const citizenIdLast4 = (record.citizen_id_last4 || "").trim();
-  const citizenIdDisplay =
-    rawCitizenId && rawCitizenId !== "-" && rawCitizenId !== "No Data"
-      ? rawCitizenId
-      : citizenIdLast4
-        ? `•••••••••${citizenIdLast4}`
-        : "-";
+  const citizenIdDisplay = !isMissingOrNoData(rawCitizenId)
+    ? rawCitizenId
+    : !isMissingOrNoData(citizenIdLast4)
+      ? `•••••••••${citizenIdLast4}`
+      : "No data";
 
   return (
     <div className="w-full space-y-4">
@@ -596,7 +605,7 @@ export default function RequestDetailPage({
                   Requester (EN)
                 </span>
                 <span className="font-medium">
-                  {record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || "-"}
+                  {displayOrNoData(record["ชื่อผู้ขอ (ภาษาอังกฤษ)"])}
                 </span>
               </div>
 
@@ -605,7 +614,7 @@ export default function RequestDetailPage({
                   Requester (TH)
                 </span>
                 <span className="font-medium">
-                  {record["ชื่อผู้ขอ (ภาษาไทย)"] || "-"}
+                  {displayOrNoData(record["ชื่อผู้ขอ (ภาษาไทย)"])}
                 </span>
               </div>
 
@@ -614,7 +623,7 @@ export default function RequestDetailPage({
                   Employee ID
                 </span>
                 <span className="font-mono font-medium">
-                  {record["รหัสพนักงานผู้ขอ"] || "-"}
+                  {displayOrNoData(record["รหัสพนักงานผู้ขอ"])}
                 </span>
               </div>
 
@@ -632,7 +641,11 @@ export default function RequestDetailPage({
                   Department / Role
                 </span>
                 <span>
-                  {record["แผนก"] || record["ฝ่าย"] || record["ตำแหน่ง"] || "-"}
+                  {displayOrNoData(
+                    [record["แผนก"], record["ฝ่าย"], record["ตำแหน่ง"]].find(
+                      (v) => !isMissingOrNoData(v),
+                    ),
+                  )}
                 </span>
               </div>
 
@@ -649,7 +662,7 @@ export default function RequestDetailPage({
                     ))}
                   </div>
                 ) : (
-                  <span>{record["สังกัด"] || "-"}</span>
+                  <span>{displayOrNoData(record["สังกัด"])}</span>
                 )}
               </div>
 
