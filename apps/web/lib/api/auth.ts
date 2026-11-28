@@ -18,9 +18,6 @@ export const authService = {
 
     const user = (data.data?.user ?? null) as unknown as User;
     clearLegacyLocalAuth();
-    if (user && typeof window !== "undefined") {
-      localStorage.setItem("user", JSON.stringify(user));
-    }
     return { user, ...data };
   },
 

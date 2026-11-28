@@ -1,16 +1,21 @@
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, status
 
 from .. import database as db
+from ..core.exceptions import ValidationError
 from ..dependencies import require_role
 from ..schemas import (
     ApiResponse,
+    AutoSyncSettingsData,
+    AutoSyncSettingsUpdateRequest,
     ClearLogsRequest,
     DatabaseStatsData,
     MessageData,
     api_success,
 )
+from ..services.auto_sync_scheduler import auto_sync_scheduler
+from ..services.sync_jobs import job_manager
 
 router = APIRouter(prefix="/api/v1/settings", tags=["System Settings"])
 
@@ -134,3 +139,94 @@ def reset_database_setting(
             message="Database requests and sync history reset successfully"
         )
     )
+
+
+@router.get("/auto-sync", response_model=ApiResponse[AutoSyncSettingsData])
+def get_auto_sync_settings(admin: dict[str, Any] = Depends(require_role("admin"))):
+    """Returns persisted auto-sync schedule and credential status (Admin only)."""
+    data = db.get_auto_sync_settings()
+    return api_success(data=AutoSyncSettingsData(**data))
+
+
+@router.put("/auto-sync", response_model=ApiResponse[AutoSyncSettingsData])
+def update_auto_sync_settings(
+    payload: AutoSyncSettingsUpdateRequest,
+    admin: dict[str, Any] = Depends(require_role("admin")),
+):
+    """Updates auto-sync schedule and encrypted portal credentials (Admin only)."""
+    existing = db.get_auto_sync_settings()
+    has_effective_password = bool(
+        (payload.portal_password is not None and payload.portal_password != "")
+        or existing["has_password"]
+    )
+    if payload.enabled:
+        if not payload.portal_username.strip():
+            raise ValidationError(
+                "Portal username is required when auto-sync is enabled"
+            )
+        if not has_effective_password:
+            raise ValidationError(
+                "Portal password is required when auto-sync is enabled"
+            )
+
+    updated = db.upsert_auto_sync_settings(
+        enabled=payload.enabled,
+        scope=payload.scope,
+        interval_minutes=payload.interval_minutes,
+        portal_username=payload.portal_username,
+        portal_password=payload.portal_password,
+        updated_by=admin.get("id"),
+    )
+    auto_sync_scheduler.notify()
+
+    db.record_audit_log(
+        action="SETTINGS_AUTO_SYNC_UPDATE",
+        user_id=admin.get("id"),
+        username=admin.get("username", ""),
+        role=admin.get("role", "admin"),
+        target_type="settings",
+        target_id="auto_sync",
+        details={
+            "enabled": updated["enabled"],
+            "scope": updated["scope"],
+            "interval_minutes": updated["interval_minutes"],
+            "portal_username": updated["portal_username"],
+            "password_updated": bool(payload.portal_password),
+        },
+        status="success",
+    )
+    return api_success(data=AutoSyncSettingsData(**updated))
+
+
+@router.post("/auto-sync/trigger", status_code=status.HTTP_202_ACCEPTED)
+def trigger_auto_sync_now(admin: dict[str, Any] = Depends(require_role("admin"))):
+    """Immediately triggers a sync job using the saved auto-sync credentials (Admin only)."""
+    cfg = db.get_auto_sync_credentials()
+    if not cfg or not cfg["portal_username"] or not cfg["portal_password"]:
+        raise ValidationError(
+            "Please save portal username and password before triggering sync"
+        )
+
+    job = job_manager.start(
+        scope=cfg["scope"] or "all",
+        username=cfg["portal_username"],
+        password=cfg["portal_password"],
+        source="auto",
+        triggered_by=admin.get("username", "admin"),
+    )
+    db.mark_auto_sync_last_run()
+    db.record_audit_log(
+        action="SYNC_STARTED",
+        user_id=admin.get("id"),
+        username=admin.get("username", ""),
+        role=admin.get("role", "admin"),
+        target_type="sync_job",
+        target_id=job.id,
+        details={
+            "scope": cfg["scope"] or "all",
+            "source": "auto",
+            "manual_trigger": True,
+        },
+        status="success",
+    )
+    return api_success(data=job.to_dict())

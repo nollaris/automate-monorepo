@@ -95,7 +95,7 @@ export default function RequestDetailPage({
     (rawReturnTo === "/requests" || rawReturnTo.startsWith("/requests?"))
       ? rawReturnTo
       : "/requests");
-  const rawRefNo = refNoOverride || (params?.ref_no as string | undefined);
+  const rawRefNo = refNoOverride || (params?.id as string | undefined);
   const ref_no = rawRefNo ? decodeURIComponent(rawRefNo) : "";
 
   const { user } = useAuth();
@@ -569,7 +569,7 @@ export default function RequestDetailPage({
                 nativeButton={false}
                 render={
                   <Link
-                    href={`/requests/${encodeURIComponent(record["Ref No"])}`}
+                    href={`/requests/${record.id ?? encodeURIComponent(record["Ref No"])}`}
                     title="Open full page"
                   />
                 }
@@ -817,7 +817,13 @@ export default function RequestDetailPage({
             PowerShell scripts
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <CardContent
+          className={
+            emailRequested
+              ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+              : "grid grid-cols-1 gap-4 sm:grid-cols-2"
+          }
+        >
           <div className="space-y-1.5">
             <Label htmlFor="sam-account-name-input">AD SAMAccountName</Label>
             <InputGroup>
@@ -842,30 +848,32 @@ export default function RequestDetailPage({
             </InputGroup>
           </div>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="email-address-input">Email</Label>
-            <InputGroup>
-              <InputGroupInput
-                id="email-address-input"
-                type="text"
-                readOnly
-                value={emailAddress}
-                placeholder="Email unavailable"
-                className="font-mono select-all"
-              />
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="xs"
-                  onClick={() => copyToClipboard(emailAddress, "email")}
-                  disabled={!emailAddress}
-                  title="Copy email"
-                >
-                  {copiedField === "email" ? <Check /> : <Copy />}
-                  <span>{copiedField === "email" ? "Copied" : "Copy"}</span>
-                </InputGroupButton>
-              </InputGroupAddon>
-            </InputGroup>
-          </div>
+          {emailRequested && (
+            <div className="space-y-1.5">
+              <Label htmlFor="email-address-input">Email</Label>
+              <InputGroup>
+                <InputGroupInput
+                  id="email-address-input"
+                  type="text"
+                  readOnly
+                  value={emailAddress}
+                  placeholder="Email unavailable"
+                  className="font-mono select-all"
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="xs"
+                    onClick={() => copyToClipboard(emailAddress, "email")}
+                    disabled={!emailAddress}
+                    title="Copy email"
+                  >
+                    {copiedField === "email" ? <Check /> : <Copy />}
+                    <span>{copiedField === "email" ? "Copied" : "Copy"}</span>
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label htmlFor="initial-password-input">

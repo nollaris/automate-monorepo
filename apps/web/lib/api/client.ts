@@ -61,9 +61,6 @@ export async function requestRefreshToken(): Promise<User | null> {
         null;
 
       clearLegacyLocalAuth();
-      if (user && typeof window !== "undefined") {
-        localStorage.setItem("user", JSON.stringify(user));
-      }
       return user;
     } catch {
       if (typeof window !== "undefined") {

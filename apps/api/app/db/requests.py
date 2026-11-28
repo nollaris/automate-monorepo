@@ -322,13 +322,23 @@ def save_or_update_batch(records: list[dict[str, Any]], dsn: str | None = None) 
         conn.close()
 
 
+def _request_lookup_clause(identifier: str, alias: str = "") -> tuple[str, Any]:
+    """Resolves a request identifier to a parameterized SQL predicate (numeric id or ref_no)."""
+    clean = (identifier or "").strip()
+    prefix = f"{alias}." if alias else ""
+    if clean.isdigit():
+        return f"{prefix}id = %s", int(clean)
+    return f"{prefix}ref_no = %s", clean
+
+
 def delete_record_by_ref_no(ref_no: str, dsn: str | None = None) -> bool:
-    """Deletes a single request record by Ref No (cascades request_hospitals/accounts/history)."""
+    """Deletes a single request record by ID or Ref No (cascades child tables)."""
     ensure_db_initialized(dsn)
+    where_sql, param = _request_lookup_clause(ref_no)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM public.user_requests WHERE ref_no = %s", (ref_no,))
+        cursor.execute(f"DELETE FROM public.user_requests WHERE {where_sql}", (param,))
         affected = cursor.rowcount
         conn.commit()
         return affected > 0
@@ -360,11 +370,12 @@ def toggle_request_status_detail(
 ) -> dict[str, Any]:
     """Toggles status and returns full closure metadata."""
     ensure_db_initialized(dsn)
+    where_sql, param = _request_lookup_clause(ref_no)
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
-            "SELECT status FROM public.user_requests WHERE ref_no = %s", (ref_no,)
+            f"SELECT status FROM public.user_requests WHERE {where_sql}", (param,)
         )
         row = cursor.fetchone()
         if not row:
@@ -390,27 +401,27 @@ def toggle_request_status_detail(
 
         if new_status == "completed":
             cursor.execute(
-                """
+                f"""
                 UPDATE public.user_requests
                 SET status = 'completed',
                     completed_by = %s,
                     completed_at = CURRENT_TIMESTAMP
-                WHERE ref_no = %s
+                WHERE {where_sql}
                 RETURNING status, completed_by, completed_at
                 """,
-                (actor_user_id, ref_no),
+                (actor_user_id, param),
             )
         else:
             cursor.execute(
-                """
+                f"""
                 UPDATE public.user_requests
                 SET status = 'pending',
                     completed_by = NULL,
                     completed_at = NULL
-                WHERE ref_no = %s
+                WHERE {where_sql}
                 RETURNING status, completed_by, completed_at
                 """,
-                (ref_no,),
+                (param,),
             )
 
         updated = cursor.fetchone()
@@ -486,19 +497,20 @@ def iter_records_csv_chunks(
 
 
 def get_record_by_ref_no(ref_no: str, dsn: str | None = None) -> dict[str, Any] | None:
-    """Retrieves a single normalized request record by Ref No, including status_history."""
+    """Retrieves a single normalized request record by ID or Ref No, including status_history."""
     ensure_db_initialized(dsn)
+    where_sql, param = _request_lookup_clause(ref_no, alias="ur")
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
-            """
+            f"""
             SELECT ur.*, su.username AS completed_by_username
             FROM public.user_requests ur
             LEFT JOIN public.system_users su ON su.id = ur.completed_by
-            WHERE ur.ref_no = %s
+            WHERE {where_sql}
             """,
-            (ref_no,),
+            (param,),
         )
         row = cursor.fetchone()
         if not row:
@@ -578,23 +590,28 @@ def get_request_audit_trails(
     ref_no: str,
     dsn: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Fetches portal Audit Trail rows for a request ordered by seq ASC."""
+    """Fetches portal Audit Trail rows for a request (by ID or Ref No) ordered by seq ASC."""
     clean_ref = _clean_text(ref_no)
     if not clean_ref:
         return []
 
+    where_sql, param = (
+        ("request_id = %s", int(clean_ref))
+        if clean_ref.isdigit()
+        else ("ref_no = %s", clean_ref)
+    )
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
-            """
+            f"""
             SELECT id, request_id, ref_no, seq, action_by, action,
                    status, comment, action_at, raw_data, synced_at
             FROM public.request_audit_trails
-            WHERE ref_no = %s
+            WHERE {where_sql}
             ORDER BY seq ASC, id ASC
             """,
-            (clean_ref,),
+            (param,),
         )
         rows = cursor.fetchall()
         results: list[dict[str, Any]] = []

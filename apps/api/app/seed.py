@@ -188,6 +188,7 @@ def reset_database(dsn: str | None = None) -> None:
     conn = get_db_connection(target_dsn)
     try:
         cursor = conn.cursor()
+        cursor.execute("DROP TABLE IF EXISTS auto_sync_settings CASCADE")
         cursor.execute("DROP TABLE IF EXISTS request_status_history CASCADE")
         cursor.execute("DROP TABLE IF EXISTS request_audit_trails CASCADE")
         cursor.execute("DROP TABLE IF EXISTS request_assignees CASCADE")

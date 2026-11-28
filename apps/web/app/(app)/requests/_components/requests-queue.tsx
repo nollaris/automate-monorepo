@@ -475,8 +475,8 @@ export default function RequestsPage() {
   );
 
   const getViewHref = useCallback(
-    (refNo: string) => {
-      const base = `/requests/${encodeURIComponent(refNo)}`;
+    (identifier: string | number) => {
+      const base = `/requests/${encodeURIComponent(String(identifier))}`;
       return currentListUrl !== "/requests"
         ? `${base}?returnTo=${encodeURIComponent(currentListUrl)}`
         : base;
@@ -485,8 +485,9 @@ export default function RequestsPage() {
   );
 
   const handleRowClick = (record: RequestRecord) => {
-    if (record["Ref No"]) {
-      router.push(getViewHref(record["Ref No"]));
+    const targetKey = record.id ?? record["Ref No"];
+    if (targetKey !== undefined && targetKey !== "") {
+      router.push(getViewHref(targetKey));
     }
   };
 

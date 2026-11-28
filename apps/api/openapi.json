@@ -2533,6 +2533,103 @@
           }
         ]
       }
+    },
+    "/api/v1/settings/auto-sync": {
+      "get": {
+        "tags": [
+          "System Settings"
+        ],
+        "summary": "Get Auto Sync Settings",
+        "description": "Returns persisted auto-sync schedule and credential status (Admin only).",
+        "operationId": "get_auto_sync_settings_api_v1_settings_auto_sync_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AutoSyncSettingsData_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "System Settings"
+        ],
+        "summary": "Update Auto Sync Settings",
+        "description": "Updates auto-sync schedule and encrypted portal credentials (Admin only).",
+        "operationId": "update_auto_sync_settings_api_v1_settings_auto_sync_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AutoSyncSettingsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AutoSyncSettingsData_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/settings/auto-sync/trigger": {
+      "post": {
+        "tags": [
+          "System Settings"
+        ],
+        "summary": "Trigger Auto Sync Now",
+        "description": "Immediately triggers a sync job using the saved auto-sync credentials (Admin only).",
+        "operationId": "trigger_auto_sync_now_api_v1_settings_auto_sync_trigger_post",
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2693,6 +2790,37 @@
         },
         "type": "object",
         "title": "ApiResponse[AutoAssignResultData]"
+      },
+      "ApiResponse_AutoSyncSettingsData_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AutoSyncSettingsData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[AutoSyncSettingsData]"
       },
       "ApiResponse_CandidatesData_": {
         "properties": {
@@ -3240,6 +3368,112 @@
           "message"
         ],
         "title": "AutoAssignResultData"
+      },
+      "AutoSyncSettingsData": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "paolo",
+              "phyathai"
+            ],
+            "title": "Scope"
+          },
+          "interval_minutes": {
+            "type": "integer",
+            "title": "Interval Minutes"
+          },
+          "portal_username": {
+            "type": "string",
+            "title": "Portal Username"
+          },
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password"
+          },
+          "last_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Run At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "scope",
+          "interval_minutes",
+          "portal_username",
+          "has_password"
+        ],
+        "title": "AutoSyncSettingsData"
+      },
+      "AutoSyncSettingsUpdateRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "all",
+              "paolo",
+              "phyathai"
+            ],
+            "title": "Scope",
+            "default": "all"
+          },
+          "interval_minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 5.0,
+            "title": "Interval Minutes",
+            "default": 60
+          },
+          "portal_username": {
+            "type": "string",
+            "title": "Portal Username",
+            "default": ""
+          },
+          "portal_password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Portal Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "AutoSyncSettingsUpdateRequest"
       },
       "Body_upload_pdf_api_v1_uploads__post": {
         "properties": {

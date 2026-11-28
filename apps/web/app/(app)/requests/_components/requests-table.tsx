@@ -75,7 +75,7 @@ interface RequestsTableProps {
   onOpenUpload: () => void;
   onOpenView?: (record: RequestRecord) => void;
   onRowClick?: (record: RequestRecord) => void;
-  getViewHref?: (refNo: string) => string;
+  getViewHref?: (identifier: string | number) => string;
   canEdit: boolean;
   canReopen?: boolean;
   isAdmin: boolean;

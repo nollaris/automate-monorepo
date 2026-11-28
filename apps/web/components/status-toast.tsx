@@ -29,6 +29,7 @@ export function StatusToast({
   useEffect(() => {
     if (!message) return;
     toast[tone](title ?? message, {
+      id: `${tone}:${title ?? ""}:${message}`,
       description: title ? message : undefined,
       onDismiss: () => onCloseRef.current?.(),
       onAutoClose: () => onCloseRef.current?.(),

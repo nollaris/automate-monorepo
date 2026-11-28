@@ -556,21 +556,25 @@ def get_requests_summary(
 def is_user_assigned_to_request(
     ref_no: str, user_id: int, dsn: str | None = None
 ) -> bool:
-    """Checks whether the given user_id is assigned to the request identified by ref_no."""
+    """Checks whether the given user_id is assigned to the request identified by id or ref_no."""
     ensure_db_initialized(dsn)
+    clean = (ref_no or "").strip()
+    where_sql, param = (
+        ("ur.id = %s", int(clean)) if clean.isdigit() else ("ur.ref_no = %s", clean)
+    )
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
-            """
+            f"""
             SELECT 1
             FROM public.user_requests ur
             INNER JOIN public.request_assignees ra ON ra.request_id = ur.id
-            WHERE ur.ref_no = %s
+            WHERE {where_sql}
               AND ra.user_id = %s
             LIMIT 1
             """,
-            (ref_no, user_id),
+            (param, user_id),
         )
         return cursor.fetchone() is not None
     finally:
@@ -582,20 +586,24 @@ def does_user_cover_request_hospital(
 ) -> bool:
     """Checks whether the given user_id is assigned to at least one hospital on the request."""
     ensure_db_initialized(dsn)
+    clean = (ref_no or "").strip()
+    where_sql, param = (
+        ("ur.id = %s", int(clean)) if clean.isdigit() else ("ur.ref_no = %s", clean)
+    )
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
         cursor.execute(
-            """
+            f"""
             SELECT 1
             FROM public.user_requests ur
             INNER JOIN public.request_hospitals rh ON rh.request_id = ur.id
             INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
-            WHERE ur.ref_no = %s
+            WHERE {where_sql}
               AND uh.user_id = %s
             LIMIT 1
             """,
-            (ref_no, user_id),
+            (param, user_id),
         )
         return cursor.fetchone() is not None
     finally:

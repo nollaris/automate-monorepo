@@ -260,3 +260,35 @@ def test_export_endpoint_streams_utf8_bom_csv():
     text = res.content.decode("utf-8-sig")
     assert "ITU-EXP-001" in text
     assert "'=1+1" in text
+
+
+def test_request_detail_and_status_lookup_by_primary_key_id():
+    db.save_or_update_record(
+        {
+            "Ref No": "ITU-PK-001",
+            "ชื่อผู้ขอ (ภาษาไทย)": "ทดสอบ ไอดี",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": "Primary Key User",
+        }
+    )
+    rec = db.get_record_by_ref_no("ITU-PK-001")
+    assert rec is not None
+    req_id = rec["id"]
+    assert isinstance(req_id, int)
+
+    test_client = TestClient(app)
+    login_res = test_client.post(
+        "/api/v1/auth/login",
+        json={"username": "admin", "password": os.environ["ADMIN_PASSWORD"]},
+    )
+    assert login_res.status_code == 200
+
+    detail_res = test_client.get(f"/api/v1/requests/{req_id}")
+    assert detail_res.status_code == 200
+    assert detail_res.json()["data"]["record"]["Ref No"] == "ITU-PK-001"
+
+    patch_res = test_client.patch(f"/api/v1/requests/{req_id}/status")
+    assert patch_res.status_code == 200
+    assert patch_res.json()["data"]["status"] == "completed"
+
+    trails_res = test_client.get(f"/api/v1/requests/{req_id}/audit-trails")
+    assert trails_res.status_code == 200

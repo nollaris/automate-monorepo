@@ -20,19 +20,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Initialize cached user profile and clean up any legacy localStorage tokens
+  // Clean up any legacy localStorage auth keys on mount
   useEffect(() => {
     if (typeof window !== "undefined") {
       localStorage.removeItem("token");
       localStorage.removeItem("refreshToken");
-      const savedUser = localStorage.getItem("user");
-      if (savedUser) {
-        try {
-          setUser(JSON.parse(savedUser));
-        } catch {
-          localStorage.removeItem("user");
-        }
-      }
+      localStorage.removeItem("user");
     }
   }, []);
 
@@ -42,14 +35,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
       const res = await authService.me();
       if (res.user) {
         setUser(res.user);
-        if (typeof window !== "undefined") {
-          localStorage.setItem("user", JSON.stringify(res.user));
-        }
         return;
       }
     } catch {
       if (typeof window !== "undefined") {
-        localStorage.removeItem("user");
         const currentPath = window.location.pathname;
         if (!currentPath.startsWith("/login")) {
           window.location.href = "/login";
@@ -68,7 +57,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     const handleAuthExpired = () => {
       setUser(null);
       if (typeof window !== "undefined") {
-        localStorage.removeItem("user");
         const currentPath = window.location.pathname;
         if (!currentPath.startsWith("/login")) {
           window.location.href = "/login";

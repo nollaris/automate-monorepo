@@ -826,6 +826,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/auto-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Auto Sync Settings
+         * @description Returns persisted auto-sync schedule and credential status (Admin only).
+         */
+        get: operations["get_auto_sync_settings_api_v1_settings_auto_sync_get"];
+        /**
+         * Update Auto Sync Settings
+         * @description Updates auto-sync schedule and encrypted portal credentials (Admin only).
+         */
+        put: operations["update_auto_sync_settings_api_v1_settings_auto_sync_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/auto-sync/trigger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trigger Auto Sync Now
+         * @description Immediately triggers a sync job using the saved auto-sync credentials (Admin only).
+         */
+        post: operations["trigger_auto_sync_now_api_v1_settings_auto_sync_trigger_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -871,6 +915,16 @@ export interface components {
              */
             success: boolean;
             data?: components["schemas"]["AutoAssignResultData"] | null;
+            meta?: components["schemas"]["ApiMeta"] | null;
+        };
+        /** ApiResponse[AutoSyncSettingsData] */
+        ApiResponse_AutoSyncSettingsData_: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            data?: components["schemas"]["AutoSyncSettingsData"] | null;
             meta?: components["schemas"]["ApiMeta"] | null;
         };
         /** ApiResponse[CandidatesData] */
@@ -1073,6 +1127,49 @@ export interface components {
             assigned_requests: number;
             /** Message */
             message: string;
+        };
+        /** AutoSyncSettingsData */
+        AutoSyncSettingsData: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "all" | "paolo" | "phyathai";
+            /** Interval Minutes */
+            interval_minutes: number;
+            /** Portal Username */
+            portal_username: string;
+            /** Has Password */
+            has_password: boolean;
+            /** Last Run At */
+            last_run_at?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** AutoSyncSettingsUpdateRequest */
+        AutoSyncSettingsUpdateRequest: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Scope
+             * @default all
+             * @enum {string}
+             */
+            scope: "all" | "paolo" | "phyathai";
+            /**
+             * Interval Minutes
+             * @default 60
+             */
+            interval_minutes: number;
+            /**
+             * Portal Username
+             * @default
+             */
+            portal_username: string;
+            /** Portal Password */
+            portal_password?: string | null;
         };
         /** Body_upload_pdf_api_v1_uploads__post */
         Body_upload_pdf_api_v1_uploads__post: {
@@ -2805,6 +2902,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiResponse_MessageData_"];
+                };
+            };
+        };
+    };
+    get_auto_sync_settings_api_v1_settings_auto_sync_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AutoSyncSettingsData_"];
+                };
+            };
+        };
+    };
+    update_auto_sync_settings_api_v1_settings_auto_sync_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutoSyncSettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_AutoSyncSettingsData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    trigger_auto_sync_now_api_v1_settings_auto_sync_trigger_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

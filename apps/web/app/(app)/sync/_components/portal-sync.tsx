@@ -2,12 +2,9 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/app/_lib/auth-context";
-import { syncService, type SyncJob } from "@/lib/api";
+import { settingsService, syncService, type SyncJob } from "@/lib/api";
 import { requestKeys, syncKeys } from "@/lib/query-keys";
-import { syncJobSchema, type SyncJobFormValues } from "@/lib/schemas/sync";
 import { cn } from "@repo/ui/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import {
@@ -30,18 +27,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
-import { Input } from "@repo/ui/components/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
-import { Label } from "@repo/ui/components/label";
 import { Progress } from "@repo/ui/components/progress";
-import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
+import { AutoSyncCard } from "./auto-sync-card";
 import {
   SyncStageStepper,
   isAuthErrorMessage,
@@ -51,66 +40,25 @@ import {
 import { SyncHistoryTable } from "./sync-history-table";
 import {
   AlertTriangle,
-  Building,
   Check,
   ChevronDown,
   ChevronUp,
   Copy,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Lock,
-  Play,
-  RefreshCw,
   Terminal,
   XCircle,
 } from "lucide-react";
-
-const NETWORK_SCOPES = [
-  {
-    key: "all",
-    name: "All Networks",
-    desc: "Paolo + Phyathai",
-  },
-  {
-    key: "paolo",
-    name: "Paolo Hospital Group",
-    desc: "Paolo affiliates only",
-  },
-  {
-    key: "phyathai",
-    name: "Phyathai Hospital Group",
-    desc: "Phyathai branches",
-  },
-] as const;
 
 export default function SyncPage() {
   const { user } = useAuth();
   const canSync = user?.role === "admin";
   const queryClient = useQueryClient();
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    formState: { errors },
-  } = useForm<SyncJobFormValues>({
-    resolver: zodResolver(syncJobSchema),
-    defaultValues: {
-      scope: "all",
-      username: "",
-      password: "",
-    },
-  });
-
-  const selectedScope = watch("scope");
-  const typedPassword = watch("password");
-
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
-  const [showPassword, setShowPassword] = useState(false);
+  const [toastableJobId, setToastableJobId] = useState<string | null>(null);
   const [isMonitorExpanded, setIsMonitorExpanded] = useState(false);
   const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [autoSyncSuccess, setAutoSyncSuccess] = useState("");
   const [autoScroll, setAutoScroll] = useState(true);
   const [copiedLogs, setCopiedLogs] = useState(false);
 
@@ -157,6 +105,9 @@ export default function SyncPage() {
   const isRunning = currentJob?.status === "running";
 
   useEffect(() => {
+    if (currentJob?.status === "running" && currentJob.id) {
+      setToastableJobId(currentJob.id);
+    }
     if (currentJob?.status === "running" || currentJob?.status === "error") {
       setIsMonitorExpanded(true);
     }
@@ -192,23 +143,19 @@ export default function SyncPage() {
     }
   }, [currentJob?.logs, autoScroll, isMonitorExpanded]);
 
-  const startSyncMutation = useMutation({
-    mutationFn: (values: SyncJobFormValues) =>
-      syncService.startJob({
-        hospital: values.scope,
-        username: values.username.trim(),
-        password: values.password,
-      }),
+  const triggerSyncMutation = useMutation({
+    mutationFn: () => settingsService.triggerAutoSync(),
     onSuccess: (job) => {
       setActionError("");
       setIsMonitorExpanded(true);
       setActiveJobId(job.id);
+      setToastableJobId(job.id);
       queryClient.setQueryData(syncKeys.current(), job);
       queryClient.setQueryData(syncKeys.job(job.id), job);
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to start sync job.",
+        err instanceof Error ? err.message : "Failed to trigger sync job.",
       );
     },
   });
@@ -229,7 +176,7 @@ export default function SyncPage() {
     },
   });
 
-  const isStarting = startSyncMutation.isPending;
+  const isStarting = triggerSyncMutation.isPending;
   const cancelling = cancelSyncMutation.isPending;
 
   const activeStage = useMemo(
@@ -239,25 +186,17 @@ export default function SyncPage() {
 
   const sanitizedLogs = useMemo(
     () =>
-      (currentJob?.logs ?? []).map((line) =>
-        sanitizeSyncLogLine(line, typedPassword),
-      ),
-    [currentJob?.logs, typedPassword],
+      (currentJob?.logs ?? []).map((line) => sanitizeSyncLogLine(line, "")),
+    [currentJob?.logs],
   );
 
-  const rawError =
-    actionError || (currentJob?.status === "error" ? currentJob.error : "");
+  const jobError =
+    currentJob?.status === "error" && currentJob.id === toastableJobId
+      ? currentJob.error
+      : "";
+  const rawError = actionError || jobError;
   const hasAuthError = isAuthErrorMessage(rawError);
   const nonAuthError = !hasAuthError ? rawError : "";
-
-  const activeScopeMeta =
-    NETWORK_SCOPES.find((s) => s.key === selectedScope) ?? NETWORK_SCOPES[0];
-
-  const onStartSync = (values: SyncJobFormValues) => {
-    if (!canSync) return;
-    setActionError("");
-    startSyncMutation.mutate(values);
-  };
 
   const handleCancelSync = () => {
     if (!currentJob) return;
@@ -278,14 +217,6 @@ export default function SyncPage() {
       : currentJob?.status === "error"
         ? "destructive"
         : "outline";
-
-  const startButtonLabel = isStarting
-    ? "Connecting to portal..."
-    : isRunning && activeStage
-      ? `${activeStage.activeLabel}...`
-      : currentJob?.status === "completed" && activeJobId
-        ? "Synchronization completed · Run again"
-        : "Start portal synchronization";
 
   return (
     <div className="w-full space-y-4">
@@ -319,170 +250,30 @@ export default function SyncPage() {
         />
       )}
 
-      <Card>
-        <CardContent>
-          <form
-            onSubmit={handleSubmit(onStartSync)}
-            className="space-y-4"
-            noValidate
-          >
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="space-y-2.5 lg:col-span-6">
-                <div className="flex items-center gap-2 text-xs font-semibold">
-                  <Building className="size-3.5 shrink-0 text-muted-foreground" />
-                  <span>Target portal network</span>
-                </div>
-                <div className="grid grid-cols-1 gap-2">
-                  {NETWORK_SCOPES.map((item) => {
-                    const isSelected = selectedScope === item.key;
-                    return (
-                      <label
-                        key={item.key}
-                        className={cn(
-                          "flex cursor-pointer items-center justify-between rounded-lg border px-3 py-2.5 text-xs transition-colors",
-                          isSelected
-                            ? "border-primary bg-muted/60 font-medium"
-                            : "border-border hover:bg-muted/40",
-                        )}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <input
-                            type="radio"
-                            value={item.key}
-                            disabled={isRunning || isStarting}
-                            className="accent-primary"
-                            {...register("scope")}
-                          />
-                          <div className="min-w-0">
-                            <span className="block truncate">{item.name}</span>
-                            <span className="block truncate text-[11px] font-normal text-muted-foreground">
-                              {item.desc}
-                            </span>
-                          </div>
-                        </div>
-                        <Badge
-                          variant="outline"
-                          className="ml-2 shrink-0 font-mono"
-                        >
-                          {item.key}
-                        </Badge>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
+      {autoSyncSuccess && (
+        <StatusToast
+          tone="success"
+          message={autoSyncSuccess}
+          onClose={() => setAutoSyncSuccess("")}
+        />
+      )}
 
-              <Card size="sm" className="lg:col-span-6">
-                <CardHeader className="border-b">
-                  <CardTitle className="flex items-center gap-1.5 text-xs font-semibold">
-                    <KeyRound className="size-3.5 text-muted-foreground" />
-                    <span className="truncate">
-                      Credentials for {activeScopeMeta.name}
-                    </span>
-                  </CardTitle>
-                  <CardAction>
-                    <Badge variant="outline" className="text-[11px]">
-                      <Lock data-icon="inline-start" />
-                      Not stored
-                    </Badge>
-                  </CardAction>
-                </CardHeader>
-                <CardContent className="flex flex-1 flex-col justify-between space-y-3">
-                  <div className="space-y-3">
-                    {hasAuthError && (
-                      <StatusToast
-                        tone="error"
-                        title="Portal authentication failed"
-                        message={`${rawError}. Verify your ${activeScopeMeta.name} username and password, then retry.`}
-                        onClose={
-                          actionError ? () => setActionError("") : undefined
-                        }
-                      />
-                    )}
+      {hasAuthError && (
+        <StatusToast
+          tone="error"
+          title="Portal authentication failed"
+          message={`${rawError}. Verify your portal username and password, then retry.`}
+          onClose={actionError ? () => setActionError("") : undefined}
+        />
+      )}
 
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="sync-username">
-                          Portal username / ID
-                        </Label>
-                        <Input
-                          id="sync-username"
-                          type="text"
-                          autoComplete="username"
-                          disabled={isRunning || isStarting}
-                          placeholder="Enter username or ID"
-                          aria-invalid={Boolean(errors.username)}
-                          {...register("username")}
-                        />
-                        {errors.username?.message && (
-                          <p className="text-xs text-destructive">
-                            {errors.username.message}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label htmlFor="sync-password">Portal password</Label>
-                        <InputGroup>
-                          <InputGroupInput
-                            id="sync-password"
-                            type={showPassword ? "text" : "password"}
-                            autoComplete="current-password"
-                            disabled={isRunning || isStarting}
-                            placeholder="Enter portal password"
-                            aria-invalid={Boolean(errors.password)}
-                            {...register("password")}
-                          />
-                          <InputGroupAddon align="inline-end">
-                            <InputGroupButton
-                              size="icon-xs"
-                              onClick={() => setShowPassword((prev) => !prev)}
-                              aria-label={
-                                showPassword ? "Hide password" : "Show password"
-                              }
-                            >
-                              {showPassword ? <EyeOff /> : <Eye />}
-                            </InputGroupButton>
-                          </InputGroupAddon>
-                        </InputGroup>
-                        {errors.password?.message && (
-                          <p className="text-xs text-destructive">
-                            {errors.password.message}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col justify-between gap-2 pt-1 xs:flex-row xs:items-center">
-                    <p className="max-w-prose text-[11px] text-muted-foreground">
-                      Used only in memory for this sync run. Redacted from logs.
-                    </p>
-                    <Button
-                      type="submit"
-                      size="sm"
-                      disabled={isRunning || isStarting || !canSync}
-                      className="shrink-0"
-                    >
-                      {isStarting ? (
-                        <Spinner data-icon="inline-start" />
-                      ) : isRunning ? (
-                        <RefreshCw
-                          data-icon="inline-start"
-                          className="animate-spin"
-                        />
-                      ) : (
-                        <Play data-icon="inline-start" />
-                      )}
-                      <span>{startButtonLabel}</span>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+      <AutoSyncCard
+        onSuccess={(msg) => setAutoSyncSuccess(msg)}
+        onError={(msg) => setActionError(msg)}
+        onTriggerSync={() => triggerSyncMutation.mutate()}
+        isRunning={isRunning}
+        isTriggering={isStarting}
+      />
 
       <Card size="sm">
         <CardHeader className={cn(isMonitorExpanded && "border-b")}>

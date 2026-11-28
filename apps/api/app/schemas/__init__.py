@@ -26,6 +26,8 @@ from .request import (
     StatusUpdateData,
 )
 from .settings import (
+    AutoSyncSettingsData,
+    AutoSyncSettingsUpdateRequest,
     ClearLogsRequest,
     ClearRequestsRequest,
     DatabaseStatsData,
@@ -60,6 +62,8 @@ __all__ = [
     "AuditLogItem",
     "AuditLogListData",
     "ClearAuditLogsRequest",
+    "AutoSyncSettingsData",
+    "AutoSyncSettingsUpdateRequest",
     "DatabaseStatsData",
     "ClearRequestsRequest",
     "ClearLogsRequest",

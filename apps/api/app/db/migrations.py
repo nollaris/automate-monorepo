@@ -539,6 +539,37 @@ def _init_db_locked(dsn: str) -> None:
             """
         )
 
+        # 15. auto_sync_settings (singleton schedule & encrypted portal credentials)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.auto_sync_settings (
+                id                  INTEGER NOT NULL DEFAULT 1,
+                enabled             BOOLEAN NOT NULL DEFAULT FALSE,
+                scope               TEXT NOT NULL DEFAULT 'all',
+                interval_minutes    INTEGER NOT NULL DEFAULT 60,
+                portal_username     TEXT NOT NULL DEFAULT '',
+                portal_password_enc TEXT,
+                last_run_at         TIMESTAMPTZ,
+                updated_by          INTEGER,
+                updated_at          TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_auto_sync_settings PRIMARY KEY (id),
+                CONSTRAINT chk_auto_sync_settings_singleton CHECK (id = 1),
+                CONSTRAINT chk_auto_sync_settings_scope CHECK (scope IN ('all', 'paolo', 'phyathai')),
+                CONSTRAINT chk_auto_sync_settings_interval CHECK (interval_minutes >= 5 AND interval_minutes <= 1440),
+                CONSTRAINT fk_auto_sync_settings_updated_by
+                    FOREIGN KEY (updated_by) REFERENCES public.system_users(id) ON DELETE SET NULL
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_auto_sync_settings_updated_at
+            BEFORE UPDATE ON public.auto_sync_settings
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+
         # Seed master tables if empty
         cursor.execute(
             """

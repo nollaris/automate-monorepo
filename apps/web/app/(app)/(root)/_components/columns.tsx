@@ -21,9 +21,10 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
     ),
     cell: ({ row }) => {
       const refNo = row.original["Ref No"];
+      const targetKey = row.original.id ?? encodeURIComponent(refNo);
       return (
         <Link
-          href={`/requests/${encodeURIComponent(refNo)}`}
+          href={`/requests/${targetKey}`}
           className="font-mono font-medium text-foreground hover:underline whitespace-nowrap"
         >
           {refNo}
@@ -106,7 +107,9 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
           size="xs"
           nativeButton={false}
           render={
-            <Link href={`/requests/${encodeURIComponent(r["Ref No"])}`} />
+            <Link
+              href={`/requests/${r.id ?? encodeURIComponent(r["Ref No"])}`}
+            />
           }
         >
           {isCompleted ? "View" : "Provision"}

@@ -33,6 +33,7 @@ from app.schemas.common import (
     RootHealthResponse,
     api_success,
 )
+from app.services.auto_sync_scheduler import auto_sync_scheduler
 
 _DEFAULT_CORS_ORIGINS = (
     "http://localhost:3000",
@@ -46,9 +47,11 @@ _DEFAULT_CORS_ORIGINS = (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure db tables exist
+    # Startup: ensure db tables exist and start background auto-sync scheduler
     db.init_db()
+    auto_sync_scheduler.start()
     yield
+    auto_sync_scheduler.stop()
     close_db_pools()
 
 

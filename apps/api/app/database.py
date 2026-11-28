@@ -29,6 +29,12 @@ from .db.auth import (  # noqa: F401
     revoke_session,
     save_refresh_token,
 )
+from .db.auto_sync import (  # noqa: F401
+    get_auto_sync_credentials,
+    get_auto_sync_settings,
+    mark_auto_sync_last_run,
+    upsert_auto_sync_settings,
+)
 from .db.common import (  # noqa: F401
     ACCOUNT_TYPE_KEY_MAP,
     COLUMNS,
@@ -77,12 +83,20 @@ from .db.requests import (  # noqa: F401
     toggle_request_status,
     toggle_request_status_detail,
 )
+from .db.auto_sync import (  # noqa: F401
+    get_auto_sync_credentials,
+    get_auto_sync_settings,
+    mark_auto_sync_last_run,
+    upsert_auto_sync_settings,
+)
 from .db.security import (  # noqa: F401
     _get_citizen_id_fernet,
     _resolve_pepper_bytes,
     compute_citizen_id_hmac,
     decrypt_citizen_id,
+    decrypt_portal_password,
     encrypt_citizen_id,
+    encrypt_portal_password,
 )
 from .db.sync import (  # noqa: F401
     clear_sync_history,

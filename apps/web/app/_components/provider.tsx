@@ -36,7 +36,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <AuthProvider>
           <GlobalLoadingBar />
           {children}
-          <Toaster richColors closeButton position="top-right" />
+          <Toaster />
         </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
