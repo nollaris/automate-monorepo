@@ -65,6 +65,8 @@ def test_invalid_login():
 
 def test_settings_encodes_postgres_password_and_fails_fast(monkeypatch):
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("DATABASE_NAME", raising=False)
+    monkeypatch.delenv("DATABASE_PORT", raising=False)
     s = Settings(
         _env_file=None,
         SECRET_KEY="test-secret",

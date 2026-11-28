@@ -1,3 +1,4 @@
+import os
 from unittest.mock import patch
 
 import pytest
@@ -11,10 +12,10 @@ client = TestClient(app)
 
 @pytest.fixture
 def auth_headers():
-    # Login as operator to get auth headers
+    # Login as admin to get auth headers (sync endpoints require admin role)
     res = client.post(
         "/api/v1/auth/login",
-        json={"username": "operator", "password": "Operator@Automate2026"},
+        json={"username": "admin", "password": os.environ["ADMIN_PASSWORD"]},
     )
     assert res.status_code == 200
     token = res.json()["data"]["access_token"]
