@@ -5,8 +5,8 @@ export {
   clearLegacyLocalAuth,
   extractErrorMessage,
   requestRefreshToken,
-} from "./api/client";
-export { authService } from "./api/auth";
+} from "./client";
+export { authService } from "./auth";
 export {
   requestService,
   type DailyIntakeBucket,
@@ -17,14 +17,14 @@ export {
   type RequestHospitalFilterOption,
   type RequestScopeFilterOption,
   type RequestsSummaryResponse,
-} from "./api/requests";
-export { userService } from "./api/users";
+} from "./requests";
+export { userService } from "./users";
 export {
   syncService,
   type SyncEvent,
   type SyncHistoryItem,
   type SyncJob,
   type SyncScope,
-} from "./api/sync";
-export { auditService, type AuditLog, type AuditLogResponse } from "./api/audit";
-export { settingsService, type DatabaseStats } from "./api/settings";
+} from "./sync";
+export { auditService, type AuditLog, type AuditLogResponse } from "./audit";
+export { settingsService, type DatabaseStats } from "./settings";
