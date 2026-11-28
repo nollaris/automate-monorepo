@@ -6,6 +6,7 @@ import io
 import json
 import re
 import uuid
+from collections.abc import Iterator
 from typing import Any
 
 import psycopg
@@ -49,12 +50,10 @@ def _hospital_lookup_candidates(label: str) -> list[str]:
     return list(dict.fromkeys(candidates))
 
 
-def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> bool:
-    """
-    Inserts or updates a request record in normalized PostgreSQL 18 tables:
-    user_requests, request_hospitals (M:N), and request_accounts (M:N).
-    Encrypts citizen_id and hashes citizen_id with SECRET_KEY-derived keys (PDPA compliant).
-    """
+def _save_or_update_record_in_tx(
+    cursor: psycopg.Cursor[Any], record: dict[str, Any]
+) -> bool:
+    """Inserts or updates a single request record using an existing transaction cursor."""
     ref_no = (record.get("Ref No") or "").strip()
     if not ref_no:
         ref_no = f"AUTO-{uuid.uuid4().hex[:10].upper()}"
@@ -93,124 +92,133 @@ def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> boo
         if _clean_text(lbl) is not None
     ]
 
+    cursor.execute(
+        """
+        INSERT INTO public.user_requests (
+            ref_no, req_type, name_th, name_en, employee_id,
+            citizen_id, citizen_id_hash, citizen_id_last4, position,
+            department_affil, division, department, additional_info,
+            submitter_name_th, submitter_name_en, submitter_employee_id,
+            proxy_parse_warning
+        )
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (ref_no) DO UPDATE SET
+            req_type = EXCLUDED.req_type,
+            name_th = COALESCE(EXCLUDED.name_th, public.user_requests.name_th),
+            name_en = COALESCE(EXCLUDED.name_en, public.user_requests.name_en),
+            employee_id = COALESCE(EXCLUDED.employee_id, public.user_requests.employee_id),
+            citizen_id = COALESCE(EXCLUDED.citizen_id, public.user_requests.citizen_id),
+            citizen_id_hash = COALESCE(EXCLUDED.citizen_id_hash, public.user_requests.citizen_id_hash),
+            citizen_id_last4 = COALESCE(EXCLUDED.citizen_id_last4, public.user_requests.citizen_id_last4),
+            position = COALESCE(EXCLUDED.position, public.user_requests.position),
+            department_affil = COALESCE(EXCLUDED.department_affil, public.user_requests.department_affil),
+            division = COALESCE(EXCLUDED.division, public.user_requests.division),
+            department = COALESCE(EXCLUDED.department, public.user_requests.department),
+            additional_info = COALESCE(EXCLUDED.additional_info, public.user_requests.additional_info),
+            submitter_name_th = COALESCE(EXCLUDED.submitter_name_th, public.user_requests.submitter_name_th),
+            submitter_name_en = COALESCE(EXCLUDED.submitter_name_en, public.user_requests.submitter_name_en),
+            submitter_employee_id = COALESCE(EXCLUDED.submitter_employee_id, public.user_requests.submitter_employee_id),
+            proxy_parse_warning = COALESCE(EXCLUDED.proxy_parse_warning, public.user_requests.proxy_parse_warning)
+        RETURNING id
+        """,
+        (
+            ref_no,
+            req_type,
+            name_th,
+            name_en,
+            emp_id,
+            encrypted_citizen_id,
+            cid_hash,
+            cid_last4,
+            position,
+            affil,
+            division,
+            department,
+            add_info,
+            submitter_name_th,
+            submitter_name_en,
+            submitter_employee_id,
+            proxy_parse_warning,
+        ),
+    )
+    req_row = cursor.fetchone()
+    request_id = req_row["id"]
+
+    # Sync M:N hospitals
+    cursor.execute(
+        "DELETE FROM public.request_hospitals WHERE request_id = %s", (request_id,)
+    )
+    for label in dict.fromkeys(hosp_labels):
+        candidates = _hospital_lookup_candidates(label)
+        cursor.execute(
+            """
+            SELECT id FROM public.hospitals
+            WHERE name_th = ANY(%s) OR code = upper(%s)
+            LIMIT 1
+            """,
+            (candidates, label),
+        )
+        hosp_row = cursor.fetchone()
+        if not hosp_row:
+            auto_code = (
+                "AUTO_" + hashlib.md5(label.encode("utf-8")).hexdigest()[:8].upper()
+            )
+            cursor.execute(
+                """
+                INSERT INTO public.hospitals (code, name_th, hospital_group)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (name_th) DO UPDATE SET name_th = EXCLUDED.name_th
+                RETURNING id
+                """,
+                (auto_code, label, _infer_hospital_group(label)),
+            )
+            hosp_row = cursor.fetchone()
+
+        cursor.execute(
+            """
+            INSERT INTO public.request_hospitals (request_id, hospital_id, raw_label)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (request_id, hospital_id) DO NOTHING
+            """,
+            (request_id, hosp_row["id"], label),
+        )
+
+    # Sync M:N requested accounts
+    cursor.execute(
+        "DELETE FROM public.request_accounts WHERE request_id = %s", (request_id,)
+    )
+    for code, form_key in ACCOUNT_TYPE_KEY_MAP.items():
+        raw_val = _clean_text(record.get(form_key))
+        if raw_val:
+            cursor.execute(
+                """
+                INSERT INTO public.request_accounts (request_id, account_type_id, raw_value)
+                SELECT %s, id, %s
+                FROM public.account_types
+                WHERE code = %s
+                ON CONFLICT (request_id, account_type_id)
+                DO UPDATE SET raw_value = EXCLUDED.raw_value
+                """,
+                (request_id, raw_val, code),
+            )
+
+    # Auto-assign responsible operators based on request hospitals
+    _auto_assign_request_in_tx(cursor, request_id)
+    return True
+
+
+def save_or_update_record(record: dict[str, Any], dsn: str | None = None) -> bool:
+    """
+    Inserts or updates a request record in normalized PostgreSQL 18 tables:
+    user_requests, request_hospitals (M:N), and request_accounts (M:N).
+    Encrypts citizen_id and hashes citizen_id with SECRET_KEY-derived keys (PDPA compliant).
+    """
     conn = get_db_connection(dsn)
     try:
         cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT INTO public.user_requests (
-                ref_no, req_type, name_th, name_en, employee_id,
-                citizen_id, citizen_id_hash, citizen_id_last4, position,
-                department_affil, division, department, additional_info,
-                submitter_name_th, submitter_name_en, submitter_employee_id,
-                proxy_parse_warning
-            )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (ref_no) DO UPDATE SET
-                req_type = EXCLUDED.req_type,
-                name_th = COALESCE(EXCLUDED.name_th, public.user_requests.name_th),
-                name_en = COALESCE(EXCLUDED.name_en, public.user_requests.name_en),
-                employee_id = COALESCE(EXCLUDED.employee_id, public.user_requests.employee_id),
-                citizen_id = COALESCE(EXCLUDED.citizen_id, public.user_requests.citizen_id),
-                citizen_id_hash = COALESCE(EXCLUDED.citizen_id_hash, public.user_requests.citizen_id_hash),
-                citizen_id_last4 = COALESCE(EXCLUDED.citizen_id_last4, public.user_requests.citizen_id_last4),
-                position = COALESCE(EXCLUDED.position, public.user_requests.position),
-                department_affil = COALESCE(EXCLUDED.department_affil, public.user_requests.department_affil),
-                division = COALESCE(EXCLUDED.division, public.user_requests.division),
-                department = COALESCE(EXCLUDED.department, public.user_requests.department),
-                additional_info = COALESCE(EXCLUDED.additional_info, public.user_requests.additional_info),
-                submitter_name_th = COALESCE(EXCLUDED.submitter_name_th, public.user_requests.submitter_name_th),
-                submitter_name_en = COALESCE(EXCLUDED.submitter_name_en, public.user_requests.submitter_name_en),
-                submitter_employee_id = COALESCE(EXCLUDED.submitter_employee_id, public.user_requests.submitter_employee_id),
-                proxy_parse_warning = COALESCE(EXCLUDED.proxy_parse_warning, public.user_requests.proxy_parse_warning)
-            RETURNING id
-            """,
-            (
-                ref_no,
-                req_type,
-                name_th,
-                name_en,
-                emp_id,
-                encrypted_citizen_id,
-                cid_hash,
-                cid_last4,
-                position,
-                affil,
-                division,
-                department,
-                add_info,
-                submitter_name_th,
-                submitter_name_en,
-                submitter_employee_id,
-                proxy_parse_warning,
-            ),
-        )
-        req_row = cursor.fetchone()
-        request_id = req_row["id"]
-
-        # Sync M:N hospitals
-        cursor.execute(
-            "DELETE FROM public.request_hospitals WHERE request_id = %s", (request_id,)
-        )
-        for label in dict.fromkeys(hosp_labels):
-            candidates = _hospital_lookup_candidates(label)
-            cursor.execute(
-                """
-                SELECT id FROM public.hospitals
-                WHERE name_th = ANY(%s) OR code = upper(%s)
-                LIMIT 1
-                """,
-                (candidates, label),
-            )
-            hosp_row = cursor.fetchone()
-            if not hosp_row:
-                auto_code = (
-                    "AUTO_" + hashlib.md5(label.encode("utf-8")).hexdigest()[:8].upper()
-                )
-                cursor.execute(
-                    """
-                    INSERT INTO public.hospitals (code, name_th, hospital_group)
-                    VALUES (%s, %s, %s)
-                    ON CONFLICT (name_th) DO UPDATE SET name_th = EXCLUDED.name_th
-                    RETURNING id
-                    """,
-                    (auto_code, label, _infer_hospital_group(label)),
-                )
-                hosp_row = cursor.fetchone()
-
-            cursor.execute(
-                """
-                INSERT INTO public.request_hospitals (request_id, hospital_id, raw_label)
-                VALUES (%s, %s, %s)
-                ON CONFLICT (request_id, hospital_id) DO NOTHING
-                """,
-                (request_id, hosp_row["id"], label),
-            )
-
-        # Sync M:N requested accounts
-        cursor.execute(
-            "DELETE FROM public.request_accounts WHERE request_id = %s", (request_id,)
-        )
-        for code, form_key in ACCOUNT_TYPE_KEY_MAP.items():
-            raw_val = _clean_text(record.get(form_key))
-            if raw_val:
-                cursor.execute(
-                    """
-                    INSERT INTO public.request_accounts (request_id, account_type_id, raw_value)
-                    SELECT %s, id, %s
-                    FROM public.account_types
-                    WHERE code = %s
-                    ON CONFLICT (request_id, account_type_id)
-                    DO UPDATE SET raw_value = EXCLUDED.raw_value
-                    """,
-                    (request_id, raw_val, code),
-                )
-
-        # Auto-assign responsible operators based on request hospitals
-        _auto_assign_request_in_tx(cursor, request_id)
-
+        saved = _save_or_update_record_in_tx(cursor, record)
         conn.commit()
-        return True
+        return saved
     finally:
         conn.close()
 
@@ -294,13 +302,24 @@ def backfill_unassigned_requests(dsn: str | None = None) -> int:
 
 
 def save_or_update_batch(records: list[dict[str, Any]], dsn: str | None = None) -> int:
-    """Saves multiple records in a single batch."""
+    """Saves multiple records atomically in a single DB connection & transaction."""
     ensure_db_initialized(dsn)
-    count = 0
-    for r in records:
-        if save_or_update_record(r, dsn=dsn):
-            count += 1
-    return count
+    if not records:
+        return 0
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        count = 0
+        for r in records:
+            if _save_or_update_record_in_tx(cursor, r):
+                count += 1
+        conn.commit()
+        return count
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def delete_record_by_ref_no(ref_no: str, dsn: str | None = None) -> bool:
@@ -420,15 +439,50 @@ def clear_all_records(dsn: str | None = None) -> None:
         conn.close()
 
 
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _sanitize_csv_cell(value: Any) -> str:
+    """Neutralizes spreadsheet formula injection in exported CSV cells."""
+    text = "" if value is None else str(value)
+    if text.startswith(_CSV_FORMULA_PREFIXES):
+        return f"'{text}"
+    return text
+
+
 def export_records_to_csv_string(records: list[dict[str, Any]]) -> str:
     """Exports records to CSV string (excluding citizen ID digits for PDPA safety)."""
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=COLUMNS, quoting=csv.QUOTE_MINIMAL)
     writer.writeheader()
     for r in records:
-        filtered = {col: r.get(col, "") for col in COLUMNS}
+        filtered = {col: _sanitize_csv_cell(r.get(col, "")) for col in COLUMNS}
         writer.writerow(filtered)
     return output.getvalue()
+
+
+def iter_records_csv_chunks(
+    records: list[dict[str, Any]], chunk_size: int = 200
+) -> Iterator[bytes]:
+    """Streams UTF-8 BOM CSV bytes in chunks to avoid holding full export strings in memory."""
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=COLUMNS, quoting=csv.QUOTE_MINIMAL)
+    writer.writeheader()
+    yield ("\ufeff" + buf.getvalue()).encode("utf-8")
+    buf.seek(0)
+    buf.truncate(0)
+
+    for idx, r in enumerate(records, start=1):
+        filtered = {col: _sanitize_csv_cell(r.get(col, "")) for col in COLUMNS}
+        writer.writerow(filtered)
+        if idx % chunk_size == 0:
+            yield buf.getvalue().encode("utf-8")
+            buf.seek(0)
+            buf.truncate(0)
+
+    remaining = buf.getvalue()
+    if remaining:
+        yield remaining.encode("utf-8")
 
 
 def get_record_by_ref_no(ref_no: str, dsn: str | None = None) -> dict[str, Any] | None:

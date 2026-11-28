@@ -1,11 +1,11 @@
-import os
-import shutil
 import tempfile
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from .. import database as db
+from ..core.rate_limit import upload_rate_limit
 from ..dependencies import require_role
 from ..form_parser import COLUMNS, is_allowed_ref_no, parse_form_pdf
 from ..schemas.common import ApiResponse, api_success
@@ -13,10 +13,72 @@ from ..schemas.upload import UploadResultData
 
 router = APIRouter(prefix="/api/v1/uploads", tags=["uploads"])
 
+MAX_UPLOAD_FILE_BYTES = 20 * 1024 * 1024  # 20 MB per PDF
+_CHUNK_SIZE = 64 * 1024
 
-@router.post("", response_model=ApiResponse[UploadResultData])
-@router.post("/", response_model=ApiResponse[UploadResultData])
-async def upload_pdf(
+
+def _sanitize_pdf_filename(raw_filename: str | None) -> str:
+    """Extracts a safe basename from client-supplied filename (handles POSIX and Windows separators)."""
+    normalized = (raw_filename or "uploaded.pdf").replace("\\", "/")
+    name = Path(normalized).name
+    if not name or name in {".", ".."}:
+        return "uploaded.pdf"
+    return name
+
+
+def _write_validated_pdf(
+    upload: UploadFile, tmpdir_path: Path, index: int
+) -> tuple[Path | None, str, str | None]:
+    """
+    Validates extension, path containment, PDF magic bytes, and size limit.
+    Returns (saved_path, display_filename, error_message).
+    """
+    safe_name = _sanitize_pdf_filename(upload.filename)
+    if not safe_name.lower().endswith(".pdf"):
+        return None, safe_name, f"{safe_name}: Not a valid PDF file (.pdf required)"
+
+    resolved_dir = tmpdir_path.resolve()
+    saved_path = (resolved_dir / f"{index}_{safe_name}").resolve()
+    if not saved_path.is_relative_to(resolved_dir):
+        return None, safe_name, f"{safe_name}: Invalid filename"
+
+    total_bytes = 0
+    header_checked = False
+    with open(saved_path, "wb") as buffer:
+        while True:
+            chunk = upload.file.read(_CHUNK_SIZE)
+            if not chunk:
+                break
+            if not header_checked:
+                header_checked = True
+                if not chunk.startswith(b"%PDF-"):
+                    return None, safe_name, f"{safe_name}: Invalid PDF file signature"
+            total_bytes += len(chunk)
+            if total_bytes > MAX_UPLOAD_FILE_BYTES:
+                return (
+                    None,
+                    safe_name,
+                    f"{safe_name}: File exceeds maximum size limit ({MAX_UPLOAD_FILE_BYTES // (1024 * 1024)} MB)",
+                )
+            buffer.write(chunk)
+
+    if total_bytes == 0:
+        return None, safe_name, f"{safe_name}: Empty file"
+
+    return saved_path, safe_name, None
+
+
+@router.post(
+    "",
+    response_model=ApiResponse[UploadResultData],
+    dependencies=[Depends(upload_rate_limit)],
+)
+@router.post(
+    "/",
+    response_model=ApiResponse[UploadResultData],
+    dependencies=[Depends(upload_rate_limit)],
+)
+def upload_pdf(
     pdf_files: list[UploadFile] = File(...),
     user: dict[str, Any] = Depends(require_role("admin", "operator")),
 ):
@@ -31,18 +93,17 @@ async def upload_pdf(
     errors = []
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        for f in pdf_files:
-            filename = f.filename or "uploaded.pdf"
-            if not filename.lower().endswith(".pdf"):
-                errors.append(f"{filename}: Not a valid PDF file (.pdf required)")
+        tmpdir_path = Path(tmpdir)
+        for idx, f in enumerate(pdf_files):
+            saved_path, filename, validation_error = _write_validated_pdf(
+                f, tmpdir_path, idx
+            )
+            if validation_error or saved_path is None:
+                errors.append(validation_error or f"{filename}: Invalid file")
                 continue
 
-            saved_path = os.path.join(tmpdir, filename)
-            with open(saved_path, "wb") as buffer:
-                shutil.copyfileobj(f.file, buffer)
-
             try:
-                record = parse_form_pdf(saved_path)
+                record = parse_form_pdf(str(saved_path))
                 ref_no = (record.get("Ref No") or "").strip()
                 if not is_allowed_ref_no(ref_no):
                     display_ref = (

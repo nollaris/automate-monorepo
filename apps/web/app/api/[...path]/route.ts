@@ -19,11 +19,23 @@ const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
 
 function getApiBaseUrl(): string {
   return (
+    process.env.API_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
     process.env.NEXT_PUBLIC_API ||
-    process.env.API_URL ||
     "http://127.0.0.1:8000"
   ).replace(/\/+$/, "");
+}
+
+function getTimeoutMs(pathSegments: string[]): number {
+  const joined = pathSegments.join("/");
+  if (
+    joined.includes("uploads") ||
+    joined.includes("exports") ||
+    joined.includes("sync/paolo")
+  ) {
+    return 120_000;
+  }
+  return 30_000;
 }
 
 async function proxyRequest(
@@ -42,15 +54,24 @@ async function proxyRequest(
   });
 
   const hasBody = request.method !== "GET" && request.method !== "HEAD";
-  const bodyBuffer = hasBody ? await request.arrayBuffer() : undefined;
+  const timeoutSignal = AbortSignal.timeout(getTimeoutMs(path));
+  const signal = request.signal
+    ? AbortSignal.any([request.signal, timeoutSignal])
+    : timeoutSignal;
 
   try {
-    const upstreamResponse = await fetch(targetUrl, {
+    const fetchInit: RequestInit & { duplex?: "half" } = {
       method: request.method,
       headers,
-      body: bodyBuffer && bodyBuffer.byteLength > 0 ? bodyBuffer : undefined,
+      body: hasBody ? request.body : undefined,
       redirect: "manual",
-    });
+      signal,
+    };
+    if (hasBody && request.body) {
+      fetchInit.duplex = "half";
+    }
+
+    const upstreamResponse = await fetch(targetUrl, fetchInit);
 
     const responseHeaders = new Headers();
     upstreamResponse.headers.forEach((value, key) => {

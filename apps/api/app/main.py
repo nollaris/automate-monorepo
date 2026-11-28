@@ -16,6 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import database as db
 from app.core.config import Settings, get_settings
 from app.core.error_handlers import register_exception_handlers
+from app.db.connection import close_db_pools
 from app.routers import (
     auth_router,
     export_router,
@@ -48,15 +49,29 @@ async def lifespan(app: FastAPI):
     # Startup: ensure db tables exist
     db.init_db()
     yield
+    close_db_pools()
 
 
-def _register_middleware(app: FastAPI) -> None:
+def _resolve_cors_origins(settings: Settings) -> list[str]:
+    configured = [
+        o.strip().rstrip("/")
+        for o in settings.CORS_ORIGINS.split(",")
+        if o and o.strip()
+    ]
+    if settings.NEXT_PUBLIC_URL.strip():
+        configured.append(settings.NEXT_PUBLIC_URL.strip().rstrip("/"))
+    if configured:
+        return list(dict.fromkeys(configured))
+    return list(_DEFAULT_CORS_ORIGINS)
+
+
+def _register_middleware(app: FastAPI, settings: Settings) -> None:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=list(_DEFAULT_CORS_ORIGINS),
+        allow_origins=_resolve_cors_origins(settings),
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
 
 
@@ -104,7 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     application.state.settings = active_settings
-    _register_middleware(application)
+    _register_middleware(application, active_settings)
     register_exception_handlers(application)
     _register_health_routes(application)
     _register_routers(application)

@@ -1,7 +1,8 @@
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends
+from fastapi.responses import StreamingResponse
 
 from .. import database as db
 from ..dependencies import get_current_user
@@ -22,11 +23,8 @@ def export_csv(current_user: dict[str, Any] = Depends(get_current_user)):
     records = db.get_all_records(operator_user_id=operator_user_id)
     filename = f"Automate_{current_mmyyyy}.csv"
 
-    csv_content = db.export_records_to_csv_string(records)
-    csv_bytes = csv_content.encode("utf-8-sig")
-
-    return Response(
-        content=csv_bytes,
+    return StreamingResponse(
+        db.iter_records_csv_chunks(records),
         media_type="text/csv; charset=utf-8-sig",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',

@@ -37,10 +37,6 @@ def load_env(env_path: str | None = None) -> None:
 
 
 # Hardcoded internal defaults (not exposed as user-configurable env settings)
-JWT_ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 5
-REFRESH_TOKEN_EXPIRE_DAYS = 1
-COOKIE_SECURE = False
 ADMIN_USERNAME = "admin"
 PAOLO_BASE_URL = "https://automate.paolohospital.com"
 PAOLO_AUTH_URL = "https://automate-auth.phyathai.com"
@@ -59,6 +55,13 @@ class Settings(BaseSettings):
     SECRET_KEY: str = ""
 
     ADMIN_PASSWORD: str = ""
+
+    COOKIE_SECURE: bool = False
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 5
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 1
+    CORS_ORIGINS: str = ""
+    NEXT_PUBLIC_URL: str = ""
 
     DATABASE_HOST: str = "localhost"
     DATABASE_PORT: str = "5432"

@@ -6,8 +6,8 @@ A high-performance full-stack monorepo integrating **Next.js** (frontend) and **
 
 ## Architecture Overview
 
-- **`apps/web`**: Next.js 15 (App Router, React 19, TypeScript, Tailwind CSS v4)
-  - Configured with Next.js rewrites to proxy `/api/*` to the FastAPI backend.
+- **`apps/web`**: Next.js 16 (App Router, React 19, TypeScript, Tailwind CSS v4)
+  - Configured with Next.js Route Handler proxy (`/api/*`) forwarding same-origin requests to the FastAPI backend.
 - **`apps/api`**: FastAPI service (Python 3.12+, `uv`, `ruff`, `pytest`)
   - Automatic OpenAPI schema generation (`openapi.json`).
 - **`packages/api-client`**: Type-safe client library powered by `openapi-fetch` + `openapi-typescript`
@@ -254,7 +254,7 @@ See [.docker/README.md](./.docker/README.md) for more Docker details.
 | `pnpm dev:api`         | Start only the FastAPI backend (`@repo/api`) in dev mode        |
 | `pnpm build`           | Build all apps and packages                                     |
 | `pnpm start`           | Start production servers across workspaces                      |
-| `pnpm test`            | Run tests concurrently (`pytest` for API, `vitest` for Web)     |
+| `pnpm test`            | Run tests (`pytest` for API)                                    |
 | `pnpm lint`            | Run linters (`ruff` for Python, `eslint` for TypeScript)        |
 | `pnpm check-types`     | Typecheck all TypeScript workspaces                             |
 | `pnpm generate:client` | Export OpenAPI from FastAPI & regenerate TypeScript types       |
@@ -267,7 +267,7 @@ See [.docker/README.md](./.docker/README.md) for more Docker details.
 
 When you add or update an endpoint in FastAPI:
 
-1. Update your endpoint / Pydantic model in `apps/api/app/api/routes.py`.
+1. Update your endpoint / Pydantic model in `apps/api/app/routers/*.py` and `apps/api/app/schemas/*.py`.
 2. Run:
    ```bash
    pnpm generate:client

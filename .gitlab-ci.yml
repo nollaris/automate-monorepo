@@ -1,0 +1,61 @@
+# GitLab CI/CD pipeline (Air-gapped / Offline friendly)
+#
+# Prerequisites for offline GitLab Runner:
+# 1. Pre-build a CI image containing Node 22, pnpm 11.5.2, Python 3.12, uv,
+#    node_modules, and apps/api/.venv (or configure internal npm/PyPI mirrors
+#    via NPM_CONFIG_REGISTRY and UV_INDEX_URL) and push it to CI_REGISTRY_IMAGE.
+# 2. Set runner pull_policy = ["if-not-present"] if using a local runner image.
+
+stages:
+  - lint
+  - test
+  - build
+
+variables:
+  CI_IMAGE: "${CI_REGISTRY_IMAGE}/ci:latest"
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  NEXT_TELEMETRY_DISABLED: "1"
+
+lint:web:
+  stage: lint
+  image: ${CI_IMAGE}
+  script:
+    - pnpm exec turbo lint --filter=!@repo/api
+
+typecheck:web:
+  stage: lint
+  image: ${CI_IMAGE}
+  script:
+    - pnpm --filter @repo/ui --filter @repo/api-client --filter @repo/web check-types
+
+lint:api:
+  stage: lint
+  image: ${CI_IMAGE}
+  script:
+    - cd apps/api
+    - uv run --no-sync ruff check .
+    - uv run --no-sync ruff format --check .
+
+test:api:
+  stage: test
+  image: ${CI_IMAGE}
+  services:
+    - name: postgres:16-alpine
+      alias: postgres
+  variables:
+    POSTGRES_USER: automate
+    POSTGRES_PASSWORD: test_postgres_password
+    POSTGRES_DB: automate_test
+    TEST_DATABASE_URL: postgresql://automate:test_postgres_password@postgres:5432/automate_test
+    SECRET_KEY: gitlab-ci-test-secret-key-32-bytes-minimum
+    ADMIN_PASSWORD: Admin@Automate2026
+  script:
+    - cd apps/api
+    - uv run --no-sync pytest -q
+
+build:web:
+  stage: build
+  image: ${CI_IMAGE}
+  needs: ["lint:web", "typecheck:web"]
+  script:
+    - pnpm --filter @repo/web build

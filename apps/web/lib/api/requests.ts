@@ -1,0 +1,345 @@
+import type { components } from "@repo/api-client";
+import type { RequestAuditTrailItem, RequestRecord } from "@/types";
+import { API_BASE, apiClient, authFetch, extractErrorMessage } from "./client";
+
+export interface GetRequestsQueryOptions {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: "all" | "pending" | "completed";
+  scope?: "all" | "ad" | "email" | "internet" | "webapp" | "vpn";
+  hospital?: string;
+  assignee?: string;
+  sortBy?: string;
+  order?: "asc" | "desc";
+  signal?: AbortSignal;
+}
+
+export interface EntitlementCounts {
+  ad: number;
+  mailbox: number;
+  internet: number;
+  webapp: number;
+  vpn: number;
+}
+
+export interface DailyIntakeBucket {
+  date_key: string;
+  completed: number;
+  pending: number;
+  total: number;
+}
+
+export interface RequestsSummaryResponse {
+  total: number;
+  completed: number;
+  pending: number;
+  entitlement_counts?: EntitlementCounts;
+  daily_intake?: DailyIntakeBucket[];
+  recent_records: RequestRecord[];
+}
+
+export interface RequestHospitalFilterOption {
+  code: string;
+  name_th: string;
+  name_en?: string | null;
+  hospital_group?: string | null;
+}
+
+export interface RequestScopeFilterOption {
+  code: string;
+  name_th: string;
+  name_en?: string | null;
+  sort_order?: number;
+}
+
+export interface RequestAssigneeFilterOption {
+  id: number;
+  username: string;
+  full_name?: string;
+  role: string;
+}
+
+export interface RequestFilterOptionsResponse {
+  hospitals: RequestHospitalFilterOption[];
+  scopes: RequestScopeFilterOption[];
+  assignees?: RequestAssigneeFilterOption[];
+}
+
+export const requestService = {
+  async getData(optionsOrQ?: string | GetRequestsQueryOptions): Promise<{
+    records: RequestRecord[];
+    columns: string[];
+    total: number;
+    meta?: {
+      page: number;
+      limit: number;
+      total: number;
+      total_pages: number;
+      columns: string[];
+    };
+  }> {
+    const query: {
+      page?: number;
+      limit?: number;
+      q?: string;
+      status?: "all" | "pending" | "completed";
+      scope?: "all" | "ad" | "email" | "internet" | "webapp" | "vpn";
+      hospital?: string;
+      assignee?: string;
+      sort_by?: string;
+      order?: string;
+    } = {};
+    let signal: AbortSignal | undefined;
+
+    if (typeof optionsOrQ === "string") {
+      if (optionsOrQ) query.q = optionsOrQ;
+    } else if (optionsOrQ && typeof optionsOrQ === "object") {
+      if (optionsOrQ.page) query.page = optionsOrQ.page;
+      if (optionsOrQ.limit) query.limit = optionsOrQ.limit;
+      if (optionsOrQ.q) query.q = optionsOrQ.q;
+      if (optionsOrQ.status && optionsOrQ.status !== "all") {
+        query.status = optionsOrQ.status;
+      }
+      if (optionsOrQ.scope && optionsOrQ.scope !== "all") {
+        query.scope = optionsOrQ.scope;
+      }
+      if (optionsOrQ.hospital && optionsOrQ.hospital !== "all") {
+        query.hospital = optionsOrQ.hospital;
+      }
+      if (optionsOrQ.assignee && optionsOrQ.assignee !== "all") {
+        query.assignee = optionsOrQ.assignee;
+      }
+      if (optionsOrQ.sortBy) query.sort_by = optionsOrQ.sortBy;
+      if (optionsOrQ.order) query.order = optionsOrQ.order;
+      signal = optionsOrQ.signal;
+    }
+
+    const { data, error } = await apiClient.GET("/api/v1/requests", {
+      params: { query },
+      signal,
+    });
+    if (error || !data) {
+      throw new Error(extractErrorMessage(error, "Failed to fetch data"));
+    }
+
+    const records = (data.data || []) as unknown as RequestRecord[];
+    const meta = data.meta as
+      | {
+          page: number;
+          limit: number;
+          total: number;
+          total_pages: number;
+          columns: string[];
+        }
+      | undefined;
+    const columns = meta?.columns || [];
+    const total = meta?.total !== undefined ? meta.total : records.length;
+
+    return { records, columns, total, meta };
+  },
+
+  async getSummary(
+    optionsOrSignal?:
+      | AbortSignal
+      | {
+          q?: string;
+          status?: "all" | "pending" | "completed";
+          hospital?: string;
+          assignee?: string;
+          signal?: AbortSignal;
+        },
+  ): Promise<RequestsSummaryResponse> {
+    const query: {
+      q?: string;
+      status?: "all" | "pending" | "completed";
+      hospital?: string;
+      assignee?: string;
+    } = {};
+    let signal: AbortSignal | undefined;
+
+    if (optionsOrSignal instanceof AbortSignal) {
+      signal = optionsOrSignal;
+    } else if (optionsOrSignal && typeof optionsOrSignal === "object") {
+      if (optionsOrSignal.q) query.q = optionsOrSignal.q;
+      if (optionsOrSignal.status && optionsOrSignal.status !== "all") {
+        query.status = optionsOrSignal.status;
+      }
+      if (optionsOrSignal.hospital && optionsOrSignal.hospital !== "all") {
+        query.hospital = optionsOrSignal.hospital;
+      }
+      if (optionsOrSignal.assignee && optionsOrSignal.assignee !== "all") {
+        query.assignee = optionsOrSignal.assignee;
+      }
+      signal = optionsOrSignal.signal;
+    }
+
+    const { data, error } = await apiClient.GET("/api/v1/requests/summary", {
+      params: { query },
+      signal,
+    });
+    if (error || !data?.data) {
+      throw new Error(
+        extractErrorMessage(error, "Failed to fetch requests summary"),
+      );
+    }
+    return data.data as unknown as RequestsSummaryResponse;
+  },
+
+  async getFilterOptions(
+    signal?: AbortSignal,
+  ): Promise<RequestFilterOptionsResponse> {
+    const { data, error } = await apiClient.GET("/api/v1/requests/filters", {
+      signal,
+    });
+    if (error || !data?.data) {
+      throw new Error(
+        extractErrorMessage(error, "Failed to fetch request filter options"),
+      );
+    }
+    return data.data as unknown as RequestFilterOptionsResponse;
+  },
+
+  async autoAssignUnassigned(): Promise<{
+    assigned_requests: number;
+    message: string;
+  }> {
+    const { data, error } = await apiClient.POST(
+      "/api/v1/requests/auto-assign",
+    );
+    if (error || !data?.data) {
+      throw new Error(
+        extractErrorMessage(error, "Failed to auto-assign unassigned requests"),
+      );
+    }
+    return data.data;
+  },
+
+  async getRequest(
+    ref_no: string,
+    signal?: AbortSignal,
+  ): Promise<{ record: RequestRecord; columns: string[] }> {
+    const { data, error } = await apiClient.GET("/api/v1/requests/{ref_no}", {
+      params: { path: { ref_no } },
+      signal,
+    });
+    if (error || !data?.data) {
+      throw new Error(
+        extractErrorMessage(error, "Request record not found"),
+      );
+    }
+    const payload = data.data as {
+      record?: RequestRecord;
+      columns?: string[];
+    };
+    return {
+      record: payload.record as RequestRecord,
+      columns: payload.columns || [],
+    };
+  },
+
+  async getAuditTrails(
+    ref_no: string,
+    signal?: AbortSignal,
+  ): Promise<RequestAuditTrailItem[]> {
+    const { data, error } = await apiClient.GET(
+      "/api/v1/requests/{ref_no}/audit-trails",
+      {
+        params: { path: { ref_no } },
+        signal,
+      },
+    );
+    if (error || !data) {
+      throw new Error(
+        extractErrorMessage(error, "Failed to fetch audit trails"),
+      );
+    }
+    const payload = data as {
+      data?: { audit_trails?: RequestAuditTrailItem[] };
+    };
+    return payload.data?.audit_trails || [];
+  },
+
+  async toggleStatus(ref_no: string): Promise<{
+    status: string;
+    message: string;
+    completed_by?: number | null;
+    completed_by_username?: string | null;
+    completed_at?: string | null;
+  }> {
+    const { data, error } = await apiClient.PATCH(
+      "/api/v1/requests/{ref_no}/status",
+      {
+        params: { path: { ref_no } },
+      },
+    );
+    if (error || !data?.data) {
+      throw new Error(
+        extractErrorMessage(error, "Failed to update request status"),
+      );
+    }
+    return {
+      status: data.data.status,
+      message:
+        data.data.status === "completed"
+          ? "Request marked as completed"
+          : "Request reopened as pending",
+      completed_by: data.data.completed_by ?? null,
+      completed_by_username: data.data.completed_by_username ?? null,
+      completed_at: data.data.completed_at ?? null,
+    };
+  },
+
+  async deleteRecord(ref_no: string) {
+    const { data, error } = await apiClient.DELETE(
+      "/api/v1/requests/{ref_no}",
+      {
+        params: { path: { ref_no } },
+      },
+    );
+    if (error || !data) {
+      throw new Error(extractErrorMessage(error, "Failed to delete request"));
+    }
+    return data;
+  },
+
+  async clearAll() {
+    const { data, error } = await apiClient.DELETE("/api/v1/requests");
+    if (error || !data) {
+      throw new Error(extractErrorMessage(error, "Failed to clear database"));
+    }
+    return data;
+  },
+
+  async uploadPdfs(files: File[]): Promise<
+    components["schemas"]["ApiResponse_UploadResultData_"] & {
+      message: string;
+    }
+  > {
+    const formData = new FormData();
+    files.forEach((f) => formData.append("pdf_files", f));
+
+    const res = await authFetch(`${API_BASE}/api/v1/uploads`, {
+      method: "POST",
+      body: formData,
+    });
+    const data = (await res.json().catch(() => null)) as
+      | (components["schemas"]["ApiResponse_UploadResultData_"] & {
+          message?: string;
+        })
+      | null;
+    if (!res.ok || !data) {
+      throw new Error(extractErrorMessage(data, "Failed to upload files"));
+    }
+    return {
+      ...data,
+      message:
+        data.message ||
+        `Imported ${data.data?.saved_count ?? 0} request(s) successfully`,
+    };
+  },
+
+  getExportUrl() {
+    return `${API_BASE}/api/v1/exports`;
+  },
+};

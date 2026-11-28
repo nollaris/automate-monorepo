@@ -66,7 +66,7 @@ def verify_jwt_token(token: str, expected_type: str = "access") -> dict[str, Any
     return payload
 
 
-async def get_current_user(
+def get_current_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
 ) -> dict[str, Any]:
@@ -114,7 +114,7 @@ async def get_current_user(
 
 
 def require_role(*allowed_roles: str):
-    async def role_checker(
+    def role_checker(
         user: dict[str, Any] = Depends(get_current_user),
     ) -> dict[str, Any]:
         if user.get("role") not in allowed_roles:

@@ -33,7 +33,7 @@ function hasUv() {
 
 function setup() {
   if (hasUv()) {
-    const r = spawnSync("uv", ["sync"], {
+    const r = spawnSync("uv", ["sync", "--frozen"], {
       cwd: root,
       stdio: "inherit",
       shell: false,

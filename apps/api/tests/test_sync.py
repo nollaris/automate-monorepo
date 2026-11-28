@@ -648,7 +648,9 @@ def test_get_sync_history_detail_success(auth_headers):
         "finished_at": "2026-11-27T10:01:00+07:00",
         "logs": "line 1\nline 2",
     }
-    with patch("app.services.sync_service.db.get_sync_history_item", return_value=sample_item):
+    with patch(
+        "app.services.sync_service.db.get_sync_history_item", return_value=sample_item
+    ):
         res = client.get(
             "/api/v1/sync/history/11111111-1111-1111-1111-111111111111",
             headers=auth_headers,

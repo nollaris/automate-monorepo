@@ -13,8 +13,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
+import pytest
+
 from app import database as db
 from app.db import migrations
+from app.db import requests as db_requests
 
 
 def test_ensure_db_initialized_runs_once_per_dsn_concurrently():
@@ -105,3 +108,28 @@ def test_concurrent_sync_saves_and_reads_no_tuple_concurrently_updated(
             f.result()
 
     assert errors == []
+
+
+def test_save_or_update_batch_is_atomic_on_error(isolated_postgres_db, monkeypatch):
+    dsn = isolated_postgres_db
+    original_fn = db_requests._save_or_update_record_in_tx
+    calls = 0
+
+    def fail_on_second(cursor, record):
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("simulated mid-batch failure")
+        return original_fn(cursor, record)
+
+    monkeypatch.setattr(db_requests, "_save_or_update_record_in_tx", fail_on_second)
+
+    records = [
+        {"Ref No": "ATOMIC-26-0001", "ชื่อผู้ขอ (ภาษาไทย)": "คนที่หนึ่ง"},
+        {"Ref No": "ATOMIC-26-0002", "ชื่อผู้ขอ (ภาษาไทย)": "คนที่สอง"},
+    ]
+    with pytest.raises(RuntimeError, match="simulated mid-batch failure"):
+        db.save_or_update_batch(records, dsn=dsn)
+
+    assert db.get_record_by_ref_no("ATOMIC-26-0001", dsn=dsn) is None
+    assert db.get_record_by_ref_no("ATOMIC-26-0002", dsn=dsn) is None

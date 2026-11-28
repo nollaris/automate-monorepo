@@ -17,6 +17,7 @@ import pytest
 
 from app import database as db
 from app import seed
+from app.core.rate_limit import reset_rate_limits
 
 _PG_CHECKED_DSN: str | None = None
 
@@ -77,4 +78,6 @@ def isolated_postgres_db(monkeypatch: pytest.MonkeyPatch):
     seed.reset_database(test_dsn)
     db.init_db(test_dsn)
     seed.seed_default_users(test_dsn, quiet=True)
+    reset_rate_limits()
     yield test_dsn
+    reset_rate_limits()

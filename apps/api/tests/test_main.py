@@ -211,3 +211,45 @@ def test_init_db_encrypts_legacy_plaintext_citizen_id():
     hydrated = db.get_record_by_ref_no("LEGACY-PLAIN-001")
     assert hydrated is not None
     assert hydrated["เลขที่บัตรประชาชน"] == raw_cid
+
+
+def test_settings_reads_cookie_secure_and_cors_origins():
+    from app.main import _resolve_cors_origins
+
+    s = Settings(
+        _env_file=None,
+        SECRET_KEY="test-secret",
+        DATABASE_PASSWORD="pw",
+        COOKIE_SECURE=True,
+        CORS_ORIGINS="https://app.example.com/, https://admin.example.com",
+        NEXT_PUBLIC_URL="https://app.example.com",
+    )
+    assert s.COOKIE_SECURE is True
+    assert _resolve_cors_origins(s) == [
+        "https://app.example.com",
+        "https://admin.example.com",
+    ]
+
+
+def test_login_sets_secure_cookie_when_enabled():
+    from app.main import create_app
+
+    secure_app = create_app(
+        Settings(
+            _env_file=None,
+            SECRET_KEY="test-secret",
+            DATABASE_PASSWORD="pw",
+            COOKIE_SECURE=True,
+        )
+    )
+    secure_client = TestClient(secure_app)
+    res = secure_client.post(
+        "/api/v1/auth/login",
+        json={"username": "operator", "password": "Operator@Automate2026"},
+    )
+    assert res.status_code == 200
+    set_cookies = res.headers.get_list("set-cookie")
+    assert len(set_cookies) == 2
+    assert all(
+        "; Secure" in header or "; secure" in header.lower() for header in set_cookies
+    )

@@ -1,6 +1,8 @@
 """PostgreSQL connection, DSN handling, and initialization guards."""
 
+import atexit
 import ipaddress
+import os
 import threading
 import uuid
 from collections.abc import Sequence
@@ -10,6 +12,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg_pool import ConnectionPool
 
 from .. import config
 
@@ -69,10 +72,69 @@ _INIT_DB_ADVISORY_LOCK_KEY = 0x4155544F_494E4954  # "AUTOINIT"
 _init_db_lock = threading.Lock()
 _initialized_dsns: set[str] = set()
 
+_pools_lock = threading.Lock()
+_pools: dict[str, ConnectionPool[Any]] = {}
+_POOL_MIN_SIZE = int(os.getenv("DB_POOL_MIN_SIZE", "1"))
+_POOL_MAX_SIZE = int(os.getenv("DB_POOL_MAX_SIZE", "10"))
+
+
+class _PooledConnection(psycopg.Connection[Any]):
+    """Connection subclass that cleanly rolls back implicit read transactions before pool return."""
+
+    def close(self) -> None:
+        if (
+            not self.closed
+            and getattr(self, "_pool", None) is not None
+            and self.pgconn.transaction_status
+            in (
+                psycopg.pq.TransactionStatus.INTRANS,
+                psycopg.pq.TransactionStatus.INERROR,
+            )
+        ):
+            self.rollback()
+        super().close()
+
+
+def _get_pool(dsn: str) -> ConnectionPool[_PooledConnection]:
+    """Returns or lazily initializes a thread-safe ConnectionPool for the given DSN."""
+    pool = _pools.get(dsn)
+    if pool is not None:
+        return pool
+    with _pools_lock:
+        pool = _pools.get(dsn)
+        if pool is None:
+            pool = ConnectionPool(
+                conninfo=dsn,
+                connection_class=_PooledConnection,
+                min_size=_POOL_MIN_SIZE,
+                max_size=_POOL_MAX_SIZE,
+                open=True,
+                close_returns=True,
+                kwargs={"row_factory": _pg_dict_row, "connect_timeout": 30},
+            )
+            _pools[dsn] = pool
+    return pool
+
+
+def close_db_pools() -> None:
+    """Closes all open connection pools cleanly on process/app shutdown."""
+    with _pools_lock:
+        pools = list(_pools.values())
+        _pools.clear()
+    for pool in pools:
+        try:
+            pool.close()
+        except Exception:
+            pass
+
+
+atexit.register(close_db_pools)
+
 
 def get_db_connection(dsn: str | None = None) -> psycopg.Connection[Any]:
+    """Borrows a pooled PostgreSQL connection (conn.close() returns it to the pool)."""
     target_dsn = _resolve_dsn(dsn)
-    return psycopg.connect(target_dsn, row_factory=_pg_dict_row, connect_timeout=30)
+    return _get_pool(target_dsn).getconn()
 
 
 def _run_init_db_locked(dsn: str) -> None:

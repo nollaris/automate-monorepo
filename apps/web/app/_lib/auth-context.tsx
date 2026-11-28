@@ -6,7 +6,6 @@ import { authService } from "@/lib/api";
 
 interface AuthContextType {
   user: User | null;
-  token: string | null;
   isLoading: boolean;
   login: (username: string, password: string) => Promise<User>;
   logout: () => Promise<void>;
@@ -19,59 +18,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  // Initialize from localStorage on mount
+  // Initialize cached user profile and clean up any legacy localStorage tokens
   useEffect(() => {
     if (typeof window !== "undefined") {
+      localStorage.removeItem("token");
+      localStorage.removeItem("refreshToken");
       const savedUser = localStorage.getItem("user");
-      const savedToken = localStorage.getItem("token");
       if (savedUser) {
         try {
           setUser(JSON.parse(savedUser));
         } catch {
-          // ignore corrupted json
+          localStorage.removeItem("user");
         }
-      }
-      if (savedToken) {
-        setToken(savedToken);
       }
     }
   }, []);
 
   const refreshUser = async () => {
-    const storedToken =
-      typeof window !== "undefined" ? localStorage.getItem("token") : null;
     try {
-      if (storedToken) {
-        try {
-          const res = await authService.me();
-          if (res.user) {
-            setUser(res.user);
-            if (typeof window !== "undefined") {
-              localStorage.setItem("user", JSON.stringify(res.user));
-            }
-            return;
-          }
-        } catch {
-          // Token might have expired, try refresh below
-        }
-      }
-      // Attempt silent refresh via HttpOnly refresh_token cookie
-      const refreshRes = await authService.refreshToken();
-      if (refreshRes.user) {
-        setUser(refreshRes.user);
-        setToken(refreshRes.token);
+      // authFetch uses HttpOnly cookies and automatically refreshes on 401
+      const res = await authService.me();
+      if (res.user) {
+        setUser(res.user);
         if (typeof window !== "undefined") {
-          localStorage.setItem("user", JSON.stringify(refreshRes.user));
-          localStorage.setItem("token", refreshRes.token);
+          localStorage.setItem("user", JSON.stringify(res.user));
         }
+        return;
       }
     } catch {
       if (typeof window !== "undefined") {
-        localStorage.removeItem("token");
-        localStorage.removeItem("refreshToken");
         localStorage.removeItem("user");
         const currentPath = window.location.pathname;
         if (!currentPath.startsWith("/login")) {
@@ -79,7 +56,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         }
       }
       setUser(null);
-      setToken(null);
     } finally {
       setIsLoading(false);
     }
@@ -91,10 +67,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     // Listen to session expiry events triggered by failed refresh in authFetch
     const handleAuthExpired = () => {
       setUser(null);
-      setToken(null);
       if (typeof window !== "undefined") {
-        localStorage.removeItem("token");
-        localStorage.removeItem("refreshToken");
         localStorage.removeItem("user");
         const currentPath = window.location.pathname;
         if (!currentPath.startsWith("/login")) {
@@ -111,13 +84,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Proactive token refresh timer (every 4 minutes, since access token expires in 5 minutes)
   useEffect(() => {
-    if (!token) return;
+    if (!user) return;
 
     const interval = setInterval(
       async () => {
         try {
           const res = await authService.refreshToken();
-          setToken(res.token);
           setUser(res.user);
         } catch {
           // If background silent refresh fails, reactive 401 interceptor in authFetch will handle subsequent calls
@@ -127,16 +99,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     );
 
     return () => clearInterval(interval);
-  }, [token]);
+  }, [user]);
 
   const login = async (username: string, password: string) => {
     const res = await authService.login(username, password);
-    setToken(res.token);
     setUser(res.user);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("token", res.token);
-      localStorage.setItem("user", JSON.stringify(res.user));
-    }
     return res.user;
   };
 
@@ -144,19 +111,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       await authService.logout();
     } finally {
-      setToken(null);
       setUser(null);
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("token");
-        localStorage.removeItem("refreshToken");
-        localStorage.removeItem("user");
-      }
     }
   };
 
   return (
     <AuthContext.Provider
-      value={{ user, token, isLoading, login, logout, refreshUser }}
+      value={{ user, isLoading, login, logout, refreshUser }}
     >
       {children}
     </AuthContext.Provider>

@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/v1/sync", tags=["sync"])
 
 
 @router.get("/scopes", response_model=ApiResponse[list[SyncScopeItem]])
-async def get_sync_scopes(
+def get_sync_scopes(
     user: dict[str, Any] = Depends(require_role("admin")),
 ):
     """Returns available hospital scopes for synchronization."""
@@ -24,7 +24,7 @@ async def get_sync_scopes(
 
 
 @router.post("/jobs", status_code=status.HTTP_202_ACCEPTED)
-async def start_sync_job(
+def start_sync_job(
     payload: SyncRequest,
     user: dict[str, Any] = Depends(require_role("admin")),
 ):
@@ -43,7 +43,7 @@ async def start_sync_job(
 
 @router.post("/jobs/{job_id}/cancel")
 @router.post("/cancel")
-async def cancel_sync_job(
+def cancel_sync_job(
     job_id: str | None = None,
     user: dict[str, Any] = Depends(require_role("admin")),
 ):
@@ -52,7 +52,7 @@ async def cancel_sync_job(
 
 
 @router.get("/history", response_model=ApiResponse[list[dict[str, Any]]])
-async def get_sync_history_list(
+def get_sync_history_list(
     limit: int = 30,
     user: dict[str, Any] = Depends(require_role("admin")),
 ):
@@ -61,7 +61,7 @@ async def get_sync_history_list(
 
 
 @router.get("/history/{job_id}", response_model=ApiResponse[dict[str, Any]])
-async def get_sync_history_detail(
+def get_sync_history_detail(
     job_id: str,
     user: dict[str, Any] = Depends(require_role("admin")),
 ):
@@ -70,7 +70,7 @@ async def get_sync_history_detail(
 
 
 @router.get("/jobs/current")
-async def get_current_sync_job(
+def get_current_sync_job(
     user: dict[str, Any] = Depends(require_role("admin")),
 ):
     """Running job (or the latest finished one); null when nothing has run."""
@@ -78,7 +78,7 @@ async def get_current_sync_job(
 
 
 @router.get("/jobs/{job_id}")
-async def get_sync_job(
+def get_sync_job(
     job_id: str,
     log_offset: int | None = Query(default=None, ge=0),
     user: dict[str, Any] = Depends(require_role("admin")),

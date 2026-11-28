@@ -6,10 +6,11 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from ..config import (
     ACCESS_TOKEN_EXPIRE_MINUTES,
-    COOKIE_SECURE,
     REFRESH_TOKEN_EXPIRE_DAYS,
 )
+from ..core.config import get_settings
 from ..core.exceptions import AuthenticationError
+from ..core.rate_limit import login_rate_limit, refresh_rate_limit
 from ..dependencies import get_current_user
 from ..schemas.auth import (
     ChangePasswordRequest,
@@ -24,14 +25,21 @@ from ..services import auth_service
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
+def _is_cookie_secure(request: Request) -> bool:
+    app_settings = getattr(getattr(request.app, "state", None), "settings", None)
+    if app_settings is not None:
+        return bool(app_settings.COOKIE_SECURE)
+    return bool(get_settings().COOKIE_SECURE)
+
+
 def _set_auth_cookies(
-    response: Response, access_token: str, refresh_token: str
+    request: Request, response: Response, access_token: str, refresh_token: str
 ) -> None:
     """Set httpOnly auth cookies with environment-aware Secure flag."""
     common = {
         "httponly": True,
         "samesite": "lax",
-        "secure": COOKIE_SECURE,
+        "secure": _is_cookie_secure(request),
         "path": "/",
     }
     response.set_cookie(
@@ -48,13 +56,13 @@ def _set_auth_cookies(
     )
 
 
-def _clear_auth_cookies(response: Response) -> None:
+def _clear_auth_cookies(request: Request, response: Response) -> None:
     """Clear auth cookies using matching attributes."""
     common = {
         "path": "/",
         "httponly": True,
         "samesite": "lax",
-        "secure": COOKIE_SECURE,
+        "secure": _is_cookie_secure(request),
     }
     response.delete_cookie(key="access_token", **common)
     response.delete_cookie(key="refresh_token", **common)
@@ -67,7 +75,11 @@ def _extract_bearer_token(request: Request) -> str | None:
     return None
 
 
-@router.post("/login", response_model=ApiResponse[TokenData])
+@router.post(
+    "/login",
+    response_model=ApiResponse[TokenData],
+    dependencies=[Depends(login_rate_limit)],
+)
 def login(request: Request, payload: LoginRequest, response: Response):
     device_info = request.headers.get("user-agent", "")
     token_data = auth_service.login_user(
@@ -75,11 +87,17 @@ def login(request: Request, payload: LoginRequest, response: Response):
         payload.password,
         device_info=device_info,
     )
-    _set_auth_cookies(response, token_data.access_token, token_data.refresh_token)
+    _set_auth_cookies(
+        request, response, token_data.access_token, token_data.refresh_token
+    )
     return api_success(data=token_data)
 
 
-@router.post("/refresh", response_model=ApiResponse[TokenData])
+@router.post(
+    "/refresh",
+    response_model=ApiResponse[TokenData],
+    dependencies=[Depends(refresh_rate_limit)],
+)
 def refresh(
     request: Request, response: Response, payload: RefreshTokenRequest | None = None
 ):
@@ -91,10 +109,12 @@ def refresh(
     try:
         token_data = auth_service.refresh_session_tokens(token)
     except AuthenticationError:
-        _clear_auth_cookies(response)
+        _clear_auth_cookies(request, response)
         raise
 
-    _set_auth_cookies(response, token_data.access_token, token_data.refresh_token)
+    _set_auth_cookies(
+        request, response, token_data.access_token, token_data.refresh_token
+    )
     return api_success(data=token_data)
 
 
@@ -114,7 +134,7 @@ def logout(
         access_token=access_token,
         refresh_token=refresh_token,
     )
-    _clear_auth_cookies(response)
+    _clear_auth_cookies(request, response)
     return api_success(data=MessageData(message="Successfully signed out"))
 
 

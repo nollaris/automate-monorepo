@@ -5,18 +5,17 @@
   "tasks": {
     "@repo/api#build": {
       "inputs": ["pyproject.toml", "uv.lock"],
-      "outputs": [".venv/**"],
-      "cache": true
+      "cache": false
     },
     "export:openapi": {
       "dependsOn": ["@repo/api#build"],
-      "inputs": ["app/**", "pyproject.toml", "uv.lock"],
+      "inputs": ["app/**", "scripts/**", "pyproject.toml", "uv.lock"],
       "outputs": ["openapi.json"],
       "cache": true
     },
     "generate:client": {
       "dependsOn": ["@repo/api#export:openapi"],
-      "inputs": ["$TURBO_DEFAULT$", "src/**"],
+      "inputs": ["package.json", "tsconfig.json", "src/index.ts"],
       "outputs": ["src/schema.d.ts", "dist/**"]
     },
     "build": {

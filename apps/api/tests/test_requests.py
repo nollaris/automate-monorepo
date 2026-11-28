@@ -1,3 +1,5 @@
+import os
+
 from fastapi.testclient import TestClient
 
 from app import database as db
@@ -217,3 +219,44 @@ def test_backfill_unassigned_requests():
     assert [r["Ref No"] for r in db.get_all_records(assigned_user_id=pt1_user_id)] == [
         "ITU-BACKFILL-001"
     ]
+
+
+def test_export_csv_neutralizes_formula_injection():
+    csv_text = db.export_records_to_csv_string(
+        [
+            {
+                "Ref No": "ITU-CSV-001",
+                "ชื่อผู้ขอ (ภาษาไทย)": "=CMD|'/C calc'!A0",
+                "ชื่อผู้ขอ (ภาษาอังกฤษ)": "+1+1",
+                "ตำแหน่ง": "-2+3",
+                "แผนก": "@SUM(A1:A2)",
+            }
+        ]
+    )
+    assert "'=CMD|'/C calc'!A0" in csv_text
+    assert "'+1+1" in csv_text
+    assert "'-2+3" in csv_text
+    assert "'@SUM(A1:A2)" in csv_text
+
+
+def test_export_endpoint_streams_utf8_bom_csv():
+    db.save_or_update_record(
+        {
+            "Ref No": "ITU-EXP-001",
+            "ชื่อผู้ขอ (ภาษาไทย)": "=1+1",
+            "ชื่อผู้ขอ (ภาษาอังกฤษ)": "Export User",
+        }
+    )
+    test_client = TestClient(app)
+    login_res = test_client.post(
+        "/api/v1/auth/login",
+        json={"username": "admin", "password": os.environ["ADMIN_PASSWORD"]},
+    )
+    assert login_res.status_code == 200
+
+    res = test_client.get("/api/v1/exports")
+    assert res.status_code == 200
+    assert res.content.startswith(b"\xef\xbb\xbf")
+    text = res.content.decode("utf-8-sig")
+    assert "ITU-EXP-001" in text
+    assert "'=1+1" in text

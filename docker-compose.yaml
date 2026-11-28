@@ -39,6 +39,11 @@ services:
     image: automate-api:latest
     environment:
       SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
       DATABASE_HOST: postgres
       DATABASE_PORT: "5432"
       DATABASE_USER: ${DATABASE_USER}
@@ -46,6 +51,7 @@ services:
       DATABASE_NAME: ${DATABASE_NAME}
       DATABASE_URL: postgresql://${DATABASE_USER}:${DATABASE_PASSWORD}@postgres:5432/${DATABASE_NAME}
       TZ: ${TZ:-Asia/Bangkok}
+    shm_size: "1gb"
     depends_on:
       postgres:
         condition: service_healthy
@@ -76,9 +82,9 @@ services:
     <<: *default-security
     image: automate-web:latest
     ports:
-      - "${PORT:-3000}:3000"
+      - "${WEB_BIND_IP:-127.0.0.1}:${WEB_PORT:-${PORT:-3000}}:3000"
     environment:
-      API_URL: ${API_URL:?API_URL is required}
+      API_URL: ${API_URL:-http://api:8000}
       PORT: ${PORT:-3000}
       TZ: ${TZ:-Asia/Bangkok}
     depends_on:
