@@ -201,6 +201,7 @@ class AutomateSession:
             # Check if IdentityServer returned OIDC form_post
             post_soup = BeautifulSoup(login_res.text, "html.parser")
             oidc_form = post_soup.find("form")
+            oidc_completed = False
 
             if oidc_form and (
                 "signin-oidc" in (oidc_form.get("action") or "")
@@ -223,6 +224,12 @@ class AutomateSession:
                     oidc_res.status_code,
                     oidc_res.url,
                 )
+                if (
+                    oidc_res.status_code < 400
+                    and "Account/Login" not in str(oidc_res.url)
+                    and "btnlogin" not in oidc_res.text
+                ):
+                    oidc_completed = True
 
             # Check if login succeeded
             self.cookies_list = self.get_cookies_list()
@@ -232,6 +239,24 @@ class AutomateSession:
                 or "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" in login_res.text
             ):
                 return False, "Invalid username or password"
+
+            if not oidc_completed:
+                still_on_login = (
+                    "Account/Login" in str(login_res.url)
+                    or "btnlogin" in login_res.text
+                    or post_soup.find("input", {"name": "Password"}) is not None
+                )
+                err_el = post_soup.select_one(
+                    ".validation-summary-errors, .alert-danger"
+                )
+                err_text = err_el.get_text(" ", strip=True) if err_el else ""
+                if err_text:
+                    return False, f"Invalid username or password ({err_text})"
+                if still_on_login:
+                    return (
+                        False,
+                        "Invalid username or password (portal remained on login page)",
+                    )
 
             self.is_authenticated = True
             return True, "Login successful"
@@ -1233,6 +1258,15 @@ class AutomateSyncService:
                             )
                         except Exception as le:
                             logger.warning("Browser login error: %s", le)
+
+                        post_login_content = page.content()
+                        if (
+                            "Account/Login" in page.url
+                            or "btnlogin" in post_login_content
+                        ):
+                            raise RuntimeError(
+                                f"Portal login failed for {hosp_name}: invalid username or password"
+                            )
 
                     # Wait for primary DataTable rows
                     PRIMARY_ROW_SEL = "#table-primary tbody tr.form-card"

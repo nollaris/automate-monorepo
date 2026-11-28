@@ -311,6 +311,99 @@ def test_paolo_session_requires_explicit_credentials():
     assert "required" in msg.lower()
 
 
+def test_paolo_session_login_fails_when_stuck_on_login_page():
+    from unittest.mock import MagicMock
+
+    from app.services.automate_sync_service import AutomateSession
+
+    session = AutomateSession(username="user", password="wrong-password")
+
+    login_page_html = """
+    <html><body>
+      <form action="/Account/Login" method="post">
+        <input name="__RequestVerificationToken" value="tok123" />
+        <input name="ReturnUrl" value="/connect/authorize" />
+        <input id="Username" name="Username" />
+        <input id="txtpassword" name="Password" type="password" />
+        <button id="btnlogin" name="button" value="login">Login</button>
+      </form>
+    </body></html>
+    """
+    failed_post_html = """
+    <html><body>
+      <div class="validation-summary-errors">Invalid credentials</div>
+      <form action="/Account/Login" method="post">
+        <input name="Password" type="password" />
+        <button id="btnlogin" name="button" value="login">Login</button>
+      </form>
+    </body></html>
+    """
+
+    get_res = MagicMock(
+        status_code=200,
+        url="https://automate-auth.phyathai.com/Account/Login",
+        text=login_page_html,
+    )
+    post_res = MagicMock(
+        status_code=200,
+        url="https://automate-auth.phyathai.com/Account/Login",
+        text=failed_post_html,
+    )
+    session.client.get = MagicMock(return_value=get_res)
+    session.client.post = MagicMock(return_value=post_res)
+
+    ok, msg = session.login()
+    assert ok is False
+    assert "Invalid credentials" in msg
+
+
+def test_paolo_session_login_succeeds_after_oidc_callback():
+    from unittest.mock import MagicMock
+
+    from app.services.automate_sync_service import AutomateSession
+
+    session = AutomateSession(username="user", password="correct-password")
+
+    login_page_html = """
+    <html><body>
+      <form action="/Account/Login" method="post">
+        <input name="__RequestVerificationToken" value="tok123" />
+        <input name="ReturnUrl" value="/connect/authorize" />
+      </form>
+    </body></html>
+    """
+    oidc_post_html = """
+    <html><body>
+      <form action="https://automate.paolohospital.com/signin-oidc" method="post">
+        <input name="id_token" value="dummy-id-token" />
+        <input name="code" value="dummy-code" />
+      </form>
+    </body></html>
+    """
+
+    get_res = MagicMock(
+        status_code=200,
+        url="https://automate-auth.phyathai.com/Account/Login",
+        text=login_page_html,
+    )
+    login_post_res = MagicMock(
+        status_code=200,
+        url="https://automate-auth.phyathai.com/connect/authorize/callback",
+        text=oidc_post_html,
+    )
+    oidc_res = MagicMock(
+        status_code=200,
+        url="https://automate.paolohospital.com/th/Task/MyTask",
+        text="<html><body><table id='table-primary'></table></body></html>",
+    )
+    session.client.get = MagicMock(return_value=get_res)
+    session.client.post = MagicMock(side_effect=[login_post_res, oidc_res])
+
+    ok, msg = session.login()
+    assert ok is True
+    assert "successful" in msg.lower()
+
+
 def test_parse_printable_html_with_dom_controls():
     modal_html = "<div class='modal-body'><span>Ref No: ITUPT1-26-00111</span></div>"
     dom_controls = [
