@@ -58,9 +58,7 @@ export const authService = {
       },
     );
     if (error || !data) {
-      throw new Error(
-        extractErrorMessage(error, "Failed to change password"),
-      );
+      throw new Error(extractErrorMessage(error, "Failed to change password"));
     }
     return {
       message: data.data?.message || "Password changed successfully",

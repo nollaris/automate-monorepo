@@ -55,9 +55,7 @@ export function getRequestColumns({
         <DataTableColumnHeader column={column} title="Type" />
       ),
       cell: ({ row }) => (
-        <Badge variant="secondary">
-          {row.original["ประเภทการขอ"] || "-"}
-        </Badge>
+        <Badge variant="secondary">{row.original["ประเภทการขอ"] || "-"}</Badge>
       ),
     },
     {

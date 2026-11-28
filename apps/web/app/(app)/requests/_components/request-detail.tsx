@@ -7,10 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
-import {
-  generateUsernameCandidates,
-  isMissingOrNoData,
-} from "@/lib/username";
+import { generateUsernameCandidates, isMissingOrNoData } from "@/lib/username";
 import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types";
 import { useAuth } from "@/app/_lib/auth-context";
@@ -340,8 +337,9 @@ export default function RequestDetailPage({
   };
 
   const department =
-    [record["แผนก"], record["ฝ่าย"]].find((v) => !isMissingOrNoData(v))?.trim() ||
-    "";
+    [record["แผนก"], record["ฝ่าย"]]
+      .find((v) => !isMissingOrNoData(v))
+      ?.trim() || "";
   const displayName = record["ชื่อผู้ขอ (ภาษาอังกฤษ)"];
   const adRequested = shouldCreateAdAccount(record);
   const vpnRequested = isVpnRequest(record);

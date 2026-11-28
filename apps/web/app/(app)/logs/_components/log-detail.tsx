@@ -58,8 +58,7 @@ export default function LogDetailPage() {
   const id = (params?.id as string | undefined) ?? "";
   const rawReturnTo = searchParams.get("returnTo");
   const backHref =
-    rawReturnTo &&
-    (rawReturnTo === "/logs" || rawReturnTo.startsWith("/logs?"))
+    rawReturnTo && (rawReturnTo === "/logs" || rawReturnTo.startsWith("/logs?"))
       ? rawReturnTo
       : "/logs";
 

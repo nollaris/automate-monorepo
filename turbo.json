@@ -33,6 +33,10 @@
     "lint": {
       "dependsOn": ["^lint"]
     },
+    "format": {
+      "cache": false
+    },
+    "format:check": {},
     "check-types": {
       "dependsOn": ["^check-types", "^generate:client"]
     },

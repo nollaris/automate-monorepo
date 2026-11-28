@@ -224,9 +224,7 @@ export const requestService = {
       signal,
     });
     if (error || !data?.data) {
-      throw new Error(
-        extractErrorMessage(error, "Request record not found"),
-      );
+      throw new Error(extractErrorMessage(error, "Request record not found"));
     }
     const payload = data.data as {
       record?: RequestRecord;

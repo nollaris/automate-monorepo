@@ -51,7 +51,8 @@ export function resolveDataTableFeatures(
     enableHiding:
       features?.enableHiding ?? DEFAULT_DATA_TABLE_FEATURES.enableHiding,
     enablePagination:
-      features?.enablePagination ?? DEFAULT_DATA_TABLE_FEATURES.enablePagination,
+      features?.enablePagination ??
+      DEFAULT_DATA_TABLE_FEATURES.enablePagination,
     manualPagination:
       overrides?.manualPagination ??
       features?.manualPagination ??

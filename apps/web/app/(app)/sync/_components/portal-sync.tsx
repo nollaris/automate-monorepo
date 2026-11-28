@@ -185,8 +185,7 @@ export default function SyncPage() {
   );
 
   const sanitizedLogs = useMemo(
-    () =>
-      (currentJob?.logs ?? []).map((line) => sanitizeSyncLogLine(line, "")),
+    () => (currentJob?.logs ?? []).map((line) => sanitizeSyncLogLine(line, "")),
     [currentJob?.logs],
   );
 

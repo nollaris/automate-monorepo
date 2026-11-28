@@ -15,9 +15,7 @@ export function extractErrorMessage(data: unknown, fallback: string): string {
   if (err.error?.message) return err.error.message;
   if (typeof err.detail === "string") return err.detail;
   if (Array.isArray(err.detail) && err.detail.length > 0) {
-    return err.detail
-      .map((d) => d.msg || JSON.stringify(d))
-      .join(", ");
+    return err.detail.map((d) => d.msg || JSON.stringify(d)).join(", ");
   }
   if (err.message) return err.message;
   return fallback;

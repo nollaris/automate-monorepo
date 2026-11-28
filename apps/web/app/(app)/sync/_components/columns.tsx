@@ -199,7 +199,9 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
           variant="ghost"
           size="icon-xs"
           nativeButton={false}
-          render={<Link href={`/sync/${encodeURIComponent(row.original.id)}`} />}
+          render={
+            <Link href={`/sync/${encodeURIComponent(row.original.id)}`} />
+          }
           aria-label={`View details for execution ${row.original.id}`}
           title="View details"
         >

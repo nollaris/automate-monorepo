@@ -54,10 +54,7 @@ import {
 } from "@repo/ui/components/select";
 import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { StatusToast } from "@/components/status-toast";
-import {
-  getUserColumns,
-  USER_COLUMN_LABELS,
-} from "./columns";
+import { getUserColumns, USER_COLUMN_LABELS } from "./columns";
 import { ResetPasswordModal } from "./reset-password-modal";
 import {
   Search,

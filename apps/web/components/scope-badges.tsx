@@ -3,7 +3,8 @@ import type { RequestRecord } from "@/types";
 import { Badge } from "@repo/ui/components/badge";
 import { Globe, Mail, Server, Shield, Wifi } from "lucide-react";
 
-export type EntitlementScopeKey = "ad" | "email" | "internet" | "webapp" | "vpn";
+export type EntitlementScopeKey =
+  "ad" | "email" | "internet" | "webapp" | "vpn";
 
 export interface EntitlementScopeConfig {
   id: EntitlementScopeKey;
@@ -92,12 +93,27 @@ export function ScopeBadgesList({
 
   return (
     <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
-      {granted.map(({ id, shortLabel, detailLabel, title, badgeClass, iconClass, Icon }) => (
-        <Badge key={id} variant="outline" title={title} className={badgeClass}>
-          <Icon data-icon="inline-start" className={iconClass} />
-          {variant === "detail" ? detailLabel : shortLabel}
-        </Badge>
-      ))}
+      {granted.map(
+        ({
+          id,
+          shortLabel,
+          detailLabel,
+          title,
+          badgeClass,
+          iconClass,
+          Icon,
+        }) => (
+          <Badge
+            key={id}
+            variant="outline"
+            title={title}
+            className={badgeClass}
+          >
+            <Icon data-icon="inline-start" className={iconClass} />
+            {variant === "detail" ? detailLabel : shortLabel}
+          </Badge>
+        ),
+      )}
     </div>
   );
 }

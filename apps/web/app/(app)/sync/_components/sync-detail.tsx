@@ -237,9 +237,7 @@ export default function SyncDetailPage() {
                 <span className="block text-[10px] text-muted-foreground">
                   Summary message
                 </span>
-                <span className="text-foreground">
-                  {item.message || "-"}
-                </span>
+                <span className="text-foreground">{item.message || "-"}</span>
               </div>
             </CardContent>
           </Card>

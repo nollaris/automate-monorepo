@@ -99,7 +99,7 @@ export const syncService = {
     if (error) {
       throw new Error(extractErrorMessage(error, "Failed to read sync job"));
     }
-    return ((data as { data?: SyncJob | null } | undefined)?.data ?? null);
+    return (data as { data?: SyncJob | null } | undefined)?.data ?? null;
   },
 
   async cancelJob(id?: string): Promise<SyncJob> {

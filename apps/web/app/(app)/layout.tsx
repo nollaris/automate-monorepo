@@ -1,10 +1,6 @@
 import React from "react";
 import { AppShell } from "./_components/app-shell";
 
-export default function AppLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function AppLayout({ children }: { children: React.ReactNode }) {
   return <AppShell>{children}</AppShell>;
 }

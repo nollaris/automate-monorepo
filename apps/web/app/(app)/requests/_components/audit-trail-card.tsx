@@ -23,7 +23,8 @@ import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem } from "@/types";
 import { ArrowDownUp, History, MessageSquareText } from "lucide-react";
 
-type AuditOutcome = "approved" | "rejected" | "pending" | "submitted" | "neutral";
+type AuditOutcome =
+  "approved" | "rejected" | "pending" | "submitted" | "neutral";
 
 interface AuditTrailCardProps {
   auditTrails: RequestAuditTrailItem[];
@@ -126,15 +127,20 @@ export function AuditTrailCard({
               size="xs"
               variant="outline"
               onClick={() =>
-                setSortOrder((prev) => (prev === "newest" ? "oldest" : "newest"))
+                setSortOrder((prev) =>
+                  prev === "newest" ? "oldest" : "newest",
+                )
               }
             >
               <ArrowDownUp data-icon="inline-start" />
-              <span>{sortOrder === "newest" ? "Newest first" : "Oldest first"}</span>
+              <span>
+                {sortOrder === "newest" ? "Newest first" : "Oldest first"}
+              </span>
             </Button>
           )}
           <Badge variant="secondary" className="font-mono tabular-nums">
-            {auditTrails.length} {auditTrails.length === 1 ? "entry" : "entries"}
+            {auditTrails.length}{" "}
+            {auditTrails.length === 1 ? "entry" : "entries"}
           </Badge>
         </CardAction>
       </CardHeader>

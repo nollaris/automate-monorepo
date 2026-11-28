@@ -19,10 +19,7 @@ import { requestService } from "@/lib/api";
 import { requestKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { RequestRecord } from "@/types";
-import {
-  RequestsTable,
-  type RequestSortOption,
-} from "./requests-table";
+import { RequestsTable, type RequestSortOption } from "./requests-table";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "./upload-modal";
 import { StatusToast } from "@/components/status-toast";
@@ -278,18 +275,18 @@ export default function RequestsPage() {
 
   const { data, isLoading, isFetching, isPlaceholderData, isError, error } =
     useQuery({
-    queryKey: listQueryKey,
-    queryFn: ({ signal }) =>
-      requestService.getData({
-        ...queryParams,
-        signal,
-      }),
-    placeholderData: keepPreviousData,
-    staleTime: 20_000,
-    refetchOnWindowFocus: true,
-    refetchInterval: 45_000,
-    refetchIntervalInBackground: false,
-  });
+      queryKey: listQueryKey,
+      queryFn: ({ signal }) =>
+        requestService.getData({
+          ...queryParams,
+          signal,
+        }),
+      placeholderData: keepPreviousData,
+      staleTime: 20_000,
+      refetchOnWindowFocus: true,
+      refetchInterval: 45_000,
+      refetchIntervalInBackground: false,
+    });
 
   const summaryParams = useMemo(
     () => ({

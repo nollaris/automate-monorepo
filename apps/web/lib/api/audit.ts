@@ -51,9 +51,7 @@ export const auditService = {
       signal,
     });
     if (error || !data) {
-      throw new Error(
-        extractErrorMessage(error, "Failed to fetch audit logs"),
-      );
+      throw new Error(extractErrorMessage(error, "Failed to fetch audit logs"));
     }
     return {
       logs: (data.data?.logs || []) as unknown as AuditLog[],
@@ -77,9 +75,7 @@ export const auditService = {
       params: { query: { older_than_days: olderThanDays } },
     });
     if (error || !data?.data) {
-      throw new Error(
-        extractErrorMessage(error, "Failed to clear audit logs"),
-      );
+      throw new Error(extractErrorMessage(error, "Failed to clear audit logs"));
     }
     return data.data;
   },

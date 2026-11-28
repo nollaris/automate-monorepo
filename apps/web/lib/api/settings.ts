@@ -112,9 +112,7 @@ export const settingsService = {
       },
     );
     if (error || !data?.data) {
-      throw new Error(
-        extractErrorMessage(error, "Failed to clear audit logs"),
-      );
+      throw new Error(extractErrorMessage(error, "Failed to clear audit logs"));
     }
     return data.data;
   },

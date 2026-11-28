@@ -86,7 +86,10 @@ export interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
   data: TData[];
   getRowId?: (originalRow: TData, index: number) => string;
-  onRowClick?: (row: TData, event: React.MouseEvent<HTMLTableRowElement>) => void;
+  onRowClick?: (
+    row: TData,
+    event: React.MouseEvent<HTMLTableRowElement>,
+  ) => void;
   rowClassName?: (row: TData) => string | undefined;
   emptyState?: React.ReactNode;
   initialSorting?: SortingState;
@@ -249,14 +252,10 @@ export function DataTable<TData, TValue>({
           <Table className={tableClassName}>
             <TableHeader className={headerClassName}>
               {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow
-                  key={headerGroup.id}
-                  className="hover:bg-transparent"
-                >
+                <TableRow key={headerGroup.id} className="hover:bg-transparent">
                   {headerGroup.headers.map((header) => {
                     const meta = header.column.columnDef.meta as
-                      | { headerClassName?: string }
-                      | undefined;
+                      { headerClassName?: string } | undefined;
                     return (
                       <TableHead
                         key={header.id}
@@ -284,8 +283,7 @@ export function DataTable<TData, TValue>({
                   >
                     {table.getVisibleLeafColumns().map((col) => {
                       const meta = col.columnDef.meta as
-                        | { cellClassName?: string }
-                        | undefined;
+                        { cellClassName?: string } | undefined;
                       return (
                         <TableCell key={col.id} className={meta?.cellClassName}>
                           <Skeleton className="h-4 w-full max-w-28" />
@@ -311,8 +309,7 @@ export function DataTable<TData, TValue>({
                   >
                     {row.getVisibleCells().map((cell) => {
                       const meta = cell.column.columnDef.meta as
-                        | { cellClassName?: string }
-                        | undefined;
+                        { cellClassName?: string } | undefined;
                       return (
                         <TableCell
                           key={cell.id}
@@ -347,8 +344,10 @@ export function DataTable<TData, TValue>({
   );
 }
 
-export interface DataTableColumnHeaderProps<TData, TValue>
-  extends React.HTMLAttributes<HTMLDivElement> {
+export interface DataTableColumnHeaderProps<
+  TData,
+  TValue,
+> extends React.HTMLAttributes<HTMLDivElement> {
   column: Column<TData, TValue>;
   title: string;
 }
@@ -455,7 +454,9 @@ export function DataTableViewOptions<TData>({
               <DropdownMenuCheckboxItem
                 key={column.id}
                 checked={column.getIsVisible()}
-                onCheckedChange={(checked) => column.toggleVisibility(!!checked)}
+                onCheckedChange={(checked) =>
+                  column.toggleVisibility(!!checked)
+                }
               >
                 <span>{displayLabel}</span>
               </DropdownMenuCheckboxItem>

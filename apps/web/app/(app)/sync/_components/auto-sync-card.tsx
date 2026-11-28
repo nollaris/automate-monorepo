@@ -168,7 +168,10 @@ export function AutoSyncCard({
         <CardContent className="space-y-4 p-4">
           <div className="flex items-center justify-between gap-4 rounded-md border border-border bg-muted/30 px-3 py-2.5">
             <div className="space-y-0.5">
-              <Label htmlFor="auto-sync-enabled" className="text-xs font-medium">
+              <Label
+                htmlFor="auto-sync-enabled"
+                className="text-xs font-medium"
+              >
                 Enable Scheduled Auto Sync
               </Label>
               <p className="text-xs text-muted-foreground">
