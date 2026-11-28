@@ -44,19 +44,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { Spinner } from "@repo/ui/components/spinner";
-import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
-import {
-  Globe,
-  Inbox,
-  Mail,
-  RotateCcw,
-  Search,
-  Server,
-  Shield,
-  Upload,
-  Wifi,
-  X,
-} from "lucide-react";
+import { Inbox, RotateCcw, Search, Upload, X } from "lucide-react";
 import { getRequestColumns, REQUEST_COLUMN_LABELS } from "./columns";
 
 export type RequestSortOption =
@@ -125,20 +113,6 @@ const HOSPITAL_NAME_TO_CODE: Record<string, string> = Object.fromEntries(
   Object.entries(HOSPITAL_CODE_TO_NAME).map(([code, name]) => [name, code]),
 );
 
-const SCOPE_OPTIONS: {
-  value: RequestScopeFilter;
-  label: string;
-  icon?: React.ComponentType<{ className?: string }>;
-  countKey?: "ad" | "mailbox" | "internet" | "webapp" | "vpn";
-}[] = [
-  { value: "all", label: "All scopes" },
-  { value: "ad", label: "AD", icon: Server, countKey: "ad" },
-  { value: "email", label: "Mailbox", icon: Mail, countKey: "mailbox" },
-  { value: "internet", label: "Internet", icon: Wifi, countKey: "internet" },
-  { value: "webapp", label: "Web App", icon: Globe, countKey: "webapp" },
-  { value: "vpn", label: "VPN", icon: Shield, countKey: "vpn" },
-];
-
 function getRecordHospitalEntries(
   r: RequestRecord,
 ): { code: string; label: string }[] {
@@ -167,7 +141,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   records,
   isLoading = false,
   isFetching = false,
-  summary,
   onToggleStatus,
   onRequestStatusChange,
   onOpenUpload,
@@ -199,7 +172,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   const [internalSearch, setInternalSearch] = useState("");
   const [internalStatusFilter, setInternalStatusFilter] = useState<
     "all" | "pending" | "completed"
-  >("pending");
+  >("all");
   const [internalScopeFilter, setInternalScopeFilter] =
     useState<RequestScopeFilter>("all");
   const [internalHospitalFilter, setInternalHospitalFilter] = useState("all");
@@ -288,7 +261,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       setScopeFilter("all");
       setHospitalFilter("all");
       onAssigneeFilterChange?.("all");
-      setStatusFilter("pending");
+      setStatusFilter("all");
     }
   };
 
@@ -392,6 +365,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   );
 
   const hasActiveFilters =
+    statusFilter !== "all" ||
     hospitalFilter !== "all" ||
     scopeFilter !== "all" ||
     (!isOperator && assigneeFilter !== "all") ||
@@ -447,7 +421,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       rowClassName={() => "group transition-colors"}
       toolbar={(table) => (
         <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
-          {/* Primary Command Row: Search + Status Tabs + Columns */}
+          {/* Primary Command Row: Search + Status Filter + Columns */}
           <DataTableToolbar
             actions={
               <>
@@ -498,7 +472,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               )}
             </InputGroup>
 
-            <Tabs
+            <Select
               value={statusFilter}
               onValueChange={(val) => {
                 if (val === "all" || val === "pending" || val === "completed") {
@@ -506,95 +480,64 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 }
               }}
             >
-              <TabsList>
-                <TabsTrigger value="pending">Pending</TabsTrigger>
-                <TabsTrigger value="completed">Provisioned</TabsTrigger>
-                <TabsTrigger value="all">All</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </DataTableToolbar>
+              <SelectTrigger
+                aria-label="Filter by status"
+                className="h-8 w-full sm:w-40 text-xs"
+              >
+                <SelectValue>
+                  {statusFilter === "all"
+                    ? "All statuses"
+                    : statusFilter === "pending"
+                      ? "Pending"
+                      : "Provisioned"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All statuses</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="completed">Provisioned</SelectItem>
+              </SelectContent>
+            </Select>
 
-          {/* Secondary Filter Strip: Scope Pills + Hospital + Assignee + Reset */}
-          <div className="flex flex-col gap-2 border-t border-border/70 pt-2.5 xl:flex-row xl:items-center xl:justify-between">
-            <div
-              className="flex flex-wrap items-center gap-1.5"
-              role="group"
-              aria-label="Filter by entitlement scope"
+            <Select
+              value={hospitalFilter}
+              onValueChange={(val) => {
+                if (val) setHospitalFilter(val);
+              }}
             >
-              {SCOPE_OPTIONS.map((opt) => {
-                const Icon = opt.icon;
-                const isActive = scopeFilter === opt.value;
-                const count =
-                  opt.countKey && summary?.entitlement_counts
-                    ? summary.entitlement_counts[opt.countKey]
-                    : undefined;
-                return (
-                  <Button
-                    key={opt.value}
-                    type="button"
-                    size="xs"
-                    variant={isActive ? "default" : "outline"}
-                    onClick={() => setScopeFilter(opt.value)}
-                    aria-pressed={isActive}
-                  >
-                    {Icon && <Icon data-icon="inline-start" />}
-                    <span>{opt.label}</span>
-                    {count !== undefined && (
-                      <span
-                        className={`font-mono text-[10px] tabular-nums ${
-                          isActive
-                            ? "text-primary-foreground/80"
-                            : "text-muted-foreground"
-                        }`}
-                      >
-                        {count}
-                      </span>
-                    )}
-                  </Button>
-                );
-              })}
-            </div>
+              <SelectTrigger
+                aria-label="Filter by hospital"
+                className="h-8 w-full sm:w-52 text-xs"
+              >
+                <SelectValue>
+                  {hospitalFilter === "all"
+                    ? "All hospitals"
+                    : hospitalOptions.find((h) => h.code === hospitalFilter)
+                        ?.label || hospitalFilter}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All hospitals</SelectItem>
+                {hospitalOptions.map((hosp) => (
+                  <SelectItem key={hosp.code} value={hosp.code}>
+                    {hosp.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
 
-            <div className="flex flex-wrap items-center gap-2">
+            {!isOperator && onAssigneeFilterChange && (
               <Select
-                value={hospitalFilter}
+                value={assigneeFilter}
                 onValueChange={(val) => {
-                  if (val) setHospitalFilter(val);
+                  if (val) onAssigneeFilterChange(val);
                 }}
               >
                 <SelectTrigger
-                  aria-label="Filter by hospital"
-                  className="h-8 w-full sm:w-52 text-xs"
+                  aria-label="Filter by assignee"
+                  className="h-8 w-full sm:w-44 text-xs"
                 >
                   <SelectValue>
-                    {hospitalFilter === "all"
-                      ? "All hospitals"
-                      : hospitalOptions.find((h) => h.code === hospitalFilter)
-                          ?.label || hospitalFilter}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All hospitals</SelectItem>
-                  {hospitalOptions.map((hosp) => (
-                    <SelectItem key={hosp.code} value={hosp.code}>
-                      {hosp.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              {!isOperator && onAssigneeFilterChange && (
-                <Select
-                  value={assigneeFilter}
-                  onValueChange={(val) => {
-                    if (val) onAssigneeFilterChange(val);
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label="Filter by assignee"
-                    className="h-8 w-full sm:w-44 text-xs"
-                  >
-                    <SelectValue>
                     {assigneeFilter === "all"
                       ? "All assignees"
                       : assigneeFilter === "me"
@@ -603,39 +546,35 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                             const match = assigneeOptions.find(
                               (opt) => String(opt.id) === assigneeFilter,
                             );
-                            return match
-                              ? `${match.username}${match.full_name ? ` (${match.full_name})` : ""}`
-                              : assigneeFilter;
+                            return match ? match.username : assigneeFilter;
                           })()}
                   </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All assignees</SelectItem>
-                    <SelectItem value="me">Assigned to me</SelectItem>
-                    {assigneeOptions.map((opt) => (
-                      <SelectItem key={opt.id} value={String(opt.id)}>
-                        {opt.username}
-                        {opt.full_name ? ` (${opt.full_name})` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All assignees</SelectItem>
+                  <SelectItem value="me">Assigned to me</SelectItem>
+                  {assigneeOptions.map((opt) => (
+                    <SelectItem key={opt.id} value={String(opt.id)}>
+                      {opt.username}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
 
-              {hasActiveFilters && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleResetAll}
-                  className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  <RotateCcw data-icon="inline-start" />
-                  <span>Reset</span>
-                </Button>
-              )}
-            </div>
-          </div>
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={handleResetAll}
+                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+              >
+                <RotateCcw data-icon="inline-start" />
+                <span>Reset</span>
+              </Button>
+            )}
+          </DataTableToolbar>
         </div>
       )}
       emptyState={
@@ -648,9 +587,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             <EmptyDescription>
               {hasActiveFilters
                 ? "No requests match your current search or filter selection."
-                : statusFilter === "pending"
-                  ? "No pending requests in the queue right now."
-                  : "The requests queue is currently empty."}
+                : "The requests queue is currently empty."}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>

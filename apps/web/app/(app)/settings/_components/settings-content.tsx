@@ -28,6 +28,7 @@ import {
 import { Input } from "@repo/ui/components/input";
 import { Spinner } from "@repo/ui/components/spinner";
 import { ChangePasswordForm } from "../../_components/change-password-form";
+import { LogRetentionCard } from "./log-retention-card";
 import { StatusToast } from "@/components/status-toast";
 import {
   AlertTriangle,
@@ -195,6 +196,14 @@ export default function SettingsPage() {
         </Card>
 
         <ChangePasswordForm variant="section" />
+
+        {isAdmin && (
+          <LogRetentionCard
+            stats={stats}
+            onSuccess={(msg) => setActionSuccess(msg)}
+            onError={(msg) => setActionError(msg)}
+          />
+        )}
 
         {isAdmin && (
           <Card>

@@ -121,7 +121,7 @@ function buildRequestsQueryString(options: {
       params.set("qb", encodeBase64Url(options.search));
     }
   }
-  if (options.statusFilter !== "pending") {
+  if (options.statusFilter !== "all") {
     params.set("status", options.statusFilter);
   }
   if (options.scopeFilter !== "all") {
@@ -156,7 +156,7 @@ export default function RequestsPage() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<
     "all" | "pending" | "completed"
-  >("pending");
+  >("all");
   const [scopeFilter, setScopeFilter] = useState<RequestScopeFilter>("all");
   const [hospitalFilter, setHospitalFilter] = useState("all");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
@@ -435,7 +435,7 @@ export default function RequestsPage() {
     setScopeFilter("all");
     setHospitalFilter("all");
     setAssigneeFilter("all");
-    setStatusFilter("pending");
+    setStatusFilter("all");
     setSortOption("ref_no_asc");
     setPage(1);
   };

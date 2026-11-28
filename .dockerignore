@@ -1,4 +1,4 @@
-# Dependencies & build outputs
+﻿# Dependencies & build outputs
 node_modules/
 **/node_modules/
 **/.next/
@@ -24,3 +24,44 @@ node_modules/
 # others
 .implement_plan
 .agents
+# Python tooling & caches
+**/.mypy_cache/
+**/.tox/
+**/.nox/
+**/.hypothesis/
+**/*.egg-info/
+**/build/
+**/coverage/
+**/htmlcov/
+.coverage
+.coverage.*
+**/*.tsbuildinfo
+.eslintcache
+
+# Tests (not needed in images)
+**/tests/
+**/__tests__/
+**/*.test.*
+**/*.spec.*
+
+# VCS / CI / IDE / OS
+.gitignore
+.gitlab-ci.yml
+.github/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Docker & docs
+.docker/
+docker-compose*.y*ml
+**/Dockerfile*
+.dockerignore
+**/*.md
+!**/README.md
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.db

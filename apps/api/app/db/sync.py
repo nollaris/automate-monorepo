@@ -197,6 +197,9 @@ def get_database_stats(dsn: str | None = None) -> dict[str, Any]:
         cursor.execute("SELECT COUNT(*) AS cnt FROM public.system_users")
         users_count = cursor.fetchone()["cnt"]
 
+        cursor.execute("SELECT COUNT(*) AS cnt FROM public.user_sessions")
+        sessions_count = cursor.fetchone()["cnt"]
+
         cursor.execute("SELECT pg_database_size(current_database()) AS size_bytes")
         size_row = cursor.fetchone()
         size_bytes = (
@@ -212,6 +215,7 @@ def get_database_stats(dsn: str | None = None) -> dict[str, Any]:
         "logs_count": logs_count,
         "sync_history_count": sync_count,
         "users_count": users_count,
+        "sessions_count": sessions_count,
         "db_size_bytes": size_bytes,
         "db_dsn": _mask_dsn(effective_dsn),
     }

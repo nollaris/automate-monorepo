@@ -34,6 +34,7 @@ from app.schemas.common import (
     api_success,
 )
 from app.services.auto_sync_scheduler import auto_sync_scheduler
+from app.services.log_cleanup_scheduler import log_cleanup_scheduler
 
 _DEFAULT_CORS_ORIGINS = (
     "http://localhost:3000",
@@ -47,10 +48,12 @@ _DEFAULT_CORS_ORIGINS = (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure db tables exist and start background auto-sync scheduler
+    # Startup: ensure db tables exist and start background schedulers
     db.init_db()
     auto_sync_scheduler.start()
+    log_cleanup_scheduler.start()
     yield
+    log_cleanup_scheduler.stop()
     auto_sync_scheduler.stop()
     close_db_pools()
 

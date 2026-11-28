@@ -35,6 +35,12 @@ from .db.auto_sync import (  # noqa: F401
     mark_auto_sync_last_run,
     upsert_auto_sync_settings,
 )
+from .db.log_retention import (  # noqa: F401
+    RETENTION_LIMITS,
+    get_log_retention_settings,
+    run_log_retention_cleanup,
+    upsert_log_retention_settings,
+)
 from .db.common import (  # noqa: F401
     ACCOUNT_TYPE_KEY_MAP,
     COLUMNS,
@@ -55,6 +61,12 @@ from .db.connection import (  # noqa: F401
     ensure_db_initialized,
     get_db_connection,
     init_db,
+)
+from .db.log_retention import (  # noqa: F401
+    RETENTION_LIMITS,
+    get_log_retention_settings,
+    run_log_retention_cleanup,
+    upsert_log_retention_settings,
 )
 from .db.migrations import _init_db_locked  # noqa: F401
 from .db.request_queries import (  # noqa: F401
@@ -82,12 +94,6 @@ from .db.requests import (  # noqa: F401
     save_request_audit_trails,
     toggle_request_status,
     toggle_request_status_detail,
-)
-from .db.auto_sync import (  # noqa: F401
-    get_auto_sync_credentials,
-    get_auto_sync_settings,
-    mark_auto_sync_last_run,
-    upsert_auto_sync_settings,
 )
 from .db.security import (  # noqa: F401
     _get_citizen_id_fernet,

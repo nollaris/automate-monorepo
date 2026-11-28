@@ -3,4 +3,26 @@ node_modules
 dist
 build
 .agents
+.venv.next
+out
+coverage
+htmlcov
 .venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.mypy_cache
+.implement_plan
+.git
+.vscode
+.idea
+.docker
+
+# Lockfiles & generated files
+pnpm-lock.yaml
+uv.lock
+*.tsbuildinfo
+next-env.d.ts
+**/schema.d.ts
+apps/api/openapi.json
+*.log

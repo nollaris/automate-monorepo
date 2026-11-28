@@ -570,6 +570,44 @@ def _init_db_locked(dsn: str) -> None:
             """
         )
 
+        # 16. log_retention_settings (singleton retention limits & auto-cleanup schedule)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.log_retention_settings (
+                id                      INTEGER NOT NULL DEFAULT 1,
+                auto_clear_enabled      BOOLEAN NOT NULL DEFAULT TRUE,
+                clear_interval_hours    INTEGER NOT NULL DEFAULT 24,
+                audit_retention_days    INTEGER NOT NULL DEFAULT 90,
+                audit_max_records       INTEGER NOT NULL DEFAULT 50000,
+                sync_retention_days     INTEGER NOT NULL DEFAULT 30,
+                sync_max_records        INTEGER NOT NULL DEFAULT 1000,
+                session_retention_days  INTEGER NOT NULL DEFAULT 7,
+                last_cleared_at         TIMESTAMPTZ,
+                last_clear_summary      JSONB,
+                updated_by              INTEGER,
+                updated_at              TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_log_retention_settings PRIMARY KEY (id),
+                CONSTRAINT chk_log_retention_settings_singleton CHECK (id = 1),
+                CONSTRAINT chk_log_retention_clear_interval CHECK (clear_interval_hours >= 1 AND clear_interval_hours <= 168),
+                CONSTRAINT chk_log_retention_audit_days CHECK (audit_retention_days >= 1 AND audit_retention_days <= 365),
+                CONSTRAINT chk_log_retention_audit_max CHECK (audit_max_records >= 100 AND audit_max_records <= 500000),
+                CONSTRAINT chk_log_retention_sync_days CHECK (sync_retention_days >= 1 AND sync_retention_days <= 365),
+                CONSTRAINT chk_log_retention_sync_max CHECK (sync_max_records >= 50 AND sync_max_records <= 50000),
+                CONSTRAINT chk_log_retention_session_days CHECK (session_retention_days >= 1 AND session_retention_days <= 90),
+                CONSTRAINT fk_log_retention_settings_updated_by
+                    FOREIGN KEY (updated_by) REFERENCES public.system_users(id) ON DELETE SET NULL
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_log_retention_settings_updated_at
+            BEFORE UPDATE ON public.log_retention_settings
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+
         # Seed master tables if empty
         cursor.execute(
             """

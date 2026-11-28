@@ -31,6 +31,9 @@ from .settings import (
     ClearLogsRequest,
     ClearRequestsRequest,
     DatabaseStatsData,
+    LogCleanupResultData,
+    LogRetentionSettingsData,
+    LogRetentionSettingsUpdateRequest,
 )
 from .sync import (
     SyncEventData,
@@ -65,6 +68,9 @@ __all__ = [
     "AutoSyncSettingsData",
     "AutoSyncSettingsUpdateRequest",
     "DatabaseStatsData",
+    "LogCleanupResultData",
+    "LogRetentionSettingsData",
+    "LogRetentionSettingsUpdateRequest",
     "ClearRequestsRequest",
     "ClearLogsRequest",
     "SyncHistoryItem",

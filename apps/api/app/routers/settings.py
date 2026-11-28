@@ -11,10 +11,14 @@ from ..schemas import (
     AutoSyncSettingsUpdateRequest,
     ClearLogsRequest,
     DatabaseStatsData,
+    LogCleanupResultData,
+    LogRetentionSettingsData,
+    LogRetentionSettingsUpdateRequest,
     MessageData,
     api_success,
 )
 from ..services.auto_sync_scheduler import auto_sync_scheduler
+from ..services.log_cleanup_scheduler import log_cleanup_scheduler
 from ..services.sync_jobs import job_manager
 
 router = APIRouter(prefix="/api/v1/settings", tags=["System Settings"])
@@ -230,3 +234,75 @@ def trigger_auto_sync_now(admin: dict[str, Any] = Depends(require_role("admin"))
         status="success",
     )
     return api_success(data=job.to_dict())
+
+
+@router.get("/log-retention", response_model=ApiResponse[LogRetentionSettingsData])
+def get_log_retention_settings(admin: dict[str, Any] = Depends(require_role("admin"))):
+    """Returns persisted log retention limits and auto-cleanup schedule (Admin only)."""
+    data = db.get_log_retention_settings()
+    return api_success(data=LogRetentionSettingsData(**data))
+
+
+@router.put("/log-retention", response_model=ApiResponse[LogRetentionSettingsData])
+def update_log_retention_settings(
+    payload: LogRetentionSettingsUpdateRequest,
+    admin: dict[str, Any] = Depends(require_role("admin")),
+):
+    """Updates log retention limits and auto-cleanup schedule (Admin only)."""
+    updated = db.upsert_log_retention_settings(
+        auto_clear_enabled=payload.auto_clear_enabled,
+        clear_interval_hours=payload.clear_interval_hours,
+        audit_retention_days=payload.audit_retention_days,
+        audit_max_records=payload.audit_max_records,
+        sync_retention_days=payload.sync_retention_days,
+        sync_max_records=payload.sync_max_records,
+        session_retention_days=payload.session_retention_days,
+        updated_by=admin.get("id"),
+    )
+    log_cleanup_scheduler.notify()
+
+    db.record_audit_log(
+        action="SETTINGS_LOG_RETENTION_UPDATE",
+        user_id=admin.get("id"),
+        username=admin.get("username", ""),
+        role=admin.get("role", "admin"),
+        target_type="settings",
+        target_id="log_retention",
+        details={
+            "auto_clear_enabled": updated["auto_clear_enabled"],
+            "clear_interval_hours": updated["clear_interval_hours"],
+            "audit_retention_days": updated["audit_retention_days"],
+            "audit_max_records": updated["audit_max_records"],
+            "sync_retention_days": updated["sync_retention_days"],
+            "sync_max_records": updated["sync_max_records"],
+            "session_retention_days": updated["session_retention_days"],
+        },
+        status="success",
+    )
+    return api_success(data=LogRetentionSettingsData(**updated))
+
+
+@router.post("/log-retention/run", response_model=ApiResponse[LogCleanupResultData])
+def run_log_retention_cleanup_now(
+    admin: dict[str, Any] = Depends(require_role("admin")),
+):
+    """Immediately runs log, sync history, and expired session cleanup (Admin only)."""
+    summary = db.run_log_retention_cleanup()
+
+    db.record_audit_log(
+        action="DB_LOG_RETENTION_CLEANUP",
+        user_id=admin.get("id"),
+        username=admin.get("username", ""),
+        role=admin.get("role", "admin"),
+        target_type="database",
+        target_id="log_retention",
+        details={
+            "audit_deleted": summary["audit_deleted"],
+            "sync_deleted": summary["sync_deleted"],
+            "sessions_deleted": summary["sessions_deleted"],
+            "refresh_tokens_deleted": summary["refresh_tokens_deleted"],
+            "total_deleted": summary["total_deleted"],
+        },
+        status="success",
+    )
+    return api_success(data=LogCleanupResultData(**summary))

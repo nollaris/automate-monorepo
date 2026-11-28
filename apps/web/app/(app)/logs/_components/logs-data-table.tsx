@@ -223,106 +223,114 @@ export function LogsDataTable() {
           isLoading={loading}
           loadingRows={6}
           toolbar={(table) => (
-            <DataTableToolbar
-              actions={
-                <DataTableViewOptions
-                  table={table}
-                  columnLabels={LOG_COLUMN_LABELS}
-                />
-              }
-            >
-              <InputGroup className="w-full sm:w-72">
-                <InputGroupAddon>
-                  <Search />
-                </InputGroupAddon>
-                <InputGroupInput
-                  type="text"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
+            <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
+              <DataTableToolbar
+                actions={
+                  <DataTableViewOptions
+                    table={table}
+                    columnLabels={LOG_COLUMN_LABELS}
+                  />
+                }
+              >
+                <InputGroup className="w-full sm:w-72">
+                  <InputGroupAddon>
+                    <Search />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    type="text"
+                    value={search}
+                    onChange={(e) => {
+                      setSearch(e.target.value);
+                      setPage(1);
+                    }}
+                    placeholder="Search action, username, IP..."
+                    aria-label="Search audit logs"
+                  />
+                  {search && (
+                    <InputGroupAddon align="inline-end">
+                      <InputGroupButton
+                        size="icon-xs"
+                        onClick={() => {
+                          setSearch("");
+                          setPage(1);
+                        }}
+                        aria-label="Clear search"
+                      >
+                        <X />
+                      </InputGroupButton>
+                    </InputGroupAddon>
+                  )}
+                </InputGroup>
+
+                <Select
+                  value={selectedAction || "__all__"}
+                  onValueChange={(val) => {
+                    setSelectedAction(val === "__all__" || !val ? "" : val);
                     setPage(1);
                   }}
-                  placeholder="Search action, username, IP..."
-                  aria-label="Search audit logs"
-                />
-                {search && (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      onClick={() => {
-                        setSearch("");
-                        setPage(1);
-                      }}
-                      aria-label="Clear search"
-                    >
-                      <X />
-                    </InputGroupButton>
-                  </InputGroupAddon>
+                >
+                  <SelectTrigger
+                    className="w-full sm:w-56"
+                    aria-label="Filter by action"
+                  >
+                    <SelectValue placeholder="All Actions">
+                      {selectedAction || "All Actions"}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">All Actions</SelectItem>
+                    <SelectItem value="AUTH_LOGIN">AUTH_LOGIN</SelectItem>
+                    <SelectItem value="AUTH_LOGIN_FAILED">
+                      AUTH_LOGIN_FAILED
+                    </SelectItem>
+                    <SelectItem value="AUTH_LOGOUT">AUTH_LOGOUT</SelectItem>
+                    <SelectItem value="AUTH_CHANGE_PASSWORD">
+                      AUTH_CHANGE_PASSWORD
+                    </SelectItem>
+                    <SelectItem value="USER_CREATE">USER_CREATE</SelectItem>
+                    <SelectItem value="USER_UPDATE">USER_UPDATE</SelectItem>
+                    <SelectItem value="USER_RESET_PASSWORD">
+                      USER_RESET_PASSWORD
+                    </SelectItem>
+                    <SelectItem value="USER_DELETE">USER_DELETE</SelectItem>
+                    <SelectItem value="REQUEST_STATUS_UPDATE">
+                      REQUEST_STATUS_UPDATE
+                    </SelectItem>
+                    <SelectItem value="REQUEST_DELETE">
+                      REQUEST_DELETE
+                    </SelectItem>
+                    <SelectItem value="DB_CLEAR_REQUESTS">
+                      DB_CLEAR_REQUESTS
+                    </SelectItem>
+                    <SelectItem value="DB_CLEAR_LOGS">DB_CLEAR_LOGS</SelectItem>
+                    <SelectItem value="DB_CLEAR_SYNC_HISTORY">
+                      DB_CLEAR_SYNC_HISTORY
+                    </SelectItem>
+                    <SelectItem value="DB_RESET">DB_RESET</SelectItem>
+                    <SelectItem value="SYNC_STARTED">SYNC_STARTED</SelectItem>
+                    <SelectItem value="SYNC_COMPLETED">
+                      SYNC_COMPLETED
+                    </SelectItem>
+                    <SelectItem value="SYNC_FAILED">SYNC_FAILED</SelectItem>
+                    <SelectItem value="SYNC_CANCELLED">
+                      SYNC_CANCELLED
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleResetFilters}
+                  >
+                    <RotateCcw data-icon="inline-start" />
+                    <span>Reset</span>
+                  </Button>
                 )}
-              </InputGroup>
-
-              <Select
-                value={selectedAction || "__all__"}
-                onValueChange={(val) => {
-                  setSelectedAction(val === "__all__" || !val ? "" : val);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger
-                  className="w-full sm:w-56"
-                  aria-label="Filter by action"
-                >
-                  <SelectValue placeholder="All Actions">
-                    {selectedAction || "All Actions"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">All Actions</SelectItem>
-                  <SelectItem value="AUTH_LOGIN">AUTH_LOGIN</SelectItem>
-                  <SelectItem value="AUTH_LOGIN_FAILED">
-                    AUTH_LOGIN_FAILED
-                  </SelectItem>
-                  <SelectItem value="AUTH_LOGOUT">AUTH_LOGOUT</SelectItem>
-                  <SelectItem value="AUTH_CHANGE_PASSWORD">
-                    AUTH_CHANGE_PASSWORD
-                  </SelectItem>
-                  <SelectItem value="USER_CREATE">USER_CREATE</SelectItem>
-                  <SelectItem value="USER_UPDATE">USER_UPDATE</SelectItem>
-                  <SelectItem value="USER_RESET_PASSWORD">
-                    USER_RESET_PASSWORD
-                  </SelectItem>
-                  <SelectItem value="USER_DELETE">USER_DELETE</SelectItem>
-                  <SelectItem value="REQUEST_STATUS_UPDATE">
-                    REQUEST_STATUS_UPDATE
-                  </SelectItem>
-                  <SelectItem value="REQUEST_DELETE">REQUEST_DELETE</SelectItem>
-                  <SelectItem value="DB_CLEAR_REQUESTS">
-                    DB_CLEAR_REQUESTS
-                  </SelectItem>
-                  <SelectItem value="DB_CLEAR_LOGS">DB_CLEAR_LOGS</SelectItem>
-                  <SelectItem value="DB_CLEAR_SYNC_HISTORY">
-                    DB_CLEAR_SYNC_HISTORY
-                  </SelectItem>
-                  <SelectItem value="DB_RESET">DB_RESET</SelectItem>
-                  <SelectItem value="SYNC_STARTED">SYNC_STARTED</SelectItem>
-                  <SelectItem value="SYNC_COMPLETED">SYNC_COMPLETED</SelectItem>
-                  <SelectItem value="SYNC_FAILED">SYNC_FAILED</SelectItem>
-                  <SelectItem value="SYNC_CANCELLED">SYNC_CANCELLED</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {hasActiveFilters && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={handleResetFilters}
-                >
-                  <RotateCcw data-icon="inline-start" />
-                  <span>Reset</span>
-                </Button>
-              )}
-            </DataTableToolbar>
+              </DataTableToolbar>
+            </div>
           )}
           emptyState={
             <Empty className="py-10">

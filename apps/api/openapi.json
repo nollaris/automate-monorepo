@@ -2630,6 +2630,105 @@
           }
         ]
       }
+    },
+    "/api/v1/settings/log-retention": {
+      "get": {
+        "tags": [
+          "System Settings"
+        ],
+        "summary": "Get Log Retention Settings",
+        "description": "Returns persisted log retention limits and auto-cleanup schedule (Admin only).",
+        "operationId": "get_log_retention_settings_api_v1_settings_log_retention_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LogRetentionSettingsData_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "put": {
+        "tags": [
+          "System Settings"
+        ],
+        "summary": "Update Log Retention Settings",
+        "description": "Updates log retention limits and auto-cleanup schedule (Admin only).",
+        "operationId": "update_log_retention_settings_api_v1_settings_log_retention_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogRetentionSettingsUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LogRetentionSettingsData_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/settings/log-retention/run": {
+      "post": {
+        "tags": [
+          "System Settings"
+        ],
+        "summary": "Run Log Retention Cleanup Now",
+        "description": "Immediately runs log, sync history, and expired session cleanup (Admin only).",
+        "operationId": "run_log_retention_cleanup_now_api_v1_settings_log_retention_run_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_LogCleanupResultData_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2914,6 +3013,68 @@
         },
         "type": "object",
         "title": "ApiResponse[HealthData]"
+      },
+      "ApiResponse_LogCleanupResultData_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogCleanupResultData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[LogCleanupResultData]"
+      },
+      "ApiResponse_LogRetentionSettingsData_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogRetentionSettingsData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[LogRetentionSettingsData]"
       },
       "ApiResponse_MessageData_": {
         "properties": {
@@ -3583,6 +3744,11 @@
             "type": "integer",
             "title": "Users Count"
           },
+          "sessions_count": {
+            "type": "integer",
+            "title": "Sessions Count",
+            "default": 0
+          },
           "db_size_bytes": {
             "type": "integer",
             "title": "Db Size Bytes"
@@ -3650,6 +3816,255 @@
         ],
         "title": "HealthData"
       },
+      "LogCleanupResultData": {
+        "properties": {
+          "audit_deleted": {
+            "type": "integer",
+            "title": "Audit Deleted",
+            "default": 0
+          },
+          "sync_deleted": {
+            "type": "integer",
+            "title": "Sync Deleted",
+            "default": 0
+          },
+          "sessions_deleted": {
+            "type": "integer",
+            "title": "Sessions Deleted",
+            "default": 0
+          },
+          "refresh_tokens_deleted": {
+            "type": "integer",
+            "title": "Refresh Tokens Deleted",
+            "default": 0
+          },
+          "total_deleted": {
+            "type": "integer",
+            "title": "Total Deleted",
+            "default": 0
+          },
+          "cleared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cleared At"
+          }
+        },
+        "type": "object",
+        "title": "LogCleanupResultData"
+      },
+      "LogCleanupSummaryData": {
+        "properties": {
+          "audit_deleted": {
+            "type": "integer",
+            "title": "Audit Deleted",
+            "default": 0
+          },
+          "sync_deleted": {
+            "type": "integer",
+            "title": "Sync Deleted",
+            "default": 0
+          },
+          "sessions_deleted": {
+            "type": "integer",
+            "title": "Sessions Deleted",
+            "default": 0
+          },
+          "refresh_tokens_deleted": {
+            "type": "integer",
+            "title": "Refresh Tokens Deleted",
+            "default": 0
+          },
+          "total_deleted": {
+            "type": "integer",
+            "title": "Total Deleted",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "LogCleanupSummaryData"
+      },
+      "LogRetentionLimitsData": {
+        "properties": {
+          "clear_interval_hours": {
+            "$ref": "#/components/schemas/RetentionFieldRange"
+          },
+          "audit_retention_days": {
+            "$ref": "#/components/schemas/RetentionFieldRange"
+          },
+          "audit_max_records": {
+            "$ref": "#/components/schemas/RetentionFieldRange"
+          },
+          "sync_retention_days": {
+            "$ref": "#/components/schemas/RetentionFieldRange"
+          },
+          "sync_max_records": {
+            "$ref": "#/components/schemas/RetentionFieldRange"
+          },
+          "session_retention_days": {
+            "$ref": "#/components/schemas/RetentionFieldRange"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clear_interval_hours",
+          "audit_retention_days",
+          "audit_max_records",
+          "sync_retention_days",
+          "sync_max_records",
+          "session_retention_days"
+        ],
+        "title": "LogRetentionLimitsData"
+      },
+      "LogRetentionSettingsData": {
+        "properties": {
+          "auto_clear_enabled": {
+            "type": "boolean",
+            "title": "Auto Clear Enabled"
+          },
+          "clear_interval_hours": {
+            "type": "integer",
+            "title": "Clear Interval Hours"
+          },
+          "audit_retention_days": {
+            "type": "integer",
+            "title": "Audit Retention Days"
+          },
+          "audit_max_records": {
+            "type": "integer",
+            "title": "Audit Max Records"
+          },
+          "sync_retention_days": {
+            "type": "integer",
+            "title": "Sync Retention Days"
+          },
+          "sync_max_records": {
+            "type": "integer",
+            "title": "Sync Max Records"
+          },
+          "session_retention_days": {
+            "type": "integer",
+            "title": "Session Retention Days"
+          },
+          "last_cleared_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Cleared At"
+          },
+          "last_clear_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LogCleanupSummaryData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LogRetentionLimitsData"
+          }
+        },
+        "type": "object",
+        "required": [
+          "auto_clear_enabled",
+          "clear_interval_hours",
+          "audit_retention_days",
+          "audit_max_records",
+          "sync_retention_days",
+          "sync_max_records",
+          "session_retention_days",
+          "limits"
+        ],
+        "title": "LogRetentionSettingsData"
+      },
+      "LogRetentionSettingsUpdateRequest": {
+        "properties": {
+          "auto_clear_enabled": {
+            "type": "boolean",
+            "title": "Auto Clear Enabled",
+            "default": true
+          },
+          "clear_interval_hours": {
+            "type": "integer",
+            "maximum": 168.0,
+            "minimum": 1.0,
+            "title": "Clear Interval Hours",
+            "default": 24
+          },
+          "audit_retention_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Audit Retention Days",
+            "default": 90
+          },
+          "audit_max_records": {
+            "type": "integer",
+            "maximum": 500000.0,
+            "minimum": 100.0,
+            "title": "Audit Max Records",
+            "default": 50000
+          },
+          "sync_retention_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Sync Retention Days",
+            "default": 30
+          },
+          "sync_max_records": {
+            "type": "integer",
+            "maximum": 50000.0,
+            "minimum": 50.0,
+            "title": "Sync Max Records",
+            "default": 1000
+          },
+          "session_retention_days": {
+            "type": "integer",
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Session Retention Days",
+            "default": 7
+          }
+        },
+        "type": "object",
+        "title": "LogRetentionSettingsUpdateRequest"
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -3697,6 +4112,24 @@
         },
         "type": "object",
         "title": "RefreshTokenRequest"
+      },
+      "RetentionFieldRange": {
+        "properties": {
+          "min": {
+            "type": "integer",
+            "title": "Min"
+          },
+          "max": {
+            "type": "integer",
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "RetentionFieldRange"
       },
       "RootHealthResponse": {
         "properties": {

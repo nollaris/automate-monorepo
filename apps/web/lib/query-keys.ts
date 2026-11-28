@@ -71,4 +71,5 @@ export const settingsKeys = {
   all: ["settings"] as const,
   dbStats: () => [...settingsKeys.all, "db-stats"] as const,
   autoSync: () => [...settingsKeys.all, "auto-sync"] as const,
+  logRetention: () => [...settingsKeys.all, "log-retention"] as const,
 };

@@ -72,3 +72,40 @@ Desktop.ini
 
 # Project
 .implement_plan/*.md
+
+# api-client
+**/schema.d.ts
+# Python tooling
+.mypy_cache/
+.pyre/
+.pytype/
+.hypothesis/
+.tox/
+.nox/
+pip-log.txt
+pip-wheel-metadata/
+*.manifest
+*.spec
+
+# Logs / temp / cache
+/logs/
+*.log
+*.tmp
+*.temp
+.cache/
+.eslintcache
+.stylelintcache
+.prettiercache
+
+# Local databases
+*.sqlite
+*.sqlite3
+*.db
+
+# Secrets / certificates
+*.pem
+*.key
+*.crt
+
+# Docker local overrides
+docker-compose.override.y*ml
