@@ -24,13 +24,7 @@
     "format": "prettier --write . && turbo format --filter=@repo/api",
     "format:check": "prettier --check . && turbo format:check --filter=@repo/api",
     "generate:client": "turbo generate:client",
-    "clean": "turbo clean && rimraf node_modules .turbo",
-    "docker:build:api": "docker build -f .docker/api/Dockerfile -t automate-api:latest ./apps/api",
-    "docker:build:web": "docker build -f .docker/web/Dockerfile -t automate-web:latest .",
-    "docker:up": "docker compose -f .docker/compose/compose.build.yaml up --build -d",
-    "docker:up:image": "docker compose -f docker-compose.yaml up -d",
-    "docker:down": "docker compose -f .docker/compose/compose.build.yaml down",
-    "docker:down:image": "docker compose -f docker-compose.yaml down"
+    "clean": "turbo clean && rimraf node_modules .turbo"
   },
   "devDependencies": {
     "prettier": "^3.5.3",
@@ -40,5 +34,10 @@
   "engines": {
     "node": ">=20.9.0",
     "pnpm": ">=11.0.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "minimatch@>=7.0.0 <11.0.1": "^11.0.5"
+    }
   }
 }
