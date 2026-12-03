@@ -218,7 +218,7 @@ export function getRequestColumns({
         <DataTableColumnHeader column={column} title="Logged At" />
       ),
       cell: ({ row }) => (
-        <span className="font-mono text-[11px] tabular-nums text-muted-foreground whitespace-nowrap">
+        <span className="font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
           {formatThaiDateTime(row.original.created_at)}
         </span>
       ),

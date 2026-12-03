@@ -667,7 +667,7 @@ export function DataTablePagination<TData = unknown>({
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums text-muted-foreground">
         {showRowSelection && table ? (
           <span>
             {table.getFilteredSelectedRowModel().rows.length} of{" "}

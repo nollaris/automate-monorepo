@@ -244,7 +244,7 @@ export function LogRetentionCard({
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-semibold">Audit Logs</h3>
-                <Badge variant="outline" className="font-mono text-[10px]">
+                <Badge variant="outline" className="font-mono text-xs">
                   {stats?.logs_count.toLocaleString() ?? 0} rows
                 </Badge>
               </div>
@@ -312,7 +312,7 @@ export function LogRetentionCard({
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-semibold">Sync History</h3>
-                <Badge variant="outline" className="font-mono text-[10px]">
+                <Badge variant="outline" className="font-mono text-xs">
                   {stats?.sync_history_count.toLocaleString() ?? 0} rows
                 </Badge>
               </div>
@@ -382,7 +382,7 @@ export function LogRetentionCard({
                 <h3 className="text-xs font-semibold">
                   Expired &amp; Revoked Sessions
                 </h3>
-                <Badge variant="outline" className="font-mono text-[10px]">
+                <Badge variant="outline" className="font-mono text-xs">
                   {stats?.sessions_count.toLocaleString() ?? 0} sessions
                 </Badge>
               </div>

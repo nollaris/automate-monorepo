@@ -164,7 +164,7 @@ export function SyncStageStepper({ stage }: SyncStageStepperProps) {
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-[10px] tabular-nums",
+                      "flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-xs tabular-nums",
                       isDone &&
                         "border-primary bg-primary text-primary-foreground",
                       isCurrent &&

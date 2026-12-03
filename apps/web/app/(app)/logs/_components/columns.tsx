@@ -40,7 +40,7 @@ export function getLogColumns(
         />
       ),
       cell: ({ row }) => (
-        <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+        <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
           {formatThaiDateTime(row.original.timestamp, { includeSeconds: true })}
         </span>
       ),
@@ -74,7 +74,7 @@ export function getLogColumns(
       cell: ({ row }) => {
         const log = row.original;
         return (
-          <span className="font-mono text-[11px] text-muted-foreground">
+          <span className="font-mono text-xs text-muted-foreground">
             {log.target_type
               ? `${log.target_type}:${log.target_id || ""}`
               : "-"}

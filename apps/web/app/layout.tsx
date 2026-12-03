@@ -48,7 +48,7 @@ export default function RootLayout({
         inter.variable,
       )}
     >
-      <body className="min-h-screen bg-background text-foreground flex selection:bg-primary/15 selection:text-primary antialiased">
+      <body className="min-h-svh bg-background text-foreground flex selection:bg-primary/15 selection:text-primary antialiased">
         <Providers>{children}</Providers>
       </body>
     </html>

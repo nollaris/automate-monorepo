@@ -198,7 +198,7 @@ export function ProvisioningChart({
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-medium">Queue completion ratio</span>
-            <div className="flex items-center gap-3 font-mono text-[11px] tabular-nums text-muted-foreground">
+            <div className="flex items-center gap-3 font-mono text-xs tabular-nums text-muted-foreground">
               <span>
                 Provisioned {stats.completed} ({completionPct}%)
               </span>
@@ -222,12 +222,12 @@ export function ProvisioningChart({
                 Entitlements ({entitlementCounts ? stats.total : records.length}{" "}
                 total)
               </span>
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-xs text-muted-foreground">
                 requests
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+            <div className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
               {entitlements.map((item) => {
                 const Icon = item.icon;
                 return (
@@ -237,7 +237,7 @@ export function ProvisioningChart({
                         <Icon className="size-3.5 text-muted-foreground" />
                         <span>{item.label}</span>
                       </span>
-                      <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                      <span className="font-mono text-xs text-muted-foreground tabular-nums">
                         {item.count} ({item.pct}%)
                       </span>
                     </div>
@@ -251,7 +251,7 @@ export function ProvisioningChart({
           <div className="flex flex-col justify-between space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium">Recent daily intake</span>
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-xs text-muted-foreground">
                 {dailyBuckets.length}d
               </span>
             </div>
@@ -288,7 +288,7 @@ export function ProvisioningChart({
                         title={`${bucket.label}: ${bucket.total} total (${bucket.completed} provisioned, ${bucket.pending} pending)`}
                         className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
                       >
-                        <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                        <span className="font-mono text-xs text-muted-foreground tabular-nums">
                           {bucket.total}
                         </span>
                         <div className="flex w-full max-w-8 flex-1 flex-col justify-end gap-0.5">
@@ -317,7 +317,7 @@ export function ProvisioningChart({
                   {dailyBuckets.map((bucket) => (
                     <span
                       key={bucket.dateKey}
-                      className="flex-1 truncate text-center font-mono text-[10px] text-muted-foreground"
+                      className="flex-1 truncate text-center font-mono text-xs text-muted-foreground"
                     >
                       {bucket.label}
                     </span>

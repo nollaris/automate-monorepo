@@ -620,7 +620,7 @@ export default function RequestDetailPage({
             )}
             <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 md:grid-cols-4">
               <div>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Requester (EN)
                 </span>
                 <span className="font-medium">
@@ -629,7 +629,7 @@ export default function RequestDetailPage({
               </div>
 
               <div>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Requester (TH)
                 </span>
                 <span className="font-medium">
@@ -638,7 +638,7 @@ export default function RequestDetailPage({
               </div>
 
               <div>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Employee ID
                 </span>
                 <span className="font-mono font-medium">
@@ -647,7 +647,7 @@ export default function RequestDetailPage({
               </div>
 
               <div>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Citizen ID
                 </span>
                 <span className="font-mono font-medium">
@@ -656,7 +656,7 @@ export default function RequestDetailPage({
               </div>
 
               <div>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Department / Role
                 </span>
                 <span>
@@ -669,7 +669,7 @@ export default function RequestDetailPage({
               </div>
 
               <div>
-                <span className="mb-1 block text-[11px] text-muted-foreground">
+                <span className="mb-1 block text-xs text-muted-foreground">
                   Hospital branches
                 </span>
                 {hospitalsList.length > 0 ? (
@@ -686,29 +686,29 @@ export default function RequestDetailPage({
               </div>
 
               <div>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Created timestamp
                 </span>
-                <span className="font-mono text-[11px] text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                   {formatThaiDateTime(record.created_at)}
                 </span>
               </div>
 
               <div>
-                <span className="block text-[11px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Closed / Audit trail
                 </span>
                 {isCompleted ? (
-                  <div className="font-mono text-[11px]">
+                  <div className="font-mono text-xs">
                     <span>{record.completed_by_username || "Completed"}</span>
                     {record.completed_at && (
-                      <span className="block text-[10px] text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground">
                         {formatThaiDateTime(record.completed_at)}
                       </span>
                     )}
                   </div>
                 ) : (
-                  <span className="text-[11px] text-muted-foreground">
+                  <span className="text-xs text-muted-foreground">
                     Pending completion
                   </span>
                 )}
@@ -759,7 +759,7 @@ export default function RequestDetailPage({
                       >
                         <span
                           aria-hidden="true"
-                          className={`absolute top-1.5 left-[-4.5px] size-2 rounded-full ${
+                          className={`absolute top-1.5 left-0 -translate-x-1/2 size-2 rounded-full ${
                             isToCompleted ? "bg-primary" : "bg-muted-foreground"
                           }`}
                         />
@@ -784,7 +784,7 @@ export default function RequestDetailPage({
                               </span>
                             )}
                           </div>
-                          <span className="font-mono text-[11px] text-muted-foreground">
+                          <span className="font-mono text-xs text-muted-foreground">
                             {formatThaiDateTime(item.changed_at, {
                               includeSeconds: true,
                             })}

@@ -52,7 +52,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { StatusToast } from "@/components/status-toast";
 import { getUserColumns, USER_COLUMN_LABELS } from "./columns";
 import { ResetPasswordModal } from "./reset-password-modal";
@@ -326,27 +325,6 @@ export default function UsersPage() {
               )}
             </InputGroup>
 
-            <Tabs
-              value={roleFilter}
-              onValueChange={(val) => {
-                if (
-                  val === "all" ||
-                  val === "admin" ||
-                  val === "operator" ||
-                  val === "audit"
-                ) {
-                  setRoleFilter(val);
-                }
-              }}
-            >
-              <TabsList>
-                <TabsTrigger value="all">All</TabsTrigger>
-                <TabsTrigger value="admin">Admin</TabsTrigger>
-                <TabsTrigger value="operator">Operator</TabsTrigger>
-                <TabsTrigger value="audit">Audit</TabsTrigger>
-              </TabsList>
-            </Tabs>
-
             <Select
               value={statusFilter}
               onValueChange={(val) => setStatusFilter(val as StatusFilter)}
@@ -359,14 +337,14 @@ export default function UsersPage() {
                   {statusFilter === "all"
                     ? "All statuses"
                     : statusFilter === "active"
-                      ? "Active only"
-                      : "Disabled only"}
+                      ? "Active"
+                      : "Disabled"}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="active">Active only</SelectItem>
-                <SelectItem value="disabled">Disabled only</SelectItem>
+                <SelectItem value="active">Active</SelectItem>
+                <SelectItem value="disabled">Disabled</SelectItem>
               </SelectContent>
             </Select>
           </DataTableToolbar>

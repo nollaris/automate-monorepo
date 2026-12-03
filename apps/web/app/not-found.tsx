@@ -7,7 +7,7 @@ import { Card, CardContent } from "@repo/ui/components/card";
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-background text-foreground">
+    <div className="min-h-svh w-full flex items-center justify-center p-4 bg-background text-foreground">
       <Card className="w-full max-w-sm py-0 text-left shadow-xs">
         <CardContent className="p-6 space-y-3">
           <div className="flex items-center gap-2.5">

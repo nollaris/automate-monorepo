@@ -11,7 +11,7 @@ export default function UsersLoading() {
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1.5">
           <Skeleton className="h-5 w-32" />
-          <Skeleton className="h-3.5 w-64" />
+          <Skeleton className="h-3.5 w-full max-w-64" />
         </div>
         <Skeleton className="h-8 w-24 shrink-0" />
       </div>

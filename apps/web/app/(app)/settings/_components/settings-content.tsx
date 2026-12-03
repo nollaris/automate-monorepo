@@ -425,7 +425,7 @@ export default function SettingsPage() {
                       />
                       <div>
                         <span className="block font-medium">{opt.label}</span>
-                        <span className="block text-[11px] text-muted-foreground">
+                        <span className="block text-xs text-muted-foreground">
                           {opt.desc}
                         </span>
                       </div>

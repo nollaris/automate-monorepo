@@ -18,7 +18,7 @@ export default function GlobalError({
 
   return (
     <html lang="th">
-      <body className="min-h-screen bg-background text-foreground flex items-center justify-center p-4 antialiased">
+      <body className="min-h-svh bg-background text-foreground flex items-center justify-center p-4 antialiased">
         <Card className="w-full max-w-md py-0 shadow-xs">
           <CardContent className="p-6 space-y-4">
             <div className="flex items-center gap-2.5">

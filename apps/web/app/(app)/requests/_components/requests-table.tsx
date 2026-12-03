@@ -465,7 +465,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 </InputGroupAddon>
               ) : (
                 <InputGroupAddon align="inline-end" className="hidden sm:flex">
-                  <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-[10px] font-medium text-muted-foreground">
+                  <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
                     /
                   </kbd>
                 </InputGroupAddon>

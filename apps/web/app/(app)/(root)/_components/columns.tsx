@@ -70,7 +70,7 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
             {isCompleted ? "Provisioned" : "Pending"}
           </Badge>
           {isCompleted && r.completed_by_username && (
-            <span className="font-mono text-[10px] text-muted-foreground">
+            <span className="font-mono text-xs text-muted-foreground">
               by {r.completed_by_username}
             </span>
           )}
@@ -84,7 +84,7 @@ export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
       <DataTableColumnHeader column={column} title="Logged At" />
     ),
     cell: ({ row }) => (
-      <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+      <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
         {formatThaiDateTime(row.original.created_at)}
       </span>
     ),
