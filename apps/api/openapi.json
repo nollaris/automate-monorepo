@@ -1463,13 +1463,13 @@
       }
     },
     "/api/v1/sync/cancel": {
-      "post": {
+      "delete": {
         "tags": [
           "sync"
         ],
         "summary": "Cancel Sync Job",
         "description": "Cancels a running sync job.",
-        "operationId": "cancel_sync_job_api_v1_sync_cancel_post",
+        "operationId": "cancel_sync_job_api_v1_sync_cancel_delete",
         "security": [
           {
             "HTTPBearer": []
@@ -1516,13 +1516,13 @@
       }
     },
     "/api/v1/sync/jobs/{job_id}/cancel": {
-      "post": {
+      "delete": {
         "tags": [
           "sync"
         ],
         "summary": "Cancel Sync Job",
         "description": "Cancels a running sync job.",
-        "operationId": "cancel_sync_job_api_v1_sync_jobs__job_id__cancel_post",
+        "operationId": "cancel_sync_job_api_v1_sync_jobs__job_id__cancel_delete",
         "security": [
           {
             "HTTPBearer": []

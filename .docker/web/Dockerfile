@@ -25,11 +25,14 @@ WORKDIR /app
 COPY --from=builder /app/out/json/ .
 RUN pnpm install --frozen-lockfile
 
-# Copy full pruned source and build
+# Copy full pruned source, OpenAPI spec for client type generation, and build
 COPY --from=builder /app/out/full/ .
+COPY --from=builder /app/apps/api/openapi.json ./apps/api/openapi.json
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV BUILD_STANDALONE=true
-RUN mkdir -p /app/apps/web/public && pnpm --filter @repo/web... run --if-present build
+RUN pnpm --filter @repo/api-client generate:client && \
+    mkdir -p /app/apps/web/public && \
+    pnpm --filter @repo/web... run --if-present build
 
 FROM base AS runner
 WORKDIR /app

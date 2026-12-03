@@ -162,7 +162,7 @@ def test_cancel_queued_and_running_jobs(auth_headers):
         portal_username="u",
         password="secret",
     )
-    res = client.post(
+    res = client.delete(
         f"/api/v1/sync/jobs/{q_job['id']}/cancel",
         headers=auth_headers,
     )
