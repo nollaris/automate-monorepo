@@ -4,11 +4,25 @@
 
 - Before implementing any change, create a new Git branch.
 - Do not begin editing, generating files, or running implementation work on the current branch.
-- Choose a descriptive branch name that reflects the change, such as `feature/...`, `fix/...`, or `chore/...`.
+- Choose a descriptive branch name that reflects the change, such as `feat/...`, `fix/...`, or `chore/...` looking .
 - Confirm the new branch is active before making changes.
-- Before implementation begins, write a `*_plan.md` file in the `.plan\` directory.
+- Before implementation begins, write a `*_plan.md` file in the `.agents\plans\` directory.
 - Treat the plan file as a prerequisite: no source, configuration, documentation, or test implementation may begin until the plan exists.
 - Include at least the implementation goals, affected files or components, concrete implementation steps, and verification approach in the plan.
+
+| Type       | Meaning                                                 |
+| ---------- | ------------------------------------------------------- |
+| `feat`     | A new feature                                           |
+| `fix`      | A bug fix                                               |
+| `docs`     | Documentation only changes                              |
+| `style`    | Formatting, whitespace, no logic change                 |
+| `refactor` | Code change that neither fixes a bug nor adds a feature |
+| `perf`     | A performance improvement                               |
+| `test`     | Adding or correcting tests                              |
+| `build`    | Build system or dependency changes                      |
+| `ci`       | Continuous integration configuration changes            |
+| `chore`    | Maintenance work with no production code change         |
+| `revert`   | Reverts a previous commit                               |
 
 ## Project Overview
 
