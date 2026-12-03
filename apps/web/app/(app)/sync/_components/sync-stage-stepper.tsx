@@ -28,7 +28,10 @@ export function resolveSyncStage(
   job: SyncJob | null,
   isSubmitting: boolean,
 ): ResolvedSyncStage | null {
-  if (isSubmitting && (!job || job.status !== "running")) {
+  if (
+    isSubmitting &&
+    (!job || (job.status !== "running" && job.status !== "queued"))
+  ) {
     return {
       activeIndex: 0,
       activeLabel: SYNC_STAGES[0].label,
@@ -39,6 +42,18 @@ export function resolveSyncStage(
   }
 
   if (!job) return null;
+
+  if (job.status === "queued") {
+    return {
+      activeIndex: 0,
+      activeLabel: job.queue_position
+        ? `Queued (position ${job.queue_position}), waiting for worker`
+        : "Queued, waiting for worker",
+      isCompleted: false,
+      isFailed: false,
+      isCancelled: false,
+    };
+  }
 
   if (job.status === "completed") {
     return {

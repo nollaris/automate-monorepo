@@ -95,23 +95,28 @@ export default function SyncPage() {
       return undefined;
     },
     refetchInterval: (query) =>
-      query.state.data?.status === "running" ? 2500 : false,
+      query.state.data?.status === "queued" ||
+      query.state.data?.status === "running"
+        ? 2500
+        : false,
     refetchIntervalInBackground: false,
   });
 
   const currentJob: SyncJob | null =
     jobQuery.data ?? currentJobQuery.data ?? null;
 
-  const isRunning = currentJob?.status === "running";
+  const isQueued = currentJob?.status === "queued";
+  const isRunning =
+    currentJob?.status === "running" || currentJob?.status === "queued";
 
   useEffect(() => {
-    if (currentJob?.status === "running" && currentJob.id) {
+    if (isRunning && currentJob?.id) {
       setToastableJobId(currentJob.id);
     }
-    if (currentJob?.status === "running" || currentJob?.status === "error") {
+    if (isRunning || currentJob?.status === "error") {
       setIsMonitorExpanded(true);
     }
-  }, [currentJob?.id, currentJob?.status]);
+  }, [currentJob?.id, currentJob?.status, isRunning]);
 
   useEffect(() => {
     const status = currentJob?.status;
@@ -286,6 +291,13 @@ export default function SyncPage() {
               : "Idle"}
           </CardDescription>
           <CardAction className="flex items-center gap-2">
+            {isQueued && (
+              <Badge variant="outline" className="font-mono text-xs">
+                {currentJob?.queue_position
+                  ? `Queued #${currentJob.queue_position}`
+                  : "Queued"}
+              </Badge>
+            )}
             {currentJob && (
               <Badge variant="secondary" className="font-mono tabular-nums">
                 {currentJob.progress ?? 0}%

@@ -42,6 +42,7 @@ class HealthData(BaseModel):
     app: str
     version: str
     api_standard: str | None = None
+    queue: dict[str, Any] | None = None
 
 
 def api_success(

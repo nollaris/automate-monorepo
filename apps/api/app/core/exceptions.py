@@ -48,6 +48,14 @@ class ConflictError(AppError):
     default_message = "Operation conflicts with current state"
 
 
+class TooManyRequestsError(AppError):
+    """Rate limit or queue capacity exceeded (HTTP 429)."""
+
+    status_code = 429
+    error_code = "TOO_MANY_REQUESTS"
+    default_message = "Too many requests"
+
+
 class ExternalServiceError(AppError):
     """Upstream portal/service failure (HTTP 502)."""
 

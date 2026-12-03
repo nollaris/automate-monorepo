@@ -63,12 +63,19 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = ""
     NEXT_PUBLIC_URL: str = ""
 
-    DATABASE_HOST: str = "localhost"
-    DATABASE_PORT: str = "5432"
-    DATABASE_USER: str = "automate"
+    DATABASE_HOST: str = ""
+    DATABASE_PORT: str = ""
+    DATABASE_USER: str = ""
     DATABASE_PASSWORD: str = ""
-    DATABASE_NAME: str = "automate"
+    DATABASE_NAME: str = ""
     DATABASE_URL: str | None = None
+
+    SYNC_MAX_QUEUED: int = 5
+    SYNC_HEARTBEAT_SECONDS: int = 10
+    SYNC_STALE_SECONDS: int = 90
+    SYNC_POLL_SECONDS: float = 3.0
+    SYNC_LOG_MAX_LINES: int = 300
+    ENABLE_INPROCESS_SCHEDULERS: bool = False
 
     @model_validator(mode="after")
     def validate_and_build_settings(self) -> "Settings":

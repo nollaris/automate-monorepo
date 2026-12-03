@@ -135,41 +135,15 @@ def test_paolo_sync_endpoint_stream(auth_headers):
 
 
 # ---------------------------------------------------------------- background jobs
-import threading  # noqa: E402
-import time  # noqa: E402
-
+from app.queue import sync_queue  # noqa: E402
 from app.services.automate_sync_service import (  # noqa: E402
     AutomateSyncService,
     SyncBlockedError,
 )
-from app.services.sync_jobs import job_manager  # noqa: E402
+from app.worker import run_claimed_job  # noqa: E402
 
 
-def _wait_idle(timeout=5.0):
-    end = time.time() + timeout
-    while time.time() < end:
-        cur = job_manager.current()
-        if not cur or cur.status != "running":
-            return
-        time.sleep(0.05)
-    raise AssertionError("job did not finish")
-
-
-def _poll(auth_headers, job_id, want, timeout=5.0):
-    end = time.time() + timeout
-    while time.time() < end:
-        data = client.get(f"/api/v1/sync/jobs/{job_id}", headers=auth_headers).json()[
-            "data"
-        ]
-        if data["status"] == want:
-            return data
-        time.sleep(0.05)
-    raise AssertionError(f"job never reached {want}: {data}")
-
-
-def test_sync_job_runs_in_background_and_is_pollable(auth_headers):
-    _wait_idle()
-
+def test_sync_job_enqueues_and_worker_runs_pollable(auth_headers):
     def fake_worker(self, q):
         q.put({"step": "auth", "progress": 5, "message": "login"})
         q.put({"step": "processing_item", "progress": 50, "message": "half"})
@@ -192,9 +166,21 @@ def test_sync_job_runs_in_background_and_is_pollable(auth_headers):
         assert res.status_code == 202
         body = res.text
         assert "SECRET-PW" not in body  # credentials never echoed
-        job_id = res.json()["data"]["id"]
+        queued_data = res.json()["data"]
+        assert queued_data["status"] == "queued"
+        assert queued_data["queue_position"] == 1
+        job_id = queued_data["id"]
 
-        data = _poll(auth_headers, job_id, "completed")
+        claimed = sync_queue.claim_next("test-worker:1")
+        assert claimed is not None
+        assert str(claimed["id"]) == job_id
+        status = run_claimed_job(claimed, "test-worker:1")
+        assert status == "completed"
+
+        data = client.get(f"/api/v1/sync/jobs/{job_id}", headers=auth_headers).json()[
+            "data"
+        ]
+        assert data["status"] == "completed"
         assert data["progress"] == 100
         assert data["result"]["saved_count"] == 3
         assert data["result"]["skipped_existing"] == 7
@@ -202,40 +188,37 @@ def test_sync_job_runs_in_background_and_is_pollable(auth_headers):
         assert "SECRET-PW" not in str(data)
 
 
-def test_sync_job_rejects_parallel_runs(auth_headers):
-    _wait_idle()
-    gate = threading.Event()
+def test_sync_job_queues_sequentially_and_blocks_concurrent_claim(auth_headers):
+    first = client.post(
+        "/api/v1/sync/jobs",
+        json={"hospital": "paolo", "username": "u", "password": "p"},
+        headers=auth_headers,
+    )
+    assert first.status_code == 202
+    assert first.json()["data"]["queue_position"] == 1
 
-    def slow_worker(self, q):
-        q.put({"step": "auth", "progress": 5, "message": "working"})
-        gate.wait(5)
-        q.put({"step": "completed", "progress": 100, "message": "ok"})
-        q.put(None)
+    second = client.post(
+        "/api/v1/sync/jobs",
+        json={"hospital": "paolo", "username": "u", "password": "p"},
+        headers=auth_headers,
+    )
+    assert second.status_code == 202
+    assert second.json()["data"]["status"] == "queued"
+    assert second.json()["data"]["queue_position"] == 2
 
-    with patch.object(AutomateSyncService, "_run_sync_worker", slow_worker):
-        first = client.post(
-            "/api/v1/sync/jobs",
-            json={"hospital": "paolo", "username": "u", "password": "p"},
-            headers=auth_headers,
-        )
-        assert first.status_code == 202
-        second = client.post(
-            "/api/v1/sync/jobs",
-            json={"hospital": "paolo", "username": "u", "password": "p"},
-            headers=auth_headers,
-        )
-        assert second.status_code == 409  # never two Cloudflare sessions at once
+    claimed1 = sync_queue.claim_next("worker-1")
+    assert claimed1 is not None
+    assert str(claimed1["id"]) == first.json()["data"]["id"]
 
-        cur = client.get("/api/v1/sync/jobs/current", headers=auth_headers)
-        assert cur.json()["data"]["id"] == first.json()["data"]["id"]
+    # While first job is running, second job cannot be claimed
+    assert sync_queue.claim_next("worker-2") is None
 
-        gate.set()
-        _poll(auth_headers, first.json()["data"]["id"], "completed")
+    cur = client.get("/api/v1/sync/jobs/current", headers=auth_headers)
+    assert cur.json()["data"]["id"] == first.json()["data"]["id"]
+    assert cur.json()["data"]["status"] == "running"
 
 
 def test_sync_job_error_keeps_last_progress(auth_headers):
-    _wait_idle()
-
     def failing_worker(self, q):
         q.put({"step": "processing_item", "progress": 60, "message": "mid"})
         q.put({"step": "error", "progress": 0, "message": "boom", "error": "boom"})
@@ -247,7 +230,15 @@ def test_sync_job_error_keeps_last_progress(auth_headers):
             json={"hospital": "paolo", "username": "u", "password": "p"},
             headers=auth_headers,
         )
-        data = _poll(auth_headers, res.json()["data"]["id"], "error")
+        job_id = res.json()["data"]["id"]
+        claimed = sync_queue.claim_next("worker-err")
+        assert claimed is not None
+        assert run_claimed_job(claimed, "worker-err") == "error"
+
+        data = client.get(f"/api/v1/sync/jobs/{job_id}", headers=auth_headers).json()[
+            "data"
+        ]
+        assert data["status"] == "error"
         assert data["progress"] == 60
         assert data["error"] == "boom"
 

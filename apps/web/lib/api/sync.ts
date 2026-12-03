@@ -17,7 +17,7 @@ export interface SyncJob {
   id: string;
   scope: string;
   source: "manual" | "auto";
-  status: "running" | "completed" | "error" | "cancelled";
+  status: "queued" | "running" | "completed" | "error" | "cancelled";
   step: string;
   progress: number;
   message: string;
@@ -28,6 +28,7 @@ export interface SyncJob {
   triggered_by?: string;
   created_at: number;
   finished_at: number | null;
+  queue_position?: number | null;
 }
 
 export interface SyncHistoryItem {

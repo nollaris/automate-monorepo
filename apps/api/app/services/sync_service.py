@@ -84,7 +84,15 @@ def get_current_sync_job() -> dict[str, Any] | None:
 
 
 def get_sync_job(job_id: str, *, log_offset: int | None = None) -> dict[str, Any]:
-    job = job_manager.get(job_id)
+    job = job_manager.get(job_id, log_offset=log_offset)
     if not job:
         raise NotFoundError("Sync job not found")
     return job.to_dict(log_offset=log_offset)
+
+
+def get_sync_queue_status() -> dict[str, Any]:
+    """Returns queue counts, worker liveness, and current/next job summary."""
+    summary = job_manager.metrics()
+    cur = job_manager.current()
+    summary["current_job"] = cur.to_dict() if cur else None
+    return summary

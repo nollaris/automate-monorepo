@@ -80,7 +80,7 @@ def record_sync_history(
                 scope if scope in ("all", "paolo", "phyathai") else "all",
                 source if source in ("manual", "auto") else "manual",
                 status
-                if status in ("running", "completed", "error", "cancelled")
+                if status in ("queued", "running", "completed", "error", "cancelled")
                 else "error",
                 max(0, int(records_count or 0)),
                 _clean_text(message),
@@ -115,11 +115,11 @@ def get_sync_history(
                    records_count,
                    COALESCE(message, '') AS message,
                    COALESCE(triggered_by, '') AS triggered_by,
-                   started_at,
+                   COALESCE(started_at, queued_at) AS started_at,
                    finished_at,
                    COALESCE(logs, '') AS logs
             FROM public.sync_history
-            ORDER BY started_at DESC, id DESC
+            ORDER BY COALESCE(started_at, queued_at) DESC, id DESC
             LIMIT %s
             """,
             (limit,),
@@ -147,7 +147,7 @@ def get_sync_history_item(
                    records_count,
                    COALESCE(message, '') AS message,
                    COALESCE(triggered_by, '') AS triggered_by,
-                   started_at,
+                   COALESCE(started_at, queued_at) AS started_at,
                    finished_at,
                    COALESCE(logs, '') AS logs
             FROM public.sync_history

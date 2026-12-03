@@ -5,7 +5,8 @@ import threading
 from datetime import UTC, datetime
 
 from .. import database as db
-from .sync_jobs import JobBusyError, SyncJobStatus, job_manager
+from ..queue.sync_queue import DuplicateAutoJobError
+from .sync_jobs import job_manager
 
 logger = logging.getLogger(__name__)
 
@@ -57,15 +58,11 @@ class AutoSyncScheduler:
             self._wake_event.clear()
 
     def tick(self) -> bool:
-        """Evaluates auto-sync schedule once; returns True if a job was started."""
+        """Evaluates auto-sync schedule once; returns True if a job was enqueued."""
         cfg = db.get_auto_sync_credentials()
         if not cfg or not cfg["enabled"]:
             return False
         if not cfg["portal_username"] or not cfg["portal_password"]:
-            return False
-
-        current = job_manager.current()
-        if current and current.status == SyncJobStatus.RUNNING:
             return False
 
         last_run_raw = cfg.get("last_run_at")
@@ -88,23 +85,24 @@ class AutoSyncScheduler:
                 source="auto",
                 triggered_by="auto-sync",
             )
-            db.mark_auto_sync_last_run()
-            db.record_audit_log(
-                action="SYNC_STARTED",
-                username="auto-sync",
-                role="system",
-                target_type="sync_job",
-                target_id=job.id,
-                details={
-                    "scope": cfg["scope"],
-                    "source": "auto",
-                    "interval_minutes": cfg["interval_minutes"],
-                },
-                status="success",
-            )
-            return True
-        except JobBusyError:
+        except DuplicateAutoJobError:
             return False
+
+        db.mark_auto_sync_last_run()
+        db.record_audit_log(
+            action="SYNC_STARTED",
+            username="auto-sync",
+            role="system",
+            target_type="sync_job",
+            target_id=job.id,
+            details={
+                "scope": cfg["scope"],
+                "source": "auto",
+                "interval_minutes": cfg["interval_minutes"],
+            },
+            status="success",
+        )
+        return True
 
 
 auto_sync_scheduler = AutoSyncScheduler()

@@ -48,3 +48,12 @@ class SyncHistoryItem(BaseModel):
 
 class SyncHistoryListData(BaseModel):
     history: list[SyncHistoryItem]
+
+
+class SyncQueueStatusData(BaseModel):
+    counts: dict[str, int]
+    waiting: int
+    active: int
+    worker_alive: bool
+    max_queued: int
+    current_job: dict[str, Any] | None = None
