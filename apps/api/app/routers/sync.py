@@ -41,8 +41,8 @@ def start_sync_job(
     return api_success(data=job_data)
 
 
-@router.post("/jobs/{job_id}/cancel")
-@router.post("/cancel")
+@router.delete("/jobs/{job_id}/cancel")
+@router.delete("/cancel")
 def cancel_sync_job(
     job_id: str | None = None,
     user: dict[str, Any] = Depends(require_role("admin")),
