@@ -8,7 +8,7 @@ from fastapi.responses import StreamingResponse
 
 from ..dependencies import require_role
 from ..schemas.common import ApiResponse, api_success
-from ..schemas.sync import SyncRequest, SyncScopeItem
+from ..schemas.sync import SyncQueueStatusData, SyncRequest, SyncScopeItem
 from ..services import sync_service
 from ..services.automate_sync_service import AutomateSyncService
 
@@ -67,6 +67,14 @@ def get_sync_history_detail(
 ):
     """Returns a single sync history record by ID."""
     return api_success(data=sync_service.get_sync_history_item(job_id))
+
+
+@router.get("/queue", response_model=ApiResponse[SyncQueueStatusData])
+def get_sync_queue_status(
+    user: dict[str, Any] = Depends(require_role("admin")),
+):
+    """Returns sync queue counts, worker liveness, and current job."""
+    return api_success(data=SyncQueueStatusData(**sync_service.get_sync_queue_status()))
 
 
 @router.get("/jobs/current")

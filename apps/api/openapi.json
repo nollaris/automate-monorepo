@@ -1665,6 +1665,33 @@
         }
       }
     },
+    "/api/v1/sync/queue": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Get Sync Queue Status",
+        "description": "Returns sync queue counts, worker liveness, and current job.",
+        "operationId": "get_sync_queue_status_api_v1_sync_queue_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncQueueStatusData_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/sync/jobs/current": {
       "get": {
         "tags": [
@@ -3138,6 +3165,37 @@
         "type": "object",
         "title": "ApiResponse[StatusUpdateData]"
       },
+      "ApiResponse_SyncQueueStatusData_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncQueueStatusData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[SyncQueueStatusData]"
+      },
       "ApiResponse_TokenData_": {
         "properties": {
           "success": {
@@ -3806,6 +3864,18 @@
               }
             ],
             "title": "Api Standard"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue"
           }
         },
         "type": "object",
@@ -4199,6 +4269,54 @@
           "status"
         ],
         "title": "StatusUpdateData"
+      },
+      "SyncQueueStatusData": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "worker_alive": {
+            "type": "boolean",
+            "title": "Worker Alive"
+          },
+          "max_queued": {
+            "type": "integer",
+            "title": "Max Queued"
+          },
+          "current_job": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Job"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counts",
+          "waiting",
+          "active",
+          "worker_alive",
+          "max_queued"
+        ],
+        "title": "SyncQueueStatusData"
       },
       "SyncRequest": {
         "properties": {

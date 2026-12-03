@@ -48,13 +48,16 @@ _DEFAULT_CORS_ORIGINS = (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure db tables exist and start background schedulers
+    # Startup: ensure db tables exist; schedulers run in `app.worker` unless explicitly enabled here
     db.init_db()
-    auto_sync_scheduler.start()
-    log_cleanup_scheduler.start()
+    settings: Settings = app.state.settings
+    if settings.ENABLE_INPROCESS_SCHEDULERS:
+        auto_sync_scheduler.start()
+        log_cleanup_scheduler.start()
     yield
-    log_cleanup_scheduler.stop()
-    auto_sync_scheduler.stop()
+    if settings.ENABLE_INPROCESS_SCHEDULERS:
+        log_cleanup_scheduler.stop()
+        auto_sync_scheduler.stop()
     close_db_pools()
 
 
@@ -89,11 +92,25 @@ def _register_health_routes(app: FastAPI) -> None:
     @app.get("/api/health", response_model=ApiResponse[HealthData], tags=["system"])
     @app.get("/api/v1/health", response_model=ApiResponse[HealthData], tags=["system"])
     async def health_check():
+        from app.queue import sync_queue
+
+        queue_info: dict[str, object] | None = None
+        try:
+            m = sync_queue.metrics()
+            queue_info = {
+                "waiting": m["waiting"],
+                "active": m["active"],
+                "worker_alive": m["worker_alive"],
+            }
+        except Exception:
+            queue_info = None
+
         health_data = {
             "status": "ok",
             "app": "automate-fastapi",
             "version": "2.0.0",
             "api_standard": "Postman REST API Best Practices v1",
+            "queue": queue_info,
         }
         return api_success(data=health_data)
 

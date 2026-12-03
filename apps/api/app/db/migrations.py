@@ -449,7 +449,73 @@ def _init_db_locked(dsn: str) -> None:
                     FOREIGN KEY (triggered_by_user_id) REFERENCES public.system_users(id) ON DELETE SET NULL,
                 CONSTRAINT chk_sync_history_scope CHECK (scope IN ('all', 'paolo', 'phyathai', 'prasit')),
                 CONSTRAINT chk_sync_history_source CHECK (source IN ('manual', 'auto')),
-                CONSTRAINT chk_sync_history_status CHECK (status IN ('running', 'completed', 'error', 'cancelled'))
+                CONSTRAINT chk_sync_history_status CHECK (status IN ('queued', 'running', 'completed', 'error', 'cancelled'))
+            )
+            """
+        )
+
+        # Durable sync queue extensions on sync_history + live log table
+        cursor.execute(
+            """
+            ALTER TABLE public.sync_history
+                DROP CONSTRAINT IF EXISTS chk_sync_history_status
+            """
+        )
+        cursor.execute(
+            """
+            ALTER TABLE public.sync_history
+                ADD CONSTRAINT chk_sync_history_status
+                CHECK (status IN ('queued', 'running', 'completed', 'error', 'cancelled'))
+            """
+        )
+        cursor.execute(
+            "ALTER TABLE public.sync_history ALTER COLUMN started_at DROP NOT NULL"
+        )
+        cursor.execute(
+            """
+            ALTER TABLE public.sync_history
+                ADD COLUMN IF NOT EXISTS portal_username    TEXT,
+                ADD COLUMN IF NOT EXISTS encrypted_password TEXT,
+                ADD COLUMN IF NOT EXISTS queued_at          TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                ADD COLUMN IF NOT EXISTS heartbeat_at       TIMESTAMPTZ,
+                ADD COLUMN IF NOT EXISTS worker_id          TEXT,
+                ADD COLUMN IF NOT EXISTS cancel_requested   BOOLEAN NOT NULL DEFAULT FALSE,
+                ADD COLUMN IF NOT EXISTS step               TEXT,
+                ADD COLUMN IF NOT EXISTS progress           INTEGER NOT NULL DEFAULT 0,
+                ADD COLUMN IF NOT EXISTS log_total          INTEGER NOT NULL DEFAULT 0,
+                ADD COLUMN IF NOT EXISTS result             JSONB,
+                ADD COLUMN IF NOT EXISTS error              TEXT
+            """
+        )
+        cursor.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_sync_history_single_running
+                ON public.sync_history ((true))
+                WHERE status = 'running'
+            """
+        )
+        cursor.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_sync_history_auto_active
+                ON public.sync_history (scope)
+                WHERE source = 'auto' AND status IN ('queued', 'running')
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS ix_sync_history_queued
+                ON public.sync_history (queued_at)
+                WHERE status = 'queued'
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.sync_job_logs (
+                job_id  UUID NOT NULL REFERENCES public.sync_history(id) ON DELETE CASCADE,
+                seq     INTEGER NOT NULL,
+                ts      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                line    TEXT NOT NULL,
+                PRIMARY KEY (job_id, seq)
             )
             """
         )
