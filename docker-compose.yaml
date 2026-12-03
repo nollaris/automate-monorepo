@@ -13,31 +13,37 @@ services:
     <<: *defaults
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${DATABASE_USER:?Set DATABASE_USER in .env}
+      POSTGRES_USER: ${DATABASE_USER:-automate}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
-      POSTGRES_DB: ${DATABASE_NAME:?Set DATABASE_NAME in .env}
+      POSTGRES_DB: ${DATABASE_NAME:-automate}
       TZ: Asia/Bangkok
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks:
       - backend
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U automate -d automate"]
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
       retries: 10
 
   api:
     <<: *defaults
+    build:
+      context: ./apps/api
+      dockerfile: ../../.docker/api/Dockerfile
     image: automate-api:latest
     environment:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
       NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:?Set NEXT_PUBLIC_URL in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      DATABASE_HOST: ${DATABASE_HOST:?Set DATABASE_HOST in .env}
-      DATABASE_PORT: ${DATABASE_PORT:?Set DATABASE_PORT in .env}
-      DATABASE_USER: ${DATABASE_USER:?Set DATABASE_USER in .env}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      DATABASE_HOST: ${DATABASE_HOST:-postgres}
+      DATABASE_PORT: ${DATABASE_PORT:-5432}
+      DATABASE_USER: ${DATABASE_USER:-automate}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
-      DATABASE_NAME: ${DATABASE_NAME:?Set DATABASE_NAME in .env}
+      DATABASE_NAME: ${DATABASE_NAME:-automate}
       TZ: Asia/Bangkok
     depends_on:
       postgres:
@@ -65,11 +71,11 @@ services:
     command: ["python", "-m", "app.worker"]
     environment:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
-      DATABASE_HOST: ${DATABASE_HOST:?Set DATABASE_HOST in .env}
-      DATABASE_PORT: ${DATABASE_PORT:?Set DATABASE_PORT in .env}
-      DATABASE_USER: ${DATABASE_USER:?Set DATABASE_USER in .env}
+      DATABASE_HOST: ${DATABASE_HOST:-postgres}
+      DATABASE_PORT: ${DATABASE_PORT:-5432}
+      DATABASE_USER: ${DATABASE_USER:-automate}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
-      DATABASE_NAME: ${DATABASE_NAME:?Set DATABASE_NAME in .env}
+      DATABASE_NAME: ${DATABASE_NAME:-automate}
       TZ: Asia/Bangkok
     depends_on:
       postgres:
@@ -88,6 +94,9 @@ services:
 
   web:
     <<: *defaults
+    build:
+      context: .
+      dockerfile: .docker/web/Dockerfile
     image: automate-web:latest
     ports:
       - "${WEB_PORT:-3000}:3000"
