@@ -182,13 +182,13 @@ export default function LogDetailPage() {
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 md:grid-cols-4">
               <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Event ID
                 </span>
                 <span className="font-mono font-semibold">#{log.id}</span>
               </div>
               <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Actor
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -203,7 +203,7 @@ export default function LogDetailPage() {
                 </div>
               </div>
               <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Target
                 </span>
                 <span className="font-mono text-muted-foreground">
@@ -235,7 +235,7 @@ export default function LogDetailPage() {
               </CardAction>
             </CardHeader>
             <CardContent>
-              <pre className="max-h-96 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-100">
+              <pre className="max-h-96 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
                 {log.details
                   ? formatJson(log.details)
                   : "(No additional payload recorded)"}

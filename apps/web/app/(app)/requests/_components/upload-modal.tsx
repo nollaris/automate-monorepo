@@ -157,7 +157,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           <p className="text-xs font-semibold text-foreground">
             Drag PDF files here, or click to browse
           </p>
-          <p className="text-[11px] text-muted-foreground mt-0.5">
+          <p className="text-xs text-muted-foreground mt-0.5">
             Parses hospital employee request forms and extracts AD/Mailbox
             boundaries
           </p>
@@ -175,7 +175,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 variant="ghost"
                 size="xs"
                 onClick={() => setFiles([])}
-                className="text-[11px] text-muted-foreground hover:text-destructive"
+                className="text-xs text-muted-foreground hover:text-destructive"
               >
                 Clear all
               </Button>
@@ -191,7 +191,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     <span className="font-medium text-foreground truncate">
                       {file.name}
                     </span>
-                    <span className="text-[10px] text-muted-foreground shrink-0 font-mono">
+                    <span className="text-xs text-muted-foreground shrink-0 font-mono">
                       ({(file.size / 1024).toFixed(1)} KB)
                     </span>
                   </div>

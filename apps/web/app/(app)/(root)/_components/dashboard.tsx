@@ -74,7 +74,7 @@ export function Dashboard() {
           <Card>
             <CardHeader className="border-b">
               <Skeleton className="h-4 w-48" />
-              <Skeleton className="h-3.5 w-64" />
+              <Skeleton className="h-3.5 w-full max-w-64" />
             </CardHeader>
             <CardContent className="space-y-4">
               <Skeleton className="h-2.5 w-full" />

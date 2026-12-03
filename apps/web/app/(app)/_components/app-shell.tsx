@@ -64,7 +64,7 @@ export function AppShell({ children }: AppShellProps) {
           <div className="flex flex-1 flex-col gap-4 p-4">
             <div className="space-y-1.5">
               <Skeleton className="h-5 w-44" />
-              <Skeleton className="h-3.5 w-64" />
+              <Skeleton className="h-3.5 w-full max-w-64" />
             </div>
             <div className="bg-card rounded-md border border-border p-4 space-y-3">
               <Skeleton className="h-4 w-1/3" />

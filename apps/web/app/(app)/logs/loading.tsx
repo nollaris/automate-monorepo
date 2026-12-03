@@ -19,7 +19,7 @@ export default function LogsLoading() {
       <Card>
         <CardHeader className="border-b">
           <div className="flex flex-wrap gap-2">
-            <Skeleton className="h-8 w-64" />
+            <Skeleton className="h-8 w-full max-w-64" />
             <Skeleton className="h-8 w-44" />
           </div>
         </CardHeader>

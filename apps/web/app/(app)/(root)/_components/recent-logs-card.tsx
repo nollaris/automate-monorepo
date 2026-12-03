@@ -101,7 +101,7 @@ export function RecentLogsCard({
                     <div className="truncate font-mono text-xs font-medium">
                       {log.action}
                     </div>
-                    <div className="flex items-center gap-1.5 font-mono text-[11px] text-muted-foreground">
+                    <div className="flex items-center gap-1.5 font-mono text-xs text-muted-foreground">
                       <span>{log.username || "System"}</span>
                       {log.target_type && (
                         <span className="truncate">
@@ -116,7 +116,7 @@ export function RecentLogsCard({
                     <Badge variant={isSuccess ? "secondary" : "destructive"}>
                       {log.status}
                     </Badge>
-                    <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
                       {formatThaiDateTime(log.timestamp)}
                     </span>
                   </div>

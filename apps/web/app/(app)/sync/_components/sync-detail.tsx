@@ -178,7 +178,7 @@ export default function SyncDetailPage() {
             </CardHeader>
             <CardContent className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 md:grid-cols-4">
               <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Started
                 </span>
                 <span className="font-mono tabular-nums">
@@ -186,7 +186,7 @@ export default function SyncDetailPage() {
                 </span>
               </div>
               <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Completed
                 </span>
                 <span className="font-mono tabular-nums">
@@ -194,7 +194,7 @@ export default function SyncDetailPage() {
                 </span>
               </div>
               <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Duration
                 </span>
                 <span className="font-mono tabular-nums">
@@ -202,7 +202,7 @@ export default function SyncDetailPage() {
                 </span>
               </div>
               <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Requests (Success / Failed)
                 </span>
                 <span className="font-mono tabular-nums">
@@ -222,19 +222,19 @@ export default function SyncDetailPage() {
                 </span>
               </div>
               <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Source
                 </span>
                 <span className="font-mono">{item.source || "-"}</span>
               </div>
               <div className="space-y-1">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Triggered by
                 </span>
                 <span className="font-mono">{item.triggered_by || "-"}</span>
               </div>
               <div className="space-y-1 sm:col-span-2">
-                <span className="block text-[10px] text-muted-foreground">
+                <span className="block text-xs text-muted-foreground">
                   Summary message
                 </span>
                 <span className="text-foreground">{item.message || "-"}</span>
@@ -266,7 +266,7 @@ export default function SyncDetailPage() {
               </CardAction>
             </CardHeader>
             <CardContent>
-              <div className="max-h-96 space-y-0.5 overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-100">
+              <div className="max-h-96 space-y-0.5 overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
                 {sanitizedLogs.length > 0 ? (
                   sanitizedLogs.map((line, i) => (
                     <div

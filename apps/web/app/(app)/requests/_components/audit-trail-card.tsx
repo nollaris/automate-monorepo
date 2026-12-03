@@ -198,7 +198,7 @@ export function AuditTrailCard({
                 >
                   <span
                     aria-hidden="true"
-                    className={`absolute top-1.5 left-[-4.5px] size-2 rounded-full ${DOT_CLASS[outcome]}`}
+                    className={`absolute top-1.5 left-0 -translate-x-1/2 size-2 rounded-full ${DOT_CLASS[outcome]}`}
                   />
                   <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -216,7 +216,7 @@ export function AuditTrailCard({
                     </div>
                     <time
                       dateTime={trail.action_at || undefined}
-                      className="font-mono text-[11px] text-muted-foreground"
+                      className="font-mono text-xs text-muted-foreground"
                     >
                       {formatThaiDateTime(trail.action_at, {
                         includeSeconds: true,

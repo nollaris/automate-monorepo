@@ -10,7 +10,7 @@ export default function SettingsLoading() {
     >
       <div className="space-y-1.5">
         <Skeleton className="h-5 w-28" />
-        <Skeleton className="h-3.5 w-72" />
+        <Skeleton className="h-3.5 w-full max-w-72" />
       </div>
 
       <Card>

@@ -174,7 +174,7 @@ export function StatsGraph({ stats, records }: StatsGraphProps) {
           </div>
 
           {activePoint && (
-            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
               <Badge variant="outline">{activePoint.label}</Badge>
               <span className="text-foreground font-medium">
                 Total: {activePoint.total}
@@ -243,7 +243,7 @@ export function StatsGraph({ stats, records }: StatsGraphProps) {
                       x={pad.left - 8}
                       y={y + 3}
                       textAnchor="end"
-                      className="fill-muted-foreground font-mono text-[10px]"
+                      className="fill-muted-foreground font-mono text-xs"
                     >
                       {tick}
                     </text>
@@ -399,7 +399,7 @@ export function StatsGraph({ stats, records }: StatsGraphProps) {
                     x={x}
                     y={height - 8}
                     textAnchor="middle"
-                    className="fill-muted-foreground font-mono text-[10px]"
+                    className="fill-muted-foreground font-mono text-xs"
                   >
                     {c.label}
                   </text>

@@ -336,10 +336,10 @@ export default function SyncPage() {
             </div>
 
             <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 font-mono text-xs">
-              <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[11px] text-zinc-400">
+              <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs text-zinc-400">
                 <span>crawler.stdout</span>
                 <div className="flex items-center gap-3">
-                  <label className="flex cursor-pointer items-center gap-1.5 text-[11px] select-none">
+                  <label className="flex cursor-pointer items-center gap-1.5 text-xs select-none">
                     <Switch
                       size="sm"
                       checked={autoScroll}
@@ -368,7 +368,7 @@ export default function SyncPage() {
 
               <div
                 ref={terminalContainerRef}
-                className="h-48 space-y-0.5 overflow-y-auto p-3 text-[11px] leading-relaxed text-zinc-100"
+                className="h-48 space-y-0.5 overflow-y-auto p-3 text-xs leading-relaxed text-zinc-100"
               >
                 {sanitizedLogs.length > 0 ? (
                   sanitizedLogs.map((line, idx) => (

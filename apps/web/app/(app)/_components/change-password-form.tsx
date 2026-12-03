@@ -167,7 +167,7 @@ export function ChangePasswordForm({
                     variant="ghost"
                     size="xs"
                     onClick={handleGeneratePassword}
-                    className="text-[11px] text-primary hover:text-primary px-1.5"
+                    className="text-xs text-primary hover:text-primary px-1.5"
                   >
                     <Sparkles className="w-3 h-3" />
                     <span>Generate</span>
@@ -179,7 +179,7 @@ export function ChangePasswordForm({
                     variant="ghost"
                     size="xs"
                     onClick={handleCopy}
-                    className="text-[11px] text-muted-foreground px-1.5"
+                    className="text-xs text-muted-foreground px-1.5"
                     title="Copy password"
                   >
                     {copied ? (
@@ -218,7 +218,7 @@ export function ChangePasswordForm({
               autoFocus={variant === "modal"}
               {...register("newPassword")}
             />
-            <p className="text-[11px] text-muted-foreground mt-1 font-mono">
+            <p className="text-xs text-muted-foreground mt-1 font-mono">
               Min 8 chars, uppercase, lowercase, number & symbol.
             </p>
           </div>

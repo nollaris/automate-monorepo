@@ -13,7 +13,7 @@ export default function CreateUserLoading() {
       <Card>
         <CardHeader className="border-b">
           <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-3.5 w-64" />
+          <Skeleton className="h-3.5 w-full max-w-64" />
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
           <div className="grid gap-4 sm:grid-cols-2">

@@ -110,7 +110,7 @@ export function getUserColumns({
       meta: {
         headerClassName: "w-12 text-right font-mono",
         cellClassName:
-          "text-right font-mono text-[11px] text-muted-foreground tabular-nums",
+          "text-right font-mono text-xs text-muted-foreground tabular-nums",
       },
       cell: ({ row }) => row.index + 1,
     },
