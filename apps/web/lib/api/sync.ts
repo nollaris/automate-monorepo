@@ -105,10 +105,10 @@ export const syncService = {
 
   async cancelJob(id?: string): Promise<SyncJob> {
     const { data, error } = id
-      ? await apiClient.POST("/api/v1/sync/jobs/{job_id}/cancel", {
+      ? await apiClient.DELETE("/api/v1/sync/jobs/{job_id}/cancel", {
           params: { path: { job_id: id } },
         })
-      : await apiClient.POST("/api/v1/sync/cancel");
+      : await apiClient.DELETE("/api/v1/sync/cancel");
     if (error || !data) {
       throw new Error(extractErrorMessage(error, "Failed to cancel sync job"));
     }
