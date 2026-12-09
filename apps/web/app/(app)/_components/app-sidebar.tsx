@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import {
+  Archive,
   History,
   Layers,
   LayoutDashboard,
@@ -42,6 +43,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "Requests Queue",
       url: "/requests",
       icon: Layers,
+    },
+    {
+      title: "Requests History",
+      url: "/history",
+      icon: Archive,
     },
     ...(user?.role === "admin"
       ? [

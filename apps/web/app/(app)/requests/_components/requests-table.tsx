@@ -66,6 +66,8 @@ interface RequestsTableProps {
   getViewHref?: (identifier: string | number) => string;
   canEdit: boolean;
   canReopen?: boolean;
+  mode?: "pending" | "history";
+  hideStatusFilter?: boolean;
   isAdmin: boolean;
   exportUrl: string;
   page?: number;
@@ -148,6 +150,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   onRowClick,
   canEdit,
   canReopen,
+  mode = "pending",
+  hideStatusFilter = false,
   page = 1,
   totalPages = 1,
   totalRecords,
@@ -358,14 +362,15 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       getRequestColumns({
         canEdit,
         canReopen,
+        mode,
         onToggleStatus,
         onRequestStatusChange,
       }),
-    [canEdit, canReopen, onRequestStatusChange, onToggleStatus],
+    [canEdit, canReopen, mode, onRequestStatusChange, onToggleStatus],
   );
 
   const hasActiveFilters =
-    statusFilter !== "all" ||
+    (!hideStatusFilter && statusFilter !== "all") ||
     hospitalFilter !== "all" ||
     scopeFilter !== "all" ||
     (!isOperator && assigneeFilter !== "all") ||
@@ -472,32 +477,38 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               )}
             </InputGroup>
 
-            <Select
-              value={statusFilter}
-              onValueChange={(val) => {
-                if (val === "all" || val === "pending" || val === "completed") {
-                  setStatusFilter(val);
-                }
-              }}
-            >
-              <SelectTrigger
-                aria-label="Filter by status"
-                className="h-8 w-full sm:w-40 text-xs"
+            {!hideStatusFilter && (
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  if (
+                    val === "all" ||
+                    val === "pending" ||
+                    val === "completed"
+                  ) {
+                    setStatusFilter(val);
+                  }
+                }}
               >
-                <SelectValue>
-                  {statusFilter === "all"
-                    ? "All statuses"
-                    : statusFilter === "pending"
-                      ? "Pending"
-                      : "Provisioned"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="completed">Provisioned</SelectItem>
-              </SelectContent>
-            </Select>
+                <SelectTrigger
+                  aria-label="Filter by status"
+                  className="h-8 w-full sm:w-40 text-xs"
+                >
+                  <SelectValue>
+                    {statusFilter === "all"
+                      ? "All statuses"
+                      : statusFilter === "pending"
+                        ? "Pending"
+                        : "Provisioned"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All statuses</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="completed">Provisioned</SelectItem>
+                </SelectContent>
+              </Select>
+            )}
 
             <Select
               value={hospitalFilter}
@@ -583,11 +594,17 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             <EmptyMedia variant="icon">
               <Inbox />
             </EmptyMedia>
-            <EmptyTitle>No access requests found</EmptyTitle>
+            <EmptyTitle>
+              {mode === "history"
+                ? "No closed requests found"
+                : "No access requests found"}
+            </EmptyTitle>
             <EmptyDescription>
               {hasActiveFilters
                 ? "No requests match your current search or filter selection."
-                : "The requests queue is currently empty."}
+                : mode === "history"
+                  ? "No requests have been closed yet."
+                  : "The pending requests queue is currently empty."}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
@@ -602,6 +619,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 <span>Reset filters</span>
               </Button>
             ) : (
+              mode !== "history" &&
               canEdit && (
                 <Button type="button" size="sm" onClick={onOpenUpload}>
                   <Upload data-icon="inline-start" />

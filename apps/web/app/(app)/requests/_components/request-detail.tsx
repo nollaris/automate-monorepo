@@ -54,7 +54,7 @@ import {
   generateEmailScript,
   generateExchangeHybridScript,
   isVpnRequest,
-  resolveBranchMetadata,
+  resolveBranchMetadataForRecord,
   shouldCreateAdAccount,
 } from "@/lib/adscript";
 import {
@@ -74,6 +74,7 @@ export interface RequestDetailViewProps {
   onStatusUpdated?: (refNo: string, newStatus: "pending" | "completed") => void;
   isInline?: boolean;
   backHref?: string;
+  basePath?: "/requests" | "/history";
 }
 
 export default function RequestDetailPage({
@@ -82,6 +83,7 @@ export default function RequestDetailPage({
   onStatusUpdated,
   isInline = false,
   backHref: backHrefProp,
+  basePath = "/requests",
 }: RequestDetailViewProps = {}) {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -89,9 +91,9 @@ export default function RequestDetailPage({
   const backHref =
     backHrefProp ||
     (rawReturnTo &&
-    (rawReturnTo === "/requests" || rawReturnTo.startsWith("/requests?"))
+    (rawReturnTo === basePath || rawReturnTo.startsWith(`${basePath}?`))
       ? rawReturnTo
-      : "/requests");
+      : basePath);
   const rawRefNo = refNoOverride || (params?.id as string | undefined);
   const ref_no = rawRefNo ? decodeURIComponent(rawRefNo) : "";
 
@@ -440,10 +442,7 @@ export default function RequestDetailPage({
 
   let emailDomain = "";
   try {
-    emailDomain = resolveBranchMetadata(
-      record["Ref No"],
-      record["สังกัด"],
-    ).emailDomain;
+    emailDomain = resolveBranchMetadataForRecord(record).emailDomain;
   } catch {
     emailDomain = "";
   }

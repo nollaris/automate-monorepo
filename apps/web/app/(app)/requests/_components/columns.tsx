@@ -19,12 +19,15 @@ export const REQUEST_COLUMN_LABELS: Record<string, string> = {
   scope: "Scope",
   assignees: "Assignees",
   status: "Status",
+  completed_by_username: "Closed By",
+  completed_at: "Closed At",
   created_at: "Logged At",
 };
 
 interface GetRequestColumnsOptions {
   canEdit: boolean;
   canReopen?: boolean;
+  mode?: "pending" | "history";
   onToggleStatus: (refNo: string) => void;
   onRequestStatusChange?: (record: RequestRecord) => void;
 }
@@ -32,6 +35,7 @@ interface GetRequestColumnsOptions {
 export function getRequestColumns({
   canEdit,
   canReopen = false,
+  mode = "pending",
   onToggleStatus,
   onRequestStatusChange,
 }: GetRequestColumnsOptions): ColumnDef<RequestRecord>[] {
@@ -212,6 +216,34 @@ export function getRequestColumns({
         );
       },
     },
+    ...(mode === "history"
+      ? ([
+          {
+            accessorKey: "completed_by_username",
+            enableSorting: false,
+            header: "Closed By",
+            cell: ({ row }) => {
+              const closedBy = row.original.completed_by_username;
+              if (!closedBy) {
+                return (
+                  <span className="text-xs text-muted-foreground">-</span>
+                );
+              }
+              return <Badge variant="outline">@{closedBy}</Badge>;
+            },
+          },
+          {
+            accessorKey: "completed_at",
+            enableSorting: false,
+            header: "Closed At",
+            cell: ({ row }) => (
+              <span className="font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
+                {formatThaiDateTime(row.original.completed_at)}
+              </span>
+            ),
+          },
+        ] satisfies ColumnDef<RequestRecord>[])
+      : []),
     {
       accessorKey: "created_at",
       header: ({ column }) => (
