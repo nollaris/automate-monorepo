@@ -41,15 +41,17 @@ The project is a monorepo containing a **Next.js** web application and a **FastA
 ## Architecture
 
 ```text
-Browser ──► Next.js (apps/web) ──/api/*──► FastAPI (apps/api) ──► PostgreSQL
-                                                │
-                                                └──► httpx + BS4 ──► Paolo portal
+Browser ──► Next.js (apps/web) ──/api/*──► FastAPI (apps/api) ──► PostgreSQL (LISTEN/NOTIFY queue)
+                                                                        ▲
+                                                                        │
+                                               Worker (app.worker) ─────┘
+                                                    │
+                                                    └──► httpx + BS4 ──► Paolo & Phyathai portals
 ```
 
 - The web app serves the UI and proxies every `/api/*` request to the API (same-origin), so cookies work without extra CORS handling in production.
-- The proxy uses longer timeouts for uploads, exports, and Paolo synchronization.
-- The API uses `httpx` and `BeautifulSoup` to synchronize data directly over HTTP from the Paolo/Phyathai portals.
-- Synchronization job state is held in the API process, so the API must run as a **single worker/instance**.
+- The proxy uses longer timeouts for uploads and exports.
+- Synchronization jobs are queued in PostgreSQL (`sync_history`) and executed by the dedicated `python -m app.worker` process using `httpx` and `BeautifulSoup`, allowing the API to scale across multiple workers.
 
 ## Project Structure
 
@@ -138,11 +140,12 @@ pnpm dev
 | Swagger UI   | http://localhost:8000/docs         |
 | OpenAPI JSON | http://localhost:8000/openapi.json |
 
-To run only one application:
+To run only one application or the background worker:
 
 ```bash
 pnpm dev:web
 pnpm dev:api
+pnpm --filter @repo/api worker
 ```
 
 ## Configuration
@@ -156,7 +159,13 @@ pnpm dev:api
 | `DATABASE_USER`               | `automate`              | PostgreSQL user                                         |
 | `DATABASE_NAME`               | `automate`              | PostgreSQL database name                                |
 | `DATABASE_URL`                | derived                 | Optional full PostgreSQL DSN, overrides the parts above |
-| `ADMIN_USERNAME`              | `admin`                 | Username of the initial admin                           |
+| `PORTAL_SECRET_KEY`             | fallback `SECRET_KEY`   | Dedicated key for portal sync credentials               |
+| `CITIZEN_ID_KEY`                | fallback `SECRET_KEY`   | Dedicated key for PDPA `citizen_id` encryption & HMAC   |
+| `RUN_DB_MIGRATIONS`             | `true`                  | Run schema DDL on startup (`false` to use `app.db.migrate`) |
+| `PAOLO_BASE_URL`                | `https://automate.paolohospital.com` | Paolo portal base URL                        |
+| `PAOLO_AUTH_URL`                | `https://automate-auth.phyathai.com` | OIDC SSO base URL                            |
+| `PAOLO_SKIP_EXISTING`           | `true`                  | Skip already-synced records during portal sync          |
+| `ADMIN_USERNAME`                | `admin`                 | Username of the initial admin                           |
 | `ADMIN_PASSWORD`              | generated               | Password of the initial admin                           |
 | `NEXT_PUBLIC_URL`             | empty                   | Public web origin, added to the API CORS allowlist      |
 | `CORS_ORIGINS`                | empty                   | Extra comma-separated CORS origins                      |
