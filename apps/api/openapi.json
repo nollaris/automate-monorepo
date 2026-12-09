@@ -1779,51 +1779,6 @@
         }
       }
     },
-    "/api/v1/sync/paolo": {
-      "post": {
-        "tags": [
-          "sync"
-        ],
-        "summary": "Start Paolo Sync",
-        "description": "Initiates synchronization from https://automate.paolohospital.com/\nStreams progress updates via Server-Sent Events (SSE).",
-        "operationId": "start_paolo_sync_api_v1_sync_paolo_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SyncRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/uploads/": {
       "post": {
         "tags": [

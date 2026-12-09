@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Removed
+- **Phase 2 (Legacy Route Removal)**:
+  - Removed legacy `POST /api/v1/sync/paolo` SSE route that bypassed `sync_queue` and executed sync inside the API process (`apps/api/app/routers/sync.py`), along with its proxy timeout exception (`apps/web/app/api/[...path]/route.ts`) and obsolete test (`apps/api/tests/test_sync.py`), and regenerated OpenAPI & `@repo/api-client`.
 - **Phase 1 (Dead Code & Lint Cleanup)**:
   - Removed duplicate `_extract_card_rows` definition in `apps/api/app/services/automate_sync_service.py`.
   - Removed unused `export_forms_to_csv`, CLI `__main__` block, and unused `csv`/`os` imports from `apps/api/app/form_parser.py`.
