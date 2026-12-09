@@ -192,6 +192,8 @@ For API access, see the interactive documentation at `/docs`.
 
 ## Development Workflow
 
+Protect `main` with the [recommended GitHub branch ruleset](./docs/git-branch-protection.md).
+
 ### Commands
 
 | Command                | Description                                            |

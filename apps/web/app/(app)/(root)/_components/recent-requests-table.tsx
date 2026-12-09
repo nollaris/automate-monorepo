@@ -12,15 +12,17 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { ArrowRight, Inbox } from "lucide-react";
+import { ArrowUpRight, Inbox } from "lucide-react";
 import { recentRequestColumns } from "./columns";
 
 interface RecentRequestsTableProps {
   records: RequestRecord[];
+  pendingCount: number;
 }
 
 export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
   records,
+  pendingCount,
 }) => {
   return (
     <DataTable
@@ -29,20 +31,36 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
       getRowId={(r, idx) => r["Ref No"] || String(idx)}
       features={{ enableSorting: true, enableHiding: false }}
       toolbar={() => (
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold tracking-tight">
-            Recent Provisioning Queue
-          </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-0.5">
+            <h2 className="text-sm font-semibold tracking-tight text-foreground">
+              Priority action queue
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Pending requests surface first, followed by newest intake (
+              {pendingCount.toLocaleString()} awaiting action)
+            </p>
+          </div>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            nativeButton={false}
-            render={<Link href="/requests" />}
-          >
-            <span>Open full queue</span>
-            <ArrowRight />
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/history" />}
+            >
+              <span>Completed history</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/requests" />}
+            >
+              <span>Open full queue</span>
+              <ArrowUpRight data-icon="inline-end" />
+            </Button>
+          </div>
         </div>
       )}
       emptyState={
@@ -53,7 +71,8 @@ export const RecentRequestsTable: React.FC<RecentRequestsTableProps> = ({
             </EmptyMedia>
             <EmptyTitle>Queue is clear</EmptyTitle>
             <EmptyDescription>
-              Import requests or sync to ingest new provisioning tasks.
+              Import PDF forms or run Portal Sync to ingest new provisioning
+              requests.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>

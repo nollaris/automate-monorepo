@@ -1,4 +1,4 @@
-import type { RequestRecord } from "@/types";
+import type { RequestHospitalItem, RequestRecord } from "@/types";
 
 // ============================================================================
 // Types & Contracts
@@ -206,11 +206,39 @@ const BRANCHES: readonly BranchMetadata[] = [
   createBranch("PLD", PAOLO_NETWORK, PAOLO_FOREST, "DG-PaoloPhrapradaeng"),
 ];
 
+/** Multi-site PPG branch on the Paolo forest & Exchange hierarchy. */
+const PPG_PAOLO_BRANCH: BranchMetadata = createBranch(
+  "PPG",
+  PAOLO_NETWORK,
+  PAOLO_FOREST,
+);
+
 /** Office code -> branch metadata for every supported facility. */
 export const BRANCH_REGISTRY: Readonly<Record<string, BranchMetadata>> =
   Object.freeze(
     Object.fromEntries(BRANCHES.map((branch) => [branch.officeCode, branch])),
   );
+
+/** Normalized Thai hospital name (without รพ./โรงพยาบาล prefix) -> office code. */
+const HOSPITAL_NAME_TO_CODE_MAP: Readonly<Record<string, string>> = {
+  "พญาไท 1": "PT1",
+  พญาไท1: "PT1",
+  "พญาไท 2": "PT2",
+  พญาไท2: "PT2",
+  "พญาไท 3": "PT3",
+  พญาไท3: "PT3",
+  "พญาไท ศรีราชา": "PTS",
+  "พญาไท นวมินทร์": "PTN",
+  "พญาไท บ่อวิน": "PTW",
+  "พญาไท พหลโยธิน": "PTP",
+  "เปาโล พหลโยธิน": "PTP",
+  "เปาโล โชคชัยสี่": "PLC",
+  "เปาโล โชคชัย 4": "PLC",
+  "เปาโล สมุทรปราการ": "PLS",
+  "เปาโล รังสิต": "PLR",
+  "เปาโล เกษตร": "PLK",
+  "เปาโล พระประแดง": "PLD",
+};
 
 /**
  * Ref No prefix -> office code.
@@ -464,8 +492,98 @@ function findBranch(officeCode: string): BranchMetadata | undefined {
     : undefined;
 }
 
+interface NormalizedHospitalSelection {
+  code: string;
+  hospitalGroup: string;
+}
+
+function resolveHospitalCodeFromName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "";
+
+  const upper = trimmed.toUpperCase();
+  if (findBranch(upper)) return upper;
+
+  const withoutPrefix = trimmed
+    .replace(/^(?:โรงพยาบาล|รพ\.?)\s*/u, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return HOSPITAL_NAME_TO_CODE_MAP[withoutPrefix] ?? "";
+}
+
+function normalizeHospitalSelections(
+  hospitals?: ReadonlyArray<Partial<RequestHospitalItem>> | string | null,
+): NormalizedHospitalSelection[] {
+  const items: NormalizedHospitalSelection[] = [];
+  const seen = new Set<string>();
+
+  const pushItem = (rawCode: string, rawName: string, rawGroup: string) => {
+    const code =
+      rawCode.trim().toUpperCase() || resolveHospitalCodeFromName(rawName);
+    const hospitalGroup = rawGroup.trim().toLowerCase();
+    const dedupeKey = code || rawName.trim().toLowerCase();
+    if (!dedupeKey || seen.has(dedupeKey)) return;
+    seen.add(dedupeKey);
+    items.push({ code, hospitalGroup });
+  };
+
+  if (Array.isArray(hospitals)) {
+    for (const h of hospitals) {
+      if (!h) continue;
+      pushItem(h.code ?? "", h.name_th ?? "", h.hospital_group ?? "");
+    }
+  } else if (typeof hospitals === "string" && hospitals.trim()) {
+    for (const part of hospitals.split(",")) {
+      const cleaned = part.trim();
+      if (!cleaned || isMissingOrNoData(cleaned)) continue;
+      pushItem("", cleaned, "");
+    }
+  }
+
+  return items;
+}
+
+function resolveItuppclBranch(
+  refNo: string | null | undefined,
+  officeFallback: string | null | undefined,
+  hospitals?: ReadonlyArray<Partial<RequestHospitalItem>> | string | null,
+): BranchMetadata {
+  const selected = normalizeHospitalSelections(hospitals);
+
+  if (selected.length === 0) {
+    return BRANCH_REGISTRY.PPG!;
+  }
+
+  if (selected.length === 1) {
+    const only = selected[0]!;
+    const branch = only.code ? findBranch(only.code) : undefined;
+    if (!branch) {
+      throw new ProvisioningError(
+        "UNKNOWN_BRANCH",
+        `Cannot resolve branch for ITUPPCL single hospital (Ref No: "${refNo ?? ""}", office: "${officeFallback ?? ""}", hospital code: "${only.code || "-"}").`,
+      );
+    }
+    return branch;
+  }
+
+  // > 1 hospitals selected: Office is always "PPG".
+  // If any selected hospital is Paolo, provision on the Paolo side;
+  // otherwise (all Phyathai, or Phyathai + PTP), provision in phyathai.com.
+  const hasPaolo = selected.some((h) => {
+    if (h.hospitalGroup === "paolo") return true;
+    const branch = h.code ? findBranch(h.code) : undefined;
+    return branch?.network === "PAOLO";
+  });
+
+  return hasPaolo ? PPG_PAOLO_BRANCH : BRANCH_REGISTRY.PPG!;
+}
+
 /**
  * Resolves the branch from the Ref No prefix, falling back to the office text.
+ * For `ITUPPCL` requests, resolves dynamically from the selected hospitals:
+ * - 1 hospital: uses that hospital's site metadata and officeCode
+ * - > 1 hospitals: uses Office "PPG" on Paolo (if any Paolo hospital is selected) or Phyathai
  *
  * @throws {ProvisioningError} `UNKNOWN_BRANCH` if no registry entry matches.
  *         Failing fast is deliberate: silently generating a script for the
@@ -474,11 +592,17 @@ function findBranch(officeCode: string): BranchMetadata | undefined {
 export function resolveBranchMetadata(
   refNo?: string | null,
   officeFallback?: string | null,
+  hospitals?: ReadonlyArray<Partial<RequestHospitalItem>> | string | null,
 ): BranchMetadata {
   const normalizedRef = (refNo ?? "").trim().toUpperCase();
   const matchedPrefix = SORTED_PREFIXES.find((prefix) =>
     normalizedRef.startsWith(prefix),
   );
+
+  if (matchedPrefix === "ITUPPCL") {
+    return resolveItuppclBranch(refNo, officeFallback, hospitals);
+  }
+
   const officeCode = matchedPrefix
     ? PREFIX_TO_OFFICE_MAP[matchedPrefix]
     : (officeFallback ?? "").trim().toUpperCase();
@@ -491,6 +615,25 @@ export function resolveBranchMetadata(
     );
   }
   return branch;
+}
+
+/** Resolves branch metadata directly from a request record, including hospital selections. */
+export function resolveBranchMetadataForRecord(
+  record: AdUserRecord,
+): BranchMetadata {
+  const rec = record as Record<string, unknown>;
+  const hospitals =
+    Array.isArray(rec.hospitals) && rec.hospitals.length > 0
+      ? (rec.hospitals as ReadonlyArray<Partial<RequestHospitalItem>>)
+      : typeof rec["โรงพยาบาล"] === "string" && rec["โรงพยาบาล"].trim()
+        ? rec["โรงพยาบาล"]
+        : undefined;
+
+  return resolveBranchMetadata(
+    record[RECORD_FIELD.REF_NO] as string | undefined,
+    record[RECORD_FIELD.OFFICE] as string | undefined,
+    hospitals,
+  );
 }
 
 /** Whether the request requires creating an Active Directory account. */
@@ -617,10 +760,7 @@ export function generateAdScript(params: AdScriptParams): string {
     forcePasswordChange = true,
   } = params;
 
-  const branch = resolveBranchMetadata(
-    record[RECORD_FIELD.REF_NO],
-    record[RECORD_FIELD.OFFICE],
-  );
+  const branch = resolveBranchMetadataForRecord(record);
   const user = buildUserAttributes(params, branch);
   const groups = collectGroups(
     shouldAssignProxyGroup(record) ? [PROXY_GROUP_NAME] : [],
@@ -685,10 +825,7 @@ export function generateEmailScript(params: EmailScriptParams): string {
     rootDn = EXCHANGE_ROOT_DN,
   } = params;
 
-  const branch = resolveBranchMetadata(
-    record[RECORD_FIELD.REF_NO],
-    record[RECORD_FIELD.OFFICE],
-  );
+  const branch = resolveBranchMetadataForRecord(record);
   const vpn = isVpnRequest(record);
   const targetOu = vpn
     ? `OU=${branch.network === "PAOLO" ? "PAOLO" : "PHYATHAI"},${rootDn}`
