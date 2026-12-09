@@ -41,7 +41,7 @@ services:
       DATABASE_USER: ${DATABASE_USER:-automate}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
       DATABASE_NAME: ${DATABASE_NAME:-automate}
-      TZ: Asia/Bangkok
+      TZ: ${TIMEZONE:?Set TIMEZONE in .env}
     depends_on:
       postgres:
         condition: service_healthy
