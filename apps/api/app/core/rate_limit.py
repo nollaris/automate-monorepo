@@ -9,7 +9,6 @@ workers.
 from __future__ import annotations
 
 import math
-import os
 import threading
 import time
 from collections import defaultdict, deque
@@ -18,15 +17,17 @@ from typing import Any
 from fastapi import Depends, HTTPException, Request, status
 
 from ..dependencies import get_current_user
+from .config import get_settings
 
-DATA_TABLE_LIMIT = int(os.getenv("DATA_TABLE_RATE_LIMIT", "60"))
-DATA_TABLE_WINDOW_SECONDS = float(os.getenv("DATA_TABLE_RATE_WINDOW", "10"))
-AUTH_LOGIN_LIMIT = int(os.getenv("AUTH_LOGIN_RATE_LIMIT", "10"))
-AUTH_LOGIN_WINDOW_SECONDS = float(os.getenv("AUTH_LOGIN_RATE_WINDOW", "60"))
-AUTH_REFRESH_LIMIT = int(os.getenv("AUTH_REFRESH_RATE_LIMIT", "30"))
-AUTH_REFRESH_WINDOW_SECONDS = float(os.getenv("AUTH_REFRESH_RATE_WINDOW", "60"))
-UPLOAD_LIMIT = int(os.getenv("UPLOAD_RATE_LIMIT", "20"))
-UPLOAD_WINDOW_SECONDS = float(os.getenv("UPLOAD_RATE_WINDOW", "60"))
+_settings = get_settings()
+DATA_TABLE_LIMIT = _settings.DATA_TABLE_RATE_LIMIT
+DATA_TABLE_WINDOW_SECONDS = _settings.DATA_TABLE_RATE_WINDOW
+AUTH_LOGIN_LIMIT = _settings.AUTH_LOGIN_RATE_LIMIT
+AUTH_LOGIN_WINDOW_SECONDS = _settings.AUTH_LOGIN_RATE_WINDOW
+AUTH_REFRESH_LIMIT = _settings.AUTH_REFRESH_RATE_LIMIT
+AUTH_REFRESH_WINDOW_SECONDS = _settings.AUTH_REFRESH_RATE_WINDOW
+UPLOAD_LIMIT = _settings.UPLOAD_RATE_LIMIT
+UPLOAD_WINDOW_SECONDS = _settings.UPLOAD_RATE_WINDOW
 
 _lock = threading.Lock()
 _hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)

@@ -1,5 +1,6 @@
 """FastAPI application composition root."""
 
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -44,6 +45,16 @@ async def lifespan(app: FastAPI):
     db.init_db()
     settings: Settings = app.state.settings
     if settings.ENABLE_INPROCESS_SCHEDULERS:
+        try:
+            from app.queue import sync_queue
+
+            if sync_queue.metrics().get("worker_alive"):
+                logging.getLogger(__name__).warning(
+                    "ENABLE_INPROCESS_SCHEDULERS=true while a dedicated worker is alive; "
+                    "schedulers may run in both processes."
+                )
+        except Exception:
+            pass
         auto_sync_scheduler.start()
         log_cleanup_scheduler.start()
     yield

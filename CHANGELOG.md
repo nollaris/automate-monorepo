@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Phase 5 (Centralized Config & Cross-Process Scheduler Sync)**:
+  - Centralized `ADMIN_USERNAME`, `PAOLO_BASE_URL`, `PAOLO_AUTH_URL`, `PAOLO_SKIP_EXISTING`, scheduler poll intervals, and `rate_limit.py` limits into `apps/api/app/core/config.py` (`Settings`), with strict validation for `DATABASE_HOST`/`PORT`/`USER`/`NAME`.
+  - Updated `.env.example` with all configurable environment variables and safe placeholders.
+  - Bridged `auto_sync_scheduler.notify()` and `log_cleanup_scheduler.notify()` across API and worker processes via PostgreSQL `LISTEN/NOTIFY settings_updated`, and added a startup warning when `ENABLE_INPROCESS_SCHEDULERS=true` alongside an active worker.
 - **Phase 4 (Web Shared Components & Helper Consolidation)**:
   - Moved shared components `change-password-form.tsx` and `status-confirm-modal.tsx` into `apps/web/components/` and updated all imports without touching `packages/ui/`.
   - Consolidated `sanitizeSyncLogLine` into `apps/web/lib/sync.ts` and clipboard writes into `apps/web/lib/clipboard.ts`.

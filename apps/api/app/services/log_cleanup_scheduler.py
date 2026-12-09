@@ -5,10 +5,10 @@ import threading
 from datetime import UTC, datetime
 
 from .. import database as db
+from ..core.config import get_settings
+from ..db.connection import get_db_connection
 
 logger = logging.getLogger(__name__)
-
-_POLL_INTERVAL_SECONDS = 60.0
 
 
 class LogCleanupScheduler:
@@ -42,17 +42,31 @@ class LogCleanupScheduler:
         if thread is not None and thread.is_alive():
             thread.join(timeout=3.0)
 
-    def notify(self) -> None:
-        """Wakes the scheduler immediately after retention settings are updated."""
+    def wake_local(self) -> None:
+        """Wakes the local scheduler thread without emitting a DB notification."""
         self._wake_event.set()
 
+    def notify(self) -> None:
+        """Wakes local and worker-process schedulers after retention settings change."""
+        self._wake_event.set()
+        try:
+            conn = get_db_connection()
+            try:
+                conn.execute("NOTIFY settings_updated, 'log_cleanup'")
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            logger.debug("Best-effort NOTIFY settings_updated failed", exc_info=True)
+
     def _run_loop(self) -> None:
+        poll_seconds = get_settings().LOG_CLEANUP_POLL_SECONDS
         while not self._stop_event.is_set():
             try:
                 self.tick()
             except Exception:
                 logger.exception("Log cleanup scheduler tick failed")
-            self._wake_event.wait(timeout=_POLL_INTERVAL_SECONDS)
+            self._wake_event.wait(timeout=poll_seconds)
             self._wake_event.clear()
 
     def tick(self) -> bool:
