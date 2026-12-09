@@ -160,6 +160,7 @@ export const settingsService = {
         interval_minutes: payload.interval_minutes,
         portal_username: payload.portal_username,
         portal_password: payload.portal_password ?? null,
+        clear_credentials: payload.clear_credentials ?? false,
       },
     });
     if (error || !data?.data) {
