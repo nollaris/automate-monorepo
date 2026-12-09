@@ -20,8 +20,7 @@ WORKDIR /app
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+    PYTHONUNBUFFERED=1
 
 # Create non-root system user
 RUN groupadd --system --gid 10001 appgroup && \
@@ -30,12 +29,6 @@ RUN groupadd --system --gid 10001 appgroup && \
 
 # Copy virtual environment from builder
 COPY --from=builder --chown=appuser:appgroup /app/.venv /app/.venv
-
-# Install Playwright Chromium headless shell and minimal OS dependencies for portal sync
-RUN /app/.venv/bin/playwright install chromium --only-shell && \
-    /app/.venv/bin/playwright install-deps chromium-headless-shell && \
-    chmod -R a+rX /ms-playwright && \
-    rm -rf /var/lib/apt/lists/*
 
 # Copy application source code
 COPY --chown=appuser:appgroup . /app

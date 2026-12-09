@@ -28,9 +28,6 @@ services:
 
   api:
     <<: *defaults
-    build:
-      context: ./apps/api
-      dockerfile: ../../.docker/api/Dockerfile
     image: automate-api:latest
     environment:
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
@@ -44,13 +41,12 @@ services:
       DATABASE_USER: ${DATABASE_USER:-automate}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
       DATABASE_NAME: ${DATABASE_NAME:-automate}
-      TZ: Asia/Bangkok
+      TZ: ${TIMEZONE:?Set TIMEZONE in .env}
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - backend
-      - frontend
     cap_drop:
       - ALL
     healthcheck:
@@ -82,6 +78,7 @@ services:
         condition: service_healthy
     networks:
       - backend
+      - public
     cap_drop:
       - ALL
     stop_grace_period: 60s
@@ -94,9 +91,6 @@ services:
 
   web:
     <<: *defaults
-    build:
-      context: .
-      dockerfile: .docker/web/Dockerfile
     image: automate-web:latest
     ports:
       - "${WEB_PORT:-3000}:3000"
@@ -107,7 +101,8 @@ services:
       api:
         condition: service_healthy
     networks:
-      - frontend
+      - public
+      - backend
     cap_drop:
       - ALL
     healthcheck:
@@ -123,7 +118,7 @@ services:
       start_period: 15s
 
 networks:
-  frontend:
+  public:
   backend:
     internal: true
 

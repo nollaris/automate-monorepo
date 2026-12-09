@@ -33,7 +33,7 @@ The project is a monorepo containing a **Next.js** web application and a **FastA
 | Layer            | Technology                                       |
 | ---------------- | ------------------------------------------------ |
 | Web              | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
-| API              | FastAPI, Pydantic, PostgreSQL, Playwright        |
+| API              | FastAPI, Pydantic, PostgreSQL, httpx             |
 | Monorepo tooling | pnpm 11 workspaces, Turborepo                    |
 | Python tooling   | Python 3.12, `uv`                                |
 | Deployment       | Docker, Docker Compose (multi-stage images)      |
@@ -43,12 +43,12 @@ The project is a monorepo containing a **Next.js** web application and a **FastA
 ```text
 Browser ──► Next.js (apps/web) ──/api/*──► FastAPI (apps/api) ──► PostgreSQL
                                                 │
-                                                └──► Playwright ──► Paolo portal
+                                                └──► httpx + BS4 ──► Paolo portal
 ```
 
 - The web app serves the UI and proxies every `/api/*` request to the API (same-origin), so cookies work without extra CORS handling in production.
 - The proxy uses longer timeouts for uploads, exports, and Paolo synchronization.
-- The API uses Playwright (Chromium) to synchronize data from the Paolo portal.
+- The API uses `httpx` and `BeautifulSoup` to synchronize data directly over HTTP from the Paolo/Phyathai portals.
 - Synchronization job state is held in the API process, so the API must run as a **single worker/instance**.
 
 ## Project Structure
@@ -218,7 +218,7 @@ docker build -f .docker/api/Dockerfile -t automate-api:latest ./apps/api
 docker build -f .docker/web/Dockerfile -t automate-web:latest .
 ```
 
-- **API image:** Python 3.12 with `uv`, Playwright Chromium, a single Uvicorn worker, a non-root user, and a `/health` endpoint.
+- **API image:** Python 3.12 with `uv`, a non-root user, and a `/health` endpoint.
 - **Web image:** Node.js 22, Next.js standalone build, a non-root user, port `3000`.
 
 ### Run with Docker Compose
