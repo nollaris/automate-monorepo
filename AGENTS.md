@@ -26,14 +26,14 @@
 
 ## Project Overview
 
-- **Automate** is a full-stack hospital IT request-management system for submitting, reviewing, and tracking access/account requests (`ad`, `email`, `internet`, `webapp`, `vpn`), parsing uploaded PDF forms, synchronizing requests from the Paolo portal via Playwright, and maintaining audit logs under RBAC (`admin`, `operator`, `audit`).
+- **Automate** is a full-stack hospital IT request-management system for submitting, reviewing, and tracking access/account requests (`ad`, `email`, `internet`, `webapp`, `vpn`), parsing uploaded PDF forms, synchronizing requests from the Paolo/Phyathai portals via `httpx` + `BeautifulSoup`, and maintaining audit logs under RBAC (`admin`, `operator`, `audit`).
 - Monorepo with a **Next.js** web app (`apps/web`), a **FastAPI** backend (`apps/api`), and shared workspace packages (`packages/*`).
 
 ## Tech Stack
 
 - **Monorepo**: `pnpm@11.5.2` (`>=11.0.0`), `turbo@^2.11.10`, Node.js `>=20.9.0` (Docker uses `node:26-alpine`)
 - **Web (`apps/web`)**: Next.js `^16.4.6`, React `^19.0.0`, TypeScript `^5.7.3`, Tailwind CSS `^4.0.9`, `@tanstack/react-query`, `react-hook-form`, `zod`, `openapi-fetch`
-- **API (`apps/api`)**: Python `>=3.12` (`uv` / `scripts/venv.mjs`), FastAPI `>=0.115.0`, Pydantic `>=2.10.0`, `psycopg[binary]>=3.2.0` + `psycopg-pool`, Playwright `>=1.49.0` (Chromium), `pypdf`, `pyjwt`, `cryptography`
+- **API (`apps/api`)**: Python `>=3.12` (`uv` / `scripts/venv.mjs`), FastAPI `>=0.115.0`, Pydantic `>=2.10.0`, `psycopg[binary]>=3.2.0` + `psycopg-pool`, `httpx` + `beautifulsoup4`, `pypdf`, `pyjwt`, `cryptography`
 - **Database**: PostgreSQL 16 (`postgres:16-alpine` in `docker-compose.yaml`)
 - **Quality**: ESLint 9, Prettier `^3.5.3`, Ruff `>=0.9.0`, Pytest `>=8.3.0`
 
@@ -81,7 +81,7 @@ pnpm generate:client  # Export apps/api/openapi.json and regenerate packages/api
 
 - **Do** create a new branch and `.plan/*_plan.md` before editing (see `Required workflow` above).
 - **Do** run `pnpm generate:client` and `pnpm check-types` after modifying FastAPI routes or schemas.
-- **Do** run the API with a single worker (`--workers 1`); Playwright sync `job_manager` state is in-memory.
+- **Do** run the API worker (`python -m app.worker`) for background portal sync jobs.
 - **Don't** edit generated `packages/api-client/src/schema.d.ts` by hand.
 - **Don't** bypass `apps/web/app/api/[...path]/route.ts` for browser requests; same-origin proxying is required for auth cookies.
 - **Don't** run `pnpm seed:reset` on non-disposable databases (drops schema).
@@ -94,8 +94,6 @@ pnpm generate:client  # Export apps/api/openapi.json and regenerate packages/api
 
 ## Known Issues / Gotchas
 
-- `apps/web/AGENTS.md` notes Next.js 16 breaking changes (read `apps/web/node_modules/next/dist/docs/` before writing Next.js code) and is auto-maintained by `next dev`.
-- Windows `apps/api/app/main.py` sets `WindowsProactorEventLoopPolicy` for Playwright subprocess support.
 - Client-side `apps/web/lib/api/client.ts` throttles data-table endpoints (`50` calls / `10s`) to match backend rate limiting.
 
 ## Workflow

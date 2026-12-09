@@ -1,18 +1,15 @@
 """
 Automate Sync Service: Connects to https://automate.paolohospital.com/ and
-https://automate.phyathai.com/ via OIDC SSO, navigates to /th/Task/MyTask,
-clicks rows to open task modals, extracts request fields directly from the
-modal DOM elements, and saves records into PostgreSQL.
-
-Executes Playwright in a dedicated background worker thread with WindowsProactorEventLoopPolicy
-to completely eliminate Windows SelectorEventLoop NotImplementedError.
+https://automate.phyathai.com/ via OIDC SSO, fetches /th/Task/MyTask and
+row JsonForm endpoints over HTTP (httpx + BeautifulSoup), extracts request
+fields and audit trails, and saves records into PostgreSQL.
 """
 
 import asyncio
+import json
 import logging
 import queue
 import re
-import sys
 import threading
 from collections.abc import AsyncGenerator
 from time import sleep
@@ -97,7 +94,8 @@ class AutomateSession:
         self.password = password or ""
         self.client = httpx.Client(
             follow_redirects=True,
-            timeout=30.0,
+            timeout=httpx.Timeout(30.0, connect=10.0),
+            limits=httpx.Limits(max_connections=5, max_keepalive_connections=2),
             headers={
                 "User-Agent": DEFAULT_USER_AGENT,
                 "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -134,14 +132,58 @@ class AutomateSession:
     def close(self):
         self.client.close()
 
-    def login(self) -> tuple[bool, str]:
+    @staticmethod
+    def _is_login_response(res: httpx.Response) -> bool:
+        """True if response is an IdentityServer login page."""
+        return (
+            "Account/Login" in str(res.url)
+            or "btnlogin" in res.text
+            or 'name="Password"' in res.text
+        )
+
+    def _submit_oidc_form_if_present(
+        self, res: httpx.Response
+    ) -> tuple[httpx.Response, bool]:
+        """Auto-submits an IdentityServer OIDC form_post callback if present."""
+        if self._is_login_response(res):
+            return res, False
+
+        soup = BeautifulSoup(res.text, "html.parser")
+        oidc_form = soup.find("form")
+        if not oidc_form:
+            return res, False
+
+        action = oidc_form.get("action") or ""
+        has_id_token_input = oidc_form.find("input", {"name": "id_token"}) is not None
+        if "signin-oidc" not in action and not has_id_token_input:
+            return res, False
+
+        oidc_action = (
+            action if action.startswith("http") else urljoin(str(res.url), action)
+        )
+        logger.info("Completing OIDC form_post callback to %s", oidc_action)
+        oidc_data = {
+            inp.get("name"): inp.get("value", "")
+            for inp in oidc_form.find_all("input")
+            if inp.get("name")
+        }
+        oidc_res = self.client.post(oidc_action, data=oidc_data)
+        logger.info(
+            "OIDC callback status: %s (final url: %s)",
+            oidc_res.status_code,
+            oidc_res.url,
+        )
+        if oidc_res.status_code < 400 and not self._is_login_response(oidc_res):
+            return oidc_res, True
+        return oidc_res, False
+
+    def login_at(self, target_url: str) -> tuple[bool, str]:
         """
-        Executes OpenID Connect flow:
-        1. Access base_url -> redirects to IdentityServer /Account/Login?ReturnUrl=...
-        2. Scrapes __RequestVerificationToken and ReturnUrl
-        3. POST credentials to IdentityServer
-        4. Handles OIDC form_post auto-submit to base_url/signin-oidc
-        5. Confirms authenticated session cookie
+        Executes OpenID Connect flow against `target_url`:
+        1. Access target_url -> redirects to IdentityServer /Account/Login or OIDC form_post
+        2. Auto-submits OIDC form_post if IdentityServer already holds an SSO session
+        3. Otherwise scrapes __RequestVerificationToken and ReturnUrl, POSTs credentials
+        4. Completes OIDC form_post to /signin-oidc and confirms authenticated session
         """
         if not self.username or not self.password:
             return (
@@ -150,26 +192,30 @@ class AutomateSession:
             )
 
         try:
-            logger.info("Step 1: Accessing initial portal %s", self.base_url)
-            init_res = self.client.get(self.base_url)
+            logger.info("Step 1: Accessing initial portal %s", target_url)
+            init_res = self.client.get(target_url)
 
-            # Check if redirected to auth login page
+            # IdentityServer may return an OIDC form_post directly when SSO cookie exists
+            init_res, oidc_done = self._submit_oidc_form_if_present(init_res)
+            if oidc_done:
+                self.is_authenticated = True
+                self.cookies_list = self.get_cookies_list()
+                return True, "SSO form_post completed"
+
             current_url = str(init_res.url)
             logger.info("Redirected to: %s", current_url)
 
             soup = BeautifulSoup(init_res.text, "html.parser")
             login_form = soup.find("form")
             if not login_form:
-                if "btnlogin" not in init_res.text and "Password" not in init_res.text:
+                if not self._is_login_response(init_res):
                     self.is_authenticated = True
                     self.cookies_list = self.get_cookies_list()
                     return True, "Already authenticated"
                 return False, "Could not find login form on page"
 
-            # Extract __RequestVerificationToken and ReturnUrl
             token_input = soup.find("input", {"name": "__RequestVerificationToken"})
             return_url_input = soup.find("input", {"name": "ReturnUrl"})
-
             if not token_input:
                 return (
                     False,
@@ -183,6 +229,13 @@ class AutomateSession:
             if not post_url.startswith("http"):
                 post_url = urljoin(current_url, post_url)
 
+            parsed_cur = urlparse(current_url)
+            origin = (
+                f"{parsed_cur.scheme}://{parsed_cur.netloc}"
+                if parsed_cur.scheme and parsed_cur.netloc
+                else self.auth_url
+            )
+
             logger.info("Step 2: Submitting credentials to %s", post_url)
             login_payload = {
                 "Username": self.username,
@@ -195,43 +248,10 @@ class AutomateSession:
             login_res = self.client.post(
                 post_url,
                 data=login_payload,
-                headers={"Referer": current_url, "Origin": self.auth_url},
+                headers={"Referer": current_url, "Origin": origin},
             )
 
-            # Check if IdentityServer returned OIDC form_post
-            post_soup = BeautifulSoup(login_res.text, "html.parser")
-            oidc_form = post_soup.find("form")
-            oidc_completed = False
-
-            if oidc_form and (
-                "signin-oidc" in (oidc_form.get("action") or "")
-                or "id_token" in login_res.text
-            ):
-                oidc_action = oidc_form.get("action", "")
-                if not oidc_action.startswith("http"):
-                    oidc_action = urljoin(str(login_res.url), oidc_action)
-
-                logger.info("Step 3: Completing OIDC callback to %s", oidc_action)
-                oidc_data = {}
-                for inp in oidc_form.find_all("input"):
-                    name = inp.get("name")
-                    if name:
-                        oidc_data[name] = inp.get("value", "")
-
-                oidc_res = self.client.post(oidc_action, data=oidc_data)
-                logger.info(
-                    "OIDC callback status: %s (final url: %s)",
-                    oidc_res.status_code,
-                    oidc_res.url,
-                )
-                if (
-                    oidc_res.status_code < 400
-                    and "Account/Login" not in str(oidc_res.url)
-                    and "btnlogin" not in oidc_res.text
-                ):
-                    oidc_completed = True
-
-            # Check if login succeeded
+            login_res, oidc_completed = self._submit_oidc_form_if_present(login_res)
             self.cookies_list = self.get_cookies_list()
 
             if (
@@ -241,18 +261,14 @@ class AutomateSession:
                 return False, "Invalid username or password"
 
             if not oidc_completed:
-                still_on_login = (
-                    "Account/Login" in str(login_res.url)
-                    or "btnlogin" in login_res.text
-                    or post_soup.find("input", {"name": "Password"}) is not None
-                )
+                post_soup = BeautifulSoup(login_res.text, "html.parser")
                 err_el = post_soup.select_one(
                     ".validation-summary-errors, .alert-danger"
                 )
                 err_text = err_el.get_text(" ", strip=True) if err_el else ""
                 if err_text:
                     return False, f"Invalid username or password ({err_text})"
-                if still_on_login:
+                if self._is_login_response(login_res):
                     return (
                         False,
                         "Invalid username or password (portal remained on login page)",
@@ -264,6 +280,55 @@ class AutomateSession:
         except Exception as e:
             logger.exception("Error during Paolo login")
             return False, f"Login error: {str(e)}"
+
+    def login(self) -> tuple[bool, str]:
+        """Authenticates against the default portal base_url."""
+        return self.login_at(self.base_url)
+
+    def fetch_html(
+        self,
+        url: str,
+        *,
+        referer: str | None = None,
+        is_ajax: bool = False,
+        retry_auth: bool = True,
+        method: str = "GET",
+        data: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> httpx.Response:
+        """
+        Fetches a portal URL with session cookies, auto-submitting OIDC form_post
+        redirects and re-authenticating once if the session expired or switched domains.
+        """
+        headers: dict[str, str] = {}
+        if referer:
+            headers["Referer"] = referer
+        if is_ajax:
+            headers["X-Requested-With"] = "XMLHttpRequest"
+
+        if method.upper() == "POST":
+            res = self.client.post(url, data=data, params=params, headers=headers)
+        else:
+            res = self.client.get(url, params=params, headers=headers)
+
+        res, _ = self._submit_oidc_form_if_present(res)
+
+        if retry_auth and (res.status_code == 401 or self._is_login_response(res)):
+            logged_in, msg = self.login_at(url)
+            if not logged_in:
+                raise RuntimeError(f"Portal login failed for {url}: {msg}")
+            return self.fetch_html(
+                url,
+                referer=referer,
+                is_ajax=is_ajax,
+                retry_auth=False,
+                method=method,
+                data=data,
+                params=params,
+            )
+
+        self.cookies_list = self.get_cookies_list()
+        return res
 
 
 def _clean_jsonform_text(val: str) -> str:
@@ -827,91 +892,294 @@ def parse_printable_html(
     return record
 
 
-def extract_modal_data(modal_el) -> tuple[str, list[dict[str, Any]]]:
-    """Extracts modal innerHTML and live DOM form control states via Playwright."""
-    modal_html = modal_el.inner_html()
-    dom_controls: list[dict[str, Any]] = []
-    try:
-        dom_controls = modal_el.evaluate("""(root) => {
-            const controls = Array.from(root.querySelectorAll('input, select, textarea'));
-            return controls.map((el) => {
-                const tag = el.tagName.toLowerCase();
-                const type = (el.getAttribute('type') || '').toLowerCase();
-                const name = el.getAttribute('name') || el.getAttribute('id') || '';
-                let label = '';
-                if (el.id) {
-                    const lbl = root.querySelector(`label[for="${CSS.escape(el.id)}"]`);
-                    if (lbl) label = (lbl.innerText || lbl.textContent || '').trim();
-                }
-                if (!label) {
-                    const parentLabel = el.closest('label');
-                    if (parentLabel) label = (parentLabel.innerText || parentLabel.textContent || '').trim();
-                }
-                if (!label) {
-                    const row = el.closest('tr, .form-group, .row, div');
-                    if (row) {
-                        const prevLbl = row.querySelector('label, th, .control-label');
-                        if (prevLbl) label = (prevLbl.innerText || prevLbl.textContent || '').trim();
-                    }
-                }
-                let value = el.value || '';
-                if (tag === 'select' && el.selectedIndex >= 0 && el.options[el.selectedIndex]) {
-                    value = (el.options[el.selectedIndex].text || value).trim();
-                }
-                return {
-                    tag,
-                    type,
-                    name,
-                    label,
-                    value: String(value).trim(),
-                    checked: Boolean(el.checked),
-                };
-            });
-        }""")
-    except Exception as de:
-        logger.debug("Could not evaluate modal DOM controls: %s", de)
-    return modal_html, dom_controls
+def _extract_row_data_url(tr) -> str:
+    """Extracts the JsonForm detail URL from a table row or its clickable cells."""
+    data_url = (tr.get("data-url") or "").strip()
+    if data_url:
+        return data_url
+    el_with_url = tr.find(attrs={"data-url": True})
+    if el_with_url:
+        return (el_with_url.get("data-url") or "").strip()
+    for cell in tr.find_all("td"):
+        classes = cell.get("class") or []
+        if "not-open-card" in classes:
+            continue
+        link = cell.find("a", href=True)
+        if link:
+            href = (link.get("href") or "").strip()
+            if href and not href.startswith("#") and not href.startswith("javascript:"):
+                return href
+    return ""
 
 
-def expand_modal_sections(modal_el) -> None:
-    """Expands collapsed accordion sections inside the task modal (e.g. Requester, Audit Trails)."""
-    try:
-        toggles = modal_el.query_selector_all(
-            "a[data-toggle='collapse'].collapsed, "
-            "a[data-bs-toggle='collapse'].collapsed, "
-            "a[aria-expanded='false'], "
-            "a:has(i.fa-chevron-down), "
-            "a:has-text('Audit Trails')"
+def _extract_table_rows(
+    html_text: str, page_url: str = ""
+) -> tuple[list[dict[str, str]], int, str | None]:
+    """
+    Parses `#table-primary` (or fallback table) rows, total entry count from
+    `#table-primary_info`, and optional next-page href from `li#table-primary_next`.
+    """
+    soup = BeautifulSoup(html_text, "html.parser")
+    has_primary = soup.select_one("#table-primary") is not None
+    if has_primary:
+        tr_list = soup.select("#table-primary tbody tr.form-card")
+        if not tr_list:
+            tr_list = soup.select("#table-primary tbody tr")
+    else:
+        tr_list = soup.select("table tbody tr")
+
+    rows: list[dict[str, str]] = []
+    for tr in tr_list:
+        if tr.select_one(".dataTables_empty") is not None:
+            continue
+        raw_row_text = tr.get_text("\n", strip=True)
+        row_text = re.sub(r"\s+", " ", raw_row_text).strip()
+        if not row_text or "no data" in row_text.lower() or "ไม่พบข้อมูล" in row_text:
+            continue
+        rows.append(
+            {
+                "row_text": row_text,
+                "raw_row_text": raw_row_text,
+                "data_url": _extract_row_data_url(tr),
+            }
         )
-        seen = set()
-        for toggle in toggles:
-            try:
-                expanded = toggle.get_attribute("aria-expanded")
-                cls = toggle.get_attribute("class") or ""
-                text = (toggle.inner_text() or "").strip()
-                has_down_icon = bool(
-                    toggle.query_selector("i.fa-chevron-down, .fa-chevron-down")
+
+    total_rows = 0
+    info_el = soup.select_one("#table-primary_info")
+    if info_el is not None:
+        info_text = info_el.get_text(" ", strip=True)
+        total_match = re.search(
+            r"จาก\s+(\d[\d,]*)\s+รายการ|of\s+(\d[\d,]*)\s+entries",
+            info_text,
+            re.I,
+        )
+        if total_match:
+            raw_total = total_match.group(1) or total_match.group(2)
+            total_rows = int(raw_total.replace(",", ""))
+
+    if total_rows == 0:
+        total_rows = len(rows)
+    elif not rows:
+        total_rows = 0
+
+    next_page_url: str | None = None
+    next_link = soup.select_one("li#table-primary_next:not(.disabled) a[href]")
+    if next_link is not None:
+        href = (next_link.get("href") or "").strip()
+        if href and not href.startswith("#") and not href.startswith("javascript:"):
+            next_page_url = urljoin(page_url, href) if page_url else href
+
+    return rows, total_rows, next_page_url
+
+
+def _extract_card_rows(html_text: str) -> tuple[list[dict[str, str]], str | None]:
+    """
+    Parses `.form-card` elements returned by `/th/Task/LoadMore`, returning
+    `(rows, last_modified)` for cursor-based pagination.
+    """
+    soup = BeautifulSoup(html_text, "html.parser")
+    cards = soup.select(".form-card")
+    rows: list[dict[str, str]] = []
+    last_modified: str | None = None
+
+    for card in cards:
+        raw_row_text = card.get_text("\n", strip=True)
+        row_text = re.sub(r"\s+", " ", raw_row_text).strip()
+        if not row_text:
+            continue
+        data_url = (card.get("data-url") or "").strip()
+        rows.append(
+            {
+                "row_text": row_text,
+                "raw_row_text": raw_row_text,
+                "data_url": data_url,
+            }
+        )
+        mod = (card.get("data-modified") or "").strip()
+        if mod:
+            last_modified = mod
+
+    return rows, last_modified
+
+
+def _discover_datatables_ajax(
+    html_text: str, page_url: str
+) -> tuple[str, str, dict[str, str]] | None:
+    """
+    Inspects inline <script> blocks for DataTables `ajax` configuration
+    (`#table-primary` or `.datatablesTableView`), returning
+    `(full_ajax_url, http_method, extra_params)` if found.
+    """
+    soup = BeautifulSoup(html_text, "html.parser")
+    scripts = "\n".join(s.get_text() or "" for s in soup.find_all("script"))
+    if not scripts:
+        return None
+
+    # Locate DataTable initialization (either .datatablesTableView or #table-primary)
+    dt_match = re.search(
+        r"(?:\.datatablesTableView|#table-primary)[^;]{0,200}\.DataTable\s*\(",
+        scripts,
+        re.I,
+    )
+    if dt_match:
+        snippet = scripts[dt_match.start() : dt_match.start() + 6000]
+    else:
+        idx = scripts.find("table-primary")
+        snippet = scripts[idx : idx + 6000] if idx != -1 else scripts
+
+    # Match "ajax": { ... } or ajax: { ... } (allowing one level of nested braces like data: function(d) { ... })
+    ajax_key = re.search(r"""['"]?ajax['"]?\s*:\s*\{""", snippet, re.I)
+    if ajax_key:
+        start = ajax_key.end() - 1
+        depth = 0
+        end = start
+        for pos in range(start, min(len(snippet), start + 3000)):
+            ch = snippet[pos]
+            if ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    end = pos + 1
+                    break
+        body = snippet[start:end]
+        url_m = re.search(r"""['"]?url['"]?\s*:\s*['"]([^'"]+)['"]""", body, re.I)
+        if url_m:
+            method_m = re.search(
+                r"""['"]?(?:type|method)['"]?\s*:\s*['"](GET|POST)['"]""",
+                body,
+                re.I,
+            )
+            method = method_m.group(1).upper() if method_m else "GET"
+
+            extra_params: dict[str, str] = {}
+            filter_m = re.search(r"""d\.filter\s*=\s*['"]([^'"]+)['"]""", body)
+            if filter_m:
+                extra_params["filter"] = filter_m.group(1)
+
+            return urljoin(page_url, url_m.group(1).strip()), method, extra_params
+
+    str_match = re.search(
+        r"""['"]?ajax['"]?\s*:\s*['"]([^'"]+)['"]""",
+        snippet,
+        re.I,
+    )
+    if str_match:
+        return urljoin(page_url, str_match.group(1).strip()), "GET", {}
+
+    return None
+
+
+def _extract_rows_from_datatables_json(
+    payload: dict[str, Any],
+) -> tuple[list[dict[str, str]], int]:
+    """Extracts row dicts and total record count from a DataTables JSON response."""
+    raw_items = payload.get("data") or []
+    total = int(
+        payload.get("recordsFiltered")
+        or payload.get("recordsTotal")
+        or len(raw_items)
+        or 0
+    )
+    rows: list[dict[str, str]] = []
+    for item in raw_items:
+        data_url = ""
+        text_parts: list[str] = []
+
+        if isinstance(item, dict):
+            for key in ("dataUrl", "data_url", "url", "detailUrl", "detail_url"):
+                if item.get(key):
+                    data_url = str(item[key]).strip()
+                    break
+            if not data_url and item.get("FormURL") and item.get("FormManagementID"):
+                form_url = f"/th{item['FormURL']}".replace("//", "/")
+                sep = "&" if "?" in form_url else "?"
+                data_url = (
+                    f"{form_url}{sep}formManagementID={item['FormManagementID']}"
+                    "&isPartial=true"
                 )
-                key = (text, cls)
-                if key in seen:
-                    continue
-                seen.add(key)
-                if (
-                    expanded == "false"
-                    or "collapsed" in cls
-                    or has_down_icon
-                    or (
-                        "Audit Trails" in text
-                        and expanded != "true"
-                        and not toggle.query_selector("i.fa-chevron-up, .fa-chevron-up")
-                    )
-                ):
-                    toggle.click()
-                    sleep(0.2)
-            except Exception:
-                pass
-    except Exception as e:
-        logger.debug("Could not expand modal sections: %s", e)
+            dt_attr = item.get("DT_RowAttr")
+            if not data_url and isinstance(dt_attr, dict) and dt_attr.get("data-url"):
+                data_url = str(dt_attr["data-url"]).strip()
+            for v in item.values():
+                if isinstance(v, str):
+                    if "<" in v and ">" in v:
+                        cell_soup = BeautifulSoup(v, "html.parser")
+                        if not data_url:
+                            el = cell_soup.find(attrs={"data-url": True})
+                            if el:
+                                data_url = (el.get("data-url") or "").strip()
+                            else:
+                                a_tag = cell_soup.find("a", href=True)
+                                if a_tag:
+                                    href = (a_tag.get("href") or "").strip()
+                                    if href and not href.startswith("#"):
+                                        data_url = href
+                        text_parts.append(cell_soup.get_text(" ", strip=True))
+                    else:
+                        text_parts.append(v.strip())
+                elif isinstance(v, (int, float)) and not isinstance(v, bool):
+                    text_parts.append(str(v))
+        elif isinstance(item, list):
+            for cell in item:
+                cell_str = str(cell or "")
+                if "<" in cell_str and ">" in cell_str:
+                    cell_soup = BeautifulSoup(cell_str, "html.parser")
+                    if not data_url:
+                        el = cell_soup.find(attrs={"data-url": True})
+                        if el:
+                            data_url = (el.get("data-url") or "").strip()
+                        else:
+                            a_tag = cell_soup.find("a", href=True)
+                            if a_tag:
+                                href = (a_tag.get("href") or "").strip()
+                                if href and not href.startswith("#"):
+                                    data_url = href
+                    text_parts.append(cell_soup.get_text(" ", strip=True))
+                else:
+                    text_parts.append(cell_str.strip())
+
+        raw_row_text = "\n".join(p for p in text_parts if p)
+        row_text = re.sub(r"\s+", " ", raw_row_text).strip()
+        if row_text:
+            rows.append(
+                {
+                    "row_text": row_text,
+                    "raw_row_text": raw_row_text,
+                    "data_url": data_url,
+                }
+            )
+    return rows, total
+
+
+def _extract_card_rows(html_text: str) -> tuple[list[dict[str, str]], str | None]:
+    """
+    Parses `.form-card` elements returned by `/th/Task/LoadMore`, returning
+    `(rows, last_modified)` for cursor-based pagination.
+    """
+    soup = BeautifulSoup(html_text, "html.parser")
+    cards = soup.select(".form-card")
+    rows: list[dict[str, str]] = []
+    last_modified: str | None = None
+
+    for card in cards:
+        raw_row_text = card.get_text("\n", strip=True)
+        row_text = re.sub(r"\s+", " ", raw_row_text).strip()
+        if not row_text:
+            continue
+        data_url = (card.get("data-url") or "").strip()
+        rows.append(
+            {
+                "row_text": row_text,
+                "raw_row_text": raw_row_text,
+                "data_url": data_url,
+            }
+        )
+        mod = (card.get("data-modified") or "").strip()
+        if mod:
+            last_modified = mod
+
+    return rows, last_modified
 
 
 def parse_audit_trails_from_html(html_text: str) -> list[dict[str, Any]]:
@@ -1050,8 +1318,8 @@ def parse_audit_trails_from_html(html_text: str) -> list[dict[str, Any]]:
 
 class AutomateSyncService:
     """
-    Orchestrates syncing requests from /th/Task/MyTask into PostgreSQL.
-    Executes in a dedicated background worker thread with WindowsProactorEventLoopPolicy.
+    Orchestrates syncing requests from /th/Task/MyTask into PostgreSQL
+    using direct HTTP requests (`httpx`) and HTML parsing (`BeautifulSoup`).
     """
 
     def __init__(
@@ -1059,12 +1327,10 @@ class AutomateSyncService:
         username: str | None = None,
         password: str | None = None,
         hospital_scope: str = "paolo",
-        headless: bool = True,
     ):
         self.username = username
         self.password = password
         self.hospital_scope = hospital_scope.lower()
-        self.headless = headless
         self.session = AutomateSession(username=self.username, password=self.password)
         self._cancel_event = threading.Event()
 
@@ -1080,13 +1346,17 @@ class AutomateSyncService:
         return self._cancel_event.is_set()
 
     @staticmethod
-    def _is_blocked(page) -> bool:
+    def _is_blocked(response: httpx.Response) -> bool:
         """True when Cloudflare is showing a challenge / rate-limit page."""
+        if response.status_code == 429:
+            return True
         try:
-            haystack = (page.title() + " " + page.content()[:4000]).lower()
+            haystack = (response.text or "")[:4000].lower()
         except Exception:
             return False
-        return any(marker in haystack for marker in BLOCK_MARKERS)
+        if any(marker in haystack for marker in BLOCK_MARKERS):
+            return True
+        return response.status_code in (403, 503) and "cloudflare" in haystack
 
     def _sleep_with_heartbeat(
         self, q: queue.Queue, seconds: float, progress: int, why: str
@@ -1106,7 +1376,7 @@ class AutomateSyncService:
                     }
                 )
 
-    def _handle_block(self, q: queue.Queue, page, blocks: int, progress: int) -> int:
+    def _handle_block(self, q: queue.Queue, blocks: int, progress: int) -> int:
         """Exponential backoff (30s/60s/120s). Returns the new consecutive-block count."""
         blocks += 1
         if blocks >= MAX_CONSECUTIVE_BLOCKS:
@@ -1123,13 +1393,197 @@ class AutomateSyncService:
         )
         return blocks
 
-    def _run_sync_worker(self, q: queue.Queue) -> None:
-        """Runs in worker thread with Proactor policy to prevent Windows SelectorEventLoop crash."""
-        if sys.platform == "win32":
-            asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+    def _fetch_with_block_retry(
+        self,
+        q: queue.Queue,
+        url: str,
+        blocks: int,
+        progress: int,
+        *,
+        referer: str | None = None,
+        is_ajax: bool = False,
+        method: str = "GET",
+        data: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> tuple[httpx.Response | None, int]:
+        """Fetches a URL with Cloudflare backoff retries; returns (None, blocks) if cancelled."""
+        while not self._cancel_event.is_set():
+            res = self.session.fetch_html(
+                url,
+                referer=referer,
+                is_ajax=is_ajax,
+                method=method,
+                data=data,
+                params=params,
+            )
+            if not self._is_blocked(res):
+                return res, 0
+            blocks = self._handle_block(q, blocks, progress)
+        return None, blocks
 
+    def _process_row(
+        self,
+        q: queue.Queue,
+        row: dict[str, str],
+        hosp_name: str,
+        target_url: str,
+        current_num: int,
+        denom: int,
+        pct: int,
+        blocks: int,
+    ) -> tuple[str, int]:
+        """
+        Processes a single task row: filters non-ITU, skips existing, fetches `data-url`,
+        parses request + audit trails, and persists immediately.
+        Returns (outcome, updated_blocks) where outcome is one of:
+        'saved', 'skipped_filtered', 'skipped_existing', 'error', 'cancelled'.
+        """
+        if self._cancel_event.is_set():
+            return "cancelled", blocks
+
+        row_text = row["row_text"]
+        raw_row_text = row["raw_row_text"]
+        row_preview = row_text[:35]
+        data_url = row["data_url"]
+
+        ref_match = REF_NO_RE.search(row_text)
+        if ref_match and not is_allowed_ref_no(ref_match.group(0)):
+            logger.info(
+                "Skipping non-ITU document %s in %s",
+                ref_match.group(0),
+                hosp_name,
+            )
+            return "skipped_filtered", blocks
+
+        if (
+            PAOLO_SKIP_EXISTING
+            and ref_match
+            and get_record_by_ref_no(ref_match.group(0))
+        ):
+            return "skipped_existing", blocks
+
+        q.put(
+            {
+                "step": "processing_item",
+                "progress": pct,
+                "message": f"[{hosp_name}] Fetching item {current_num}/{denom}: {row_preview}...",
+                "data": {"current": current_num, "total": denom},
+            }
+        )
+
+        modal_html = ""
+        if data_url:
+            full_data_url = urljoin(target_url, data_url)
+            detail_res, blocks = self._fetch_with_block_retry(
+                q,
+                full_data_url,
+                blocks,
+                pct,
+                referer=target_url,
+                is_ajax=True,
+            )
+            if detail_res is None:
+                return "cancelled", blocks
+            if detail_res.status_code < 400:
+                modal_html = detail_res.text or ""
+            else:
+                logger.warning(
+                    "HTTP %s fetching data-url for row %d (%s)",
+                    detail_res.status_code,
+                    current_num,
+                    full_data_url,
+                )
+
+        if not modal_html.strip():
+            logger.warning(
+                "Empty detail HTML for row %d (%s); skipping",
+                current_num,
+                row_preview,
+            )
+            q.put(
+                {
+                    "step": "item_error",
+                    "progress": pct,
+                    "message": f"Could not fetch form detail for item: {row_preview}",
+                }
+            )
+            return "error", blocks
+
+        record = parse_printable_html(modal_html, hospital_hint=hosp_name)
+        audit_trails = parse_audit_trails_from_html(modal_html)
+
+        if not record.get("Ref No") and ref_match:
+            record["Ref No"] = ref_match.group(0)
+        if not record.get("ประเภทการขอ") or record.get("ประเภทการขอ") == "No Data":
+            req_type_match = re.search(r"ประเภทการขอ:\s*([^\n]+)", raw_row_text)
+            if req_type_match:
+                req_type_val = req_type_match.group(1).strip()
+                if req_type_val and req_type_val != "-":
+                    record["ประเภทการขอ"] = req_type_val
+        if not record.get("ข้อมูลเพิ่มเติม") or record.get("ข้อมูลเพิ่มเติม") == "No Data":
+            more_info_match = re.search(r"ข้อมูลเพิ่มเติม:\s*([^\n]+)", raw_row_text)
+            if more_info_match:
+                more_info_val = more_info_match.group(1).strip()
+                if more_info_val and more_info_val != "-":
+                    record["ข้อมูลเพิ่มเติม"] = more_info_val
+
+        if not is_allowed_ref_no(record.get("Ref No")):
+            logger.info(
+                "Skipping non-ITU document %s after detail parse in %s",
+                record.get("Ref No"),
+                hosp_name,
+            )
+            return "skipped_filtered", blocks
+
+        if not (
+            record.get("Ref No")
+            or record.get("ชื่อผู้ขอ (ภาษาไทย)")
+            or record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
+            or record.get("รหัสพนักงานผู้ขอ")
+            or record.get("เลขที่บัตรประชาชน")
+        ):
+            logger.warning(
+                "Valid form data not detected for row %d (%s); skipping",
+                current_num,
+                row_preview,
+            )
+            q.put(
+                {
+                    "step": "item_error",
+                    "progress": pct,
+                    "message": f"Could not extract valid request fields for item: {row_preview}",
+                }
+            )
+            return "error", blocks
+
+        if not record.get("โรงพยาบาล") or record.get("โรงพยาบาล") == "No Data":
+            record["โรงพยาบาล"] = hosp_name
+        record["hospital"] = record.get("โรงพยาบาล") or hosp_name
+
+        saved = save_or_update_batch([record])
+        if record.get("Ref No") and audit_trails:
+            try:
+                save_request_audit_trails(record["Ref No"], audit_trails)
+            except Exception as ate:
+                logger.warning(
+                    "Could not save audit trails for %s: %s",
+                    record.get("Ref No"),
+                    ate,
+                )
+
+        q.put(
+            {
+                "step": "item_success",
+                "progress": pct,
+                "message": f"Extracted item: {record.get('Ref No') or record.get('ชื่อผู้ขอ (ภาษาไทย)') or row_preview}",
+                "data": {"record": record},
+            }
+        )
+        return ("saved" if saved > 0 else "processed"), blocks
+
+    def _run_sync_worker(self, q: queue.Queue) -> None:
+        """Runs HTTP-based sync in a dedicated background thread."""
         try:
-            # 1. Authentication
             q.put(
                 {
                     "step": "auth",
@@ -1148,14 +1602,13 @@ class AutomateSyncService:
                         "error": auth_msg,
                     }
                 )
-                q.put(None)
                 return
 
             q.put(
                 {
                     "step": "auth_success",
                     "progress": 15,
-                    "message": "SSO authentication successful. Launching browser...",
+                    "message": "SSO authentication successful. Fetching task queue...",
                 }
             )
 
@@ -1166,617 +1619,301 @@ class AutomateSyncService:
 
             all_saved_count = 0
             all_discovered = 0
-            processed_total = 0
             skipped_total = 0
             skipped_filtered = 0
             blocks = 0
 
-            from playwright.sync_api import sync_playwright
+            for t_idx, (hosp_name, target_url) in enumerate(targets):
+                if self._cancel_event.is_set():
+                    q.put(
+                        {
+                            "step": "cancelled",
+                            "progress": 20,
+                            "message": "Sync cancelled by user.",
+                        }
+                    )
+                    return
 
-            with sync_playwright() as p:
-                browser = p.chromium.launch(
-                    headless=self.headless,
-                    args=[
-                        "--no-sandbox",
-                        "--disable-setuid-sandbox",
-                        "--disable-dev-shm-usage",
-                    ],
+                q.put(
+                    {
+                        "step": "navigating",
+                        "progress": 20 + int((t_idx / len(targets)) * 10),
+                        "message": f"Fetching {hosp_name} task queue: {target_url}...",
+                    }
                 )
-                context = browser.new_context(
-                    viewport={"width": 1280, "height": 800},
-                    user_agent=DEFAULT_USER_AGENT,
+
+                page_res, blocks = self._fetch_with_block_retry(
+                    q, target_url, blocks, 25
+                )
+                if page_res is None:
+                    q.put(
+                        {
+                            "step": "cancelled",
+                            "progress": 25,
+                            "message": "Sync cancelled by user.",
+                        }
+                    )
+                    return
+
+                rows, total_rows, next_page_url = _extract_table_rows(
+                    page_res.text, str(page_res.url)
+                )
+                ajax_info = (
+                    _discover_datatables_ajax(page_res.text, str(page_res.url))
+                    if not rows
+                    else None
                 )
 
-                if self.session.cookies_list:
-                    try:
-                        context.add_cookies(self.session.cookies_list)
-                    except Exception as ce:
-                        logger.debug("Could not add initial cookies: %s", ce)
+                # If table body was empty, try DataTables AJAX endpoint
+                use_load_more = False
+                load_more_url = urljoin(target_url, "LoadMore")
+                load_more_cursor: str | None = "2100-01-01T00:00:00"
+                load_more_count = 50
 
-                page = context.new_page()
-
-                for t_idx, (hosp_name, target_url) in enumerate(targets):
-                    if self._cancel_event.is_set():
+                if not rows and ajax_info is not None:
+                    ajax_url, ajax_method, ajax_extra = ajax_info
+                    ajax_params = {
+                        "draw": "1",
+                        "start": "0",
+                        "length": "100",
+                        **ajax_extra,
+                    }
+                    ajax_res, blocks = self._fetch_with_block_retry(
+                        q,
+                        ajax_url,
+                        blocks,
+                        30,
+                        referer=target_url,
+                        is_ajax=True,
+                        method=ajax_method,
+                        data=ajax_params if ajax_method == "POST" else None,
+                        params=ajax_params if ajax_method == "GET" else None,
+                    )
+                    if ajax_res is None:
                         q.put(
                             {
                                 "step": "cancelled",
-                                "progress": 20,
+                                "progress": 30,
                                 "message": "Sync cancelled by user.",
                             }
                         )
                         return
-
-                    q.put(
-                        {
-                            "step": "navigating",
-                            "progress": 20 + int((t_idx / len(targets)) * 10),
-                            "message": f"Opening {hosp_name} task queue: {target_url}...",
-                        }
-                    )
-
-                    try:
-                        page.goto(
-                            target_url, wait_until="domcontentloaded", timeout=15000
-                        )
-                    except Exception as ge:
-                        logger.warning("Goto timed out: %s", ge)
-
-                    while self._is_blocked(page):
-                        blocks = self._handle_block(q, page, blocks, 25)
+                    if ajax_res.status_code < 400:
                         try:
-                            page.goto(
-                                target_url, wait_until="domcontentloaded", timeout=15000
+                            rows, total_rows = _extract_rows_from_datatables_json(
+                                ajax_res.json()
                             )
-                        except Exception as ge:
-                            logger.warning("Retry goto failed: %s", ge)
-                    blocks = 0
-                    # Check if redirected to login
-                    content = page.content()
-                    if "Account/Login" in page.url or "btnlogin" in content:
-                        q.put(
-                            {
-                                "step": "browser_login",
-                                "progress": 25,
-                                "message": f"Signing in on browser page for {hosp_name}...",
-                            }
-                        )
-                        try:
-                            page.fill(
-                                "input#Username, input[name='Username']",
-                                self.session.username,
+                        except (ValueError, json.JSONDecodeError):
+                            rows, total_rows, next_page_url = _extract_table_rows(
+                                ajax_res.text, str(ajax_res.url)
                             )
-                            page.fill(
-                                "input#txtpassword, input[name='Password']",
-                                self.session.password,
-                            )
-                            page.click(
-                                "button#btnlogin, button[name='button'][value='login']"
-                            )
-                            page.wait_for_load_state("domcontentloaded", timeout=15000)
-                            page.goto(
-                                target_url, wait_until="domcontentloaded", timeout=15000
-                            )
-                        except Exception as le:
-                            logger.warning("Browser login error: %s", le)
-
-                        post_login_content = page.content()
-                        if (
-                            "Account/Login" in page.url
-                            or "btnlogin" in post_login_content
-                        ):
-                            raise RuntimeError(
-                                f"Portal login failed for {hosp_name}: invalid username or password"
-                            )
-
-                    # Wait for primary DataTable rows
-                    PRIMARY_ROW_SEL = "#table-primary tbody tr.form-card"
-                    FALLBACK_PRIMARY_SEL = "#table-primary tbody tr"
-                    GENERIC_ROW_SEL = "table tbody tr"
-                    try:
-                        page.wait_for_selector(
-                            f"{PRIMARY_ROW_SEL}, {FALLBACK_PRIMARY_SEL}, {GENERIC_ROW_SEL}",
-                            timeout=12000,
-                        )
-                    except Exception:
-                        logger.warning(
-                            "Table rows selector timed out for %s", hosp_name
-                        )
-
-                    has_primary_table = (
-                        page.query_selector("#table-primary") is not None
-                    )
-                    if has_primary_table:
-                        row_selector = (
-                            PRIMARY_ROW_SEL
-                            if page.query_selector(PRIMARY_ROW_SEL) is not None
-                            else FALLBACK_PRIMARY_SEL
-                        )
+                            ajax_info = None
                     else:
-                        row_selector = GENERIC_ROW_SEL
+                        ajax_info = None
 
-                    def _valid_indices(rows_list: list[Any]) -> list[int]:
-                        indices: list[int] = []
-                        for idx, row in enumerate(rows_list):
-                            if row.query_selector(".dataTables_empty") is not None:
-                                continue
-                            txt = row.inner_text().strip()
-                            if (
-                                txt
-                                and "no data" not in txt.lower()
-                                and "ไม่พบข้อมูล" not in txt
-                            ):
-                                indices.append(idx)
-                        return indices
-
-                    first_page_rows = page.query_selector_all(row_selector)
-                    first_valid_indices = _valid_indices(first_page_rows)
-
-                    # Read real total record count from DataTables info footer if available
-                    total_rows = 0
-                    info_el = page.query_selector("#table-primary_info")
-                    if info_el is not None:
-                        info_text = info_el.inner_text().strip()
-                        total_match = re.search(
-                            r"จาก\s+(\d[\d,]*)\s+รายการ|of\s+(\d[\d,]*)\s+entries",
-                            info_text,
-                            re.I,
-                        )
-                        if total_match:
-                            raw_total = total_match.group(1) or total_match.group(2)
-                            total_rows = int(raw_total.replace(",", ""))
-
-                    if total_rows == 0:
-                        total_rows = len(first_valid_indices)
-                    elif len(first_valid_indices) == 0:
-                        total_rows = 0
-
-                    all_discovered += total_rows
-                    logger.info("Found %d valid rows in %s", total_rows, hosp_name)
-
-                    if total_rows == 0:
+                # Fallback to Card View Task/LoadMore cursor pagination
+                if not rows:
+                    lm_res, blocks = self._fetch_with_block_retry(
+                        q,
+                        load_more_url,
+                        blocks,
+                        30,
+                        referer=target_url,
+                        is_ajax=True,
+                        params={
+                            "filter": "MyTask",
+                            "count": str(load_more_count),
+                            "keyword": "",
+                            "formSearchStatus": "",
+                            "modified": load_more_cursor or "2100-01-01T00:00:00",
+                        },
+                    )
+                    if lm_res is None:
                         q.put(
                             {
-                                "step": "no_rows",
-                                "progress": 35,
-                                "message": f"No request rows found in {hosp_name} table.",
+                                "step": "cancelled",
+                                "progress": 30,
+                                "message": "Sync cancelled by user.",
                             }
                         )
-                        continue
-
-                    q.put(
-                        {
-                            "step": "discovered",
-                            "progress": 35,
-                            "message": f"Found {total_rows} request rows in {hosp_name}. Processing...",
-                            "data": {"total": total_rows, "hospital": hosp_name},
-                        }
-                    )
-
-                    hospital_records = []
-                    pct = 35
-                    current_num = 0
-                    page_num = 1
-
-                    while True:
-                        if has_primary_table:
-                            row_selector = (
-                                PRIMARY_ROW_SEL
-                                if page.query_selector(PRIMARY_ROW_SEL) is not None
-                                else FALLBACK_PRIMARY_SEL
+                        return
+                    if lm_res.status_code < 400 and lm_res.text.strip():
+                        rows, next_cursor = _extract_card_rows(lm_res.text)
+                        if rows:
+                            use_load_more = True
+                            total_rows = len(rows)
+                            load_more_cursor = (
+                                next_cursor
+                                if next_cursor and next_cursor != load_more_cursor
+                                else None
                             )
 
-                        page_rows = page.query_selector_all(row_selector)
-                        valid_row_indices = _valid_indices(page_rows)
-                        if not valid_row_indices:
-                            break
+                all_discovered += total_rows
+                logger.info("Found %d valid rows in %s", total_rows, hosp_name)
 
-                        first_row_sig = (
-                            page_rows[valid_row_indices[0]].inner_text().strip()
-                        )
-                        prev_info_text = ""
-                        info_el = page.query_selector("#table-primary_info")
-                        if info_el is not None:
-                            try:
-                                prev_info_text = info_el.inner_text().strip()
-                            except Exception:
-                                prev_info_text = ""
+                if total_rows == 0 or not rows:
+                    q.put(
+                        {
+                            "step": "no_rows",
+                            "progress": 35,
+                            "message": f"No request rows found in {hosp_name} table.",
+                        }
+                    )
+                    continue
 
-                        for row_index in valid_row_indices:
-                            if self._cancel_event.is_set():
-                                q.put(
-                                    {
-                                        "step": "cancelled",
-                                        "progress": pct,
-                                        "message": "Sync cancelled by user.",
-                                    }
-                                )
-                                return
+                q.put(
+                    {
+                        "step": "discovered",
+                        "progress": 35,
+                        "message": f"Found {total_rows} request rows in {hosp_name}. Processing...",
+                        "data": {"total": total_rows, "hospital": hosp_name},
+                    }
+                )
 
-                            current_num += 1
-                            denom = max(total_rows, current_num)
-                            pct = 35 + int((current_num / denom) * 55)
+                pct = 35
+                current_num = 0
+                page_num = 1
+                ajax_start = 0
 
-                            fresh_rows = page.query_selector_all(row_selector)
-                            if row_index >= len(fresh_rows):
-                                continue
-
-                            target_row = fresh_rows[row_index]
-                            raw_row_text = target_row.inner_text()
-                            row_text = raw_row_text.replace("\n", " ").strip()
-                            row_preview = row_text[:35]
-                            data_url = (
-                                target_row.get_attribute("data-url") or ""
-                            ).strip()
-
-                            # Skip non-ITU documents (e.g. ITN*) before opening modal
-                            ref_match = REF_NO_RE.search(row_text)
-                            if ref_match and not is_allowed_ref_no(ref_match.group(0)):
-                                skipped_filtered += 1
-                                logger.info(
-                                    "Skipping non-ITU document %s in %s",
-                                    ref_match.group(0),
-                                    hosp_name,
-                                )
-                                continue
-
-                            # Skip rows already stored -> far fewer requests per run
-                            if (
-                                PAOLO_SKIP_EXISTING
-                                and ref_match
-                                and get_record_by_ref_no(ref_match.group(0))
-                            ):
-                                skipped_total += 1
-                                continue
-
+                while rows and page_num <= 200:
+                    for row in rows:
+                        if self._cancel_event.is_set():
                             q.put(
                                 {
-                                    "step": "processing_item",
+                                    "step": "cancelled",
                                     "progress": pct,
-                                    "message": f"[{hosp_name}] Opening item {current_num}/{denom}: {row_preview}...",
-                                    "data": {
-                                        "current": current_num,
-                                        "total": denom,
-                                    },
+                                    "message": "Sync cancelled by user.",
                                 }
                             )
+                            return
 
-                            # Ensure any previous card/modal is closed before opening next
-                            try:
-                                open_modal = page.query_selector(
-                                    ".card-wrapper.remove-on-close, .card-wrapper.noti-card, "
-                                    ".modal.show, .modal.in, div[role='dialog']:not([style*='display: none'])"
-                                )
-                                if open_modal:
-                                    page.keyboard.press("Escape")
-                                    sleep(0.2)
-                                page.evaluate(
-                                    "() => document.querySelectorAll('.card-wrapper.remove-on-close').forEach(el => el.remove())"
-                                )
-                            except Exception:
-                                pass
+                        current_num += 1
+                        denom = max(total_rows, current_num)
+                        pct = 35 + int((current_num / denom) * 55)
 
-                            # Click a clickable cell (avoid td.not-open-card) to open the JsonForm card
-                            try:
-                                target_row.scroll_into_view_if_needed(timeout=3000)
-                                click_target = None
-                                if ref_match:
-                                    ref_str = ref_match.group(0)
-                                    click_target = target_row.query_selector(
-                                        f"td:not(.not-open-card):has-text('{ref_str}') a, "
-                                        f"td:not(.not-open-card):has-text('{ref_str}')"
-                                    )
-                                if not click_target:
-                                    click_target = target_row.query_selector(
-                                        "td:not(.not-open-card) a, td:not(.not-open-card)"
-                                    )
-                                if click_target:
-                                    click_target.click()
-                                else:
-                                    target_row.click()
-                                sleep(0.5)
-                            except Exception as ce:
-                                logger.warning(
-                                    "Could not click row %d (page %d): %s",
-                                    row_index,
-                                    page_num,
-                                    ce,
-                                )
-
-                            if self._is_blocked(page):
-                                blocks = self._handle_block(q, page, blocks, pct)
-                                try:
-                                    page.reload(wait_until="domcontentloaded")
-                                except Exception:
-                                    pass
-                                continue
-                            blocks = 0
-
-                            # Wait for JsonForm card-wrapper or legacy modal container
-                            MODAL_SELECTOR = (
-                                "form.json-form, "
-                                "div.card-wrapper.noti-card, "
-                                ".modal.show, "
-                                ".modal.in, "
-                                "div[role='dialog']:not([style*='display: none'])"
-                            )
-                            modal_el = None
-                            try:
-                                modal_el = page.wait_for_selector(
-                                    MODAL_SELECTOR,
-                                    state="visible",
-                                    timeout=6000,
-                                )
-                            except Exception as me:
-                                logger.debug(
-                                    "Card/modal did not become visible within 6s: %s",
-                                    me,
-                                )
-
-                            # Climb from form.json-form to enclosing .card-wrapper so sibling sections like Audit Trails are captured
-                            if modal_el is not None:
-                                try:
-                                    parent_modal = modal_el.evaluate_handle(
-                                        "el => el.closest('.card-wrapper, .modal, [role=\"dialog\"]') || el"
-                                    ).as_element()
-                                    if parent_modal is not None:
-                                        modal_el = parent_modal
-                                except Exception:
-                                    pass
-
-                            modal_html = ""
-                            dom_controls: dict[str, Any] = {}
-                            if modal_el is not None:
-                                expand_modal_sections(modal_el)
-                                modal_html, dom_controls = extract_modal_data(modal_el)
-
-                            # Direct fetch fallback using row data-url when card click failed or returned empty HTML
-                            if (
-                                modal_el is None or not modal_html.strip()
-                            ) and data_url:
-                                full_data_url = urljoin(page.url, data_url)
-                                try:
-                                    fetched_html = page.evaluate(
-                                        "async (u) => { const r = await fetch(u, { credentials: 'include' }); return r.ok ? await r.text() : ''; }",
-                                        full_data_url,
-                                    )
-                                    if fetched_html and fetched_html.strip():
-                                        modal_html = fetched_html
-                                        dom_controls = {}
-                                except Exception as fe:
-                                    logger.warning(
-                                        "Direct data-url fetch failed for row %d (%s): %s",
-                                        current_num,
-                                        full_data_url,
-                                        fe,
-                                    )
-
-                            record: dict[str, Any] = {}
-                            if not modal_html.strip():
-                                try:
-                                    diag = page.evaluate("""() => ({
-                                        url: window.location.href,
-                                        modals: Array.from(document.querySelectorAll('.card-wrapper, form.json-form, .modal, [role="dialog"], [id^="JsonForm_"]')).map(el => ({
-                                            tag: el.tagName,
-                                            id: el.id,
-                                            cls: el.className,
-                                            display: getComputedStyle(el).display,
-                                            visible: el.offsetParent !== null
-                                        }))
-                                    })""")
-                                    logger.warning(
-                                        "Card/modal did not appear for row %d (%s); diag=%s",
-                                        current_num,
-                                        row_preview,
-                                        diag,
-                                    )
-                                except Exception:
-                                    logger.warning(
-                                        "Card/modal did not appear for row %d (%s); skipping",
-                                        current_num,
-                                        row_preview,
-                                    )
-                                q.put(
-                                    {
-                                        "step": "item_error",
-                                        "progress": pct,
-                                        "message": f"Card/modal did not open within 6s for item: {row_preview}",
-                                    }
-                                )
-                            else:
-                                record = parse_printable_html(
-                                    modal_html,
-                                    hospital_hint=hosp_name,
-                                    dom_controls=dom_controls,
-                                )
-                                audit_trails = parse_audit_trails_from_html(modal_html)
-
-                                # Fallbacks from visible row summary text
-                                if not record.get("Ref No") and ref_match:
-                                    record["Ref No"] = ref_match.group(0)
-                                if (
-                                    not record.get("ประเภทการขอ")
-                                    or record.get("ประเภทการขอ") == "No Data"
-                                ):
-                                    req_type_match = re.search(
-                                        r"ประเภทการขอ:\s*([^\n]+)",
-                                        raw_row_text,
-                                    )
-                                    if req_type_match:
-                                        req_type_val = req_type_match.group(1).strip()
-                                        if req_type_val and req_type_val != "-":
-                                            record["ประเภทการขอ"] = req_type_val
-                                if (
-                                    not record.get("ข้อมูลเพิ่มเติม")
-                                    or record.get("ข้อมูลเพิ่มเติม") == "No Data"
-                                ):
-                                    more_info_match = re.search(
-                                        r"ข้อมูลเพิ่มเติม:\s*([^\n]+)",
-                                        raw_row_text,
-                                    )
-                                    if more_info_match:
-                                        more_info_val = more_info_match.group(1).strip()
-                                        if more_info_val and more_info_val != "-":
-                                            record["ข้อมูลเพิ่มเติม"] = more_info_val
-
-                                if not is_allowed_ref_no(record.get("Ref No")):
-                                    skipped_filtered += 1
-                                    logger.info(
-                                        "Skipping non-ITU document %s after modal parse in %s",
-                                        record.get("Ref No"),
-                                        hosp_name,
-                                    )
-                                elif record and (
-                                    record.get("Ref No")
-                                    or record.get("ชื่อผู้ขอ (ภาษาไทย)")
-                                    or record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")
-                                    or record.get("รหัสพนักงานผู้ขอ")
-                                    or record.get("เลขที่บัตรประชาชน")
-                                ):
-                                    if (
-                                        not record.get("โรงพยาบาล")
-                                        or record.get("โรงพยาบาล") == "No Data"
-                                    ):
-                                        record["โรงพยาบาล"] = hosp_name
-                                    record["hospital"] = (
-                                        record.get("โรงพยาบาล") or hosp_name
-                                    )
-
-                                    hospital_records.append(record)
-                                    # Persist immediately: partial progress survives a
-                                    # crash, and the UI table fills live.
-                                    all_saved_count += save_or_update_batch([record])
-                                    if record.get("Ref No") and audit_trails:
-                                        try:
-                                            save_request_audit_trails(
-                                                record["Ref No"], audit_trails
-                                            )
-                                        except Exception as ate:
-                                            logger.warning(
-                                                "Could not save audit trails for %s: %s",
-                                                record.get("Ref No"),
-                                                ate,
-                                            )
-                                    q.put(
-                                        {
-                                            "step": "item_success",
-                                            "progress": pct,
-                                            "message": f"Extracted item: {record.get('Ref No') or record.get('ชื่อผู้ขอ (ภาษาไทย)') or row_preview}",
-                                            "data": {"record": record},
-                                        }
-                                    )
-                                else:
-                                    logger.warning(
-                                        "Valid form data not detected in card/modal for row %d (%s); skipping",
-                                        current_num,
-                                        row_preview,
-                                    )
-                                    q.put(
-                                        {
-                                            "step": "item_error",
-                                            "progress": pct,
-                                            "message": f"Could not extract valid request fields from card/modal for item: {row_preview}",
-                                        }
-                                    )
-
-                            # Close card/modal cleanly before next row
-                            try:
-                                close_btn = page.query_selector(
-                                    ".card-wrapper.noti-card button.close, .card-wrapper.noti-card .btn-close, "
-                                    ".card-wrapper.noti-card [data-dismiss='modal'], .card-wrapper.noti-card a.close, "
-                                    ".modal.show button.close, .modal.show .btn-close, "
-                                    ".modal.show [data-dismiss='modal'], .modal.show [data-bs-dismiss='modal'], "
-                                    ".modal.show button:has-text('ปิด'), .modal.show button:has-text('Close')"
-                                )
-                                if close_btn:
-                                    close_btn.click()
-                                else:
-                                    page.keyboard.press("Escape")
-
-                                try:
-                                    page.wait_for_selector(
-                                        ".modal.show, .modal.in",
-                                        state="hidden",
-                                        timeout=2000,
-                                    )
-                                except Exception:
-                                    pass
-                                try:
-                                    page.wait_for_selector(
-                                        ".modal-backdrop",
-                                        state="hidden",
-                                        timeout=2000,
-                                    )
-                                except Exception:
-                                    pass
-                                page.evaluate(
-                                    "() => document.querySelectorAll('.card-wrapper.remove-on-close, .modal-backdrop').forEach(el => el.remove())"
-                                )
-                                sleep(0.25)
-                            except Exception as cle:
-                                logger.debug("Error closing card/modal: %s", cle)
-
-                            processed_total += 1
-
-                        # Paginate to next DataTables page if available
-                        next_btn = page.query_selector(
-                            "li#table-primary_next:not(.disabled) a"
+                        outcome, blocks = self._process_row(
+                            q,
+                            row,
+                            hosp_name,
+                            target_url,
+                            current_num,
+                            denom,
+                            pct,
+                            blocks,
                         )
-                        if not next_btn or page_num >= 200:
-                            break
-
-                        try:
-                            next_btn.scroll_into_view_if_needed(timeout=3000)
-                            next_btn.click()
-                        except Exception as ne:
-                            logger.warning(
-                                "Could not click next page (%d) for %s: %s",
-                                page_num + 1,
-                                hosp_name,
-                                ne,
+                        if outcome == "cancelled":
+                            q.put(
+                                {
+                                    "step": "cancelled",
+                                    "progress": pct,
+                                    "message": "Sync cancelled by user.",
+                                }
                             )
+                            return
+                        if outcome == "saved":
+                            all_saved_count += 1
+                        elif outcome == "skipped_filtered":
+                            skipped_filtered += 1
+                        elif outcome == "skipped_existing":
+                            skipped_total += 1
+
+                    if use_load_more:
+                        if not load_more_cursor or len(rows) < load_more_count:
                             break
-
-                        page_changed = False
-                        for _ in range(40):
-                            sleep(0.25)
-                            try:
-                                processing_el = page.query_selector(
-                                    "#table-primary_processing"
-                                )
-                                if processing_el and processing_el.is_visible():
-                                    continue
-
-                                cur_info = ""
-                                cur_info_el = page.query_selector("#table-primary_info")
-                                if cur_info_el is not None:
-                                    cur_info = cur_info_el.inner_text().strip()
-
-                                cur_rows = page.query_selector_all(row_selector)
-                                cur_valid = _valid_indices(cur_rows)
-                                cur_sig = (
-                                    cur_rows[cur_valid[0]].inner_text().strip()
-                                    if cur_valid
-                                    else ""
-                                )
-                                if (cur_info and cur_info != prev_info_text) or (
-                                    cur_sig and cur_sig != first_row_sig
-                                ):
-                                    page_changed = True
-                                    break
-                            except Exception:
-                                pass
-
-                        if not page_changed:
-                            logger.warning(
-                                "DataTable page did not advance after clicking page %d in %s",
-                                page_num + 1,
-                                hosp_name,
-                            )
-                            break
-
                         page_num += 1
-
-                browser.close()
+                        lm_res, blocks = self._fetch_with_block_retry(
+                            q,
+                            load_more_url,
+                            blocks,
+                            pct,
+                            referer=target_url,
+                            is_ajax=True,
+                            params={
+                                "filter": "MyTask",
+                                "count": str(load_more_count),
+                                "keyword": "",
+                                "formSearchStatus": "",
+                                "modified": load_more_cursor,
+                            },
+                        )
+                        if lm_res is None:
+                            q.put(
+                                {
+                                    "step": "cancelled",
+                                    "progress": pct,
+                                    "message": "Sync cancelled by user.",
+                                }
+                            )
+                            return
+                        if lm_res.status_code >= 400 or not lm_res.text.strip():
+                            break
+                        rows, next_cursor = _extract_card_rows(lm_res.text)
+                        if (
+                            not rows
+                            or not next_cursor
+                            or next_cursor == load_more_cursor
+                        ):
+                            break
+                        load_more_cursor = next_cursor
+                        total_rows += len(rows)
+                        all_discovered += len(rows)
+                    elif ajax_info is not None:
+                        ajax_start += len(rows)
+                        if ajax_start >= total_rows:
+                            break
+                        ajax_url, ajax_method, ajax_extra = ajax_info
+                        page_num += 1
+                        ajax_params = {
+                            "draw": str(page_num),
+                            "start": str(ajax_start),
+                            "length": "100",
+                            **ajax_extra,
+                        }
+                        next_res, blocks = self._fetch_with_block_retry(
+                            q,
+                            ajax_url,
+                            blocks,
+                            pct,
+                            referer=target_url,
+                            is_ajax=True,
+                            method=ajax_method,
+                            data=ajax_params if ajax_method == "POST" else None,
+                            params=ajax_params if ajax_method == "GET" else None,
+                        )
+                        if next_res is None:
+                            q.put(
+                                {
+                                    "step": "cancelled",
+                                    "progress": pct,
+                                    "message": "Sync cancelled by user.",
+                                }
+                            )
+                            return
+                        try:
+                            rows, _ = _extract_rows_from_datatables_json(
+                                next_res.json()
+                            )
+                        except (ValueError, json.JSONDecodeError):
+                            break
+                    elif next_page_url:
+                        page_num += 1
+                        next_res, blocks = self._fetch_with_block_retry(
+                            q, next_page_url, blocks, pct, referer=target_url
+                        )
+                        if next_res is None:
+                            q.put(
+                                {
+                                    "step": "cancelled",
+                                    "progress": pct,
+                                    "message": "Sync cancelled by user.",
+                                }
+                            )
+                            return
+                        rows, _, next_page_url = _extract_table_rows(
+                            next_res.text, str(next_res.url)
+                        )
+                    else:
+                        break
 
             skip_parts = [f"skipped {skipped_total} existing"]
             if skipped_filtered > 0:
@@ -1798,15 +1935,24 @@ class AutomateSyncService:
             )
 
         except Exception as e:
-            logger.exception("Unexpected error in sync worker")
-            q.put(
-                {
-                    "step": "error",
-                    "progress": 0,
-                    "message": f"System error: {str(e)}",
-                    "error": str(e),
-                }
-            )
+            if self._cancel_event.is_set():
+                q.put(
+                    {
+                        "step": "cancelled",
+                        "progress": 0,
+                        "message": "Sync cancelled by user.",
+                    }
+                )
+            else:
+                logger.exception("Unexpected error in sync worker")
+                q.put(
+                    {
+                        "step": "error",
+                        "progress": 0,
+                        "message": f"System error: {str(e)}",
+                        "error": str(e),
+                    }
+                )
         finally:
             self.session.close()
             q.put(None)
@@ -1817,8 +1963,8 @@ class AutomateSyncService:
 
     async def run_sync_stream(self) -> AsyncGenerator[dict[str, Any], None]:
         """
-        Asynchronous generator that runs the sync worker in a dedicated Proactor thread,
-        streaming SSE events back to the async loop without blocking or NotImplementedError.
+        Asynchronous generator that runs the sync worker in a dedicated thread,
+        streaming SSE events back to the async loop without blocking.
         """
         q: queue.Queue[dict[str, Any] | None] = queue.Queue(maxsize=512)
         worker_thread = threading.Thread(

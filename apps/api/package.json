@@ -6,6 +6,7 @@
     "setup": "node scripts/venv.mjs setup",
     "venv": "node scripts/venv.mjs setup",
     "dev": "node scripts/venv.mjs run uvicorn app.main:app --reload --host 0.0.0.0 --port 8000",
+    "worker": "node scripts/venv.mjs run python -m app.worker",
     "build": "node scripts/venv.mjs setup",
     "start": "node scripts/venv.mjs run uvicorn app.main:app --host 0.0.0.0 --port 8000",
     "seed": "node scripts/venv.mjs run python -m app.seed",

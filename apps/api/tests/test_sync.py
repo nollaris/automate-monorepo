@@ -630,45 +630,34 @@ def test_upload_pdf_filters_non_itu_documents(auth_headers):
 
 def test_paolo_sync_worker_filters_non_itu_rows():
     import queue
-    from unittest.mock import MagicMock
 
-    def make_row(text: str):
-        row = MagicMock()
-        row.inner_text.return_value = text
-        row.get_attribute.return_value = ""
-        row.query_selector.return_value = None
-        return row
+    import httpx
 
-    row_itn_visible = make_row("ITNPYT-26-00001 Request ITN")
-    row_itu_valid = make_row("ITUPYT-26-00002 Request ITU")
-    row_no_ref_in_row = make_row("No ref visible in row")
-    rows = [row_itn_visible, row_itu_valid, row_no_ref_in_row]
+    table_html = """
+    <html><body>
+    <table id="table-primary">
+      <tbody>
+        <tr class="form-card" data-url="/th/Task/Form/1"><td>ITNPYT-26-00001 Request ITN</td></tr>
+        <tr class="form-card" data-url="/th/Task/Form/2"><td>ITUPYT-26-00002 Request ITU</td></tr>
+        <tr class="form-card" data-url="/th/Task/Form/3"><td>No ref visible in row</td></tr>
+      </tbody>
+    </table>
+    </body></html>
+    """
+    form_html = "<html><body><form class='json-form'></form></body></html>"
 
-    mock_page = MagicMock()
-    mock_page.url = "https://automate.paolohospital.com/th/Task/MyTask"
-    mock_page.title.return_value = "MyTask"
-    mock_page.content.return_value = "<html><body><table></table></body></html>"
-
-    def query_selector(sel):
-        if sel == "#table-primary":
-            return None
-        if sel == "li#table-primary_next:not(.disabled) a":
-            return None
-        return None
-
-    mock_page.query_selector.side_effect = query_selector
-    mock_page.query_selector_all.return_value = rows
-    mock_page.wait_for_selector.return_value = MagicMock()
-
-    mock_context = MagicMock()
-    mock_context.new_page.return_value = mock_page
-    mock_browser = MagicMock()
-    mock_browser.new_context.return_value = mock_context
-    mock_p = MagicMock()
-    mock_p.chromium.launch.return_value = mock_browser
-    mock_pw_cm = MagicMock()
-    mock_pw_cm.__enter__.return_value = mock_p
-    mock_pw_cm.__exit__.return_value = False
+    def fake_fetch(url, **kwargs):
+        if "/th/Task/MyTask" in url:
+            return httpx.Response(
+                200,
+                text=table_html,
+                request=httpx.Request("GET", url),
+            )
+        return httpx.Response(
+            200,
+            text=form_html,
+            request=httpx.Request("GET", url),
+        )
 
     parse_results = iter(
         [
@@ -682,13 +671,9 @@ def test_paolo_sync_worker_filters_non_itu_rows():
 
     with (
         patch.object(service.session, "login", return_value=(True, "ok")),
-        patch("playwright.sync_api.sync_playwright", return_value=mock_pw_cm),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
         patch(
             "app.services.automate_sync_service.get_record_by_ref_no", return_value=None
-        ),
-        patch(
-            "app.services.automate_sync_service.extract_modal_data",
-            return_value=("<html>form</html>", {}),
         ),
         patch(
             "app.services.automate_sync_service.parse_printable_html",
@@ -751,3 +736,254 @@ def test_get_sync_history_detail_not_found(auth_headers):
             headers=auth_headers,
         )
     assert res.status_code == 404
+
+
+def test_discover_datatables_ajax_and_pagination():
+    import queue
+
+    import httpx
+
+    from app.services.automate_sync_service import _discover_datatables_ajax
+
+    page_html = """
+    <html><body>
+      <table id="table-primary"><tbody></tbody></table>
+      <script>
+        $('#table-primary').DataTable({
+          ajax: { url: '/th/Task/GetMyTask', type: 'POST' }
+        });
+      </script>
+    </body></html>
+    """
+    ajax_info = _discover_datatables_ajax(
+        page_html, "https://automate.paolohospital.com/th/Task/MyTask"
+    )
+    assert ajax_info == (
+        "https://automate.paolohospital.com/th/Task/GetMyTask",
+        "POST",
+        {},
+    )
+
+    detail_html = """
+    <form class="json-form">
+      <input name="requestnoData" value="ITUPTP-26-00010" />
+      <input name="EmpName" value="สมชาย ใจดี" />
+    </form>
+    """
+
+    def fake_fetch(url, **kwargs):
+        if "/th/Task/MyTask" in url:
+            return httpx.Response(
+                200, text=page_html, request=httpx.Request("GET", url)
+            )
+        if "/th/Task/GetMyTask" in url:
+            assert kwargs.get("method") == "POST"
+            return httpx.Response(
+                200,
+                json={
+                    "recordsTotal": 1,
+                    "recordsFiltered": 1,
+                    "data": [
+                        {
+                            "dataUrl": "/th/Task/Form/10",
+                            "refNo": "ITUPTP-26-00010",
+                        }
+                    ],
+                },
+                request=httpx.Request("POST", url),
+            )
+        return httpx.Response(200, text=detail_html, request=httpx.Request("GET", url))
+
+    service = AutomateSyncService(username="u", password="p", hospital_scope="paolo")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch(
+            "app.services.automate_sync_service.get_record_by_ref_no", return_value=None
+        ),
+        patch(
+            "app.services.automate_sync_service.save_or_update_batch", return_value=1
+        ) as mock_save,
+    ):
+        service._run_sync_worker(q)
+
+    events = []
+    while not q.empty():
+        ev = q.get()
+        if ev is not None:
+            events.append(ev)
+
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    assert completed[0]["data"]["saved_count"] == 1
+    mock_save.assert_called_once()
+    assert mock_save.call_args[0][0][0]["Ref No"] == "ITUPTP-26-00010"
+
+
+def test_session_fetch_html_auto_submits_oidc_form_post():
+    import httpx
+
+    from app.services.automate_sync_service import AutomateSession
+
+    session = AutomateSession(username="u", password="p")
+    oidc_html = """
+    <html><body>
+      <form action="https://automate.phyathai.com/signin-oidc" method="post">
+        <input type="hidden" name="id_token" value="tok123" />
+        <input type="hidden" name="state" value="st456" />
+      </form>
+    </body></html>
+    """
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(("GET", url))
+        return httpx.Response(200, text=oidc_html, request=httpx.Request("GET", url))
+
+    def fake_post(url, **kwargs):
+        calls.append(("POST", url, kwargs.get("data")))
+        return httpx.Response(
+            200,
+            text="<html><body><table id='table-primary'></table></body></html>",
+            request=httpx.Request("POST", url),
+        )
+
+    with (
+        patch.object(session.client, "get", side_effect=fake_get),
+        patch.object(session.client, "post", side_effect=fake_post),
+    ):
+        res = session.fetch_html("https://automate.phyathai.com/th/Task/MyTask")
+
+    assert res.status_code == 200
+    assert calls[0] == ("GET", "https://automate.phyathai.com/th/Task/MyTask")
+    assert calls[1] == (
+        "POST",
+        "https://automate.phyathai.com/signin-oidc",
+        {"id_token": "tok123", "state": "st456"},
+    )
+    session.close()
+
+
+def test_is_blocked_and_sync_blocked_error():
+    import queue
+
+    import httpx
+
+    res_429 = httpx.Response(429, text="Too many requests")
+    res_cf = httpx.Response(403, text="<html><title>Just a moment...</title></html>")
+    res_ok = httpx.Response(200, text="<html><title>MyTask</title></html>")
+
+    assert AutomateSyncService._is_blocked(res_429) is True
+    assert AutomateSyncService._is_blocked(res_cf) is True
+    assert AutomateSyncService._is_blocked(res_ok) is False
+
+    service = AutomateSyncService(username="u", password="p", hospital_scope="paolo")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", return_value=res_cf),
+        patch.object(service, "_sleep_with_heartbeat"),
+    ):
+        service._run_sync_worker(q)
+
+    events = []
+    while not q.empty():
+        ev = q.get()
+        if ev is not None:
+            events.append(ev)
+
+    errors = [e for e in events if e.get("step") == "error"]
+    assert len(errors) == 1
+    assert "Cloudflare" in errors[0]["error"]
+
+
+def test_cancel_mid_request_emits_cancelled_not_error():
+    import queue
+
+    service = AutomateSyncService(username="u", password="p", hospital_scope="paolo")
+    q: queue.Queue = queue.Queue()
+
+    def close_and_raise(*args, **kwargs):
+        service.cancel()
+        raise RuntimeError("Cannot send a request, as the client has been closed.")
+
+    with (
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=close_and_raise),
+    ):
+        service._run_sync_worker(q)
+
+    events = []
+    while not q.empty():
+        ev = q.get()
+        if ev is not None:
+            events.append(ev)
+
+    assert any(e.get("step") == "cancelled" for e in events)
+    assert not any(e.get("step") == "error" for e in events)
+
+
+def test_load_more_fallback_cursor_pagination():
+    import queue
+
+    import httpx
+
+    empty_table_html = "<html><body><table id='table-primary'></table></body></html>"
+    card_page_1 = "".join(
+        f'<div class="form-card" data-url="/th/Forms/JsonForm/Form/{i}" '
+        f'data-modified="2026-12-01T00:00:00">ITUPTP-26-{10000 + i}</div>'
+        for i in range(50)
+    )
+    card_page_2 = (
+        '<div class="form-card" data-url="/th/Forms/JsonForm/Form/99" '
+        'data-modified="2026-11-30T00:00:00">ITUPTP-26-10099</div>'
+    )
+
+    def fake_fetch(url, **kwargs):
+        if "/th/Task/MyTask" in url:
+            return httpx.Response(
+                200, text=empty_table_html, request=httpx.Request("GET", url)
+            )
+        if "/th/Task/LoadMore" in url:
+            mod = (kwargs.get("params") or {}).get("modified")
+            body = card_page_1 if mod == "2100-01-01T00:00:00" else card_page_2
+            return httpx.Response(200, text=body, request=httpx.Request("GET", url))
+        ref_idx = url.rsplit("/", 1)[-1]
+        ref_num = 10099 if ref_idx == "99" else 10000 + int(ref_idx)
+        form_html = (
+            f'<form class="json-form">'
+            f'<input name="requestnoData" value="ITUPTP-26-{ref_num}" />'
+            f'<input name="EmpName" value="ทดสอบ" />'
+            f"</form>"
+        )
+        return httpx.Response(200, text=form_html, request=httpx.Request("GET", url))
+
+    service = AutomateSyncService(username="u", password="p", hospital_scope="paolo")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch(
+            "app.services.automate_sync_service.get_record_by_ref_no", return_value=None
+        ),
+        patch(
+            "app.services.automate_sync_service.save_or_update_batch", return_value=1
+        ) as mock_save,
+    ):
+        service._run_sync_worker(q)
+
+    events = []
+    while not q.empty():
+        ev = q.get()
+        if ev is not None:
+            events.append(ev)
+
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    assert completed[0]["data"]["saved_count"] == 51
+    assert completed[0]["data"]["total_discovered"] == 51
+    assert mock_save.call_count == 51
