@@ -118,13 +118,3 @@ export function generateRandomPassword(length: number = 8): string {
 
   return firstLetter + restChars.join("");
 }
-
-/**
- * Generates the default compliant password.
- *
- * @param _employeeId Optional employee ID
- * @returns Compliant password string
- */
-export function generateDefaultPassword(_employeeId?: string | null): string {
-  return generateRandomPassword(8);
-}
