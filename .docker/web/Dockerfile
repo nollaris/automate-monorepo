@@ -1,8 +1,8 @@
 # Multi-stage Dockerfile for Next.js app in pnpm monorepo
-FROM node:22-alpine AS base
+FROM node:26-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
-RUN corepack enable && corepack prepare pnpm@11.5.2 --activate
+RUN npm install -g pnpm@latest
 
 FROM base AS builder
 RUN apk add --no-cache libc6-compat
