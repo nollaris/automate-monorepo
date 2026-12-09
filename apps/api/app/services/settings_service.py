@@ -97,27 +97,29 @@ def get_auto_sync_settings() -> AutoSyncSettingsData:
 def update_auto_sync_settings(
     payload: AutoSyncSettingsUpdateRequest, *, actor: dict[str, Any]
 ) -> AutoSyncSettingsData:
-    existing = db.get_auto_sync_settings()
-    has_effective_password = bool(
-        (payload.portal_password is not None and payload.portal_password != "")
-        or existing["has_password"]
-    )
-    if payload.enabled:
-        if not payload.portal_username.strip():
-            raise ValidationError(
-                "Portal username is required when auto-sync is enabled"
-            )
-        if not has_effective_password:
-            raise ValidationError(
-                "Portal password is required when auto-sync is enabled"
-            )
+    if not payload.clear_credentials:
+        existing = db.get_auto_sync_settings()
+        has_effective_password = bool(
+            (payload.portal_password is not None and payload.portal_password != "")
+            or existing["has_password"]
+        )
+        if payload.enabled:
+            if not payload.portal_username.strip():
+                raise ValidationError(
+                    "Portal username is required when auto-sync is enabled"
+                )
+            if not has_effective_password:
+                raise ValidationError(
+                    "Portal password is required when auto-sync is enabled"
+                )
 
     updated = db.upsert_auto_sync_settings(
-        enabled=payload.enabled,
+        enabled=False if payload.clear_credentials else payload.enabled,
         scope=payload.scope,
         interval_minutes=payload.interval_minutes,
-        portal_username=payload.portal_username,
-        portal_password=payload.portal_password,
+        portal_username="" if payload.clear_credentials else payload.portal_username,
+        portal_password=None if payload.clear_credentials else payload.portal_password,
+        clear_credentials=payload.clear_credentials,
         updated_by=actor.get("id"),
     )
     auto_sync_scheduler.notify()
@@ -135,6 +137,7 @@ def update_auto_sync_settings(
             "interval_minutes": updated["interval_minutes"],
             "portal_username": updated["portal_username"],
             "password_updated": bool(payload.portal_password),
+            "credentials_cleared": bool(payload.clear_credentials),
         },
         status="success",
     )

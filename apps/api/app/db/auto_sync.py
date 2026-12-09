@@ -83,16 +83,22 @@ def upsert_auto_sync_settings(
     interval_minutes: int,
     portal_username: str,
     portal_password: str | None,
+    clear_credentials: bool = False,
     updated_by: int | None = None,
     dsn: str | None = None,
 ) -> dict[str, Any]:
     """Saves auto-sync configuration, preserving existing password when omitted."""
     ensure_db_initialized(dsn)
-    clean_username = (portal_username or "").strip()
+    effective_enabled = False if clear_credentials else enabled
+    clean_username = "" if clear_credentials else (portal_username or "").strip()
     encrypted_pw = (
-        encrypt_portal_password(portal_password)
-        if portal_password is not None and portal_password != ""
-        else None
+        None
+        if clear_credentials
+        else (
+            encrypt_portal_password(portal_password)
+            if portal_password is not None and portal_password != ""
+            else None
+        )
     )
 
     conn = get_db_connection(dsn)
@@ -110,21 +116,25 @@ def upsert_auto_sync_settings(
                 scope = EXCLUDED.scope,
                 interval_minutes = EXCLUDED.interval_minutes,
                 portal_username = EXCLUDED.portal_username,
-                portal_password_enc = COALESCE(
-                    EXCLUDED.portal_password_enc,
-                    public.auto_sync_settings.portal_password_enc
-                ),
+                portal_password_enc = CASE
+                    WHEN %s THEN NULL
+                    ELSE COALESCE(
+                        EXCLUDED.portal_password_enc,
+                        public.auto_sync_settings.portal_password_enc
+                    )
+                END,
                 updated_by = EXCLUDED.updated_by
             RETURNING enabled, scope, interval_minutes, portal_username,
                       portal_password_enc, last_run_at, updated_at
             """,
             (
-                enabled,
+                effective_enabled,
                 scope,
                 interval_minutes,
                 clean_username,
                 encrypted_pw,
                 updated_by,
+                clear_credentials,
             ),
         )
         row = cursor.fetchone()

@@ -42,8 +42,9 @@ _DEFAULT_CORS_ORIGINS = (
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: ensure db tables exist; schedulers run in `app.worker` unless explicitly enabled here
-    db.init_db()
     settings: Settings = app.state.settings
+    if settings.RUN_DB_MIGRATIONS:
+        db.init_db()
     if settings.ENABLE_INPROCESS_SCHEDULERS:
         try:
             from app.queue import sync_queue

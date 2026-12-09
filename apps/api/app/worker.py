@@ -321,7 +321,10 @@ def main() -> int:
     if args.healthcheck:
         return _run_healthcheck()
 
-    db.init_db()
+    from .core.config import get_settings
+
+    if get_settings().RUN_DB_MIGRATIONS:
+        db.init_db()
     worker_id = f"{socket.gethostname()}:{os.getpid()}"
     stop_event = threading.Event()
 

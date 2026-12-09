@@ -38,6 +38,7 @@ class AutoSyncSettingsUpdateRequest(BaseModel):
     interval_minutes: int = Field(default=60, ge=5, le=1440)
     portal_username: str = ""
     portal_password: str | None = None
+    clear_credentials: bool = False
 
 
 class RetentionFieldRange(BaseModel):
