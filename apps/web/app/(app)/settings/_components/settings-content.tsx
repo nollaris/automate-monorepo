@@ -27,7 +27,7 @@ import {
 } from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Spinner } from "@repo/ui/components/spinner";
-import { ChangePasswordForm } from "../../_components/change-password-form";
+import { ChangePasswordForm } from "@/components/change-password-form";
 import { LogRetentionCard } from "./log-retention-card";
 import { StatusToast } from "@/components/status-toast";
 import {

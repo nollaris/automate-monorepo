@@ -47,7 +47,7 @@ import {
 } from "@repo/ui/components/tabs";
 import { StatusToast } from "@/components/status-toast";
 import { ScopeBadgesList } from "@/components/scope-badges";
-import { StatusConfirmModal } from "./status-confirm-modal";
+import { StatusConfirmModal } from "@/components/status-confirm-modal";
 import { AuditTrailCard } from "./audit-trail-card";
 import {
   generateAdScript,

@@ -10,6 +10,7 @@ import { useAuth } from "@/app/_lib/auth-context";
 import { requestService, userService } from "@/lib/api";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   createUserSchema,
   type CreateUserFormValues,
@@ -127,7 +128,7 @@ export default function CreateUserPage() {
 
   const handleCopy = () => {
     if (!passwordValue) return;
-    navigator.clipboard.writeText(passwordValue);
+    void copyToClipboard(passwordValue);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

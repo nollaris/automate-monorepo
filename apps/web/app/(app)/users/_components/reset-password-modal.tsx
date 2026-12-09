@@ -24,6 +24,7 @@ import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
 import type { User } from "@/types";
 import { generateRandomPassword } from "@/lib/password";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   resetPasswordSchema,
   type ResetPasswordFormValues,
@@ -94,7 +95,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
 
   const handleCopy = () => {
     if (!newPasswordValue) return;
-    navigator.clipboard.writeText(newPasswordValue);
+    void copyToClipboard(newPasswordValue);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

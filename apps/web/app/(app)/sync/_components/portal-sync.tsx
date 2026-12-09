@@ -31,11 +31,11 @@ import { Progress } from "@repo/ui/components/progress";
 import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
 import { AutoSyncCard } from "./auto-sync-card";
+import { sanitizeSyncLogLine } from "@/lib/sync";
 import {
   SyncStageStepper,
   isAuthErrorMessage,
   resolveSyncStage,
-  sanitizeSyncLogLine,
 } from "./sync-stage-stepper";
 import { SyncHistoryTable } from "./sync-history-table";
 import {
