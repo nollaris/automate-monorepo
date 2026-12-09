@@ -1,22 +1,14 @@
 """Dedicated PostgreSQL-backed background worker for portal synchronization."""
 
 import argparse
-import asyncio
 import logging
 import os
 import queue
 import signal
 import socket
-import sys
 import threading
 import time
 from typing import Any
-
-if sys.platform == "win32":
-    try:
-        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
-    except Exception:
-        pass
 
 import psycopg
 
