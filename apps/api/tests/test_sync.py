@@ -107,33 +107,6 @@ def test_parse_printable_html_spaced_and_titles():
     assert record["โรงพยาบาล"] == "เปาโล เกษตร"
 
 
-def test_paolo_sync_endpoint_stream(auth_headers):
-    async def mock_stream(self):
-        yield {"step": "auth", "progress": 10, "message": "Authenticating..."}
-        yield {
-            "step": "completed",
-            "progress": 100,
-            "message": "Done",
-            "data": {"saved_count": 1},
-        }
-
-    with patch(
-        "app.routers.sync.AutomateSyncService.run_sync_stream",
-        mock_stream,
-    ):
-        res = client.post(
-            "/api/v1/sync/paolo",
-            json={"hospital": "paolo", "username": "u", "password": "p"},
-            headers=auth_headers,
-        )
-        assert res.status_code == 200
-        assert "text/event-stream" in res.headers["content-type"]
-        body = res.text
-        assert "data: {" in body
-        assert "Authenticating..." in body
-        assert "completed" in body
-
-
 # ---------------------------------------------------------------- background jobs
 from app.queue import sync_queue  # noqa: E402
 from app.services.automate_sync_service import (  # noqa: E402

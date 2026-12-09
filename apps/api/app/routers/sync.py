@@ -1,16 +1,13 @@
 """Sync HTTP routes (thin adapter over `sync_service` and `AutomateSyncService`)."""
 
-import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, status
-from fastapi.responses import StreamingResponse
 
 from ..dependencies import require_role
 from ..schemas.common import ApiResponse, api_success
 from ..schemas.sync import SyncQueueStatusData, SyncRequest, SyncScopeItem
 from ..services import sync_service
-from ..services.automate_sync_service import AutomateSyncService
 
 router = APIRouter(prefix="/api/v1/sync", tags=["sync"])
 
@@ -92,47 +89,3 @@ def get_sync_job(
     user: dict[str, Any] = Depends(require_role("admin")),
 ):
     return api_success(data=sync_service.get_sync_job(job_id, log_offset=log_offset))
-
-
-@router.post("/paolo")
-async def start_paolo_sync(
-    payload: SyncRequest,
-    user: dict[str, Any] = Depends(require_role("admin")),
-):
-    """
-    Initiates synchronization from https://automate.paolohospital.com/
-    Streams progress updates via Server-Sent Events (SSE).
-    """
-    service = AutomateSyncService(
-        username=payload.username,
-        password=payload.password,
-        hospital_scope=payload.hospital,
-    )
-
-    async def event_generator():
-        try:
-            async for event in service.run_sync_stream():
-                payload_str = json.dumps(event, ensure_ascii=False)
-                yield f"data: {payload_str}\n\n"
-        except Exception as e:
-            err_payload = json.dumps(
-                {
-                    "step": "error",
-                    "progress": 0,
-                    "message": f"Server stream error: {str(e)}",
-                    "error": str(e),
-                },
-                ensure_ascii=False,
-            )
-            yield f"data: {err_payload}\n\n"
-
-    return StreamingResponse(
-        event_generator(),
-        media_type="text/event-stream",
-        headers={
-            "Cache-Control": "no-cache",
-            "Connection": "keep-alive",
-            "X-Accel-Buffering": "no",
-            "Content-Type": "text/event-stream; charset=utf-8",
-        },
-    )
