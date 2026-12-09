@@ -817,34 +817,38 @@ export default function RequestDetailPage({
         </CardHeader>
         <CardContent
           className={
-            emailRequested
+            adRequested && emailRequested
               ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-              : "grid grid-cols-1 gap-4 sm:grid-cols-2"
+              : adRequested || emailRequested
+                ? "grid grid-cols-1 gap-4 sm:grid-cols-2"
+                : "grid grid-cols-1 gap-4"
           }
         >
-          <div className="space-y-1.5">
-            <Label htmlFor="sam-account-name-input">AD SAMAccountName</Label>
-            <InputGroup>
-              <InputGroupInput
-                id="sam-account-name-input"
-                type="text"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="Enter username..."
-                className="font-mono"
-              />
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="xs"
-                  onClick={() => copyToClipboard(username, "user")}
-                  title="Copy username"
-                >
-                  {copiedField === "user" ? <Check /> : <Copy />}
-                  <span>{copiedField === "user" ? "Copied" : "Copy"}</span>
-                </InputGroupButton>
-              </InputGroupAddon>
-            </InputGroup>
-          </div>
+          {adRequested && (
+            <div className="space-y-1.5">
+              <Label htmlFor="sam-account-name-input">Username</Label>
+              <InputGroup>
+                <InputGroupInput
+                  id="sam-account-name-input"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter username..."
+                  className="font-mono"
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="xs"
+                    onClick={() => copyToClipboard(username, "user")}
+                    title="Copy username"
+                  >
+                    {copiedField === "user" ? <Check /> : <Copy />}
+                    <span>{copiedField === "user" ? "Copied" : "Copy"}</span>
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+            </div>
+          )}
 
           {emailRequested && (
             <div className="space-y-1.5">
