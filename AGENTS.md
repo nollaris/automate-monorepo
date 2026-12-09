@@ -31,7 +31,7 @@
 
 ## Tech Stack
 
-- **Monorepo**: `pnpm@11.5.2` (`>=11.0.0`), `turbo@^2.11.10`, Node.js `>=20.9.0` (Docker uses `node:22-alpine`)
+- **Monorepo**: `pnpm@11.5.2` (`>=11.0.0`), `turbo@^2.11.10`, Node.js `>=20.9.0` (Docker uses `node:26-alpine`)
 - **Web (`apps/web`)**: Next.js `^16.4.6`, React `^19.0.0`, TypeScript `^5.7.3`, Tailwind CSS `^4.0.9`, `@tanstack/react-query`, `react-hook-form`, `zod`, `openapi-fetch`
 - **API (`apps/api`)**: Python `>=3.12` (`uv` / `scripts/venv.mjs`), FastAPI `>=0.115.0`, Pydantic `>=2.10.0`, `psycopg[binary]>=3.2.0` + `psycopg-pool`, Playwright `>=1.49.0` (Chromium), `pypdf`, `pyjwt`, `cryptography`
 - **Database**: PostgreSQL 16 (`postgres:16-alpine` in `docker-compose.yaml`)
