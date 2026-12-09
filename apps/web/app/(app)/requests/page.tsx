@@ -8,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function RequestsPage() {
-  return <RequestsQueue />;
+  return <RequestsQueue mode="pending" />;
 }
