@@ -152,7 +152,7 @@ def test_parse_form_pdf_mock_reader():
     """
     mock_page.extract_text.return_value = mock_text
 
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         instance = MockReader.return_value
         instance.pages = [mock_page]
 
@@ -212,7 +212,7 @@ def test_no_data_field_mapping_and_additional_info_cleaning():
     """
     mock_page.extract_text.return_value = mock_text
 
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         instance = MockReader.return_value
         instance.pages = [mock_page]
 
@@ -264,7 +264,7 @@ def test_parse_form_pdf_acting_on_behalf_reads_proxy_section():
     ตำแหน่ง: เจ้าหน้าที่แผนกนิติการและติดตามหนี้อื่น 1
     """
 
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         instance = MockReader.return_value
         instance.pages = [page1, page2]
         instance.get_fields.return_value = None
@@ -315,7 +315,7 @@ def test_parse_form_pdf_not_acting_on_behalf_reads_requester_profile():
     ✓ Domain Phyathai (AD)
     """
 
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         instance = MockReader.return_value
         instance.pages = [page1]
         instance.get_fields.return_value = None
@@ -381,7 +381,7 @@ def test_parse_form_pdf_multiline_proxy_checkbox_and_section_header():
     แผนกผู้ป่วยวิกฤต
     """
 
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         instance = MockReader.return_value
         instance.pages = [page1, page2]
         instance.get_fields.return_value = None
@@ -414,7 +414,7 @@ def test_parse_form_pdf_proxy_checked_but_missing_proxy_section_sets_warning():
     \uf00c
     """
 
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         instance = MockReader.return_value
         instance.pages = [page1]
         instance.get_fields.return_value = None
@@ -437,7 +437,7 @@ def test_division_department_section_hierarchy():
     แผนก: แผนกไอที
     ส่วน: ส่วนงานพัฒนา
     """
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         MockReader.return_value.pages = [page1]
         MockReader.return_value.get_fields.return_value = None
         record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
@@ -453,7 +453,7 @@ def test_division_department_section_hierarchy():
     แผนก: แผนกไอที
     ส่วน: ส่วนงานพัฒนา
     """
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         MockReader.return_value.pages = [page2]
         MockReader.return_value.get_fields.return_value = None
         record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
@@ -468,7 +468,7 @@ def test_division_department_section_hierarchy():
     รหัสพนักงานผู้ขอ: 10001
     ส่วน: ส่วนงานพัฒนา
     """
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         MockReader.return_value.pages = [page3]
         MockReader.return_value.get_fields.return_value = None
         record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
@@ -482,7 +482,7 @@ def test_detect_request_type_all_categories():
     Ref No: REQ-101
     ✓ ขอเพิ่ม/เปลี่ยนสิทธิ์
     """
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         MockReader.return_value.pages = [page_add]
         MockReader.return_value.get_fields.return_value = None
         record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))
@@ -493,7 +493,7 @@ def test_detect_request_type_all_categories():
     Ref No: REQ-102
     [x] ขอยกเลิกผู้ใช้
     """
-    with patch("app.form_parser.PdfReader") as MockReader:
+    with patch("app.parsers.pdf_form.parser.PdfReader") as MockReader:
         MockReader.return_value.pages = [page_del]
         MockReader.return_value.get_fields.return_value = None
         record = parse_form_pdf(io.BytesIO(b"%PDF-1.4 test"))

@@ -645,19 +645,17 @@ def test_paolo_sync_worker_filters_non_itu_rows():
     with (
         patch.object(service.session, "login", return_value=(True, "ok")),
         patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch("app.services.sync.runner.get_record_by_ref_no", return_value=None),
         patch(
-            "app.services.automate_sync_service.get_record_by_ref_no", return_value=None
-        ),
-        patch(
-            "app.services.automate_sync_service.parse_printable_html",
+            "app.services.sync.runner.parse_printable_html",
             side_effect=lambda *a, **kw: next(parse_results),
         ),
         patch(
-            "app.services.automate_sync_service.parse_audit_trails_from_html",
+            "app.services.sync.runner.parse_audit_trails_from_html",
             return_value=[],
         ),
         patch(
-            "app.services.automate_sync_service.save_or_update_batch", return_value=1
+            "app.services.sync.runner.save_or_update_batch", return_value=1
         ) as mock_save,
     ):
         service._run_sync_worker(q)
@@ -716,7 +714,7 @@ def test_discover_datatables_ajax_and_pagination():
 
     import httpx
 
-    from app.services.automate_sync_service import _discover_datatables_ajax
+    from app.services.sync.html_parser import _discover_datatables_ajax
 
     page_html = """
     <html><body>
@@ -773,11 +771,9 @@ def test_discover_datatables_ajax_and_pagination():
     with (
         patch.object(service.session, "login", return_value=(True, "ok")),
         patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch("app.services.sync.runner.get_record_by_ref_no", return_value=None),
         patch(
-            "app.services.automate_sync_service.get_record_by_ref_no", return_value=None
-        ),
-        patch(
-            "app.services.automate_sync_service.save_or_update_batch", return_value=1
+            "app.services.sync.runner.save_or_update_batch", return_value=1
         ) as mock_save,
     ):
         service._run_sync_worker(q)
@@ -940,11 +936,9 @@ def test_load_more_fallback_cursor_pagination():
     with (
         patch.object(service.session, "login", return_value=(True, "ok")),
         patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch("app.services.sync.runner.get_record_by_ref_no", return_value=None),
         patch(
-            "app.services.automate_sync_service.get_record_by_ref_no", return_value=None
-        ),
-        patch(
-            "app.services.automate_sync_service.save_or_update_batch", return_value=1
+            "app.services.sync.runner.save_or_update_batch", return_value=1
         ) as mock_save,
     ):
         service._run_sync_worker(q)

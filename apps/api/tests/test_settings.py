@@ -141,7 +141,7 @@ def test_auto_sync_settings_crud_and_scheduler_tick(client: TestClient):
 
     # Manual trigger endpoint uses saved credentials
     with patch(
-        "app.routers.settings.job_manager.start", return_value=fake_job
+        "app.services.settings_service.job_manager.start", return_value=fake_job
     ) as mock_trigger:
         fake_job.to_dict.return_value = {"id": "auto-job-1", "status": "running"}
         res_trigger = client.post("/api/v1/settings/auto-sync/trigger", headers=headers)
