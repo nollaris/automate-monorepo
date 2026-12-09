@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- **Phase 7 (Documentation Sync)**:
+  - Updated `README.md` architecture diagram, worker run instructions, and configuration table to reflect the PostgreSQL-backed `app.worker` and `httpx` + `BeautifulSoup` sync pipeline.
+  - Updated `AGENTS.md` with new layering boundaries, `packages/ui/*` & `.docker/*` protection rules, centralized config/secret rules, and corrected `.agents/plans/*_plan.md` path.
+
 ### Security
 - **Phase 6 (Key Separation, DDL Lifecycle & Auto-Sync Credential Clearing)**:
   - Added dedicated `PORTAL_SECRET_KEY` and `CITIZEN_ID_KEY` in `apps/api/app/core/config.py` and `apps/api/app/db/security.py` with automatic fallback decryption to `SECRET_KEY` during rotation.

@@ -66,7 +66,7 @@ pnpm generate:client  # Export apps/api/openapi.json and regenerate packages/api
 
 ## Coding Conventions
 
-- **API Layers**: Thin routers (`apps/api/app/routers/requests.py`) -> domain logic in `app/services/` (`request_service.py`) -> raw `psycopg` SQL in `app/db/` (`connection.py`, `requests.py`), re-exported by `app/database.py`.
+- **API Layers**: Thin routers (`apps/api/app/routers/*.py`) -> domain logic in `app/services/` (including modular `app/services/sync/`) -> raw `psycopg` SQL in `app/db/` (`connection.py`, `requests.py`), re-exported by `app/database.py`, and PDF parsing in `app/parsers/pdf_form/`. `app/worker.py` may import `services/sync`, `db`, and `queue`, **never** `fastapi` or `routers/`.
 - **API Envelope & Errors**: Return `ApiResponse[T]` via `api_success()` (`app/schemas/common.py`); raise `AppError` subclasses (`app/core/exceptions.py`).
 - **Python Style**: Ruff (`line-length = 88`, `py312`, rules `E, F, I, UP, B`; ignores `E501, B008, B904`).
 - **Web Patterns**: App Router `(app)` / `(auth)` route groups with colocated `_components/`; shared UI in `apps/web/components/` and `@repo/ui`; API wrappers in `apps/web/lib/api/` using `apps/web/lib/api/client.ts` (`authFetch` + token refresh).
@@ -79,9 +79,12 @@ pnpm generate:client  # Export apps/api/openapi.json and regenerate packages/api
 
 ## Do / Don't
 
-- **Do** create a new branch and `.plan/*_plan.md` before editing (see `Required workflow` above).
+- **Do** create a new branch and `.agents/plans/*_plan.md` before editing (see `Required workflow` above).
 - **Do** run `pnpm generate:client` and `pnpm check-types` after modifying FastAPI routes or schemas.
 - **Do** run the API worker (`python -m app.worker`) for background portal sync jobs.
+- **Do** centralize all settings and secrets in `apps/api/app/core/config.py` (`Settings`); never use scattered `os.getenv` calls or insecure secret defaults.
+- **Don't** edit any files inside `packages/ui/` (shadcn/ui); create wrapper components in `apps/web/components/` instead.
+- **Don't** edit `docker-compose.yaml` or `.docker/*` unless explicitly instructed.
 - **Don't** edit generated `packages/api-client/src/schema.d.ts` by hand.
 - **Don't** bypass `apps/web/app/api/[...path]/route.ts` for browser requests; same-origin proxying is required for auth cookies.
 - **Don't** run `pnpm seed:reset` on non-disposable databases (drops schema).
@@ -89,7 +92,7 @@ pnpm generate:client  # Export apps/api/openapi.json and regenerate packages/api
 ## Security & Secrets
 
 - Required env vars (`apps/api/app/core/config.py`): `SECRET_KEY`, `DATABASE_PASSWORD` (or `DATABASE_URL`). `COOKIE_SECURE=true` in HTTPS production.
-- `SECRET_KEY` also derives Fernet encryption and HMAC keys for PDPA `citizen_id` and portal sync credentials (`apps/api/app/db/security.py`); rotating it invalidates stored encrypted values.
+- `PORTAL_SECRET_KEY` and `CITIZEN_ID_KEY` (with fallback to `SECRET_KEY`) derive Fernet encryption and HMAC keys for portal credentials and PDPA `citizen_id` (`apps/api/app/db/security.py`); use `apps/api/scripts/rotate_encryption_keys.py` when rotating keys.
 - Never commit `.env`, `.env.*`, `*.pem`, `*.key`, `*.crt`, or real Paolo portal credentials.
 
 ## Known Issues / Gotchas
@@ -98,7 +101,7 @@ pnpm generate:client  # Export apps/api/openapi.json and regenerate packages/api
 
 ## Workflow
 
-1. Follow `Required workflow` (new Git branch + `.plan/*_plan.md`).
+1. Follow `Required workflow` (new Git branch + `.agents/plans/*_plan.md`).
 2. Implement changes; if API routes/schemas changed, run `pnpm generate:client`.
 3. Run `pnpm lint`, `pnpm check-types`, `pnpm format:check`, and `pnpm test` (with `TEST_DATABASE_URL`).
 4. Update docs if commands, env vars, or architecture changed.
