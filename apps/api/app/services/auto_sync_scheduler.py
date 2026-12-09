@@ -5,12 +5,12 @@ import threading
 from datetime import UTC, datetime
 
 from .. import database as db
+from ..core.config import get_settings
+from ..db.connection import get_db_connection
 from ..queue.sync_queue import DuplicateAutoJobError
 from .sync_jobs import job_manager
 
 logger = logging.getLogger(__name__)
-
-_POLL_INTERVAL_SECONDS = 30.0
 
 
 class AutoSyncScheduler:
@@ -44,17 +44,31 @@ class AutoSyncScheduler:
         if thread is not None and thread.is_alive():
             thread.join(timeout=3.0)
 
-    def notify(self) -> None:
-        """Wakes the scheduler immediately after settings are updated."""
+    def wake_local(self) -> None:
+        """Wakes the local scheduler thread without emitting a DB notification."""
         self._wake_event.set()
 
+    def notify(self) -> None:
+        """Wakes local and worker-process schedulers after settings are updated."""
+        self._wake_event.set()
+        try:
+            conn = get_db_connection()
+            try:
+                conn.execute("NOTIFY settings_updated, 'auto_sync'")
+                conn.commit()
+            finally:
+                conn.close()
+        except Exception:
+            logger.debug("Best-effort NOTIFY settings_updated failed", exc_info=True)
+
     def _run_loop(self) -> None:
+        poll_seconds = get_settings().AUTO_SYNC_POLL_SECONDS
         while not self._stop_event.is_set():
             try:
                 self.tick()
             except Exception:
                 logger.exception("Auto-sync scheduler tick failed")
-            self._wake_event.wait(timeout=_POLL_INTERVAL_SECONDS)
+            self._wake_event.wait(timeout=poll_seconds)
             self._wake_event.clear()
 
     def tick(self) -> bool:

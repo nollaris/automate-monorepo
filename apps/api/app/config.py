@@ -1,13 +1,9 @@
 """Compatibility facade for `app.core.config`."""
 
 from .core.config import (  # noqa: F401
-    ADMIN_USERNAME,
     API_DIR,
     APP_DIR,
     MONOREPO_ROOT,
-    PAOLO_AUTH_URL,
-    PAOLO_BASE_URL,
-    PAOLO_SKIP_EXISTING,
     Settings,
     get_settings,
     load_env,
@@ -18,7 +14,11 @@ settings = get_settings()
 
 SECRET_KEY = settings.SECRET_KEY
 
+ADMIN_USERNAME = settings.ADMIN_USERNAME
 ADMIN_PASSWORD = settings.ADMIN_PASSWORD
+PAOLO_BASE_URL = settings.PAOLO_BASE_URL
+PAOLO_AUTH_URL = settings.PAOLO_AUTH_URL
+PAOLO_SKIP_EXISTING = settings.PAOLO_SKIP_EXISTING
 
 COOKIE_SECURE = settings.COOKIE_SECURE
 JWT_ALGORITHM = settings.JWT_ALGORITHM

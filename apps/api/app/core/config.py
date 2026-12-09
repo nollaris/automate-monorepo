@@ -36,7 +36,7 @@ def load_env(env_path: str | None = None) -> None:
                 pass
 
 
-# Hardcoded internal defaults (not exposed as user-configurable env settings)
+# Legacy module-level defaults kept for compatibility; prefer `get_settings()`
 ADMIN_USERNAME = "admin"
 PAOLO_BASE_URL = "https://automate.paolohospital.com"
 PAOLO_AUTH_URL = "https://automate-auth.phyathai.com"
@@ -54,6 +54,7 @@ class Settings(BaseSettings):
 
     SECRET_KEY: str = ""
 
+    ADMIN_USERNAME: str = "admin"
     ADMIN_PASSWORD: str = ""
 
     COOKIE_SECURE: bool = False
@@ -63,19 +64,34 @@ class Settings(BaseSettings):
     CORS_ORIGINS: str = ""
     NEXT_PUBLIC_URL: str = ""
 
-    DATABASE_HOST: str = ""
-    DATABASE_PORT: str = ""
-    DATABASE_USER: str = ""
+    DATABASE_HOST: str = "localhost"
+    DATABASE_PORT: str = "5432"
+    DATABASE_USER: str = "automate"
     DATABASE_PASSWORD: str = ""
-    DATABASE_NAME: str = ""
+    DATABASE_NAME: str = "automate"
     DATABASE_URL: str | None = None
+
+    PAOLO_BASE_URL: str = "https://automate.paolohospital.com"
+    PAOLO_AUTH_URL: str = "https://automate-auth.phyathai.com"
+    PAOLO_SKIP_EXISTING: bool = True
 
     SYNC_MAX_QUEUED: int = 5
     SYNC_HEARTBEAT_SECONDS: int = 10
     SYNC_STALE_SECONDS: int = 90
     SYNC_POLL_SECONDS: float = 3.0
     SYNC_LOG_MAX_LINES: int = 300
+    AUTO_SYNC_POLL_SECONDS: float = 30.0
+    LOG_CLEANUP_POLL_SECONDS: float = 60.0
     ENABLE_INPROCESS_SCHEDULERS: bool = False
+
+    DATA_TABLE_RATE_LIMIT: int = 60
+    DATA_TABLE_RATE_WINDOW: float = 10.0
+    AUTH_LOGIN_RATE_LIMIT: int = 10
+    AUTH_LOGIN_RATE_WINDOW: float = 60.0
+    AUTH_REFRESH_RATE_LIMIT: int = 30
+    AUTH_REFRESH_RATE_WINDOW: float = 60.0
+    UPLOAD_RATE_LIMIT: int = 20
+    UPLOAD_RATE_WINDOW: float = 60.0
 
     @model_validator(mode="after")
     def validate_and_build_settings(self) -> "Settings":
@@ -89,6 +105,16 @@ class Settings(BaseSettings):
                 raise RuntimeError(
                     "DATABASE_PASSWORD environment variable is required to build DATABASE_URL."
                 )
+            for field_name in (
+                "DATABASE_HOST",
+                "DATABASE_PORT",
+                "DATABASE_USER",
+                "DATABASE_NAME",
+            ):
+                if not str(getattr(self, field_name, "")).strip():
+                    raise RuntimeError(
+                        f"{field_name} environment variable must not be empty when DATABASE_URL is unset."
+                    )
             encoded_user = quote_plus(self.DATABASE_USER)
             encoded_pass = quote_plus(self.DATABASE_PASSWORD)
             self.DATABASE_URL = (

@@ -263,6 +263,7 @@ def _wait_for_notify_or_timeout(
         try:
             listen_conn = psycopg.connect(config.DATABASE_URL, autocommit=True)
             listen_conn.execute("LISTEN sync_jobs")
+            listen_conn.execute("LISTEN settings_updated")
         except Exception:
             logger.warning("Unable to open LISTEN connection; falling back to polling")
             stop_event.wait(timeout=timeout_seconds)
@@ -270,7 +271,15 @@ def _wait_for_notify_or_timeout(
 
     try:
         gen = listen_conn.notifies(timeout=timeout_seconds, stop_after=1)
-        for _ in gen:
+        for note in gen:
+            if note.channel == "settings_updated":
+                if note.payload == "auto_sync":
+                    auto_sync_scheduler.wake_local()
+                elif note.payload == "log_cleanup":
+                    log_cleanup_scheduler.wake_local()
+                else:
+                    auto_sync_scheduler.wake_local()
+                    log_cleanup_scheduler.wake_local()
             break
         return listen_conn
     except Exception:
