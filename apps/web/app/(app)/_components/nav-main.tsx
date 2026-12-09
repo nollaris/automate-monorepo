@@ -39,7 +39,7 @@ export function NavMain({
           const Icon = item.icon;
           const isActive = item.exact
             ? pathname === item.url
-            : pathname.startsWith(item.url);
+            : pathname === item.url || pathname.startsWith(`${item.url}/`);
 
           return (
             <SidebarMenuItem key={item.url}>

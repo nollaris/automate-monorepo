@@ -37,7 +37,6 @@ import {
 } from "@repo/ui/components/alert-dialog";
 import { FileSpreadsheet, Upload, UserCheck } from "lucide-react";
 
-const VALID_STATUSES = ["all", "pending", "completed"] as const;
 const VALID_SCOPES = [
   "all",
   "ad",
@@ -101,9 +100,9 @@ function parseSortOption(sortOption: RequestSortOption): {
 }
 
 function buildRequestsQueryString(options: {
+  basePath: string;
   page: number;
   search: string;
-  statusFilter: "all" | "pending" | "completed";
   scopeFilter: RequestScopeFilter;
   hospitalFilter: string;
   assigneeFilter?: string;
@@ -117,9 +116,6 @@ function buildRequestsQueryString(options: {
     } else {
       params.set("qb", encodeBase64Url(options.search));
     }
-  }
-  if (options.statusFilter !== "all") {
-    params.set("status", options.statusFilter);
   }
   if (options.scopeFilter !== "all") {
     params.set("scope", options.scopeFilter);
@@ -141,19 +137,28 @@ function buildRequestsQueryString(options: {
     params.set("sort", options.sortOption);
   }
   const qs = params.toString();
-  return qs ? `/requests?${qs}` : "/requests";
+  return qs ? `${options.basePath}?${qs}` : options.basePath;
 }
 
-export default function RequestsPage() {
+export interface RequestsQueueProps {
+  mode?: "pending" | "history";
+}
+
+export default function RequestsPage({
+  mode = "pending",
+}: RequestsQueueProps = {}) {
+  const isHistory = mode === "history";
+  const fixedStatus: "pending" | "completed" = isHistory
+    ? "completed"
+    : "pending";
+  const basePath = isHistory ? "/history" : "/requests";
+
   const { user } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "pending" | "completed"
-  >("all");
   const [scopeFilter, setScopeFilter] = useState<RequestScopeFilter>("all");
   const [hospitalFilter, setHospitalFilter] = useState("all");
   const [assigneeFilter, setAssigneeFilter] = useState("all");
@@ -179,13 +184,6 @@ export default function RequestsPage() {
     } else if (urlQ !== null) {
       setSearch(urlQ);
     }
-    const urlStatus = params.get("status");
-    if (
-      urlStatus &&
-      (VALID_STATUSES as readonly string[]).includes(urlStatus)
-    ) {
-      setStatusFilter(urlStatus as "all" | "pending" | "completed");
-    }
     const urlScope = params.get("scope");
     if (urlScope && (VALID_SCOPES as readonly string[]).includes(urlScope)) {
       setScopeFilter(urlScope as RequestScopeFilter);
@@ -208,9 +206,9 @@ export default function RequestsPage() {
   useEffect(() => {
     if (!hasInitializedUrlRef.current) return;
     const targetUrl = buildRequestsQueryString({
+      basePath,
       page,
       search: debouncedSearch,
-      statusFilter,
       scopeFilter,
       hospitalFilter,
       assigneeFilter,
@@ -221,9 +219,9 @@ export default function RequestsPage() {
       window.history.replaceState(null, "", targetUrl);
     }
   }, [
+    basePath,
     page,
     debouncedSearch,
-    statusFilter,
     scopeFilter,
     hospitalFilter,
     assigneeFilter,
@@ -248,7 +246,7 @@ export default function RequestsPage() {
       page,
       limit: 20,
       q: debouncedSearch,
-      status: statusFilter,
+      status: fixedStatus,
       scope: scopeFilter,
       hospital: hospitalFilter,
       assignee: isOperator ? undefined : assigneeFilter,
@@ -258,7 +256,7 @@ export default function RequestsPage() {
     [
       page,
       debouncedSearch,
-      statusFilter,
+      fixedStatus,
       scopeFilter,
       hospitalFilter,
       assigneeFilter,
@@ -291,11 +289,11 @@ export default function RequestsPage() {
   const summaryParams = useMemo(
     () => ({
       q: debouncedSearch,
-      status: statusFilter,
+      status: fixedStatus,
       hospital: hospitalFilter,
       assignee: isOperator ? undefined : assigneeFilter,
     }),
-    [debouncedSearch, statusFilter, hospitalFilter, isOperator, assigneeFilter],
+    [debouncedSearch, fixedStatus, hospitalFilter, isOperator, assigneeFilter],
   );
 
   const { data: summaryData } = useQuery({
@@ -328,23 +326,25 @@ export default function RequestsPage() {
       }>(listQueryKey);
 
       if (previousList) {
+        const nextRecords = previousList.records.filter(
+          (r) => r["Ref No"] !== ref_no,
+        );
+        const removedCount = previousList.records.length - nextRecords.length;
+        const nextTotal = Math.max(0, previousList.total - removedCount);
         queryClient.setQueryData(listQueryKey, {
           ...previousList,
-          records: previousList.records.map((r) => {
-            if (r["Ref No"] !== ref_no) return r;
-            const nextStatus: "pending" | "completed" =
-              r.status === "completed" ? "pending" : "completed";
-            return {
-              ...r,
-              status: nextStatus,
-              completed_by:
-                nextStatus === "completed" ? (user?.id ?? null) : null,
-              completed_by_username:
-                nextStatus === "completed" ? (user?.username ?? null) : null,
-              completed_at:
-                nextStatus === "completed" ? new Date().toISOString() : null,
-            };
-          }),
+          records: nextRecords,
+          total: nextTotal,
+          meta: previousList.meta
+            ? {
+                ...previousList.meta,
+                total: Math.max(
+                  0,
+                  (previousList.meta.total ?? previousList.total) -
+                    removedCount,
+                ),
+              }
+            : undefined,
         });
       }
 
@@ -356,6 +356,11 @@ export default function RequestsPage() {
       }
     },
     onSuccess: (_res, ref_no) => {
+      setActionNotice(
+        isHistory
+          ? `Reopened request ${ref_no} as Pending.`
+          : `Marked request ${ref_no} as Provisioned.`,
+      );
       queryClient.invalidateQueries({ queryKey: requestKeys.detail(ref_no) });
       queryClient.invalidateQueries({
         queryKey: requestKeys.auditTrails(ref_no),
@@ -405,13 +410,6 @@ export default function RequestsPage() {
     setPage(1);
   };
 
-  const handleStatusFilterChange = (
-    nextStatus: "all" | "pending" | "completed",
-  ) => {
-    setStatusFilter(nextStatus);
-    setPage(1);
-  };
-
   const handleScopeFilterChange = (nextScope: RequestScopeFilter) => {
     setScopeFilter(nextScope);
     setPage(1);
@@ -432,7 +430,6 @@ export default function RequestsPage() {
     setScopeFilter("all");
     setHospitalFilter("all");
     setAssigneeFilter("all");
-    setStatusFilter("all");
     setSortOption("ref_no_asc");
     setPage(1);
   };
@@ -452,18 +449,18 @@ export default function RequestsPage() {
   const currentListUrl = useMemo(
     () =>
       buildRequestsQueryString({
+        basePath,
         page,
         search: debouncedSearch,
-        statusFilter,
         scopeFilter,
         hospitalFilter,
         assigneeFilter,
         sortOption,
       }),
     [
+      basePath,
       page,
       debouncedSearch,
-      statusFilter,
       scopeFilter,
       hospitalFilter,
       assigneeFilter,
@@ -473,12 +470,12 @@ export default function RequestsPage() {
 
   const getViewHref = useCallback(
     (identifier: string | number) => {
-      const base = `/requests/${encodeURIComponent(String(identifier))}`;
-      return currentListUrl !== "/requests"
+      const base = `${basePath}/${encodeURIComponent(String(identifier))}`;
+      return currentListUrl !== basePath
         ? `${base}?returnTo=${encodeURIComponent(currentListUrl)}`
         : base;
     },
-    [currentListUrl],
+    [basePath, currentListUrl],
   );
 
   const handleRowClick = (record: RequestRecord) => {
@@ -496,18 +493,22 @@ export default function RequestsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-            Provisioning Desk
+            {isHistory ? "Requests History" : "Provisioning Desk"}
           </h1>
           <p className="text-xs text-muted-foreground">
-            {isOperator
-              ? "Access requests assigned to your responsible hospitals"
-              : "Active Directory & Exchange mailbox provisioning queue"}
+            {isHistory
+              ? isOperator
+                ? "Closed access requests for your responsible hospitals"
+                : "Completed and closed access provisioning requests"
+              : isOperator
+                ? "Pending access requests assigned to your responsible hospitals"
+                : "Pending Active Directory & Exchange mailbox provisioning queue"}
           </p>
         </div>
 
         {/* Primary Workbench Actions */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {isAdmin && (
+          {!isHistory && isAdmin && (
             <Button
               type="button"
               variant="outline"
@@ -535,7 +536,7 @@ export default function RequestsPage() {
             <FileSpreadsheet data-icon="inline-start" />
             <span>Export CSV</span>
           </Button>
-          {canEdit && (
+          {!isHistory && canEdit && (
             <Button
               type="button"
               size="sm"
@@ -602,6 +603,8 @@ export default function RequestsPage() {
           getViewHref={getViewHref}
           canEdit={canEdit}
           canReopen={user?.role === "admin"}
+          mode={mode}
+          hideStatusFilter
           isAdmin={isAdmin}
           exportUrl={exportUrl}
           page={page}
@@ -610,8 +613,7 @@ export default function RequestsPage() {
           onPageChange={handlePageChange}
           onSearchChange={handleSearchChange}
           searchValue={search}
-          statusFilter={statusFilter}
-          onStatusFilterChange={handleStatusFilterChange}
+          statusFilter={fixedStatus}
           scopeFilter={scopeFilter}
           onScopeFilterChange={handleScopeFilterChange}
           hospitalFilter={hospitalFilter}

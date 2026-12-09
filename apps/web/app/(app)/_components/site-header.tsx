@@ -17,6 +17,7 @@ export function SiteHeader() {
   const getSectionName = () => {
     if (pathname === "/") return "Dashboard Overview";
     if (pathname.startsWith("/requests")) return "Requests Queue";
+    if (pathname.startsWith("/history")) return "Requests History";
     if (pathname.startsWith("/sync")) return "Portal Sync";
     if (pathname.startsWith("/users")) return "Users";
     if (pathname.startsWith("/logs")) return "Audit Logs";
