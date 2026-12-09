@@ -1152,36 +1152,6 @@ def _extract_rows_from_datatables_json(
     return rows, total
 
 
-def _extract_card_rows(html_text: str) -> tuple[list[dict[str, str]], str | None]:
-    """
-    Parses `.form-card` elements returned by `/th/Task/LoadMore`, returning
-    `(rows, last_modified)` for cursor-based pagination.
-    """
-    soup = BeautifulSoup(html_text, "html.parser")
-    cards = soup.select(".form-card")
-    rows: list[dict[str, str]] = []
-    last_modified: str | None = None
-
-    for card in cards:
-        raw_row_text = card.get_text("\n", strip=True)
-        row_text = re.sub(r"\s+", " ", raw_row_text).strip()
-        if not row_text:
-            continue
-        data_url = (card.get("data-url") or "").strip()
-        rows.append(
-            {
-                "row_text": row_text,
-                "raw_row_text": raw_row_text,
-                "data_url": data_url,
-            }
-        )
-        mod = (card.get("data-modified") or "").strip()
-        if mod:
-            last_modified = mod
-
-    return rows, last_modified
-
-
 def parse_audit_trails_from_html(html_text: str) -> list[dict[str, Any]]:
     """Extracts Audit Trails table rows from the modal / JsonForm HTML."""
     soup = BeautifulSoup(html_text, "html.parser")

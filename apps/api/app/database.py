@@ -35,12 +35,6 @@ from .db.auto_sync import (  # noqa: F401
     mark_auto_sync_last_run,
     upsert_auto_sync_settings,
 )
-from .db.log_retention import (  # noqa: F401
-    RETENTION_LIMITS,
-    get_log_retention_settings,
-    run_log_retention_cleanup,
-    upsert_log_retention_settings,
-)
 from .db.common import (  # noqa: F401
     ACCOUNT_TYPE_KEY_MAP,
     COLUMNS,

@@ -4,8 +4,6 @@ Dynamically locates sections, spatial coordinates, and checkboxes across all pag
 without any hardcoded page indices or demo-specific conditions.
 """
 
-import csv
-import os
 import re
 import sys
 from typing import BinaryIO
@@ -1073,33 +1071,3 @@ def parse_form_pdf(pdf_source: str | BinaryIO) -> dict[str, str]:
     result["โรงพยาบาล"] = "No Data" if is_empty_or_no_data(hosp) else hosp
 
     return result
-
-
-def export_forms_to_csv(
-    forms_data: list[dict[str, str]], output_csv: str = "Test.csv", mode: str = "w"
-) -> int:
-    file_exists = os.path.exists(output_csv)
-    write_header = (
-        (mode == "w") or (not file_exists) or (os.path.getsize(output_csv) == 0)
-    )
-
-    with open(output_csv, mode=mode, newline="", encoding="utf-8-sig") as f:
-        writer = csv.DictWriter(f, fieldnames=COLUMNS)
-        if write_header:
-            writer.writeheader()
-        for row in forms_data:
-            clean_row = {col: row.get(col, "") for col in COLUMNS}
-            writer.writerow(clean_row)
-
-    return len(forms_data)
-
-
-if __name__ == "__main__":
-    import json
-
-    if len(sys.argv) < 2:
-        print("Usage: python form_parser.py <path_to_pdf>")
-        sys.exit(1)
-    target = sys.argv[1]
-    res = parse_form_pdf(target)
-    print(json.dumps(res, indent=2, ensure_ascii=False))

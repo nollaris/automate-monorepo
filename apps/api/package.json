@@ -17,6 +17,6 @@
     "format": "node scripts/venv.mjs run ruff format .",
     "format:check": "node scripts/venv.mjs run ruff format --check .",
     "test": "node scripts/venv.mjs run pytest",
-    "clean": "rimraf --glob \".turbo\" \"**/.turbo\" \".venv\" \"**/__pycache__\" \"**/*.pyc\" \".pytest_cache\" \".ruff_cache\" \"test-results\" \"playwright-report\" \"*.log\""
+    "clean": "rimraf --glob \".turbo\" \"**/.turbo\" \".venv\" \"**/__pycache__\" \"**/*.pyc\" \".pytest_cache\" \".ruff_cache\" \"test-results\" \"*.log\""
   }
 }
