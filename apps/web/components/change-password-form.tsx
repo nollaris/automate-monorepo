@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/app/_lib/auth-context";
 import { authService } from "@/lib/api";
 import { generateRandomPassword } from "@/lib/password";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   changePasswordSchema,
   type ChangePasswordFormValues,
@@ -107,7 +108,7 @@ export function ChangePasswordForm({
 
   const handleCopy = () => {
     if (!newPasswordValue) return;
-    navigator.clipboard.writeText(newPasswordValue);
+    void copyToClipboard(newPasswordValue);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

@@ -20,7 +20,7 @@ import { requestKeys } from "@/lib/query-keys";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { RequestRecord } from "@/types";
 import { RequestsTable, type RequestSortOption } from "./requests-table";
-import { StatusConfirmModal } from "./status-confirm-modal";
+import { StatusConfirmModal } from "@/components/status-confirm-modal";
 import { UploadModal } from "./upload-modal";
 import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";

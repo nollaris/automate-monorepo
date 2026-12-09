@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Phase 4 (Web Shared Components & Helper Consolidation)**:
+  - Moved shared components `change-password-form.tsx` and `status-confirm-modal.tsx` into `apps/web/components/` and updated all imports without touching `packages/ui/`.
+  - Consolidated `sanitizeSyncLogLine` into `apps/web/lib/sync.ts` and clipboard writes into `apps/web/lib/clipboard.ts`.
 - **Phase 3 (API Module Splitting & Layering)**:
   - Split `apps/api/app/services/automate_sync_service.py` into `apps/api/app/services/sync/` (`models.py`, `session.py`, `html_parser.py`, `runner.py`) with a compatibility re-export facade.
   - Split `apps/api/app/form_parser.py` into `apps/api/app/parsers/pdf_form/` (`text_utils.py`, `extractors.py`, `parser.py`) with a compatibility re-export facade.

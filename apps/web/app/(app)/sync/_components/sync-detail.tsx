@@ -32,7 +32,7 @@ import {
   getStatusVariant,
   getSuccessFailureCounts,
 } from "./columns";
-import { sanitizeSyncLogLine } from "./sync-stage-stepper";
+import { sanitizeSyncLogLine } from "@/lib/sync";
 import { ArrowLeft, Check, Copy, ShieldAlert, Terminal } from "lucide-react";
 
 function formatDuration(startedAt?: string | null, finishedAt?: string | null) {
