@@ -53,6 +53,9 @@ class Settings(BaseSettings):
     )
 
     SECRET_KEY: str = ""
+    PORTAL_SECRET_KEY: str = ""
+    CITIZEN_ID_KEY: str = ""
+    RUN_DB_MIGRATIONS: bool = True
 
     ADMIN_USERNAME: str = "admin"
     ADMIN_PASSWORD: str = ""

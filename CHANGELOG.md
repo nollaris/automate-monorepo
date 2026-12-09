@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **Phase 6 (Key Separation, DDL Lifecycle & Auto-Sync Credential Clearing)**:
+  - Added dedicated `PORTAL_SECRET_KEY` and `CITIZEN_ID_KEY` in `apps/api/app/core/config.py` and `apps/api/app/db/security.py` with automatic fallback decryption to `SECRET_KEY` during rotation.
+  - Added idempotent key-rotation CLI `apps/api/scripts/rotate_encryption_keys.py` (supports `--rollback`).
+  - Added `RUN_DB_MIGRATIONS` setting and standalone `apps/api/app/db/migrate.py` entrypoint (`python -m app.db.migrate`) so DDL can be separated from runtime API/worker processes.
+  - Added `clear_credentials` support in `AutoSyncSettingsUpdateRequest`, `db/auto_sync.py`, `settings_service.py`, and a "Clear Credentials" action in `auto-sync-card.tsx` (regenerated OpenAPI & `@repo/api-client`).
+
 ### Changed
 - **Phase 5 (Centralized Config & Cross-Process Scheduler Sync)**:
   - Centralized `ADMIN_USERNAME`, `PAOLO_BASE_URL`, `PAOLO_AUTH_URL`, `PAOLO_SKIP_EXISTING`, scheduler poll intervals, and `rate_limit.py` limits into `apps/api/app/core/config.py` (`Settings`), with strict validation for `DATABASE_HOST`/`PORT`/`USER`/`NAME`.

@@ -2394,7 +2394,7 @@
           "System Settings"
         ],
         "summary": "Clear All Requests Setting",
-        "description": "Clears all records in the user_requests table.\nAdmin only, audited.",
+        "description": "Clears all records in the user_requests table (Admin only, audited).",
         "operationId": "clear_all_requests_setting_api_v1_settings_database_clear_requests_post",
         "responses": {
           "200": {
@@ -2421,7 +2421,7 @@
           "System Settings"
         ],
         "summary": "Clear Audit Logs Setting",
-        "description": "Clears audit logs, optionally filtered by age.\nAdmin only, audited.",
+        "description": "Clears audit logs, optionally filtered by age (Admin only, audited).",
         "operationId": "clear_audit_logs_setting_api_v1_settings_database_clear_logs_post",
         "requestBody": {
           "content": {
@@ -2468,7 +2468,7 @@
           "System Settings"
         ],
         "summary": "Clear Sync History Setting",
-        "description": "Clears all sync job records from sync_history.\nAdmin only, audited.",
+        "description": "Clears all sync job records from sync_history (Admin only, audited).",
         "operationId": "clear_sync_history_setting_api_v1_settings_database_clear_sync_history_post",
         "responses": {
           "200": {
@@ -2495,7 +2495,7 @@
           "System Settings"
         ],
         "summary": "Reset Database Setting",
-        "description": "Resets application data (user_requests, sync_history).\nAdmin only, audited.",
+        "description": "Resets application data (user_requests, sync_history) (Admin only, audited).",
         "operationId": "reset_database_setting_api_v1_settings_database_reset_post",
         "responses": {
           "200": {
@@ -3641,6 +3641,11 @@
               }
             ],
             "title": "Portal Password"
+          },
+          "clear_credentials": {
+            "type": "boolean",
+            "title": "Clear Credentials",
+            "default": false
           }
         },
         "type": "object",

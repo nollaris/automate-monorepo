@@ -77,6 +77,7 @@ export interface AutoSyncSettingsUpdatePayload {
   interval_minutes: number;
   portal_username: string;
   portal_password?: string | null;
+  clear_credentials?: boolean;
 }
 
 export const settingsService = {

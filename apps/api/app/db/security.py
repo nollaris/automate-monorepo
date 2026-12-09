@@ -1,4 +1,4 @@
-"""Citizen ID encryption and HMAC helpers (PDPA)."""
+"""Citizen ID encryption, portal credential encryption, and HMAC helpers (PDPA)."""
 
 import base64
 import hashlib
@@ -7,23 +7,38 @@ import re
 
 from cryptography.fernet import Fernet, InvalidToken
 
-from .. import config
+from ..core.config import get_settings
 
 
-def _resolve_pepper_bytes() -> bytes:
-    """Derives citizen ID HMAC key bytes deterministically from SECRET_KEY."""
+def _get_citizen_id_secret() -> str:
+    s = get_settings()
+    return s.CITIZEN_ID_KEY.strip() or s.SECRET_KEY
+
+
+def _get_portal_secret() -> str:
+    s = get_settings()
+    return s.PORTAL_SECRET_KEY.strip() or s.SECRET_KEY
+
+
+def _derive_fernet(secret: str, purpose: bytes) -> Fernet:
+    key_bytes = hmac.new(secret.encode("utf-8"), purpose, hashlib.sha256).digest()
+    return Fernet(base64.urlsafe_b64encode(key_bytes))
+
+
+def _resolve_pepper_bytes(secret_override: str | None = None) -> bytes:
+    """Derives citizen ID HMAC key bytes deterministically from CITIZEN_ID_KEY (or SECRET_KEY)."""
+    secret = secret_override or _get_citizen_id_secret()
     derived = hmac.new(
-        config.SECRET_KEY.encode("utf-8"), b"citizen_id_pepper_v1", hashlib.sha256
+        secret.encode("utf-8"), b"citizen_id_pepper_v1", hashlib.sha256
     ).hexdigest()
     return derived.encode("utf-8")
 
 
-def _get_citizen_id_fernet() -> Fernet:
-    """Derives a Fernet encryption key deterministically from SECRET_KEY."""
-    key_bytes = hmac.new(
-        config.SECRET_KEY.encode("utf-8"), b"citizen_id_enc_v1", hashlib.sha256
-    ).digest()
-    return Fernet(base64.urlsafe_b64encode(key_bytes))
+def _get_citizen_id_fernet(secret_override: str | None = None) -> Fernet:
+    """Derives a Fernet encryption key deterministically from CITIZEN_ID_KEY (or SECRET_KEY)."""
+    return _derive_fernet(
+        secret_override or _get_citizen_id_secret(), b"citizen_id_enc_v1"
+    )
 
 
 def encrypt_citizen_id(raw_citizen_id: str | None) -> str | None:
@@ -36,25 +51,32 @@ def encrypt_citizen_id(raw_citizen_id: str | None) -> str | None:
 
 
 def decrypt_citizen_id(encrypted_citizen_id: str | None) -> str | None:
-    """Decrypts stored citizen_id for authorized backend responses."""
+    """Decrypts stored citizen_id, falling back to SECRET_KEY during key rotation."""
     if not encrypted_citizen_id:
         return None
+    token = encrypted_citizen_id.encode("utf-8")
+    primary_secret = _get_citizen_id_secret()
     try:
-        return (
-            _get_citizen_id_fernet()
-            .decrypt(encrypted_citizen_id.encode("utf-8"))
-            .decode("utf-8")
-        )
+        return _get_citizen_id_fernet(primary_secret).decrypt(token).decode("utf-8")
     except InvalidToken:
+        fallback_secret = get_settings().SECRET_KEY
+        if fallback_secret and fallback_secret != primary_secret:
+            try:
+                return (
+                    _get_citizen_id_fernet(fallback_secret)
+                    .decrypt(token)
+                    .decode("utf-8")
+                )
+            except InvalidToken:
+                return None
         return None
 
 
-def _get_portal_secret_fernet() -> Fernet:
-    """Derives a Fernet encryption key for portal sync credentials from SECRET_KEY."""
-    key_bytes = hmac.new(
-        config.SECRET_KEY.encode("utf-8"), b"portal_secret_enc_v1", hashlib.sha256
-    ).digest()
-    return Fernet(base64.urlsafe_b64encode(key_bytes))
+def _get_portal_secret_fernet(secret_override: str | None = None) -> Fernet:
+    """Derives a Fernet encryption key for portal sync credentials."""
+    return _derive_fernet(
+        secret_override or _get_portal_secret(), b"portal_secret_enc_v1"
+    )
 
 
 def encrypt_portal_password(raw_password: str | None) -> str | None:
@@ -69,16 +91,24 @@ def encrypt_portal_password(raw_password: str | None) -> str | None:
 
 
 def decrypt_portal_password(encrypted_password: str | None) -> str | None:
-    """Decrypts stored portal password for internal auto-sync scheduler use."""
+    """Decrypts stored portal password, falling back to SECRET_KEY during rotation."""
     if not encrypted_password:
         return None
+    token = encrypted_password.encode("utf-8")
+    primary_secret = _get_portal_secret()
     try:
-        return (
-            _get_portal_secret_fernet()
-            .decrypt(encrypted_password.encode("utf-8"))
-            .decode("utf-8")
-        )
+        return _get_portal_secret_fernet(primary_secret).decrypt(token).decode("utf-8")
     except InvalidToken:
+        fallback_secret = get_settings().SECRET_KEY
+        if fallback_secret and fallback_secret != primary_secret:
+            try:
+                return (
+                    _get_portal_secret_fernet(fallback_secret)
+                    .decrypt(token)
+                    .decode("utf-8")
+                )
+            except InvalidToken:
+                return None
         return None
 
 

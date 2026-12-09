@@ -142,6 +142,34 @@ export function AutoSyncCard({
     },
   });
 
+  const clearCredentialsMutation = useMutation({
+    mutationFn: () => {
+      const parsedInterval = Number.parseInt(intervalMinutes, 10);
+      return settingsService.updateAutoSyncSettings({
+        enabled: false,
+        scope: "all",
+        interval_minutes: Number.isNaN(parsedInterval) ? 60 : Math.min(1440, Math.max(5, parsedInterval)),
+        portal_username: "",
+        portal_password: null,
+        clear_credentials: true,
+      });
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(settingsKeys.autoSync(), updated);
+      setEnabled(false);
+      setPortalUsername("");
+      onError("");
+      onSuccess("Saved portal credentials cleared.");
+    },
+    onError: (err: unknown) => {
+      onError(
+        err instanceof Error
+          ? err.message
+          : "Failed to clear portal credentials.",
+      );
+    },
+  });
+
   const hasSavedPassword = Boolean(autoSyncQuery.data?.has_password);
   const hasCredentials =
     Boolean(autoSyncQuery.data?.portal_username?.trim()) && hasSavedPassword;
@@ -270,7 +298,7 @@ export function AutoSyncCard({
                 variant="outline"
                 size="sm"
                 onClick={() => saveMutation.mutate()}
-                disabled={autoSyncQuery.isLoading || saveMutation.isPending}
+                disabled={autoSyncQuery.isLoading || saveMutation.isPending || clearCredentialsMutation.isPending}
               >
                 {saveMutation.isPending ? (
                   <Spinner className="mr-1.5" />
@@ -279,6 +307,24 @@ export function AutoSyncCard({
                 )}
                 <span>Save Settings</span>
               </Button>
+
+              {(hasSavedPassword || Boolean(autoSyncQuery.data?.portal_username)) && (
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => clearCredentialsMutation.mutate()}
+                  disabled={
+                    isRunning ||
+                    isTriggering ||
+                    saveMutation.isPending ||
+                    clearCredentialsMutation.isPending
+                  }
+                >
+                  {clearCredentialsMutation.isPending && <Spinner className="mr-1.5" />}
+                  <span>Clear Credentials</span>
+                </Button>
+              )}
 
               <Button
                 type="button"
