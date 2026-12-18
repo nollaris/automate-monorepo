@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import SyncDetail from "../_components/sync-detail";
+import { SyncDetail } from "@/features/sync/components/sync-detail";
+import { SyncDetailSkeleton } from "@/features/sync/components/sync-skeleton";
 
 export async function generateMetadata({
   params,
@@ -8,10 +10,22 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   return {
-    title: `Sync Job #${decodeURIComponent(id)}`,
+    title: `รายละเอียดงานซิงก์ #${decodeURIComponent(id)}`,
   };
 }
 
-export default function SyncDetailPage() {
-  return <SyncDetail />;
+export default async function SyncDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+
+  return (
+    <div className="w-full space-y-4">
+      <Suspense fallback={<SyncDetailSkeleton showHeader={false} />}>
+        <SyncDetail id={id} />
+      </Suspense>
+    </div>
+  );
 }

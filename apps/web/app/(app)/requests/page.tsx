@@ -1,12 +1,16 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import RequestsQueue from "./_components/requests-queue";
-
-export type { RequestScopeFilter } from "./_components/requests-queue";
+import RequestsQueue from "@/features/requests/components/requests-queue";
+import { RequestsQueueSkeleton } from "@/features/requests/components/requests-skeleton";
 
 export const metadata: Metadata = {
-  title: "Requests Queue",
+  title: "คิวคำขอ",
 };
 
 export default function RequestsPage() {
-  return <RequestsQueue mode="pending" />;
+  return (
+    <Suspense fallback={<RequestsQueueSkeleton mode="pending" />}>
+      <RequestsQueue mode="pending" />
+    </Suspense>
+  );
 }

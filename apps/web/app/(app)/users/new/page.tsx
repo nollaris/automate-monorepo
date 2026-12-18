@@ -1,10 +1,16 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import CreateUser from "../_components/create-user";
+import CreateUser from "@/features/users/components/create-user";
+import { CreateUserSkeleton } from "@/features/users/components/users-skeleton";
 
 export const metadata: Metadata = {
-  title: "Create User",
+  title: "เพิ่มผู้ใช้งานใหม่",
 };
 
 export default function CreateUserPage() {
-  return <CreateUser />;
+  return (
+    <Suspense fallback={<CreateUserSkeleton />}>
+      <CreateUser />
+    </Suspense>
+  );
 }

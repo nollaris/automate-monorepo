@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import { Server } from "lucide-react";
 import { buttonVariants } from "@repo/ui/components/button";
@@ -16,22 +14,22 @@ export default function NotFound() {
             </div>
             <div>
               <span className="font-mono text-xs text-muted-foreground block">
-                Error 404
+                รหัสข้อผิดพลาด 404
               </span>
-              <h1 className="text-base font-semibold text-foreground tracking-tight">
-                Page not found
+              <h1 className="text-lg font-semibold text-foreground">
+                ไม่พบหน้าที่ต้องการ
               </h1>
             </div>
           </div>
           <p className="text-xs text-muted-foreground leading-relaxed max-w-prose">
-            The page you requested does not exist or has been moved. Return to
-            the provisioning overview to continue.
+            ไม่พบหน้าเว็บที่คุณร้องขอ หรือหน้านี้อาจถูกย้ายแล้ว
+            กรุณากลับไปยังหน้าภาพรวมเพื่อใช้งานต่อ
           </p>
           <Link
             href="/"
             className={buttonVariants({ variant: "default", size: "sm" })}
           >
-            Return to overview
+            กลับหน้าภาพรวม
           </Link>
         </CardContent>
       </Card>
