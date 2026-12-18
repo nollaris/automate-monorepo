@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import LogDetail from "../_components/log-detail";
+import { LogDetail } from "@/features/logs";
 
 export async function generateMetadata({
   params,

@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import { LogsDataTable } from "./_components/logs-data-table";
+import { LogsDataTable } from "@/features/logs";
 
 export const metadata: Metadata = {
   title: "Audit Logs",

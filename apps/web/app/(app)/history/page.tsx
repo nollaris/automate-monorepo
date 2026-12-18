@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import RequestsQueue from "../requests/_components/requests-queue";
+import { RequestsQueue } from "@/features/requests";
 
 export const metadata: Metadata = {
   title: "Requests History",
