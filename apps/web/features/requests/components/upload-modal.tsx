@@ -3,9 +3,9 @@
 import React, { useState, useRef } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@repo/ui/components/button";
-import { AppDialog } from "@/components/ui/app-dialog";
-import { LoadingButton } from "@/components/ui/loading-button";
-import { StatusToast } from "@/components/ui/status-toast";
+import { AppDialog } from "@/components/app-dialog";
+import { LoadingButton } from "@/components/loading-button";
+import { StatusToast } from "@/components/status-toast";
 import { requestService } from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
 import { FileText, UploadCloud, X } from "lucide-react";

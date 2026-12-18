@@ -48,8 +48,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui/components/tabs";
-import { StatusToast } from "@/components/ui/status-toast";
-import { ScopeBadgesList } from "@/components/shared/scope-badges";
+import { StatusToast } from "@/components/status-toast";
+import { ScopeBadgesList } from "@/components/scope-badges";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { AuditTrailCard } from "./audit-trail-card";
 import {

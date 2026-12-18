@@ -11,8 +11,8 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
 import { auditService } from "@/lib/api/audit";
 import { logKeys } from "@/lib/query-keys";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { StatusToast } from "@/components/ui/status-toast";
+import { useDebounce } from "use-debounce";
+import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent } from "@repo/ui/components/card";
 import {
@@ -72,7 +72,7 @@ export function LogsDataTable() {
   const [selectedAction, setSelectedAction] = useState("");
 
   const hasInitializedUrlRef = useRef(false);
-  const debouncedSearch = useDebouncedValue(search, 300);
+  const [debouncedSearch] = useDebounce(search, 300);
 
   const tableContainerRef = useRef<HTMLDivElement | null>(null);
 

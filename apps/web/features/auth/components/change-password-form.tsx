@@ -22,9 +22,9 @@ import {
   CardTitle,
 } from "@repo/ui/components/card";
 import { Label } from "@repo/ui/components/label";
-import { FormField } from "@/components/ui/form-field";
-import { LoadingButton } from "@/components/ui/loading-button";
-import { StatusToast } from "@/components/ui/status-toast";
+import { FormField } from "@/components/form-field";
+import { LoadingButton } from "@/components/loading-button";
+import { StatusToast } from "@/components/status-toast";
 import {
   Check,
   CheckCheck,

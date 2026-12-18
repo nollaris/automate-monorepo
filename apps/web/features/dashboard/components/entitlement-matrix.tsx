@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import type { EntitlementCounts } from "@/lib/api/requests";
 import type { RequestRecord } from "@/types/domain";
-import { ENTITLEMENT_SCOPES } from "@/components/shared/scope-badges";
+import { ENTITLEMENT_SCOPES } from "@/components/scope-badges";
 import { cn } from "@repo/ui/lib/utils";
 import { ArrowUpRight } from "lucide-react";
 

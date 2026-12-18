@@ -18,7 +18,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { CopyButton } from "@/components/ui/copy-button";
+import { CopyButton } from "@/components/copy-button";
 import { AlertTriangle, ShieldAlert, Terminal } from "lucide-react";
 import { getServerSyncHistoryItem } from "../services/sync-server-service";
 import { sanitizeSyncLogLine } from "../utils/sanitize-log";

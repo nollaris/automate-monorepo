@@ -22,8 +22,8 @@ import {
   InputGroupInput,
 } from "@repo/ui/components/input-group";
 import { Label } from "@repo/ui/components/label";
-import { LoadingButton } from "@/components/ui/loading-button";
-import { StatusToast } from "@/components/ui/status-toast";
+import { LoadingButton } from "@/components/loading-button";
+import { StatusToast } from "@/components/status-toast";
 import { Eye, EyeOff, Server } from "lucide-react";
 
 export function LoginForm() {

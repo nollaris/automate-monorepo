@@ -52,7 +52,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import { StatusToast } from "@/components/ui/status-toast";
+import { StatusToast } from "@/components/status-toast";
 import { getUserColumns, USER_COLUMN_LABELS } from "./columns";
 import { ResetPasswordModal } from "./reset-password-modal";
 import {
