@@ -31,9 +31,9 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = "" }) => {
   }
 
   const options = [
-    { value: "light", label: "Light", icon: Sun },
-    { value: "dark", label: "Dark", icon: Moon },
-    { value: "system", label: "System", icon: Monitor },
+    { value: "light", label: "สว่าง", icon: Sun },
+    { value: "dark", label: "มืด", icon: Moon },
+    { value: "system", label: "ตามระบบ", icon: Monitor },
   ] as const;
 
   const isDark = resolvedTheme === "dark";
@@ -47,8 +47,8 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = "" }) => {
             variant="outline"
             size="icon"
             className={className}
-            title="Toggle theme"
-            aria-label="Toggle theme"
+            title="เปลี่ยนธีมสี"
+            aria-label="เปลี่ยนธีมสี"
           />
         }
       >
@@ -61,7 +61,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = "" }) => {
 
       <DropdownMenuContent align="end" className="w-40 p-1">
         <div className="px-2 py-1 text-xs font-medium text-muted-foreground">
-          Theme
+          ธีมแสดงผล
         </div>
         {options.map(({ value, label, icon: Icon }) => {
           const isActive = theme === value;

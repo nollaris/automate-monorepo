@@ -79,7 +79,7 @@ export function SyncHistoryTable({
                       data-icon="inline-start"
                       className={cn(isFetching && "animate-spin")}
                     />
-                    <span>Refresh</span>
+                    <span>รีเฟรช</span>
                   </Button>
                 </>
               }
@@ -87,7 +87,7 @@ export function SyncHistoryTable({
               <div className="flex min-w-0 items-center gap-2">
                 <History className="size-4 shrink-0 text-muted-foreground" />
                 <h2 id="sync-history-heading" className="text-sm font-semibold">
-                  Synchronization history
+                  ประวัติการซิงก์ข้อมูล
                 </h2>
                 {!isLoading && (
                   <Badge variant="secondary" className="font-mono tabular-nums">
@@ -103,9 +103,9 @@ export function SyncHistoryTable({
                 <EmptyMedia variant="icon">
                   <History />
                 </EmptyMedia>
-                <EmptyTitle>No synchronization runs yet</EmptyTitle>
+                <EmptyTitle>ยังไม่มีประวัติการซิงก์ข้อมูล</EmptyTitle>
                 <EmptyDescription>
-                  Click Synchronize now to start your first sync run.
+                  กดปุ่ม ซิงก์ข้อมูลทันที ด้านบนเพื่อเริ่มทำงานครั้งแรก
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -115,7 +115,7 @@ export function SyncHistoryTable({
               <DataTablePagination
                 table={table}
                 pageSizeOptions={[10, 20, 50]}
-                itemLabel="runs"
+                itemLabel="รายการ"
               />
             ) : null
           }

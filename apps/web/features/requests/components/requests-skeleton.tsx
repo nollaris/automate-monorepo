@@ -32,7 +32,7 @@ export function RequestsQueueSkeleton({
         </div>
       </div>
 
-      <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
+      <div className="space-y-2.5">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <Skeleton className="h-8 w-full max-w-64" />

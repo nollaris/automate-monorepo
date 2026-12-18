@@ -28,13 +28,13 @@ import {
 
 export const USER_COLUMN_LABELS: Record<string, string> = {
   index: "#",
-  username: "Username",
-  full_name: "Full name",
-  role: "Role",
-  hospitals: "Hospitals",
-  is_active: "Status",
-  must_change_password: "Password",
-  actions: "Actions",
+  username: "ชื่อผู้ใช้",
+  full_name: "ชื่อ-นามสกุล",
+  role: "บทบาท",
+  hospitals: "โรงพยาบาล",
+  is_active: "สถานะ",
+  must_change_password: "รหัสผ่าน",
+  actions: "จัดการ",
 };
 
 export function RoleIndicator({ role }: { role: string }) {
@@ -43,21 +43,21 @@ export function RoleIndicator({ role }: { role: string }) {
       return (
         <Badge variant="default">
           <Shield data-icon="inline-start" />
-          Admin
+          ผู้ดูแลระบบ
         </Badge>
       );
     case "operator":
       return (
         <Badge variant="secondary">
           <UserCog data-icon="inline-start" />
-          Operator
+          เจ้าหน้าที่ปฏิบัติการ
         </Badge>
       );
     case "audit":
       return (
         <Badge variant="outline">
           <ClipboardCheck data-icon="inline-start" />
-          Audit
+          ผู้ตรวจสอบ
         </Badge>
       );
     default:
@@ -118,7 +118,7 @@ export function getUserColumns({
       accessorKey: "username",
       enableHiding: false,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Username" />
+        <DataTableColumnHeader column={column} title="ชื่อผู้ใช้" />
       ),
       cell: ({ row }) => {
         const u = row.original;
@@ -129,7 +129,7 @@ export function getUserColumns({
             </span>
             {u.id === currentUserId && (
               <Badge variant="secondary" className="font-mono">
-                You
+                คุณ
               </Badge>
             )}
           </div>
@@ -139,7 +139,7 @@ export function getUserColumns({
     {
       accessorKey: "full_name",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Full name" />
+        <DataTableColumnHeader column={column} title="ชื่อ-นามสกุล" />
       ),
       cell: ({ row }) => (
         <span className="text-foreground">{row.original.full_name || "-"}</span>
@@ -147,7 +147,7 @@ export function getUserColumns({
     },
     {
       accessorKey: "role",
-      header: "Role",
+      header: "บทบาท",
       enableGlobalFilter: false,
       filterFn: "equals",
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
@@ -157,7 +157,7 @@ export function getUserColumns({
       id: "hospitals",
       enableSorting: false,
       enableGlobalFilter: false,
-      header: "Hospitals",
+      header: "โรงพยาบาล",
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) => (
         <HospitalScopeList codes={row.original.hospital_codes} />
@@ -165,7 +165,7 @@ export function getUserColumns({
     },
     {
       accessorKey: "is_active",
-      header: "Status",
+      header: "สถานะ",
       enableGlobalFilter: false,
       filterFn: (row, _columnId, filterValue) => {
         if (filterValue === "active") return Boolean(row.original.is_active);
@@ -175,27 +175,27 @@ export function getUserColumns({
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) =>
         row.original.is_active ? (
-          <Badge variant="secondary">Active</Badge>
+          <Badge variant="secondary">ใช้งานอยู่</Badge>
         ) : (
-          <Badge variant="outline">Disabled</Badge>
+          <Badge variant="outline">ปิดใช้งาน</Badge>
         ),
     },
     {
       accessorKey: "must_change_password",
-      header: "Password",
+      header: "รหัสผ่าน",
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) =>
         row.original.must_change_password ? (
-          <Badge variant="outline">Must change</Badge>
+          <Badge variant="outline">ต้องเปลี่ยนรหัส</Badge>
         ) : (
-          <span className="text-xs text-muted-foreground">Normal</span>
+          <span className="text-xs text-muted-foreground">ปกติ</span>
         ),
     },
     {
       id: "actions",
       enableSorting: false,
       enableHiding: false,
-      header: "Actions",
+      header: "จัดการ",
       meta: { headerClassName: "w-16 text-right", cellClassName: "text-right" },
       cell: ({ row }) => {
         const u = row.original;
@@ -207,22 +207,22 @@ export function getUserColumns({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Actions for ${u.username}`}
+                  aria-label={`จัดการบัญชี ${u.username}`}
                 />
               }
             >
               <MoreVertical />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
+            <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuItem
                 render={<Link href={`/users/${u.id}`} className="w-full" />}
               >
                 <Pencil />
-                <span>Edit user</span>
+                <span>แก้ไขผู้ใช้งาน</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onResetPassword(u)}>
                 <KeyRound />
-                <span>Reset password</span>
+                <span>รีเซ็ตรหัสผ่าน</span>
               </DropdownMenuItem>
               {u.id !== currentUserId && (
                 <>
@@ -232,7 +232,7 @@ export function getUserColumns({
                     onClick={() => onDelete(u)}
                   >
                     <Trash2 />
-                    <span>Delete user</span>
+                    <span>ลบบัญชีผู้ใช้งาน</span>
                   </DropdownMenuItem>
                 </>
               )}

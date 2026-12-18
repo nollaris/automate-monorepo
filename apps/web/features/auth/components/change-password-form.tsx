@@ -73,7 +73,7 @@ export function ChangePasswordForm({
     mutationFn: (values: ChangePasswordFormValues) =>
       authService.changePassword(values.newPassword, values.confirmPassword),
     onSuccess: async (res) => {
-      setSuccess(res.message || "Password updated successfully.");
+      setSuccess(res.message || "อัปเดตรหัสผ่านเรียบร้อยแล้ว");
       await refreshUser();
       onSuccess?.();
       if (variant === "section") {
@@ -87,8 +87,8 @@ export function ChangePasswordForm({
     },
     onError: (err: unknown) => {
       const message =
-        err instanceof Error ? err.message : "Failed to update password.";
-      setServerError(message || "Failed to update password.");
+        err instanceof Error ? err.message : "ไม่สามารถอัปเดตรหัสผ่านได้";
+      setServerError(message || "ไม่สามารถอัปเดตรหัสผ่านได้");
     },
   });
 
@@ -159,7 +159,7 @@ export function ChangePasswordForm({
                 htmlFor="new-password-input"
                 className="text-xs font-medium text-foreground"
               >
-                New password
+                รหัสผ่านใหม่
               </Label>
               <div className="flex items-center gap-1">
                 {variant !== "section" && (
@@ -171,7 +171,7 @@ export function ChangePasswordForm({
                     className="text-xs text-primary hover:text-primary px-1.5"
                   >
                     <Sparkles className="w-3 h-3" />
-                    <span>Generate</span>
+                    <span>สุ่มรหัสผ่าน</span>
                   </Button>
                 )}
                 {variant !== "section" && newPasswordValue && (
@@ -181,14 +181,14 @@ export function ChangePasswordForm({
                     size="xs"
                     onClick={handleCopy}
                     className="text-xs text-muted-foreground px-1.5"
-                    title="Copy password"
+                    title="คัดลอกรหัสผ่าน"
                   >
                     {copied ? (
                       <Check className="w-3 h-3 text-done" />
                     ) : (
                       <Copy className="w-3 h-3" />
                     )}
-                    <span>{copied ? "Copied" : "Copy"}</span>
+                    <span>{copied ? "คัดลอกแล้ว" : "คัดลอก"}</span>
                   </Button>
                 )}
               </div>
@@ -206,7 +206,7 @@ export function ChangePasswordForm({
                   size="icon-xs"
                   onClick={() => setShowPassword(!showPassword)}
                   tabIndex={-1}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
                 >
                   {showPassword ? (
                     <EyeOff className="w-3.5 h-3.5" />
@@ -220,7 +220,8 @@ export function ChangePasswordForm({
               {...register("newPassword")}
             />
             <p className="text-xs text-muted-foreground mt-1 font-mono">
-              Min 8 chars, uppercase, lowercase, number & symbol.
+              อย่างน้อย 8 ตัวอักษร ประกอบด้วยพิมพ์ใหญ่ พิมพ์เล็ก ตัวเลข
+              และอักขระพิเศษ
             </p>
           </div>
 
@@ -230,7 +231,7 @@ export function ChangePasswordForm({
                 htmlFor="confirm-password-input"
                 className="text-xs font-medium text-foreground"
               >
-                Confirm new password
+                ยืนยันรหัสผ่านใหม่
               </Label>
             </div>
             <FormField
@@ -253,7 +254,7 @@ export function ChangePasswordForm({
             className={variant === "section" ? "w-full sm:w-auto" : "w-full"}
           >
             <KeyRound className="w-4 h-4" />
-            <span>Save password</span>
+            <span>บันทึกรหัสผ่าน</span>
           </LoadingButton>
         </div>
       </form>
@@ -264,12 +265,12 @@ export function ChangePasswordForm({
     return (
       <Card>
         <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <KeyRound className="size-4 text-muted-foreground" />
-            <span>Reset Password</span>
+            <span>เปลี่ยนรหัสผ่าน</span>
           </CardTitle>
-          <CardDescription>
-            Update your account access password.
+          <CardDescription className="text-xs">
+            อัปเดตรหัสผ่านสำหรับเข้าใช้งานบัญชีของคุณ
           </CardDescription>
         </CardHeader>
         <CardContent className="pt-5">{formContent}</CardContent>
@@ -285,9 +286,11 @@ export function ChangePasswordForm({
     <div className="flex min-h-dvh w-full items-center justify-center bg-muted p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">Change password</CardTitle>
-          <CardDescription>
-            Update your Automate Monorepo account password.
+          <CardTitle className="text-lg font-semibold">
+            เปลี่ยนรหัสผ่าน
+          </CardTitle>
+          <CardDescription className="text-xs">
+            อัปเดตรหัสผ่านบัญชีของคุณ
           </CardDescription>
         </CardHeader>
         <CardContent>{formContent}</CardContent>

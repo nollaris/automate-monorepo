@@ -5,11 +5,8 @@ export const userRoleSchema = z.enum(["admin", "operator", "audit"]);
 
 export const createUserSchema = z
   .object({
-    username: z
-      .string()
-      .trim()
-      .min(2, "Username must be at least 2 characters."),
-    password: z.string().min(1, "Initial password is required."),
+    username: z.string().trim().min(2, "ชื่อผู้ใช้ต้องมีอย่างน้อย 2 ตัวอักษร"),
+    password: z.string().min(1, "กรุณาระบุรหัสผ่านเริ่มต้น"),
     full_name: z.string().trim().optional().default(""),
     role: userRoleSchema,
     must_change_password: z.boolean().default(true),
@@ -21,7 +18,7 @@ export const createUserSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["password"],
-        message: policy.errors[0] || "Password must be at least 8 characters.",
+        message: policy.errors[0] || "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร",
       });
     }
   });
@@ -39,7 +36,7 @@ export type UpdateUserFormValues = z.infer<typeof updateUserSchema>;
 
 export const resetPasswordSchema = z
   .object({
-    new_password: z.string().min(1, "New password is required."),
+    new_password: z.string().min(1, "กรุณาระบุรหัสผ่านใหม่"),
     must_change_password: z.boolean().default(true),
   })
   .superRefine((data, ctx) => {
@@ -48,7 +45,7 @@ export const resetPasswordSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["new_password"],
-        message: policy.errors[0] || "Password must be at least 8 characters.",
+        message: policy.errors[0] || "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร",
       });
     }
   });

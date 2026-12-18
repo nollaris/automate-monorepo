@@ -10,14 +10,14 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   return {
-    title: `Request #${decodeURIComponent(id)}`,
+    title: `คำขอ #${decodeURIComponent(id)}`,
   };
 }
 
 export default function HistoryDetailPage() {
   return (
     <Suspense fallback={<RequestDetailSkeleton />}>
-      <RequestDetail basePath="/history" />
+      <RequestDetail />
     </Suspense>
   );
 }

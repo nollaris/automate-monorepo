@@ -35,25 +35,25 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const navItems: NavItem[] = [
     {
-      title: "Overview",
+      title: "ภาพรวม",
       url: "/",
       icon: LayoutDashboard,
       exact: true,
     },
     {
-      title: "Requests Queue",
+      title: "คิวคำขอ",
       url: "/requests",
       icon: Layers,
     },
     {
-      title: "Requests History",
+      title: "ประวัติคำขอ",
       url: "/history",
       icon: Archive,
     },
     ...(user?.role === "admin"
       ? [
           {
-            title: "Portal Sync",
+            title: "ซิงก์ข้อมูล",
             url: "/sync",
             icon: RefreshCw,
           },
@@ -62,7 +62,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ...(user?.role === "admin"
       ? [
           {
-            title: "Users",
+            title: "ผู้ใช้งาน",
             url: "/users",
             icon: Users,
           },
@@ -71,14 +71,14 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     ...(user?.role === "admin" || user?.role === "audit"
       ? [
           {
-            title: "Audit Logs",
+            title: "บันทึกการใช้งาน",
             url: "/logs",
             icon: History,
           },
         ]
       : []),
     {
-      title: "Settings",
+      title: "ตั้งค่า",
       url: "/settings",
       icon: Settings,
     },
