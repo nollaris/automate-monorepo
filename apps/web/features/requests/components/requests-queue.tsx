@@ -17,7 +17,7 @@ import {
 import { useAuth } from "@/providers/auth-provider";
 import { requestService } from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
-import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useDebounce } from "use-debounce";
 import type { RequestRecord } from "@/types/domain";
 import { RequestsTable } from "./requests-table";
 import {
@@ -28,7 +28,7 @@ import {
 } from "../types/request-filters";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "./upload-modal";
-import { StatusToast } from "@/components/ui/status-toast";
+import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
 import {
@@ -157,7 +157,7 @@ export default function RequestsPage({
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const hasInitializedUrlRef = useRef(false);
-  const debouncedSearch = useDebouncedValue(search, 300);
+  const [debouncedSearch] = useDebounce(search, 300);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);

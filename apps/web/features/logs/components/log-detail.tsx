@@ -19,7 +19,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { CopyButton } from "@/components/ui/copy-button";
+import { CopyButton } from "@/components/copy-button";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { getServerAuditLog } from "../services/log-server-service";
 

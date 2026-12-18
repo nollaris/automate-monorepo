@@ -8,7 +8,7 @@ import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
-import { ScopeBadgesList } from "@/components/shared/scope-badges";
+import { ScopeBadgesList } from "@/components/scope-badges";
 import { CheckCircle2, Clock } from "lucide-react";
 
 export const REQUEST_COLUMN_LABELS: Record<string, string> = {

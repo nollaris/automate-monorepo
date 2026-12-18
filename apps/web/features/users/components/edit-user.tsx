@@ -39,7 +39,7 @@ import {
 import { EditUserSkeleton } from "./users-skeleton";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { StatusToast } from "@/components/ui/status-toast";
+import { StatusToast } from "@/components/status-toast";
 import { ArrowLeft, ShieldAlert, UserCog } from "lucide-react";
 
 type UserRole = UpdateUserFormValues["role"];

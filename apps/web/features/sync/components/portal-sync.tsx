@@ -7,7 +7,7 @@ import { settingsService } from "@/lib/api/settings";
 import { syncService, type SyncJob } from "@/lib/api/sync";
 import { requestKeys, syncKeys } from "@/lib/query-keys";
 import { Badge } from "@repo/ui/components/badge";
-import { StatusToast } from "@/components/ui/status-toast";
+import { StatusToast } from "@/components/status-toast";
 import { AutoSyncCard } from "./auto-sync-card";
 import {
   SyncStageStepper,

@@ -29,7 +29,7 @@ import { Input } from "@repo/ui/components/input";
 import { Spinner } from "@repo/ui/components/spinner";
 import { ChangePasswordForm } from "@/features/auth/components/change-password-form";
 import { LogRetentionCard } from "./log-retention-card";
-import { StatusToast } from "@/components/ui/status-toast";
+import { StatusToast } from "@/components/status-toast";
 import {
   AlertTriangle,
   Calendar,

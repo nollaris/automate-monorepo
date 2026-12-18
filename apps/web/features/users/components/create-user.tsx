@@ -46,7 +46,7 @@ import {
 } from "@repo/ui/components/select";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { StatusToast } from "@/components/ui/status-toast";
+import { StatusToast } from "@/components/status-toast";
 import {
   ArrowLeft,
   Check,

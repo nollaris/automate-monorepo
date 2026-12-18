@@ -10,7 +10,7 @@ import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
-import { ScopeBadgesList } from "@/components/shared/scope-badges";
+import { ScopeBadgesList } from "@/components/scope-badges";
 import { cn } from "@repo/ui/lib/utils";
 
 export const recentRequestColumns: ColumnDef<RequestRecord>[] = [
