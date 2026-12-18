@@ -20,7 +20,7 @@ import {
 } from "@repo/ui/components/empty";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { formatThaiDateTime } from "@/lib/date";
-import type { RequestAuditTrailItem } from "@/types";
+import type { RequestAuditTrailItem } from "@/types/domain";
 import { ArrowDownUp, History, MessageSquareText } from "lucide-react";
 
 type AuditOutcome =

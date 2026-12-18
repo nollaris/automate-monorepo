@@ -1,10 +1,16 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { UsersManagement } from "@/features/users";
+import UsersManagement from "@/features/users/components/users-management";
+import { UsersManagementSkeleton } from "@/features/users/components/users-skeleton";
 
 export const metadata: Metadata = {
   title: "Users",
 };
 
 export default function UsersPage() {
-  return <UsersManagement />;
+  return (
+    <Suspense fallback={<UsersManagementSkeleton />}>
+      <UsersManagement />
+    </Suspense>
+  );
 }

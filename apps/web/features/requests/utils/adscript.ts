@@ -1,4 +1,4 @@
-import type { RequestHospitalItem, RequestRecord } from "@/types";
+import type { RequestHospitalItem, RequestRecord } from "@/types/domain";
 
 // ============================================================================
 // Types & Contracts

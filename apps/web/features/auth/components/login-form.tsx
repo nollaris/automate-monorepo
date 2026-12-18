@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useAuth } from "@/providers";
+import { useAuth } from "@/providers/auth-provider";
 import { loginSchema, type LoginFormValues } from "../schemas/auth";
 import {
   Card,
@@ -22,7 +22,8 @@ import {
   InputGroupInput,
 } from "@repo/ui/components/input-group";
 import { Label } from "@repo/ui/components/label";
-import { LoadingButton, StatusToast } from "@/components/ui";
+import { LoadingButton } from "@/components/ui/loading-button";
+import { StatusToast } from "@/components/ui/status-toast";
 import { Eye, EyeOff, Server } from "lucide-react";
 
 export function LoginForm() {

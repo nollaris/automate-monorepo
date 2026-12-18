@@ -7,13 +7,16 @@ import React, {
   useEffect,
   useRef,
 } from "react";
-import type { RequestRecord } from "@/types";
+import type { RequestRecord } from "@/types/domain";
 import type {
   RequestAssigneeFilterOption,
   RequestHospitalFilterOption,
   RequestsSummaryResponse,
-} from "@/lib/api";
-import type { RequestScopeFilter, RequestSortOption } from "../types";
+} from "@/lib/api/requests";
+import type {
+  RequestScopeFilter,
+  RequestSortOption,
+} from "../types/request-filters";
 import { Button } from "@repo/ui/components/button";
 import {
   DataTable,

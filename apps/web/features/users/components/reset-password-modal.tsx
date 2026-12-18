@@ -21,8 +21,8 @@ import {
 import { Label } from "@repo/ui/components/label";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { StatusToast } from "@/components/ui";
-import type { User } from "@/types";
+import { StatusToast } from "@/components/ui/status-toast";
+import type { User } from "@/types/domain";
 import { generateRandomPassword } from "@/lib/password";
 import { copyToClipboard } from "@/lib/clipboard";
 import {

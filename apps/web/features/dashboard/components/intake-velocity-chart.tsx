@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import type { DailyIntakeBucket } from "@/lib/api";
-import type { RequestRecord } from "@/types";
+import type { DailyIntakeBucket } from "@/lib/api/requests";
+import type { RequestRecord } from "@/types/domain";
 import {
   Empty,
   EmptyDescription,

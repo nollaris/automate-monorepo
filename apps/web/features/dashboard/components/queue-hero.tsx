@@ -1,11 +1,9 @@
-"use client";
-
 import React from "react";
 import Link from "next/link";
-import type { KpiStats } from "@/types";
+import type { KpiStats } from "@/types/domain";
 import { cn } from "@repo/ui/lib/utils";
 import { Badge } from "@repo/ui/components/badge";
-import { Button } from "@repo/ui/components/button";
+import { buttonVariants } from "@repo/ui/components/button";
 import { ArrowUpRight, CheckCircle2, Clock, Layers } from "lucide-react";
 
 interface QueueHeroProps {
@@ -148,23 +146,19 @@ export function QueueHero({ stats, hospitalLabel }: QueueHeroProps) {
               : "All assigned hospitals"}
           </span>
           <div className="flex items-center gap-2">
-            <Button
-              variant="ghost"
-              size="xs"
-              nativeButton={false}
-              render={<Link href="/history" />}
+            <Link
+              href="/history"
+              className={buttonVariants({ variant: "ghost", size: "xs" })}
             >
               <span>History</span>
-            </Button>
-            <Button
-              variant="default"
-              size="xs"
-              nativeButton={false}
-              render={<Link href="/requests" />}
+            </Link>
+            <Link
+              href="/requests"
+              className={buttonVariants({ variant: "default", size: "xs" })}
             >
               <span>Open queue</span>
               <ArrowUpRight data-icon="inline-end" />
-            </Button>
+            </Link>
           </div>
         </div>
       </div>

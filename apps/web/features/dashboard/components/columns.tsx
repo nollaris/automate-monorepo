@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import type { RequestRecord } from "@/types";
+import type { RequestRecord } from "@/types/domain";
 import { formatThaiDateTime } from "@/lib/date";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -10,7 +10,7 @@ import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
-import { ScopeBadgesList } from "@/components/shared";
+import { ScopeBadgesList } from "@/components/shared/scope-badges";
 import { cn } from "@repo/ui/lib/utils";
 
 export const recentRequestColumns: ColumnDef<RequestRecord>[] = [

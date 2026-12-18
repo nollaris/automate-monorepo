@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import type { User } from "@/types";
+import type { User } from "@/types/domain";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {

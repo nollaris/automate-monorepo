@@ -8,11 +8,11 @@ import React, {
   useCallback,
 } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/providers";
-import { auditService } from "@/lib/api";
+import { useAuth } from "@/providers/auth-provider";
+import { auditService } from "@/lib/api/audit";
 import { logKeys } from "@/lib/query-keys";
-import { useDebouncedValue } from "@/hooks";
-import { StatusToast } from "@/components/ui";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { StatusToast } from "@/components/ui/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent } from "@repo/ui/components/card";
 import {
@@ -41,7 +41,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import { LogsHeader } from "./logs-header";
 import { getLogColumns, LOG_COLUMN_LABELS } from "./columns";
 import { Logs, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
 
@@ -203,8 +202,6 @@ export function LogsDataTable() {
 
   return (
     <div className="w-full space-y-4">
-      <LogsHeader />
-
       {isError && (
         <StatusToast
           tone="error"

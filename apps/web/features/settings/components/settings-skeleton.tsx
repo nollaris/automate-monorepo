@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
-export default function SettingsLoading() {
+export function SettingsSkeleton() {
   return (
     <div
       className="w-full space-y-4"

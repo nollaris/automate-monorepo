@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import type { AuditLog } from "@/lib/api";
+import type { AuditLog } from "@/lib/api/audit";
 import { formatThaiDateTime } from "@/lib/date";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";

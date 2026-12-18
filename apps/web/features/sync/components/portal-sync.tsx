@@ -2,8 +2,9 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/providers";
-import { settingsService, syncService, type SyncJob } from "@/lib/api";
+import { useAuth } from "@/providers/auth-provider";
+import { settingsService } from "@/lib/api/settings";
+import { syncService, type SyncJob } from "@/lib/api/sync";
 import { requestKeys, syncKeys } from "@/lib/query-keys";
 import { cn } from "@repo/ui/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
@@ -29,7 +30,7 @@ import {
 } from "@repo/ui/components/card";
 import { Progress } from "@repo/ui/components/progress";
 import { Switch } from "@repo/ui/components/switch";
-import { StatusToast } from "@/components/ui";
+import { StatusToast } from "@/components/ui/status-toast";
 import { AutoSyncCard } from "./auto-sync-card";
 import { sanitizeSyncLogLine } from "../utils/sanitize-log";
 import {

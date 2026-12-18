@@ -1,10 +1,16 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { RequestsQueue } from "@/features/requests";
+import RequestsQueue from "@/features/requests/components/requests-queue";
+import { RequestsQueueSkeleton } from "@/features/requests/components/requests-skeleton";
 
 export const metadata: Metadata = {
   title: "Requests Queue",
 };
 
 export default function RequestsPage() {
-  return <RequestsQueue mode="pending" />;
+  return (
+    <Suspense fallback={<RequestsQueueSkeleton mode="pending" />}>
+      <RequestsQueue mode="pending" />
+    </Suspense>
+  );
 }

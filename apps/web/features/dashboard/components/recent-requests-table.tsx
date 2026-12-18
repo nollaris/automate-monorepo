@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import type { RequestRecord } from "@/types";
+import type { RequestRecord } from "@/types/domain";
 import { Button } from "@repo/ui/components/button";
 import { DataTable } from "@repo/ui/components/data-table";
 import {

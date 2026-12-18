@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import type { RequestRecord } from "@/types";
+import type { RequestRecord } from "@/types/domain";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent } from "@repo/ui/components/card";

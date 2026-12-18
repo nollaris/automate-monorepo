@@ -6,8 +6,9 @@ import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/providers";
-import { requestService, userService } from "@/lib/api";
+import { useAuth } from "@/providers/auth-provider";
+import { requestService } from "@/lib/api/requests";
+import { userService } from "@/lib/api/users";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -45,7 +46,7 @@ import {
 } from "@repo/ui/components/select";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { StatusToast } from "@/components/ui";
+import { StatusToast } from "@/components/ui/status-toast";
 import {
   ArrowLeft,
   Check,

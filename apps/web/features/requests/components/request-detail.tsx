@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { requestService } from "@/lib/api";
+import { requestService } from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
 import {
@@ -12,8 +12,8 @@ import {
   isMissingOrNoData,
 } from "../utils/username";
 import { formatThaiDateTime } from "@/lib/date";
-import type { RequestAuditTrailItem, RequestRecord } from "@/types";
-import { useAuth } from "@/providers";
+import type { RequestAuditTrailItem, RequestRecord } from "@/types/domain";
+import { useAuth } from "@/providers/auth-provider";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -40,7 +40,7 @@ import {
 } from "@repo/ui/components/input-group";
 import { Label } from "@repo/ui/components/label";
 import { Separator } from "@repo/ui/components/separator";
-import { Skeleton } from "@repo/ui/components/skeleton";
+import { RequestDetailSkeleton } from "./requests-skeleton";
 import { Switch } from "@repo/ui/components/switch";
 import {
   Tabs,
@@ -48,8 +48,8 @@ import {
   TabsList,
   TabsTrigger,
 } from "@repo/ui/components/tabs";
-import { StatusToast } from "@/components/ui";
-import { ScopeBadgesList } from "@/components/shared";
+import { StatusToast } from "@/components/ui/status-toast";
+import { ScopeBadgesList } from "@/components/shared/scope-badges";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { AuditTrailCard } from "./audit-trail-card";
 import {
@@ -239,53 +239,7 @@ export default function RequestDetailPage({
   });
 
   if (loading) {
-    return (
-      <div
-        aria-busy="true"
-        aria-label="Loading provisioning profile"
-        className="w-full space-y-4"
-      >
-        <div className="flex items-center justify-between">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="h-5 w-32" />
-        </div>
-
-        <Card>
-          <CardHeader className="border-b">
-            <Skeleton className="h-5 w-48" />
-            <Skeleton className="h-4 w-32" />
-          </CardHeader>
-          <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
-            {[0, 1, 2, 3, 4, 5, 6, 7].map((idx) => (
-              <div key={idx} className="space-y-1.5">
-                <Skeleton className="h-3 w-20" />
-                <Skeleton className="h-4 w-32" />
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="border-b">
-            <Skeleton className="h-4 w-44" />
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-            <Skeleton className="h-8 w-full" />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="border-b">
-            <Skeleton className="h-5 w-44" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-44 w-full" />
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return <RequestDetailSkeleton />;
   }
 
   if (!record) {

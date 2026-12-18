@@ -1,5 +1,5 @@
 import React from "react";
-import type { RequestRecord } from "@/types";
+import type { RequestRecord } from "@/types/domain";
 import { Badge } from "@repo/ui/components/badge";
 import { Globe, Mail, Server, Shield, Wifi } from "lucide-react";
 

@@ -1,19 +1,13 @@
-"use client";
-
 import React from "react";
 import Link from "next/link";
-import type {
-  AuditLog,
-  DatabaseStats,
-  SyncHistoryItem,
-  SyncJob,
-} from "@/lib/api";
-import type { AutoSyncSettings } from "@/lib/api/settings";
-import type { User } from "@/types";
+import type { AuditLog } from "@/lib/api/audit";
+import type { AutoSyncSettings, DatabaseStats } from "@/lib/api/settings";
+import type { SyncHistoryItem, SyncJob } from "@/lib/api/sync";
+import type { User } from "@/types/domain";
 import { formatThaiDateTime } from "@/lib/date";
 import { cn } from "@repo/ui/lib/utils";
 import { Badge } from "@repo/ui/components/badge";
-import { Button } from "@repo/ui/components/button";
+import { buttonVariants } from "@repo/ui/components/button";
 import { Progress } from "@repo/ui/components/progress";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import {
@@ -120,23 +114,19 @@ export function OperationsRail({
             </span>
           </span>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="xs"
-              nativeButton={false}
-              render={<Link href="/settings" />}
+            <Link
+              href="/settings"
+              className={buttonVariants({ variant: "outline", size: "xs" })}
             >
               <span>Account settings</span>
-            </Button>
-            <Button
-              variant="secondary"
-              size="xs"
-              nativeButton={false}
-              render={<Link href="/requests" />}
+            </Link>
+            <Link
+              href="/requests"
+              className={buttonVariants({ variant: "secondary", size: "xs" })}
             >
               <span>Go to queue</span>
               <ArrowUpRight data-icon="inline-end" />
-            </Button>
+            </Link>
           </div>
         </div>
       </section>
@@ -181,15 +171,13 @@ export function OperationsRail({
                   </Badge>
                 )}
               </div>
-              <Button
-                variant="ghost"
-                size="xs"
-                nativeButton={false}
-                render={<Link href="/sync" />}
+              <Link
+                href="/sync"
+                className={buttonVariants({ variant: "ghost", size: "xs" })}
               >
                 <span>Manage</span>
                 <ArrowUpRight data-icon="inline-end" />
-              </Button>
+              </Link>
             </div>
 
             {isSyncLoading ? (
@@ -247,15 +235,13 @@ export function OperationsRail({
                 Recent audit stream
               </h2>
             </div>
-            <Button
-              variant="ghost"
-              size="xs"
-              nativeButton={false}
-              render={<Link href="/logs" />}
+            <Link
+              href="/logs"
+              className={buttonVariants({ variant: "ghost", size: "xs" })}
             >
               <span>All logs</span>
               <ArrowUpRight data-icon="inline-end" />
-            </Button>
+            </Link>
           </div>
 
           {isLogsError ? (

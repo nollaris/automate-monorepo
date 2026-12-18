@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronsUpDown, KeyRound, LogOut } from "lucide-react";
-import { useAuth } from "@/providers";
+import { useAuth } from "@/providers/auth-provider";
 import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
 import {
   DropdownMenu,

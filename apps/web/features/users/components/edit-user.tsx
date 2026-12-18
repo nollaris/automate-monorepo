@@ -6,8 +6,9 @@ import { useParams, useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/providers";
-import { requestService, userService } from "@/lib/api";
+import { useAuth } from "@/providers/auth-provider";
+import { requestService } from "@/lib/api/requests";
+import { userService } from "@/lib/api/users";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import { updateUserSchema, type UpdateUserFormValues } from "../schemas/user";
 import { Badge } from "@repo/ui/components/badge";
@@ -35,10 +36,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import { Skeleton } from "@repo/ui/components/skeleton";
+import { EditUserSkeleton } from "./users-skeleton";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { StatusToast } from "@/components/ui";
+import { StatusToast } from "@/components/ui/status-toast";
 import { ArrowLeft, ShieldAlert, UserCog } from "lucide-react";
 
 type UserRole = UpdateUserFormValues["role"];
@@ -161,23 +162,7 @@ export default function EditUserPage() {
         </Button>
       </div>
 
-      {userQuery.isLoading && (
-        <Card aria-busy="true">
-          <CardHeader className="border-b">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-3.5 w-full max-w-64" />
-          </CardHeader>
-          <CardContent className="space-y-4 pt-5">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Skeleton className="h-9 w-full" />
-              <Skeleton className="h-9 w-full" />
-            </div>
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </CardContent>
-        </Card>
-      )}
+      {userQuery.isLoading && <EditUserSkeleton showHeader={false} />}
 
       {userQuery.isError && (
         <StatusToast
