@@ -30,11 +30,10 @@ export function ForceChangePasswordModal({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="size-4 text-muted-foreground" />
-            <span>Password update required</span>
+            <span>จำเป็นต้องเปลี่ยนรหัสผ่าน</span>
           </DialogTitle>
           <DialogDescription>
-            First-time sign-in: set a new password to continue using Automate
-            Monorepo.
+            เข้าสู่ระบบครั้งแรก กรุณาตั้งรหัสผ่านใหม่เพื่อใช้งานระบบต่อ
           </DialogDescription>
         </DialogHeader>
 

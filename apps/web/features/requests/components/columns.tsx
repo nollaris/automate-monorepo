@@ -12,16 +12,16 @@ import { ScopeBadgesList } from "@/components/scope-badges";
 import { CheckCircle2, Clock } from "lucide-react";
 
 export const REQUEST_COLUMN_LABELS: Record<string, string> = {
-  "Ref No": "Request No.",
-  ประเภทการขอ: "Type",
-  requester: "Requester",
-  hospital: "Hospital",
-  scope: "Scope",
-  assignees: "Assignees",
-  status: "Status",
-  completed_by_username: "Closed By",
-  completed_at: "Closed At",
-  created_at: "Logged At",
+  "Ref No": "เลขที่คำขอ",
+  ประเภทการขอ: "ประเภท",
+  requester: "ผู้ขอ",
+  hospital: "โรงพยาบาล",
+  scope: "สิทธิ์ที่ขอ",
+  assignees: "ผู้รับผิดชอบ",
+  status: "สถานะ",
+  completed_by_username: "ปิดงานโดย",
+  completed_at: "วันที่ปิดงาน",
+  created_at: "วันที่สร้าง",
 };
 
 interface GetRequestColumnsOptions {
@@ -44,7 +44,7 @@ export function getRequestColumns({
       accessorKey: "Ref No",
       enableHiding: false,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Request No." />
+        <DataTableColumnHeader column={column} title="เลขที่คำขอ" />
       ),
       cell: ({ row }) => (
         <span className="font-mono text-xs font-semibold text-foreground whitespace-nowrap group-hover:text-primary transition-colors">
@@ -56,7 +56,7 @@ export function getRequestColumns({
       accessorKey: "ประเภทการขอ",
       enableSorting: false,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Type" />
+        <DataTableColumnHeader column={column} title="ประเภท" />
       ),
       cell: ({ row }) => (
         <Badge variant="secondary">{row.original["ประเภทการขอ"] || "-"}</Badge>
@@ -67,7 +67,7 @@ export function getRequestColumns({
       enableSorting: false,
       accessorFn: (row) => row["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || "-",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Requester" />
+        <DataTableColumnHeader column={column} title="ผู้ขอ" />
       ),
       cell: ({ row }) => {
         const englishName = row.original["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || "-";
@@ -83,7 +83,7 @@ export function getRequestColumns({
     {
       id: "hospital",
       enableSorting: false,
-      header: "Hospital",
+      header: "โรงพยาบาล",
       cell: ({ row }) => {
         const r = row.original;
         const hospitalsList =
@@ -122,18 +122,20 @@ export function getRequestColumns({
     {
       id: "scope",
       enableSorting: false,
-      header: "Scope",
+      header: "สิทธิ์ที่ขอ",
       cell: ({ row }) => <ScopeBadgesList record={row.original} />,
     },
     {
       id: "assignees",
       enableSorting: false,
-      header: "Assignees",
+      header: "ผู้รับผิดชอบ",
       cell: ({ row }) => {
         const assignees = row.original.assignees || [];
         if (assignees.length === 0) {
           return (
-            <span className="text-xs text-muted-foreground/70">Unassigned</span>
+            <span className="text-xs text-muted-foreground/70">
+              ยังไม่มอบหมาย
+            </span>
           );
         }
         return (
@@ -155,7 +157,7 @@ export function getRequestColumns({
       accessorKey: "status",
       enableSorting: false,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Status" />
+        <DataTableColumnHeader column={column} title="สถานะ" />
       ),
       meta: {
         headerClassName: "text-center",
@@ -174,7 +176,7 @@ export function getRequestColumns({
             ) : (
               <Clock data-icon="inline-start" />
             )}
-            {isCompleted ? "Provisioned" : "Pending"}
+            {isCompleted ? "เสร็จสิ้น" : "รอดำเนินการ"}
           </>
         );
 
@@ -194,13 +196,13 @@ export function getRequestColumns({
                     }
                     title={
                       isCompleted
-                        ? "Click to reopen as Pending"
-                        : "Click to mark as Provisioned"
+                        ? "คลิกเพื่อเปิดคำขอกลับมารอดำเนินการ"
+                        : "คลิกเพื่อยืนยันดำเนินการเสร็จสิ้น"
                     }
                     aria-label={
                       isCompleted
-                        ? `Status Provisioned for ${r["Ref No"]}, click to reopen`
-                        : `Status Pending for ${r["Ref No"]}, click to confirm completion`
+                        ? `สถานะเสร็จสิ้นสำหรับ ${r["Ref No"]} คลิกเพื่อเปิดใหม่`
+                        : `สถานะรอดำเนินการสำหรับ ${r["Ref No"]} คลิกเพื่อยืนยันเสร็จสิ้น`
                     }
                   />
                 }
@@ -221,7 +223,7 @@ export function getRequestColumns({
           {
             accessorKey: "completed_by_username",
             enableSorting: false,
-            header: "Closed By",
+            header: "ปิดงานโดย",
             cell: ({ row }) => {
               const closedBy = row.original.completed_by_username;
               if (!closedBy) {
@@ -233,7 +235,7 @@ export function getRequestColumns({
           {
             accessorKey: "completed_at",
             enableSorting: false,
-            header: "Closed At",
+            header: "วันที่ปิดงาน",
             cell: ({ row }) => (
               <span className="font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">
                 {formatThaiDateTime(row.original.completed_at)}
@@ -245,7 +247,7 @@ export function getRequestColumns({
     {
       accessorKey: "created_at",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Logged At" />
+        <DataTableColumnHeader column={column} title="วันที่สร้าง" />
       ),
       cell: ({ row }) => (
         <span className="font-mono text-xs tabular-nums text-muted-foreground whitespace-nowrap">

@@ -31,16 +31,16 @@ export function getStatusVariant(
 export function getStatusLabel(status: string): string {
   switch (status.toLowerCase()) {
     case "completed":
-      return "Completed";
+      return "เสร็จสิ้น";
     case "running":
-      return "Running";
+      return "กำลังทำงาน";
     case "cancelled":
-      return "Cancelled";
+      return "ยกเลิกแล้ว";
     case "error":
     case "failed":
-      return "Failed";
+      return "ล้มเหลว";
     default:
-      return status || "Unknown";
+      return status || "ไม่ทราบสถานะ";
   }
 }
 

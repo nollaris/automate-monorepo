@@ -154,10 +154,24 @@ export default function RequestsPage({
   const [sortOption, setSortOption] = useState<RequestSortOption>("ref_no_asc");
   const [pendingStatusRecord, setPendingStatusRecord] =
     useState<RequestRecord | null>(null);
+  const [isSubmittingStatus, setIsSubmittingStatus] = useState(false);
+  const [statusError, setStatusError] = useState("");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
   const hasInitializedUrlRef = useRef(false);
   const [debouncedSearch] = useDebounce(search, 300);
+
+  useEffect(() => {
+    try {
+      const notice = sessionStorage.getItem("request_action_notice");
+      if (notice) {
+        sessionStorage.removeItem("request_action_notice");
+        setActionNotice(notice);
+      }
+    } catch {
+      // Ignore storage restrictions
+    }
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -305,67 +319,13 @@ export default function RequestsPage({
 
   const toggleStatusMutation = useMutation({
     mutationFn: (ref_no: string) => requestService.toggleStatus(ref_no),
-    onMutate: async (ref_no) => {
-      await queryClient.cancelQueries({ queryKey: requestKeys.lists() });
-      const previousList = queryClient.getQueryData<{
-        records: RequestRecord[];
-        columns: string[];
-        total: number;
-        meta?: any;
-      }>(listQueryKey);
-
-      if (previousList) {
-        const nextRecords = previousList.records.filter(
-          (r) => r["Ref No"] !== ref_no,
-        );
-        const removedCount = previousList.records.length - nextRecords.length;
-        const nextTotal = Math.max(0, previousList.total - removedCount);
-        queryClient.setQueryData(listQueryKey, {
-          ...previousList,
-          records: nextRecords,
-          total: nextTotal,
-          meta: previousList.meta
-            ? {
-                ...previousList.meta,
-                total: Math.max(
-                  0,
-                  (previousList.meta.total ?? previousList.total) -
-                    removedCount,
-                ),
-              }
-            : undefined,
-        });
-      }
-
-      return { previousList };
-    },
-    onError: (_err: Error, _ref_no, context) => {
-      if (context?.previousList) {
-        queryClient.setQueryData(listQueryKey, context.previousList);
-      }
-    },
-    onSuccess: (_res, ref_no) => {
-      setActionNotice(
-        isHistory
-          ? `Reopened request ${ref_no} as Pending.`
-          : `Marked request ${ref_no} as Provisioned.`,
-      );
-      queryClient.invalidateQueries({ queryKey: requestKeys.detail(ref_no) });
-      queryClient.invalidateQueries({
-        queryKey: requestKeys.auditTrails(ref_no),
-      });
-    },
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
-      queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
-    },
   });
 
   const deleteRecordMutation = useMutation({
     mutationFn: (ref_no: string) => requestService.deleteRecord(ref_no),
     onSuccess: (_res, ref_no) => {
       setDeletingRefNo(null);
-      setActionNotice(`Removed request ${ref_no}.`);
+      setActionNotice(`ลบคำขอ ${ref_no} เรียบร้อยแล้ว`);
       queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
       queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
       queryClient.removeQueries({ queryKey: requestKeys.detail(ref_no) });
@@ -377,7 +337,7 @@ export default function RequestsPage({
     onSuccess: (res) => {
       setActionNotice(
         res.message ||
-          `Assigned ${res.assigned_requests} unassigned request(s).`,
+          `มอบหมายคำขอที่ยังไม่มีผู้รับผิดชอบแล้ว ${res.assigned_requests} รายการ`,
       );
       queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
       queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
@@ -423,48 +383,48 @@ export default function RequestsPage({
     setPage(1);
   };
 
-  const handleToggleStatus = (ref_no: string) => {
-    toggleStatusMutation.mutate(ref_no, {
-      onSettled: () => {
-        setPendingStatusRecord(null);
-      },
-    });
+  const handleToggleStatus = async (ref_no: string): Promise<void> => {
+    if (isSubmittingStatus) return;
+    setIsSubmittingStatus(true);
+    setStatusError("");
+
+    try {
+      const res = await toggleStatusMutation.mutateAsync(ref_no);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),
+        queryClient.invalidateQueries({ queryKey: requestKeys.detail(ref_no) }),
+        queryClient.invalidateQueries({
+          queryKey: requestKeys.auditTrails(ref_no),
+        }),
+      ]);
+      setPendingStatusRecord(null);
+      setActionNotice(
+        res.status === "completed"
+          ? "ดำเนินการเสร็จสิ้นแล้ว"
+          : "เปิดคำขอใหม่เรียบร้อยแล้ว",
+      );
+      router.refresh();
+    } catch (err: unknown) {
+      setPendingStatusRecord(null);
+      setStatusError(
+        err instanceof Error && err.message
+          ? err.message
+          : "ไม่สามารถเปลี่ยนสถานะได้ กรุณาลองใหม่อีกครั้ง",
+      );
+    } finally {
+      setIsSubmittingStatus(false);
+    }
   };
 
   const handleDeleteRecord = (ref_no: string) => {
     setDeletingRefNo(ref_no);
   };
 
-  const currentListUrl = useMemo(
-    () =>
-      buildRequestsQueryString({
-        basePath,
-        page,
-        search: debouncedSearch,
-        scopeFilter,
-        hospitalFilter,
-        assigneeFilter,
-        sortOption,
-      }),
-    [
-      basePath,
-      page,
-      debouncedSearch,
-      scopeFilter,
-      hospitalFilter,
-      assigneeFilter,
-      sortOption,
-    ],
-  );
-
   const getViewHref = useCallback(
-    (identifier: string | number) => {
-      const base = `${basePath}/${encodeURIComponent(String(identifier))}`;
-      return currentListUrl !== basePath
-        ? `${base}?returnTo=${encodeURIComponent(currentListUrl)}`
-        : base;
-    },
-    [basePath, currentListUrl],
+    (identifier: string | number) =>
+      `${basePath}/${encodeURIComponent(String(identifier))}`,
+    [basePath],
   );
 
   const handleRowClick = (record: RequestRecord) => {
@@ -481,17 +441,17 @@ export default function RequestsPage({
       {/* Workbench Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-            {isHistory ? "Requests History" : "Provisioning Desk"}
+          <h1 className="text-lg font-semibold text-foreground">
+            {isHistory ? "ประวัติคำขอ" : "คิวคำขอ"}
           </h1>
           <p className="text-xs text-muted-foreground">
             {isHistory
               ? isOperator
-                ? "Closed access requests for your responsible hospitals"
-                : "Completed and closed access provisioning requests"
+                ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
+                : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"
               : isOperator
-                ? "Pending access requests assigned to your responsible hospitals"
-                : "Pending Active Directory & Exchange mailbox provisioning queue"}
+                ? "คำขอที่รอดำเนินการในโรงพยาบาลที่คุณรับผิดชอบ"
+                : "คิวคำขอเปิดสิทธิ์บัญชีโดเมนและกล่องจดหมายที่รอดำเนินการ"}
           </p>
         </div>
 
@@ -504,7 +464,7 @@ export default function RequestsPage({
               size="sm"
               disabled={autoAssignMutation.isPending}
               onClick={() => autoAssignMutation.mutate()}
-              title="Automatically assign unassigned requests by hospital"
+              title="มอบหมายคำขอที่ยังไม่มีผู้รับผิดชอบตามโรงพยาบาลอัตโนมัติ"
             >
               {autoAssignMutation.isPending ? (
                 <Spinner data-icon="inline-start" />
@@ -512,7 +472,9 @@ export default function RequestsPage({
                 <UserCheck data-icon="inline-start" />
               )}
               <span>
-                {autoAssignMutation.isPending ? "Assigning..." : "Auto-assign"}
+                {autoAssignMutation.isPending
+                  ? "กำลังมอบหมาย..."
+                  : "มอบหมายอัตโนมัติ"}
               </span>
             </Button>
           )}
@@ -523,17 +485,17 @@ export default function RequestsPage({
             render={<a href={exportUrl} download />}
           >
             <FileSpreadsheet data-icon="inline-start" />
-            <span>Export CSV</span>
+            <span>ส่งออกข้อมูล</span>
           </Button>
           {!isHistory && canEdit && (
             <Button
               type="button"
               size="sm"
               onClick={() => setIsUploadOpen(true)}
-              title="Import PDF Request Form"
+              title="นำเข้าแบบฟอร์มคำขอ"
             >
               <Upload data-icon="inline-start" />
-              <span>Import PDF</span>
+              <span>นำเข้าไฟล์</span>
             </Button>
           )}
         </div>
@@ -551,25 +513,23 @@ export default function RequestsPage({
         <StatusToast
           tone="error"
           message={
-            error instanceof Error
-              ? error.message
-              : "Failed to fetch access records"
+            error instanceof Error ? error.message : "ไม่สามารถดึงข้อมูลคำขอได้"
           }
         />
       )}
-      {(toggleStatusMutation.error ||
+      {(statusError ||
         deleteRecordMutation.error ||
         autoAssignMutation.error) && (
         <StatusToast
           tone="error"
           message={
-            toggleStatusMutation.error?.message ||
+            statusError ||
             deleteRecordMutation.error?.message ||
             autoAssignMutation.error?.message ||
-            "Request action failed"
+            "ดำเนินการไม่สำเร็จ"
           }
           onClose={() => {
-            toggleStatusMutation.reset();
+            setStatusError("");
             deleteRecordMutation.reset();
             autoAssignMutation.reset();
           }}
@@ -625,8 +585,8 @@ export default function RequestsPage({
       <StatusConfirmModal
         record={pendingStatusRecord}
         isOpen={pendingStatusRecord !== null}
-        isLoading={toggleStatusMutation.isPending}
-        onClose={() => setPendingStatusRecord(null)}
+        isLoading={isSubmittingStatus}
+        onClose={() => !isSubmittingStatus && setPendingStatusRecord(null)}
         onConfirm={handleToggleStatus}
       />
 
@@ -652,18 +612,18 @@ export default function RequestsPage({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove request record</AlertDialogTitle>
+            <AlertDialogTitle>ยืนยันการลบคำขอ</AlertDialogTitle>
             <AlertDialogDescription>
-              Permanently remove request{" "}
+              ต้องการลบคำขอ{" "}
               <span className="font-mono font-semibold text-foreground">
                 {deletingRefNo}
-              </span>
-              ? This action cannot be undone.
+              </span>{" "}
+              แบบถาวรหรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteRecordMutation.isPending}>
-              Cancel
+              ยกเลิก
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteRecordMutation.isPending}
@@ -671,7 +631,7 @@ export default function RequestsPage({
                 deletingRefNo && deleteRecordMutation.mutate(deletingRefNo)
               }
             >
-              {deleteRecordMutation.isPending ? "Removing..." : "Remove record"}
+              {deleteRecordMutation.isPending ? "กำลังลบ..." : "ลบคำขอ"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

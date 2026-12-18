@@ -54,10 +54,9 @@ export async function SyncDetail({ id }: { id: string }) {
               <EmptyMedia variant="icon">
                 <ShieldAlert />
               </EmptyMedia>
-              <EmptyTitle>Access restricted</EmptyTitle>
+              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
               <EmptyDescription>
-                Portal synchronization details are strictly restricted to
-                administrators.
+                รายละเอียดการซิงก์ข้อมูลเปิดให้ดูได้เฉพาะผู้ดูแลระบบเท่านั้น
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -72,9 +71,9 @@ export async function SyncDetail({ id }: { id: string }) {
     return (
       <Alert variant="destructive">
         <AlertTriangle />
-        <AlertTitle>Unable to load synchronization run details</AlertTitle>
+        <AlertTitle>ไม่สามารถโหลดรายละเอียดงานซิงก์ได้</AlertTitle>
         <AlertDescription>
-          {error || "Synchronization execution record not found."}
+          {error || "ไม่พบประวัติการทำงานซิงก์รายการนี้"}
         </AlertDescription>
       </Alert>
     );
@@ -94,8 +93,8 @@ export async function SyncDetail({ id }: { id: string }) {
       <Card>
         <CardHeader className="border-b">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="font-mono">
-              Execution #{item.id.slice(0, 8)}
+            <CardTitle className="font-mono text-sm font-semibold">
+              งานซิงก์ #{item.id.slice(0, 8)}
             </CardTitle>
             <span
               data-slot="badge"
@@ -118,14 +117,16 @@ export async function SyncDetail({ id }: { id: string }) {
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 md:grid-cols-4">
           <div className="space-y-1">
-            <span className="block text-xs text-muted-foreground">Started</span>
+            <span className="block text-xs text-muted-foreground">
+              เวลาเริ่ม
+            </span>
             <span className="font-mono tabular-nums">
               {formatSyncTimestamp(item.started_at)}
             </span>
           </div>
           <div className="space-y-1">
             <span className="block text-xs text-muted-foreground">
-              Completed
+              เวลาเสร็จ
             </span>
             <span className="font-mono tabular-nums">
               {formatSyncTimestamp(item.finished_at)}
@@ -133,7 +134,7 @@ export async function SyncDetail({ id }: { id: string }) {
           </div>
           <div className="space-y-1">
             <span className="block text-xs text-muted-foreground">
-              Duration
+              ระยะเวลา
             </span>
             <span className="font-mono tabular-nums">
               {formatDuration(item.started_at, item.finished_at)}
@@ -141,7 +142,7 @@ export async function SyncDetail({ id }: { id: string }) {
           </div>
           <div className="space-y-1">
             <span className="block text-xs text-muted-foreground">
-              Requests (Success / Failed)
+              คำขอ (สำเร็จ / ล้มเหลว)
             </span>
             <span className="font-mono tabular-nums">
               <span className="font-medium text-foreground">
@@ -160,18 +161,20 @@ export async function SyncDetail({ id }: { id: string }) {
             </span>
           </div>
           <div className="space-y-1">
-            <span className="block text-xs text-muted-foreground">Source</span>
+            <span className="block text-xs text-muted-foreground">
+              แหล่งที่มา
+            </span>
             <span className="font-mono">{item.source || "-"}</span>
           </div>
           <div className="space-y-1">
             <span className="block text-xs text-muted-foreground">
-              Triggered by
+              สั่งทำงานโดย
             </span>
             <span className="font-mono">{item.triggered_by || "-"}</span>
           </div>
           <div className="space-y-1 sm:col-span-2">
             <span className="block text-xs text-muted-foreground">
-              Summary message
+              ข้อความสรุปผล
             </span>
             <span className="text-foreground">{item.message || "-"}</span>
           </div>
@@ -180,15 +183,15 @@ export async function SyncDetail({ id }: { id: string }) {
 
       <Card>
         <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Terminal className="size-4 text-muted-foreground" />
-            <span>Execution logs</span>
+            <span>บันทึกการทำงาน</span>
           </CardTitle>
           {sanitizedLogs.length > 0 && (
             <CardAction>
               <CopyButton
                 text={sanitizedLogs.join("\n")}
-                label="Copy logs"
+                label="คัดลอกบันทึก"
                 variant="ghost"
                 size="xs"
               />
@@ -213,7 +216,7 @@ export async function SyncDetail({ id }: { id: string }) {
               ))
             ) : (
               <div className="py-4 text-center italic text-zinc-400">
-                No log output recorded.
+                ไม่มีบันทึกการทำงานในงานนี้
               </div>
             )}
           </div>

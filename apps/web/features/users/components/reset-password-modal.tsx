@@ -111,7 +111,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
       onClose();
     } catch (err: unknown) {
       setServerError(
-        err instanceof Error ? err.message : "Failed to reset password",
+        err instanceof Error ? err.message : "ไม่สามารถรีเซ็ตรหัสผ่านได้",
       );
     }
   };
@@ -125,9 +125,9 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Reset Password: {user.username}</DialogTitle>
+          <DialogTitle>รีเซ็ตรหัสผ่าน: {user.username}</DialogTitle>
           <DialogDescription>
-            Set a new temporary password for this account.
+            กำหนดรหัสผ่านชั่วคราวใหม่สำหรับบัญชีผู้ใช้งานนี้
           </DialogDescription>
         </DialogHeader>
 
@@ -140,7 +140,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
-              <Label htmlFor="reset-password">New Password</Label>
+              <Label htmlFor="reset-password">รหัสผ่านใหม่</Label>
               <div className="flex items-center gap-1">
                 <Button
                   type="button"
@@ -149,7 +149,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   onClick={handleGeneratePassword}
                 >
                   <Sparkles data-icon="inline-start" />
-                  <span>Generate</span>
+                  <span>สุ่มรหัสผ่าน</span>
                 </Button>
                 {newPasswordValue && (
                   <Button
@@ -163,7 +163,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                     ) : (
                       <Copy data-icon="inline-start" />
                     )}
-                    <span>{copied ? "Copied" : "Copy"}</span>
+                    <span>{copied ? "คัดลอกแล้ว" : "คัดลอก"}</span>
                   </Button>
                 )}
               </div>
@@ -173,7 +173,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
               <InputGroupInput
                 id="reset-password"
                 type={showPassword ? "text" : "password"}
-                placeholder="At least 8 characters"
+                placeholder="อย่างน้อย 8 ตัวอักษร"
                 aria-invalid={Boolean(errors.new_password)}
                 {...register("new_password")}
               />
@@ -181,7 +181,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                 <InputGroupButton
                   size="icon-xs"
                   onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
                 >
                   {showPassword ? <EyeOff /> : <Eye />}
                 </InputGroupButton>
@@ -203,7 +203,7 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   htmlFor="resetMustChangeCheck"
                   className="cursor-pointer"
                 >
-                  Require password change on next sign in
+                  บังคับเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งถัดไป
                 </Label>
                 <Switch
                   id="resetMustChangeCheck"
@@ -221,11 +221,11 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
               disabled={isSubmitting}
               type="button"
             >
-              Cancel
+              ยกเลิก
             </Button>
             <Button type="submit" disabled={isSubmitting}>
               {isSubmitting && <Spinner data-icon="inline-start" />}
-              Reset Password
+              รีเซ็ตรหัสผ่าน
             </Button>
           </DialogFooter>
         </form>

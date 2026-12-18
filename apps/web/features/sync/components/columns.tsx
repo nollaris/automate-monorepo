@@ -19,14 +19,14 @@ import {
 } from "../utils/sync-status";
 
 export const SYNC_COLUMN_LABELS: Record<string, string> = {
-  id: "Execution ID",
-  scope: "Portal / Network",
-  started_at: "Started",
-  finished_at: "Completed",
-  records_count: "Requests",
-  counts: "Success / Failed",
-  status: "Status",
-  logs: "Details",
+  id: "รหัสงาน",
+  scope: "เครือข่ายพอร์ทัล",
+  started_at: "เวลาเริ่ม",
+  finished_at: "เวลาเสร็จ",
+  records_count: "คำขอ",
+  counts: "สำเร็จและล้มเหลว",
+  status: "สถานะ",
+  logs: "รายละเอียด",
 };
 
 export {
@@ -41,7 +41,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
     {
       accessorKey: "id",
       enableHiding: false,
-      header: "Execution ID",
+      header: "รหัสงาน",
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) => (
         <span
@@ -54,7 +54,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
     },
     {
       accessorKey: "scope",
-      header: "Portal / Network",
+      header: "เครือข่ายพอร์ทัล",
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) => (
         <div className="flex items-center gap-1.5">
@@ -72,7 +72,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
     {
       accessorKey: "started_at",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Started" />
+        <DataTableColumnHeader column={column} title="เวลาเริ่ม" />
       ),
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) => (
@@ -83,7 +83,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
     },
     {
       accessorKey: "finished_at",
-      header: "Completed",
+      header: "เวลาเสร็จ",
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) => (
         <span className="font-mono text-xs tabular-nums text-muted-foreground">
@@ -96,7 +96,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title="Requests"
+          title="คำขอ"
           className="justify-end"
         />
       ),
@@ -110,7 +110,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
     {
       id: "counts",
       enableSorting: false,
-      header: "Success / Failed",
+      header: "สำเร็จ / ล้มเหลว",
       meta: { headerClassName: "text-right", cellClassName: "text-right" },
       cell: ({ row }) => {
         const { success, failure } = getSuccessFailureCounts(row.original);
@@ -133,7 +133,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
     },
     {
       accessorKey: "status",
-      header: "Status",
+      header: "สถานะ",
       meta: { headerClassName: "text-left", cellClassName: "text-left" },
       cell: ({ row }) => (
         <Badge
@@ -148,7 +148,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
       id: "logs",
       enableSorting: false,
       enableHiding: false,
-      header: "Details",
+      header: "รายละเอียด",
       meta: {
         headerClassName: "w-16 text-right",
         cellClassName: "text-right",
@@ -161,8 +161,8 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
           render={
             <Link href={`/sync/${encodeURIComponent(row.original.id)}`} />
           }
-          aria-label={`View details for execution ${row.original.id}`}
-          title="View details"
+          aria-label={`ดูรายละเอียดงานซิงก์ ${row.original.id}`}
+          title="ดูรายละเอียด"
         >
           <Eye />
         </Button>

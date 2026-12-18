@@ -106,7 +106,7 @@ export default function SyncPage() {
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to trigger sync job.",
+        err instanceof Error ? err.message : "ไม่สามารถเริ่มงานซิงก์ข้อมูลได้",
       );
     },
   });
@@ -139,12 +139,9 @@ export default function SyncPage() {
     <div className="w-full space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-            Portal Synchronization
-          </h1>
+          <h1 className="text-lg font-semibold text-foreground">ซิงก์ข้อมูล</h1>
           <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-            Synchronize employee IT access requests from Paolo and Phyathai
-            portals
+            ซิงก์รายการคำขอเปิดสิทธิ์ของพนักงานจากระบบพอร์ทัลโรงพยาบาล
           </p>
         </div>
 
@@ -178,8 +175,8 @@ export default function SyncPage() {
       {hasAuthError && (
         <StatusToast
           tone="error"
-          title="Portal authentication failed"
-          message={`${rawError}. Verify your portal username and password, then retry.`}
+          title="ยืนยันตัวตนไม่สำเร็จ"
+          message={`${rawError} กรุณาตรวจสอบชื่อผู้ใช้และรหัสผ่านพอร์ทัล แล้วลองใหม่อีกครั้ง`}
           onClose={actionError ? () => setActionError("") : undefined}
         />
       )}
@@ -200,7 +197,7 @@ export default function SyncPage() {
           historyQuery.isError
             ? historyQuery.error instanceof Error
               ? historyQuery.error.message
-              : "Failed to load synchronization history"
+              : "ไม่สามารถโหลดประวัติการซิงก์ข้อมูลได้"
             : undefined
         }
         onRefresh={() => historyQuery.refetch()}

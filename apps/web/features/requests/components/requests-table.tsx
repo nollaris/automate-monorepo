@@ -425,168 +425,161 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
       onRowClick={handleRowClickAction}
       rowClassName={() => "group transition-colors"}
       toolbar={(table) => (
-        <div className="rounded-lg border border-border bg-card p-3 space-y-2.5">
-          {/* Primary Command Row: Search + Status Filter + Columns */}
-          <DataTableToolbar
-            actions={
-              <>
-                {isFetching && !isLoading && (
-                  <span
-                    className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
-                    aria-live="polite"
-                  >
-                    <Spinner className="size-3.5" />
-                    <span className="hidden sm:inline">Updating</span>
-                  </span>
-                )}
-                <DataTableViewOptions
-                  table={table}
-                  columnLabels={REQUEST_COLUMN_LABELS}
-                />
-              </>
-            }
-          >
-            <InputGroup className="w-full sm:max-w-xs">
-              <InputGroupAddon>
-                <Search />
-              </InputGroupAddon>
-              <InputGroupInput
-                ref={searchInputRef}
-                type="text"
-                value={search}
-                onChange={(e) => handleSearchInputChange(e.target.value)}
-                placeholder="Search ref, name, ID, department..."
-                aria-label="Search requests"
-              />
-              {search ? (
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    onClick={handleClearSearch}
-                    aria-label="Clear search"
-                  >
-                    <X />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              ) : (
-                <InputGroupAddon align="inline-end" className="hidden sm:flex">
-                  <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
-                    /
-                  </kbd>
-                </InputGroupAddon>
-              )}
-            </InputGroup>
-
-            {!hideStatusFilter && (
-              <Select
-                value={statusFilter}
-                onValueChange={(val) => {
-                  if (
-                    val === "all" ||
-                    val === "pending" ||
-                    val === "completed"
-                  ) {
-                    setStatusFilter(val);
-                  }
-                }}
-              >
-                <SelectTrigger
-                  aria-label="Filter by status"
-                  className="h-8 w-full sm:w-40 text-xs"
+        <DataTableToolbar
+          actions={
+            <>
+              {isFetching && !isLoading && (
+                <span
+                  className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                  aria-live="polite"
                 >
-                  <SelectValue>
-                    {statusFilter === "all"
-                      ? "All statuses"
-                      : statusFilter === "pending"
-                        ? "Pending"
-                        : "Provisioned"}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All statuses</SelectItem>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="completed">Provisioned</SelectItem>
-                </SelectContent>
-              </Select>
+                  <Spinner className="size-3.5" />
+                  <span className="hidden sm:inline">กำลังอัปเดต</span>
+                </span>
+              )}
+              <DataTableViewOptions
+                table={table}
+                columnLabels={REQUEST_COLUMN_LABELS}
+              />
+            </>
+          }
+        >
+          <InputGroup className="w-full sm:max-w-xs">
+            <InputGroupAddon>
+              <Search />
+            </InputGroupAddon>
+            <InputGroupInput
+              ref={searchInputRef}
+              type="text"
+              value={search}
+              onChange={(e) => handleSearchInputChange(e.target.value)}
+              placeholder="ค้นหาเลขที่คำขอ, ชื่อ, รหัสพนักงาน, แผนก..."
+              aria-label="ค้นหาคำขอ"
+            />
+            {search ? (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton
+                  size="icon-xs"
+                  onClick={handleClearSearch}
+                  aria-label="ล้างคำค้นหา"
+                >
+                  <X />
+                </InputGroupButton>
+              </InputGroupAddon>
+            ) : (
+              <InputGroupAddon align="inline-end" className="hidden sm:flex">
+                <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
+                  /
+                </kbd>
+              </InputGroupAddon>
             )}
+          </InputGroup>
 
+          {!hideStatusFilter && (
             <Select
-              value={hospitalFilter}
+              value={statusFilter}
               onValueChange={(val) => {
-                if (val) setHospitalFilter(val);
+                if (val === "all" || val === "pending" || val === "completed") {
+                  setStatusFilter(val);
+                }
               }}
             >
               <SelectTrigger
-                aria-label="Filter by hospital"
-                className="h-8 w-full sm:w-52 text-xs"
+                aria-label="กรองตามสถานะ"
+                className="h-8 w-full sm:w-40 text-xs"
               >
                 <SelectValue>
-                  {hospitalFilter === "all"
-                    ? "All hospitals"
-                    : hospitalOptions.find((h) => h.code === hospitalFilter)
-                        ?.label || hospitalFilter}
+                  {statusFilter === "all"
+                    ? "สถานะทั้งหมด"
+                    : statusFilter === "pending"
+                      ? "รอดำเนินการ"
+                      : "เสร็จสิ้น"}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All hospitals</SelectItem>
-                {hospitalOptions.map((hosp) => (
-                  <SelectItem key={hosp.code} value={hosp.code}>
-                    {hosp.label}
+                <SelectItem value="all">สถานะทั้งหมด</SelectItem>
+                <SelectItem value="pending">รอดำเนินการ</SelectItem>
+                <SelectItem value="completed">เสร็จสิ้น</SelectItem>
+              </SelectContent>
+            </Select>
+          )}
+
+          <Select
+            value={hospitalFilter}
+            onValueChange={(val) => {
+              if (val) setHospitalFilter(val);
+            }}
+          >
+            <SelectTrigger
+              aria-label="กรองตามโรงพยาบาล"
+              className="h-8 w-full sm:w-52 text-xs"
+            >
+              <SelectValue>
+                {hospitalFilter === "all"
+                  ? "โรงพยาบาลทั้งหมด"
+                  : hospitalOptions.find((h) => h.code === hospitalFilter)
+                      ?.label || hospitalFilter}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">โรงพยาบาลทั้งหมด</SelectItem>
+              {hospitalOptions.map((hosp) => (
+                <SelectItem key={hosp.code} value={hosp.code}>
+                  {hosp.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {!isOperator && onAssigneeFilterChange && (
+            <Select
+              value={assigneeFilter}
+              onValueChange={(val) => {
+                if (val) onAssigneeFilterChange(val);
+              }}
+            >
+              <SelectTrigger
+                aria-label="กรองตามผู้รับผิดชอบ"
+                className="h-8 w-full sm:w-44 text-xs"
+              >
+                <SelectValue>
+                  {assigneeFilter === "all"
+                    ? "ผู้รับผิดชอบทั้งหมด"
+                    : assigneeFilter === "me"
+                      ? "งานของฉัน"
+                      : (() => {
+                          const match = assigneeOptions.find(
+                            (opt) => String(opt.id) === assigneeFilter,
+                          );
+                          return match ? match.username : assigneeFilter;
+                        })()}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">ผู้รับผิดชอบทั้งหมด</SelectItem>
+                <SelectItem value="me">งานของฉัน</SelectItem>
+                {assigneeOptions.map((opt) => (
+                  <SelectItem key={opt.id} value={String(opt.id)}>
+                    {opt.username}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
+          )}
 
-            {!isOperator && onAssigneeFilterChange && (
-              <Select
-                value={assigneeFilter}
-                onValueChange={(val) => {
-                  if (val) onAssigneeFilterChange(val);
-                }}
-              >
-                <SelectTrigger
-                  aria-label="Filter by assignee"
-                  className="h-8 w-full sm:w-44 text-xs"
-                >
-                  <SelectValue>
-                    {assigneeFilter === "all"
-                      ? "All assignees"
-                      : assigneeFilter === "me"
-                        ? "Assigned to me"
-                        : (() => {
-                            const match = assigneeOptions.find(
-                              (opt) => String(opt.id) === assigneeFilter,
-                            );
-                            return match ? match.username : assigneeFilter;
-                          })()}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All assignees</SelectItem>
-                  <SelectItem value="me">Assigned to me</SelectItem>
-                  {assigneeOptions.map((opt) => (
-                    <SelectItem key={opt.id} value={String(opt.id)}>
-                      {opt.username}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleResetAll}
-                className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
-              >
-                <RotateCcw data-icon="inline-start" />
-                <span>Reset</span>
-              </Button>
-            )}
-          </DataTableToolbar>
-        </div>
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleResetAll}
+              className="h-8 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcw data-icon="inline-start" />
+              <span>ล้างตัวกรอง</span>
+            </Button>
+          )}
+        </DataTableToolbar>
       )}
       emptyState={
         <Empty className="py-14">
@@ -596,15 +589,15 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             </EmptyMedia>
             <EmptyTitle>
               {mode === "history"
-                ? "No closed requests found"
-                : "No access requests found"}
+                ? "ไม่พบประวัติคำขอที่ปิดงานแล้ว"
+                : "ไม่พบรายการคำขอ"}
             </EmptyTitle>
             <EmptyDescription>
               {hasActiveFilters
-                ? "No requests match your current search or filter selection."
+                ? "ไม่พบคำขอที่ตรงกับเงื่อนไขการค้นหาหรือตัวกรองที่เลือก"
                 : mode === "history"
-                  ? "No requests have been closed yet."
-                  : "The pending requests queue is currently empty."}
+                  ? "ยังไม่มีคำขอที่ดำเนินการเสร็จสิ้นในระบบ"
+                  : "ไม่มีคำขอที่รอดำเนินการในคิวขณะนี้"}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
@@ -616,14 +609,14 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 onClick={handleResetAll}
               >
                 <RotateCcw data-icon="inline-start" />
-                <span>Reset filters</span>
+                <span>ล้างตัวกรอง</span>
               </Button>
             ) : (
               mode !== "history" &&
               canEdit && (
                 <Button type="button" size="sm" onClick={onOpenUpload}>
                   <Upload data-icon="inline-start" />
-                  <span>Import PDF</span>
+                  <span>นำเข้าไฟล์</span>
                 </Button>
               )
             )}
@@ -639,7 +632,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
           pageSize={20}
           onPageChange={onPageChange}
           isLoading={isLoading || isFetching}
-          itemLabel="requests"
+          itemLabel="รายการ"
         />
       )}
     />

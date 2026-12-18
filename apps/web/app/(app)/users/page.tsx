@@ -4,7 +4,7 @@ import UsersManagement from "@/features/users/components/users-management";
 import { UsersManagementSkeleton } from "@/features/users/components/users-skeleton";
 
 export const metadata: Metadata = {
-  title: "Users",
+  title: "จัดการผู้ใช้งาน",
 };
 
 export default function UsersPage() {

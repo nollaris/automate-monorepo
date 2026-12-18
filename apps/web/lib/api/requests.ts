@@ -265,23 +265,26 @@ export const requestService = {
     completed_by_username?: string | null;
     completed_at?: string | null;
   }> {
-    const { data, error } = await apiClient.PATCH(
+    const { data, error, response } = await apiClient.PATCH(
       "/api/v1/requests/{ref_no}/status",
       {
         params: { path: { ref_no } },
       },
     );
-    if (error || !data?.data) {
+    if (!response.ok || error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to update request status"),
+        extractErrorMessage(
+          error,
+          "ไม่สามารถเปลี่ยนสถานะได้ กรุณาลองใหม่อีกครั้ง",
+        ),
       );
     }
     return {
       status: data.data.status,
       message:
         data.data.status === "completed"
-          ? "Request marked as completed"
-          : "Request reopened as pending",
+          ? "ดำเนินการเสร็จสิ้นแล้ว"
+          : "เปิดคำขอใหม่เรียบร้อยแล้ว",
       completed_by: data.data.completed_by ?? null,
       completed_by_username: data.data.completed_by_username ?? null,
       completed_at: data.data.completed_at ?? null,

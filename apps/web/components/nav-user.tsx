@@ -26,7 +26,7 @@ export function NavUser() {
   const { isMobile, setOpenMobile } = useSidebar();
   const router = useRouter();
 
-  const displayName = user?.full_name || user?.username || "Account";
+  const displayName = user?.full_name || user?.username || "บัญชีผู้ใช้";
   const displayRole = user?.role || "operator";
   const initials = user?.username
     ? user.username.substring(0, 2).toUpperCase()
@@ -100,13 +100,13 @@ export function NavUser() {
                 }
               >
                 <KeyRound />
-                Reset password
+                เปลี่ยนรหัสผ่าน
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={handleLogout}>
               <LogOut />
-              Log out
+              ออกจากระบบ
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

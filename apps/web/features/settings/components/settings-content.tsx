@@ -66,15 +66,13 @@ export default function SettingsPage() {
     onSuccess: (res) => {
       setIsClearRequestsOpen(false);
       setActionError("");
-      setActionSuccess(
-        res.message || "All user requests cleared successfully.",
-      );
+      setActionSuccess(res.message || "ล้างข้อมูลคำขอทั้งหมดเรียบร้อยแล้ว");
       queryClient.invalidateQueries({ queryKey: settingsKeys.dbStats() });
       queryClient.invalidateQueries({ queryKey: requestKeys.all });
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to clear requests",
+        err instanceof Error ? err.message : "ไม่สามารถล้างข้อมูลคำขอได้",
       );
     },
   });
@@ -84,13 +82,13 @@ export default function SettingsPage() {
     onSuccess: (res) => {
       setIsClearLogsOpen(false);
       setActionError("");
-      setActionSuccess(res.message || "Audit logs cleared successfully.");
+      setActionSuccess(res.message || "ล้างบันทึกการใช้งานเรียบร้อยแล้ว");
       queryClient.invalidateQueries({ queryKey: settingsKeys.dbStats() });
       queryClient.invalidateQueries({ queryKey: logKeys.all });
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to clear audit logs",
+        err instanceof Error ? err.message : "ไม่สามารถล้างบันทึกการใช้งานได้",
       );
     },
   });
@@ -100,13 +98,15 @@ export default function SettingsPage() {
     onSuccess: (res) => {
       setIsClearSyncOpen(false);
       setActionError("");
-      setActionSuccess(res.message || "Sync history cleared successfully.");
+      setActionSuccess(res.message || "ล้างประวัติการซิงก์ข้อมูลเรียบร้อยแล้ว");
       queryClient.invalidateQueries({ queryKey: settingsKeys.dbStats() });
       queryClient.invalidateQueries({ queryKey: syncKeys.all });
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to clear sync history",
+        err instanceof Error
+          ? err.message
+          : "ไม่สามารถล้างประวัติการซิงก์ข้อมูลได้",
       );
     },
   });
@@ -117,14 +117,14 @@ export default function SettingsPage() {
       setIsResetDbOpen(false);
       setResetConfirmInput("");
       setActionError("");
-      setActionSuccess(res.message || "Database reset successfully.");
+      setActionSuccess(res.message || "รีเซ็ตฐานข้อมูลเรียบร้อยแล้ว");
       queryClient.invalidateQueries({ queryKey: settingsKeys.dbStats() });
       queryClient.invalidateQueries({ queryKey: requestKeys.all });
       queryClient.invalidateQueries({ queryKey: syncKeys.all });
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to reset database",
+        err instanceof Error ? err.message : "ไม่สามารถรีเซ็ตฐานข้อมูลได้",
       );
     },
   });
@@ -138,13 +138,11 @@ export default function SettingsPage() {
   return (
     <div className="w-full space-y-4">
       <div>
-        <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-          Settings
-        </h1>
+        <h1 className="text-lg font-semibold text-foreground">ตั้งค่าระบบ</h1>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {isAdmin
-            ? "Account credentials and system maintenance"
-            : "Manage your account credentials and security"}
+            ? "ข้อมูลบัญชีผู้ใช้งาน การเปลี่ยนรหัสผ่าน และการบำรุงรักษาระบบ"
+            : "จัดการข้อมูลบัญชีและความปลอดภัยของคุณ"}
         </p>
       </div>
 
@@ -167,27 +165,29 @@ export default function SettingsPage() {
       <div className="space-y-4">
         <Card>
           <CardHeader className="border-b">
-            <CardTitle className="flex items-center gap-2 text-sm">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <Users className="size-4 text-muted-foreground" />
-              <span>Profile</span>
+              <span>ข้อมูลบัญชี</span>
             </CardTitle>
-            <CardDescription>Your active account details</CardDescription>
+            <CardDescription className="text-xs">
+              รายละเอียดบัญชีที่กำลังเข้าใช้งาน
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid divide-y p-0 text-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
-              <span className="block text-muted-foreground">Username</span>
+              <span className="block text-muted-foreground">ชื่อผู้ใช้</span>
               <span className="font-mono font-medium text-foreground">
                 {user?.username || "—"}
               </span>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
-              <span className="block text-muted-foreground">Full name</span>
+              <span className="block text-muted-foreground">ชื่อ-นามสกุล</span>
               <span className="block truncate font-medium text-foreground">
                 {user?.full_name || "—"}
               </span>
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
-              <span className="block text-muted-foreground">Role</span>
+              <span className="block text-muted-foreground">บทบาท</span>
               <Badge variant="secondary" className="font-mono uppercase">
                 {user?.role || "—"}
               </Badge>
@@ -208,12 +208,12 @@ export default function SettingsPage() {
         {isAdmin && (
           <Card>
             <CardHeader className="border-b">
-              <CardTitle className="flex items-center gap-2 text-sm">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
                 <Database className="size-4 text-muted-foreground" />
-                <span>Maintenance</span>
+                <span>การบำรุงรักษาระบบ</span>
               </CardTitle>
-              <CardDescription>
-                Database cleanup and reset operations
+              <CardDescription className="text-xs">
+                ล้างข้อมูลและรีเซ็ตฐานข้อมูลของระบบ
               </CardDescription>
               <CardAction>
                 <Badge variant="outline" className="font-mono">
@@ -226,11 +226,10 @@ export default function SettingsPage() {
               <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
                 <div className="min-w-0 space-y-0.5">
                   <h3 className="text-xs font-semibold">
-                    Clear Access Requests
+                    ล้างข้อมูลคำขอทั้งหมด
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Permanently removes all imported and synchronized access
-                    request entries from the database.
+                    ลบรายการคำขอเปิดสิทธิ์ทั้งหมดที่นำเข้าหรือซิงก์มาออกจากฐานข้อมูลอย่างถาวร
                   </p>
                 </div>
                 <Button
@@ -242,17 +241,17 @@ export default function SettingsPage() {
                 >
                   <Trash2 data-icon="inline-start" />
                   <span>
-                    Clear ({stats?.requests_count.toLocaleString() ?? 0})
+                    ล้างข้อมูล ({stats?.requests_count.toLocaleString() ?? 0})
                   </span>
                 </Button>
               </div>
 
               <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
                 <div className="min-w-0 space-y-0.5">
-                  <h3 className="text-xs font-semibold">Prune Audit Logs</h3>
+                  <h3 className="text-xs font-semibold">ล้างบันทึกการใช้งาน</h3>
                   <p className="text-xs text-muted-foreground">
-                    Prune old audit records by retention window (30 days, 90
-                    days, or complete wipe).
+                    ลบบันทึกการใช้งานเก่าตามช่วงเวลาที่กำหนด (30 วัน, 90 วัน
+                    หรือล้างทั้งหมด)
                   </p>
                 </div>
                 <Button
@@ -263,16 +262,17 @@ export default function SettingsPage() {
                   className="shrink-0 self-start sm:self-auto"
                 >
                   <Calendar data-icon="inline-start" />
-                  <span>Prune ({stats?.logs_count.toLocaleString() ?? 0})</span>
+                  <span>
+                    ล้างประวัติ ({stats?.logs_count.toLocaleString() ?? 0})
+                  </span>
                 </Button>
               </div>
 
               <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
                 <div className="min-w-0 space-y-0.5">
-                  <h3 className="text-xs font-semibold">Clear Sync History</h3>
+                  <h3 className="text-xs font-semibold">ล้างประวัติการซิงก์</h3>
                   <p className="text-xs text-muted-foreground">
-                    Clears crawler execution history runs without removing
-                    ingested access requests.
+                    ล้างประวัติการทำงานซิงก์ข้อมูลโดยไม่ลบรายการคำขอที่นำเข้าแล้ว
                   </p>
                 </div>
                 <Button
@@ -284,7 +284,8 @@ export default function SettingsPage() {
                 >
                   <RefreshCw data-icon="inline-start" />
                   <span>
-                    Clear ({stats?.sync_history_count.toLocaleString() ?? 0})
+                    ล้างประวัติ (
+                    {stats?.sync_history_count.toLocaleString() ?? 0})
                   </span>
                 </Button>
               </div>
@@ -292,11 +293,11 @@ export default function SettingsPage() {
               <div className="flex flex-col justify-between gap-3 bg-destructive/5 p-4 sm:flex-row sm:items-center">
                 <div className="min-w-0 space-y-0.5">
                   <h3 className="text-xs font-semibold text-destructive">
-                    Factory Database Reset
+                    รีเซ็ตฐานข้อมูลเริ่มต้น
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Resets requests and sync histories to zero. Administrator
-                    accounts and audit logs are preserved.
+                    ล้างคำขอและประวัติการซิงก์ทั้งหมดกลับเป็นค่าเริ่มต้น
+                    (บัญชีผู้ดูแลระบบและบันทึกการใช้งานจะยังคงอยู่)
                   </p>
                 </div>
                 <Button
@@ -310,7 +311,7 @@ export default function SettingsPage() {
                   className="shrink-0 self-start sm:self-auto"
                 >
                   <AlertTriangle data-icon="inline-start" />
-                  <span>Reset database</span>
+                  <span>รีเซ็ตฐานข้อมูล</span>
                 </Button>
               </div>
             </CardContent>
@@ -328,19 +329,19 @@ export default function SettingsPage() {
           >
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Clear Access Requests</DialogTitle>
+                <DialogTitle>ล้างข้อมูลคำขอทั้งหมด</DialogTitle>
                 <DialogDescription>
-                  This action permanently deletes all employee access requests.
+                  การดำเนินการนี้จะลบรายการคำขอเปิดสิทธิ์ทั้งหมดอย่างถาวร
                 </DialogDescription>
               </DialogHeader>
               <Alert variant="destructive">
                 <AlertTriangle />
                 <AlertTitle>
-                  Delete all {stats?.requests_count.toLocaleString() ?? 0}{" "}
-                  request records?
+                  ต้องการลบคำขอทั้งหมด{" "}
+                  {stats?.requests_count.toLocaleString() ?? 0} รายการหรือไม่?
                 </AlertTitle>
                 <AlertDescription>
-                  This action cannot be reversed.
+                  การดำเนินการนี้ไม่สามารถย้อนกลับได้
                 </AlertDescription>
               </Alert>
               <DialogFooter>
@@ -350,7 +351,7 @@ export default function SettingsPage() {
                   disabled={actionLoading}
                   onClick={() => setIsClearRequestsOpen(false)}
                 >
-                  Cancel
+                  ยกเลิก
                 </Button>
                 <Button
                   type="button"
@@ -361,7 +362,7 @@ export default function SettingsPage() {
                   {clearRequestsMutation.isPending && (
                     <Spinner data-icon="inline-start" />
                   )}
-                  Confirm delete all
+                  ยืนยันลบทั้งหมด
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -375,28 +376,27 @@ export default function SettingsPage() {
           >
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Prune Audit Logs</DialogTitle>
+                <DialogTitle>ล้างบันทึกการใช้งาน</DialogTitle>
                 <DialogDescription>
-                  Select the retention period for security and activity audit
-                  logs.
+                  เลือกระยะเวลาจัดเก็บสำหรับบันทึกความปลอดภัยและกิจกรรมของระบบ
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-2">
                 {[
                   {
                     days: 30,
-                    label: "Keep recent 30 days",
-                    desc: "Prune records older than 1 month",
+                    label: "เก็บข้อมูล 30 วันล่าสุด",
+                    desc: "ลบข้อมูลที่เก่ากว่า 1 เดือน",
                   },
                   {
                     days: 90,
-                    label: "Keep recent 90 days",
-                    desc: "Prune records older than 1 quarter",
+                    label: "เก็บข้อมูล 90 วันล่าสุด",
+                    desc: "ลบข้อมูลที่เก่ากว่า 1 ไตรมาส",
                   },
                   {
                     days: null,
-                    label: `Delete ALL logs (${stats?.logs_count.toLocaleString() ?? 0} records)`,
-                    desc: "Complete audit wipe",
+                    label: `ลบบันทึกทั้งหมด (${stats?.logs_count.toLocaleString() ?? 0} รายการ)`,
+                    desc: "ล้างบันทึกการใช้งานทั้งหมด",
                   },
                 ].map((opt, idx) => {
                   const isSelected = logsRetention === opt.days;
@@ -440,7 +440,7 @@ export default function SettingsPage() {
                   disabled={actionLoading}
                   onClick={() => setIsClearLogsOpen(false)}
                 >
-                  Cancel
+                  ยกเลิก
                 </Button>
                 <Button
                   type="button"
@@ -453,7 +453,7 @@ export default function SettingsPage() {
                   {clearLogsMutation.isPending && (
                     <Spinner data-icon="inline-start" />
                   )}
-                  Prune selected logs
+                  ล้างรายการที่เลือก
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -467,11 +467,11 @@ export default function SettingsPage() {
           >
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Clear Sync History</DialogTitle>
+                <DialogTitle>ล้างประวัติการซิงก์</DialogTitle>
                 <DialogDescription>
-                  Are you sure you want to clear all{" "}
-                  {stats?.sync_history_count.toLocaleString() ?? 0} sync
-                  execution logs? Active requests will remain untouched.
+                  ต้องการล้างประวัติการซิงก์ข้อมูลทั้งหมด{" "}
+                  {stats?.sync_history_count.toLocaleString() ?? 0}{" "}
+                  รายการหรือไม่ ข้อมูลคำขอที่มีอยู่จะไม่ถูกลบ
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
@@ -481,7 +481,7 @@ export default function SettingsPage() {
                   disabled={actionLoading}
                   onClick={() => setIsClearSyncOpen(false)}
                 >
-                  Cancel
+                  ยกเลิก
                 </Button>
                 <Button
                   type="button"
@@ -491,7 +491,7 @@ export default function SettingsPage() {
                   {clearSyncHistoryMutation.isPending && (
                     <Spinner data-icon="inline-start" />
                   )}
-                  Clear sync history
+                  ยืนยันล้างประวัติ
                 </Button>
               </DialogFooter>
             </DialogContent>
@@ -505,26 +505,25 @@ export default function SettingsPage() {
           >
             <DialogContent className="sm:max-w-md">
               <DialogHeader>
-                <DialogTitle>Confirm Factory Reset</DialogTitle>
+                <DialogTitle>ยืนยันการรีเซ็ตฐานข้อมูล</DialogTitle>
                 <DialogDescription>
-                  Type RESET below to wipe all user requests and sync job
-                  records.
+                  กรอกคำยืนยันด้านล่างเพื่อล้างข้อมูลคำขอและประวัติการซิงก์ทั้งหมด
                 </DialogDescription>
               </DialogHeader>
               <Alert variant="destructive">
                 <AlertTriangle />
-                <AlertTitle>Extreme Impact Operation</AlertTitle>
+                <AlertTitle>การดำเนินการที่มีผลกระทบสูง</AlertTitle>
                 <AlertDescription>
-                  This will wipe all user requests and sync job records. User
-                  accounts and audit logs will be kept.
+                  ระบบจะลบข้อมูลคำขอและประวัติการซิงก์ทั้งหมด
+                  โดยบัญชีผู้ใช้งานและบันทึกการใช้งานจะยังคงอยู่
                 </AlertDescription>
               </Alert>
               <Input
                 type="text"
                 value={resetConfirmInput}
                 onChange={(e) => setResetConfirmInput(e.target.value)}
-                placeholder="Type RESET to confirm"
-                aria-label="Type RESET to confirm"
+                placeholder="RESET"
+                aria-label="กรอกคำยืนยันเพื่อรีเซ็ต"
                 className="font-mono"
               />
               <DialogFooter>
@@ -534,7 +533,7 @@ export default function SettingsPage() {
                   disabled={actionLoading}
                   onClick={() => setIsResetDbOpen(false)}
                 >
-                  Cancel
+                  ยกเลิก
                 </Button>
                 <Button
                   type="button"
@@ -548,7 +547,7 @@ export default function SettingsPage() {
                   {resetDatabaseMutation.isPending && (
                     <Spinner data-icon="inline-start" />
                   )}
-                  Confirm &amp; reset database
+                  ยืนยันรีเซ็ตฐานข้อมูล
                 </Button>
               </DialogFooter>
             </DialogContent>

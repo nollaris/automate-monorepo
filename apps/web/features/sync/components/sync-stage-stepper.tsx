@@ -5,11 +5,11 @@ import { Card, CardContent } from "@repo/ui/components/card";
 import { Check, Loader2, XCircle } from "lucide-react";
 
 export const SYNC_STAGES = [
-  { key: "connecting", label: "Connecting to portal" },
-  { key: "authenticating", label: "Authenticating" },
-  { key: "fetching", label: "Fetching access requests" },
-  { key: "processing", label: "Processing requests" },
-  { key: "completed", label: "Synchronization completed" },
+  { key: "connecting", label: "กำลังเชื่อมต่อพอร์ทัล" },
+  { key: "authenticating", label: "กำลังเข้าสู่ระบบ" },
+  { key: "fetching", label: "กำลังดึงรายการคำขอ" },
+  { key: "processing", label: "กำลังประมวลผลข้อมูล" },
+  { key: "completed", label: "ซิงก์ข้อมูลเสร็จสิ้น" },
 ] as const;
 
 export type SyncStageKey = (typeof SYNC_STAGES)[number]["key"];
@@ -45,8 +45,8 @@ export function resolveSyncStage(
     return {
       activeIndex: 0,
       activeLabel: job.queue_position
-        ? `Queued (position ${job.queue_position}), waiting for worker`
-        : "Queued, waiting for worker",
+        ? `อยู่ในคิว (ลำดับที่ ${job.queue_position}) รอเริ่มทำงาน`
+        : "อยู่ในคิว รอเริ่มทำงาน",
       isCompleted: false,
       isFailed: false,
       isCancelled: false,
@@ -114,7 +114,7 @@ interface SyncStageStepperProps {
 
 export function SyncStageStepper({ stage }: SyncStageStepperProps) {
   return (
-    <nav aria-label="Synchronization progress">
+    <nav aria-label="ความคืบหน้าการซิงก์ข้อมูล">
       <Card size="sm">
         <CardContent>
           <ol className="grid grid-cols-1 gap-2 sm:grid-cols-5">

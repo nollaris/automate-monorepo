@@ -40,7 +40,7 @@ import { EditUserSkeleton } from "./users-skeleton";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
-import { ArrowLeft, ShieldAlert, UserCog } from "lucide-react";
+import { ShieldAlert, UserCog } from "lucide-react";
 
 type UserRole = UpdateUserFormValues["role"];
 
@@ -113,7 +113,7 @@ export default function EditUserPage() {
     },
     onError: (err: unknown) => {
       setServerError(
-        err instanceof Error ? err.message : "Failed to update user",
+        err instanceof Error ? err.message : "ไม่สามารถอัปเดตข้อมูลผู้ใช้ได้",
       );
     },
   });
@@ -137,9 +137,9 @@ export default function EditUserPage() {
               <EmptyMedia variant="icon">
                 <ShieldAlert />
               </EmptyMedia>
-              <EmptyTitle>Access restricted</EmptyTitle>
+              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
               <EmptyDescription>
-                User account management is restricted to administrators.
+                การจัดการบัญชีผู้ใช้งานจำกัดเฉพาะผู้ดูแลระบบเท่านั้น
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -150,18 +150,6 @@ export default function EditUserPage() {
 
   return (
     <div className="w-full space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={<Link href="/users" />}
-        >
-          <ArrowLeft data-icon="inline-start" />
-          <span>Back to Users</span>
-        </Button>
-      </div>
-
       {userQuery.isLoading && <EditUserSkeleton showHeader={false} />}
 
       {userQuery.isError && (
@@ -170,7 +158,7 @@ export default function EditUserPage() {
           message={
             userQuery.error instanceof Error
               ? userQuery.error.message
-              : "Failed to load user account"
+              : "ไม่สามารถโหลดข้อมูลบัญชีผู้ใช้ได้"
           }
         />
       )}
@@ -178,20 +166,19 @@ export default function EditUserPage() {
       {targetUser && (
         <Card>
           <CardHeader className="border-b">
-            <CardTitle className="flex items-center gap-2 text-sm">
+            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
               <UserCog className="size-4 text-muted-foreground" />
-              <span>Edit User</span>
+              <span>แก้ไขข้อมูลผู้ใช้งาน</span>
               <Badge variant="secondary" className="font-mono">
                 {targetUser.username}
               </Badge>
             </CardTitle>
-            <CardDescription>
-              Update role, status, and responsible hospitals for{" "}
+            <CardDescription className="text-xs">
+              อัปเดตบทบาท สถานะ และโรงพยาบาลที่รับผิดชอบสำหรับ{" "}
               <span className="font-mono font-medium text-foreground">
                 {targetUser.username}
-              </span>
-              . Changing responsible hospitals will automatically re-assign
-              matching requests and remove assignments no longer held.
+              </span>{" "}
+              การเปลี่ยนโรงพยาบาลที่รับผิดชอบจะปรับการมอบหมายคำขอให้อัตโนมัติ
             </CardDescription>
           </CardHeader>
 
@@ -207,7 +194,7 @@ export default function EditUserPage() {
 
               <div className="grid items-start gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="user-username">Username</Label>
+                  <Label htmlFor="user-username">ชื่อผู้ใช้</Label>
                   <Input
                     id="user-username"
                     value={targetUser.username}
@@ -218,10 +205,10 @@ export default function EditUserPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="user-fullname">Full Name</Label>
+                  <Label htmlFor="user-fullname">ชื่อ-นามสกุล</Label>
                   <Input
                     id="user-fullname"
-                    placeholder="e.g. John Doe"
+                    placeholder="เช่น สมชาย ใจดี"
                     aria-invalid={Boolean(errors.full_name)}
                     {...register("full_name")}
                   />
@@ -234,7 +221,7 @@ export default function EditUserPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Role</Label>
+                <Label>บทบาท</Label>
                 <Controller
                   control={control}
                   name="role"
@@ -245,18 +232,19 @@ export default function EditUserPage() {
                         if (val) field.onChange(val as UserRole);
                       }}
                     >
-                      <SelectTrigger className="w-full" aria-label="Role">
+                      <SelectTrigger className="w-full" aria-label="บทบาท">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="operator">
-                          Operator (Upload, view, toggle status)
+                          เจ้าหน้าที่ปฏิบัติการ (นำเข้าไฟล์ ดูข้อมูล
+                          อัปเดตสถานะ)
                         </SelectItem>
                         <SelectItem value="admin">
-                          Administrator (Manage users, full privileges)
+                          ผู้ดูแลระบบ (จัดการผู้ใช้ สิทธิ์เต็มระบบ)
                         </SelectItem>
                         <SelectItem value="audit">
-                          Auditor (Read-only access)
+                          ผู้ตรวจสอบ (ดูข้อมูลและตรวจสอบอย่างเดียว)
                         </SelectItem>
                       </SelectContent>
                     </Select>
@@ -272,9 +260,9 @@ export default function EditUserPage() {
               {hospitals.length > 0 && (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label>Responsible Hospitals</Label>
+                    <Label>โรงพยาบาลที่รับผิดชอบ</Label>
                     <Badge variant="secondary" className="font-mono">
-                      {selectedHospitalCodes.length} selected
+                      เลือกแล้ว {selectedHospitalCodes.length} แห่ง
                     </Badge>
                   </div>
                   <div className="grid max-h-48 grid-cols-1 gap-1.5 overflow-y-auto rounded-lg border p-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -322,7 +310,7 @@ export default function EditUserPage() {
                 render={({ field }) => (
                   <div className="flex items-center justify-between rounded-lg border px-3 py-2">
                     <Label htmlFor="isActiveCheck" className="cursor-pointer">
-                      Active Account
+                      เปิดใช้งานบัญชี
                     </Label>
                     <Switch
                       id="isActiveCheck"
@@ -339,13 +327,13 @@ export default function EditUserPage() {
                   nativeButton={false}
                   render={<Link href="/users" />}
                 >
-                  Cancel
+                  ยกเลิก
                 </Button>
                 <Button type="submit" disabled={updateUserMutation.isPending}>
                   {updateUserMutation.isPending && (
                     <Spinner data-icon="inline-start" />
                   )}
-                  <span>Save Changes</span>
+                  <span>บันทึกการเปลี่ยนแปลง</span>
                 </Button>
               </div>
             </form>

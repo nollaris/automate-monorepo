@@ -59,10 +59,9 @@ export async function LogDetail({ id }: { id: string }) {
               <EmptyMedia variant="icon">
                 <ShieldAlert />
               </EmptyMedia>
-              <EmptyTitle>Access restricted</EmptyTitle>
+              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
               <EmptyDescription>
-                Audit logs are strictly restricted to administrators and audit
-                roles.
+                บันทึกการใช้งานเปิดให้ดูได้เฉพาะผู้ดูแลระบบและผู้ตรวจสอบเท่านั้น
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -77,9 +76,9 @@ export async function LogDetail({ id }: { id: string }) {
     return (
       <Alert variant="destructive">
         <AlertTriangle />
-        <AlertTitle>Unable to load audit log detail</AlertTitle>
+        <AlertTitle>ไม่สามารถโหลดรายละเอียดบันทึกการใช้งานได้</AlertTitle>
         <AlertDescription>
-          {error || "Audit log entry not found."}
+          {error || "ไม่พบบันทึกการใช้งานรายการนี้ในระบบ"}
         </AlertDescription>
       </Alert>
     );
@@ -92,7 +91,9 @@ export async function LogDetail({ id }: { id: string }) {
       <Card>
         <CardHeader className="border-b">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>Audit Event #{log.id}</CardTitle>
+            <CardTitle className="text-sm font-semibold">
+              บันทึกเหตุการณ์ #{log.id}
+            </CardTitle>
             <span
               data-slot="badge"
               className={cn(badgeVariants({ variant: "outline" }), "font-mono")}
@@ -115,12 +116,14 @@ export async function LogDetail({ id }: { id: string }) {
         <CardContent className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 md:grid-cols-4">
           <div className="space-y-1">
             <span className="block text-xs text-muted-foreground">
-              Event ID
+              รหัสเหตุการณ์
             </span>
             <span className="font-mono font-semibold">#{log.id}</span>
           </div>
           <div className="space-y-1">
-            <span className="block text-xs text-muted-foreground">Actor</span>
+            <span className="block text-xs text-muted-foreground">
+              ผู้ดำเนินการ
+            </span>
             <div className="flex items-center gap-1.5">
               <span className="font-mono font-medium">
                 {log.username || "System"}
@@ -139,7 +142,9 @@ export async function LogDetail({ id }: { id: string }) {
             </div>
           </div>
           <div className="space-y-1">
-            <span className="block text-xs text-muted-foreground">Target</span>
+            <span className="block text-xs text-muted-foreground">
+              เป้าหมาย
+            </span>
             <span className="font-mono text-muted-foreground">
               {log.target_type || "-"}
               {log.target_id ? `:${log.target_id}` : ""}
@@ -150,12 +155,14 @@ export async function LogDetail({ id }: { id: string }) {
 
       <Card>
         <CardHeader className="border-b">
-          <CardTitle className="text-sm">Event Payload</CardTitle>
+          <CardTitle className="text-sm font-semibold">
+            ข้อมูลเพิ่มเติม
+          </CardTitle>
           {log.details && (
             <CardAction>
               <CopyButton
                 text={serializedPayload}
-                label="Copy payload"
+                label="คัดลอกข้อมูล"
                 variant="ghost"
                 size="xs"
               />
@@ -164,9 +171,7 @@ export async function LogDetail({ id }: { id: string }) {
         </CardHeader>
         <CardContent>
           <pre className="max-h-96 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
-            {log.details
-              ? formatJson(log.details)
-              : "(No additional payload recorded)"}
+            {log.details ? formatJson(log.details) : "(ไม่มีข้อมูลเพิ่มเติม)"}
           </pre>
         </CardContent>
       </Card>

@@ -26,17 +26,17 @@ export default function GlobalError({
                 <AlertTriangle className="w-4 h-4" />
               </div>
               <div>
-                <h1 className="text-base font-semibold tracking-tight">
-                  Something went wrong
+                <h1 className="text-lg font-semibold text-foreground">
+                  เกิดข้อผิดพลาดของระบบ
                 </h1>
                 <p className="text-xs text-muted-foreground">
-                  An unexpected application error occurred.
+                  เกิดข้อผิดพลาดที่ไม่คาดคิด กรุณาลองใหม่อีกครั้ง
                 </p>
               </div>
             </div>
             <Button size="sm" onClick={() => reset()}>
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-              Try again
+              ลองใหม่อีกครั้ง
             </Button>
           </CardContent>
         </Card>

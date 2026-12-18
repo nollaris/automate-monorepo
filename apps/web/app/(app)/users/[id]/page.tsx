@@ -10,7 +10,7 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   return {
-    title: `Edit User #${decodeURIComponent(id)}`,
+    title: `แก้ไขผู้ใช้งาน #${decodeURIComponent(id)}`,
   };
 }
 

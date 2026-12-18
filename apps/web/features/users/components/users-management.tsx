@@ -150,7 +150,7 @@ export default function UsersPage() {
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to delete user account.",
+        err instanceof Error ? err.message : "ไม่สามารถลบบัญชีผู้ใช้ได้",
       );
     },
   });
@@ -165,7 +165,7 @@ export default function UsersPage() {
   const requestDeleteUser = useCallback(
     (userToDelete: User) => {
       if (userToDelete.id === currentUser?.id) {
-        setActionError("You cannot delete your own account.");
+        setActionError("ไม่สามารถลบบัญชีของตัวเองได้");
         return;
       }
       setActionError("");
@@ -193,11 +193,12 @@ export default function UsersPage() {
     <div className="w-full space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-            Users
+          <h1 className="text-lg font-semibold text-foreground">
+            จัดการผู้ใช้งาน
           </h1>
           <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-            Manage operator, audit, and administrator access scopes
+            จัดการสิทธิ์ผู้ใช้งานระดับเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ
+            และผู้ดูแลระบบ
           </p>
         </div>
         <Button
@@ -207,7 +208,7 @@ export default function UsersPage() {
           className="shrink-0"
         >
           <UserPlus data-icon="inline-start" />
-          <span>Add user</span>
+          <span>เพิ่มผู้ใช้งาน</span>
         </Button>
       </div>
 
@@ -215,7 +216,9 @@ export default function UsersPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Accounts</CardDescription>
+              <CardDescription className="text-xs">
+                บัญชีทั้งหมด
+              </CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.total}
               </CardTitle>
@@ -227,7 +230,7 @@ export default function UsersPage() {
 
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Active</CardDescription>
+              <CardDescription className="text-xs">ใช้งานอยู่</CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.active}
               </CardTitle>
@@ -239,7 +242,7 @@ export default function UsersPage() {
 
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Disabled</CardDescription>
+              <CardDescription className="text-xs">ปิดใช้งาน</CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.disabled}
               </CardTitle>
@@ -251,7 +254,9 @@ export default function UsersPage() {
 
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Must change password</CardDescription>
+              <CardDescription className="text-xs">
+                ต้องเปลี่ยนรหัสผ่าน
+              </CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.mustChangePassword}
               </CardTitle>
@@ -270,7 +275,7 @@ export default function UsersPage() {
             actionError ||
             (usersQuery.error instanceof Error
               ? usersQuery.error.message
-              : "Failed to load user accounts")
+              : "ไม่สามารถโหลดข้อมูลผู้ใช้งานได้")
           }
           onClose={actionError ? () => setActionError("") : undefined}
         />
@@ -309,15 +314,15 @@ export default function UsersPage() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search username or full name..."
-                aria-label="Search username or full name"
+                placeholder="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล..."
+                aria-label="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล"
               />
               {search && (
                 <InputGroupAddon align="inline-end">
                   <InputGroupButton
                     size="icon-xs"
                     onClick={() => setSearch("")}
-                    aria-label="Clear search"
+                    aria-label="ล้างคำค้นหา"
                   >
                     <X />
                   </InputGroupButton>
@@ -329,22 +334,19 @@ export default function UsersPage() {
               value={statusFilter}
               onValueChange={(val) => setStatusFilter(val as StatusFilter)}
             >
-              <SelectTrigger
-                aria-label="Filter by account status"
-                className="w-35"
-              >
+              <SelectTrigger aria-label="กรองตามสถานะบัญชี" className="w-35">
                 <SelectValue>
                   {statusFilter === "all"
-                    ? "All statuses"
+                    ? "สถานะทั้งหมด"
                     : statusFilter === "active"
-                      ? "Active"
-                      : "Disabled"}
+                      ? "ใช้งานอยู่"
+                      : "ปิดใช้งาน"}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="disabled">Disabled</SelectItem>
+                <SelectItem value="all">สถานะทั้งหมด</SelectItem>
+                <SelectItem value="active">ใช้งานอยู่</SelectItem>
+                <SelectItem value="disabled">ปิดใช้งาน</SelectItem>
               </SelectContent>
             </Select>
           </DataTableToolbar>
@@ -356,10 +358,10 @@ export default function UsersPage() {
                 <EmptyMedia variant="icon">
                   <Users />
                 </EmptyMedia>
-                <EmptyTitle>No user accounts found</EmptyTitle>
+                <EmptyTitle>ยังไม่มีบัญชีผู้ใช้งาน</EmptyTitle>
                 <EmptyDescription>
-                  Create an operator, audit, or administrator account to grant
-                  access.
+                  สร้างบัญชีเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ หรือผู้ดูแลระบบ
+                  เพื่อกำหนดสิทธิ์เข้าใช้งาน
                 </EmptyDescription>
               </EmptyHeader>
               <Button
@@ -368,7 +370,7 @@ export default function UsersPage() {
                 render={<Link href="/users/new" />}
               >
                 <UserPlus data-icon="inline-start" />
-                <span>Add user</span>
+                <span>เพิ่มผู้ใช้งาน</span>
               </Button>
             </Empty>
           ) : (
@@ -377,10 +379,9 @@ export default function UsersPage() {
                 <EmptyMedia variant="icon">
                   <Search />
                 </EmptyMedia>
-                <EmptyTitle>No matching accounts</EmptyTitle>
+                <EmptyTitle>ไม่พบบัญชีที่ตรงเงื่อนไข</EmptyTitle>
                 <EmptyDescription>
-                  Adjust your search query or role and status filters to see
-                  accounts.
+                  ลองปรับคำค้นหาหรือตัวกรองสถานะเพื่อดูรายการผู้ใช้งาน
                 </EmptyDescription>
               </EmptyHeader>
               {hasActiveFilters && (
@@ -390,7 +391,7 @@ export default function UsersPage() {
                   size="sm"
                   onClick={clearFilters}
                 >
-                  Clear filters
+                  ล้างตัวกรอง
                 </Button>
               )}
             </Empty>
@@ -401,7 +402,7 @@ export default function UsersPage() {
             <DataTablePagination
               table={table}
               pageSizeOptions={[10, 20, 50]}
-              itemLabel="users"
+              itemLabel="บัญชี"
             />
           ) : null
         }
@@ -422,25 +423,25 @@ export default function UsersPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete user account</AlertDialogTitle>
+            <AlertDialogTitle>ยืนยันการลบบัญชีผู้ใช้งาน</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete 1 user account (
+              ระบบจะลบบัญชีผู้ใช้งาน 1 รายการ (
               <span className="font-mono font-semibold text-foreground">
                 {deletingUser?.username}
               </span>
-              ) and its hospital scope assignments. Active sessions for this
-              account will be invalidated.
+              ) รวมถึงสิทธิ์โรงพยาบาลที่ผูกไว้อย่างถาวร และเซสชัน
+              ที่ใช้งานอยู่จะถูกยกเลิกทันที
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteUserMutation.isPending}>
-              Cancel
+              ยกเลิก
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteUserMutation.isPending}
               onClick={confirmDeleteUser}
             >
-              {deleteUserMutation.isPending ? "Deleting..." : "Delete user"}
+              {deleteUserMutation.isPending ? "กำลังลบ..." : "ลบบัญชี"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

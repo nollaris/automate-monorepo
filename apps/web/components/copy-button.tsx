@@ -16,8 +16,8 @@ export interface CopyButtonProps {
 
 export function CopyButton({
   text,
-  label = "Copy",
-  copiedLabel = "Copied",
+  label = "คัดลอก",
+  copiedLabel = "คัดลอกแล้ว",
   size = "sm",
   variant = "outline",
   className,

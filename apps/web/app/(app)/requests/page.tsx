@@ -4,7 +4,7 @@ import RequestsQueue from "@/features/requests/components/requests-queue";
 import { RequestsQueueSkeleton } from "@/features/requests/components/requests-skeleton";
 
 export const metadata: Metadata = {
-  title: "Requests Queue",
+  title: "คิวคำขอ",
 };
 
 export default function RequestsPage() {

@@ -13,12 +13,12 @@ import {
 import { Eye } from "lucide-react";
 
 export const LOG_COLUMN_LABELS: Record<string, string> = {
-  timestamp: "Timestamp",
-  action: "Action",
-  username: "Actor",
-  target: "Target",
-  status: "Status",
-  details: "Details",
+  timestamp: "วันเวลา",
+  action: "กิจกรรม",
+  username: "ผู้ดำเนินการ",
+  target: "เป้าหมาย",
+  status: "สถานะ",
+  details: "รายละเอียด",
 };
 
 export interface GetLogColumnsOptions {
@@ -35,7 +35,7 @@ export function getLogColumns(
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title="Timestamp"
+          title="วันเวลา"
           className="font-mono"
         />
       ),
@@ -48,7 +48,7 @@ export function getLogColumns(
     {
       accessorKey: "action",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Action" />
+        <DataTableColumnHeader column={column} title="กิจกรรม" />
       ),
       cell: ({ row }) => (
         <span className="font-mono text-xs font-medium text-foreground whitespace-nowrap">
@@ -59,7 +59,7 @@ export function getLogColumns(
     {
       accessorKey: "username",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Actor" />
+        <DataTableColumnHeader column={column} title="ผู้ดำเนินการ" />
       ),
       cell: ({ row }) => (
         <span className="font-mono font-medium text-foreground whitespace-nowrap">
@@ -70,7 +70,7 @@ export function getLogColumns(
     {
       id: "target",
       enableSorting: false,
-      header: () => <span className="font-mono">Target</span>,
+      header: () => <span className="font-mono">เป้าหมาย</span>,
       cell: ({ row }) => {
         const log = row.original;
         return (
@@ -85,7 +85,7 @@ export function getLogColumns(
     {
       accessorKey: "status",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Status" />
+        <DataTableColumnHeader column={column} title="สถานะ" />
       ),
       meta: {
         headerClassName: "text-center",
@@ -105,7 +105,7 @@ export function getLogColumns(
       id: "details",
       enableSorting: false,
       enableHiding: false,
-      header: "Details",
+      header: "รายละเอียด",
       meta: {
         headerClassName: "text-right",
         cellClassName: "text-right whitespace-nowrap",
@@ -120,8 +120,8 @@ export function getLogColumns(
             size="icon-xs"
             nativeButton={false}
             render={<Link href={href} />}
-            aria-label={`View details for event ${row.original.id}`}
-            title="View details"
+            aria-label={`ดูรายละเอียดเหตุการณ์ ${row.original.id}`}
+            title="ดูรายละเอียด"
           >
             <Eye />
           </Button>

@@ -41,14 +41,14 @@ export function validatePasswordPolicy(
   const isMinLength = !!password && password.length >= minLength;
 
   if (!isMinLength) {
-    errors.push(`Password must be at least ${minLength} characters`);
+    errors.push(`รหัสผ่านต้องมีอย่างน้อย ${minLength} ตัวอักษร`);
   }
 
   const rules: PasswordRuleItem[] = [
     {
       id: "minLength",
-      label: `At least ${minLength} characters`,
-      labelTh: `At least ${minLength} characters`,
+      label: `อย่างน้อย ${minLength} ตัวอักษร`,
+      labelTh: `อย่างน้อย ${minLength} ตัวอักษร`,
       valid: isMinLength,
     },
   ];

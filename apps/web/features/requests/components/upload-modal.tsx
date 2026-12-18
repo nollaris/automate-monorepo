@@ -38,11 +38,11 @@ export const UploadModal: React.FC<UploadModalProps> = ({
         setFiles([]);
         onClose();
       } else {
-        setErrorMsg(res.message || "An error occurred while processing files.");
+        setErrorMsg(res.message || "เกิดข้อผิดพลาดระหว่างประมวลผลไฟล์");
       }
     },
     onError: (err: Error) => {
-      setErrorMsg(err.message || "Failed to upload file(s).");
+      setErrorMsg(err.message || "อัปโหลดไฟล์ไม่สำเร็จ");
     },
   });
   const isLoading = uploadMutation.isPending;
@@ -77,7 +77,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
       f.name.toLowerCase().endsWith(".pdf"),
     );
     if (pdfOnly.length < newFiles.length) {
-      setErrorMsg("Skipped non-PDF files");
+      setErrorMsg("ระบบข้ามไฟล์ที่ไม่ใช่เอกสาร PDF แล้ว");
     }
     setFiles((prev) => {
       const existingNames = new Set(prev.map((f) => f.name));
@@ -92,7 +92,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
 
   const handleSubmit = () => {
     if (files.length === 0) {
-      setErrorMsg("Please select at least 1 PDF file.");
+      setErrorMsg("กรุณาเลือกไฟล์อย่างน้อย 1 ไฟล์");
       return;
     }
     setErrorMsg("");
@@ -115,7 +115,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           <div className="w-6 h-6 rounded bg-muted text-foreground flex items-center justify-center text-xs">
             <UploadCloud className="w-3.5 h-3.5" />
           </div>
-          <span>Import Request Forms (PDF)</span>
+          <span>นำเข้าแบบฟอร์มคำขอ</span>
         </div>
       }
       maxWidth="lg"
@@ -155,11 +155,10 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             <FileText className="w-4.5 h-4.5" />
           </div>
           <p className="text-xs font-semibold text-foreground">
-            Drag PDF files here, or click to browse
+            ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์
           </p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Parses hospital employee request forms and extracts AD/Mailbox
-            boundaries
+            ระบบจะวิเคราะห์แบบฟอร์มขอเปิดสิทธิ์และดึงข้อมูลบัญชีให้อัตโนมัติ
           </p>
         </div>
 
@@ -168,7 +167,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-xs font-semibold text-foreground">
-                Selected Files ({files.length})
+                ไฟล์ที่เลือก ({files.length})
               </span>
               <Button
                 type="button"
@@ -177,7 +176,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                 onClick={() => setFiles([])}
                 className="text-xs text-muted-foreground hover:text-destructive"
               >
-                Clear all
+                ล้างทั้งหมด
               </Button>
             </div>
             <div className="max-h-36 overflow-y-auto space-y-1 pr-1">
@@ -200,7 +199,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
                     variant="ghost"
                     size="icon-xs"
                     onClick={() => removeFile(idx)}
-                    aria-label={`Remove ${file.name}`}
+                    aria-label={`ลบ ${file.name}`}
                     className="text-muted-foreground hover:text-destructive"
                   >
                     <X className="w-3.5 h-3.5" />
@@ -220,7 +219,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             onClick={onClose}
             disabled={isLoading}
           >
-            Cancel
+            ยกเลิก
           </Button>
           <LoadingButton
             type="button"
@@ -230,7 +229,7 @@ export const UploadModal: React.FC<UploadModalProps> = ({
             isLoading={isLoading}
             disabled={files.length === 0}
           >
-            <span>Process & Import</span>
+            <span>ประมวลผลและนำเข้า</span>
           </LoadingButton>
         </div>
       </div>

@@ -77,7 +77,7 @@ export function AutoSyncCard({
   const parseValidInterval = () => {
     const parsed = Number.parseInt(intervalMinutes, 10);
     if (Number.isNaN(parsed) || parsed < 5 || parsed > 1440) {
-      throw new Error("Interval must be between 5 and 1440 minutes.");
+      throw new Error("ช่วงเวลาต้องอยู่ระหว่าง 5 ถึง 1440 นาที");
     }
     return parsed;
   };
@@ -98,15 +98,15 @@ export function AutoSyncCard({
       onError("");
       onSuccess(
         updated.enabled
-          ? `Auto sync enabled (every ${updated.interval_minutes} min, all portals).`
-          : "Auto sync settings saved (disabled).",
+          ? `เปิดใช้งานซิงก์อัตโนมัติแล้ว ทุก ${updated.interval_minutes} นาที`
+          : "บันทึกการตั้งค่าซิงก์อัตโนมัติแล้ว",
       );
     },
     onError: (err: unknown) => {
       onError(
         err instanceof Error
           ? err.message
-          : "Failed to save auto sync settings.",
+          : "ไม่สามารถบันทึกการตั้งค่าการซิงก์อัตโนมัติได้",
       );
     },
   });
@@ -114,7 +114,7 @@ export function AutoSyncCard({
   const savePasswordMutation = useMutation({
     mutationFn: () => {
       if (!modalPassword) {
-        throw new Error("Please enter a portal password.");
+        throw new Error("กรุณาระบุรหัสผ่านพอร์ทัล");
       }
       const parsedInterval = parseValidInterval();
       return settingsService.updateAutoSyncSettings({
@@ -131,13 +131,13 @@ export function AutoSyncCard({
       setShowPassword(false);
       setIsPasswordModalOpen(false);
       onError("");
-      onSuccess("Portal password updated and encrypted.");
+      onSuccess("อัปเดตและเข้ารหัสรหัสผ่านพอร์ทัลเรียบร้อยแล้ว");
     },
     onError: (err: unknown) => {
       onError(
         err instanceof Error
           ? err.message
-          : "Failed to update portal password.",
+          : "ไม่สามารถอัปเดตรหัสผ่านพอร์ทัลได้",
       );
     },
   });
@@ -148,7 +148,9 @@ export function AutoSyncCard({
       return settingsService.updateAutoSyncSettings({
         enabled: false,
         scope: "all",
-        interval_minutes: Number.isNaN(parsedInterval) ? 60 : Math.min(1440, Math.max(5, parsedInterval)),
+        interval_minutes: Number.isNaN(parsedInterval)
+          ? 60
+          : Math.min(1440, Math.max(5, parsedInterval)),
         portal_username: "",
         portal_password: null,
         clear_credentials: true,
@@ -159,13 +161,13 @@ export function AutoSyncCard({
       setEnabled(false);
       setPortalUsername("");
       onError("");
-      onSuccess("Saved portal credentials cleared.");
+      onSuccess("ล้างข้อมูลบัญชีพอร์ทัลที่บันทึกไว้แล้ว");
     },
     onError: (err: unknown) => {
       onError(
         err instanceof Error
           ? err.message
-          : "Failed to clear portal credentials.",
+          : "ไม่สามารถล้างข้อมูลบัญชีพอร์ทัลได้",
       );
     },
   });
@@ -178,17 +180,16 @@ export function AutoSyncCard({
     <>
       <Card>
         <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <Clock className="size-4 text-muted-foreground" />
-            <span>Auto Sync Configuration</span>
+            <span>ตั้งค่าซิงก์อัตโนมัติ</span>
           </CardTitle>
-          <CardDescription>
-            Synchronizes all hospital portals (Paolo &amp; Phyathai)
-            automatically on schedule or on demand
+          <CardDescription className="text-xs">
+            ซิงก์ข้อมูลจากพอร์ทัลโรงพยาบาลทั้งหมดอัตโนมัติตามกำหนดเวลาหรือสั่งทำงานทันที
           </CardDescription>
           <CardAction>
             <Badge variant={enabled ? "default" : "secondary"}>
-              {enabled ? "Auto Enabled" : "Auto Disabled"}
+              {enabled ? "เปิดใช้งาน" : "ปิดใช้งาน"}
             </Badge>
           </CardAction>
         </CardHeader>
@@ -200,11 +201,10 @@ export function AutoSyncCard({
                 htmlFor="auto-sync-enabled"
                 className="text-xs font-medium"
               >
-                Enable Scheduled Auto Sync
+                เปิดใช้งานซิงก์อัตโนมัติตามรอบเวลา
               </Label>
               <p className="text-xs text-muted-foreground">
-                Automatically pulls new requests from all domains on the
-                configured interval.
+                ดึงคำขอใหม่จากทุกพอร์ทัลอัตโนมัติตามระยะเวลาที่กำหนด
               </p>
             </div>
             <Switch
@@ -218,13 +218,13 @@ export function AutoSyncCard({
           <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
               <Label htmlFor="auto-sync-username" className="text-xs">
-                Portal Username
+                ชื่อผู้ใช้พอร์ทัล
               </Label>
               <Input
                 id="auto-sync-username"
                 type="text"
                 autoComplete="off"
-                placeholder="Portal SSO username"
+                placeholder="ระบุชื่อผู้ใช้พอร์ทัล"
                 value={portalUsername}
                 onChange={(e) => setPortalUsername(e.target.value)}
                 disabled={autoSyncQuery.isLoading || saveMutation.isPending}
@@ -232,7 +232,7 @@ export function AutoSyncCard({
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-xs">Portal Password</Label>
+              <Label className="text-xs">รหัสผ่านพอร์ทัล</Label>
               <Button
                 type="button"
                 variant="outline"
@@ -253,18 +253,18 @@ export function AutoSyncCard({
                         : "text-muted-foreground"
                     }
                   >
-                    {hasSavedPassword ? "••••••••••••" : "Not configured"}
+                    {hasSavedPassword ? "••••••••••••" : "ยังไม่ได้ตั้งค่า"}
                   </span>
                 </span>
                 <span className="text-xs font-medium text-primary">
-                  {hasSavedPassword ? "Change" : "Set"}
+                  {hasSavedPassword ? "เปลี่ยน" : "ตั้งค่า"}
                 </span>
               </Button>
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="auto-sync-interval" className="text-xs">
-                Sync Interval (minutes, 5–1440)
+                รอบเวลาซิงก์ (นาที, 5–1440)
               </Label>
               <Input
                 id="auto-sync-interval"
@@ -282,13 +282,13 @@ export function AutoSyncCard({
             <div className="text-xs text-muted-foreground">
               {autoSyncQuery.data?.last_run_at ? (
                 <span>
-                  Last auto sync:{" "}
+                  ซิงก์อัตโนมัติล่าสุด:{" "}
                   <span className="font-mono text-foreground">
                     {formatThaiDateTime(autoSyncQuery.data.last_run_at)}
                   </span>
                 </span>
               ) : (
-                <span>No auto sync run recorded yet.</span>
+                <span>ยังไม่มีประวัติซิงก์อัตโนมัติ</span>
               )}
             </div>
 
@@ -298,17 +298,22 @@ export function AutoSyncCard({
                 variant="outline"
                 size="sm"
                 onClick={() => saveMutation.mutate()}
-                disabled={autoSyncQuery.isLoading || saveMutation.isPending || clearCredentialsMutation.isPending}
+                disabled={
+                  autoSyncQuery.isLoading ||
+                  saveMutation.isPending ||
+                  clearCredentialsMutation.isPending
+                }
               >
                 {saveMutation.isPending ? (
                   <Spinner className="mr-1.5" />
                 ) : (
                   <Save data-icon="inline-start" />
                 )}
-                <span>Save Settings</span>
+                <span>บันทึกการตั้งค่า</span>
               </Button>
 
-              {(hasSavedPassword || Boolean(autoSyncQuery.data?.portal_username)) && (
+              {(hasSavedPassword ||
+                Boolean(autoSyncQuery.data?.portal_username)) && (
                 <Button
                   type="button"
                   variant="destructive"
@@ -321,8 +326,10 @@ export function AutoSyncCard({
                     clearCredentialsMutation.isPending
                   }
                 >
-                  {clearCredentialsMutation.isPending && <Spinner className="mr-1.5" />}
-                  <span>Clear Credentials</span>
+                  {clearCredentialsMutation.isPending && (
+                    <Spinner className="mr-1.5" />
+                  )}
+                  <span>ล้างข้อมูลบัญชี</span>
                 </Button>
               )}
 
@@ -338,8 +345,8 @@ export function AutoSyncCard({
                 }
                 title={
                   !hasCredentials
-                    ? "Save portal username and password first"
-                    : "Trigger synchronization immediately"
+                    ? "กรุณาบันทึกชื่อผู้ใช้และรหัสผ่านพอร์ทัลก่อน"
+                    : "สั่งซิงก์ข้อมูลทันที"
                 }
               >
                 {isTriggering ? (
@@ -352,7 +359,7 @@ export function AutoSyncCard({
                 ) : (
                   <Play data-icon="inline-start" />
                 )}
-                <span>{isRunning ? "Syncing..." : "Trigger Sync Now"}</span>
+                <span>{isRunning ? "กำลังซิงก์..." : "ซิงก์ทันที"}</span>
               </Button>
             </div>
           </div>
@@ -373,15 +380,15 @@ export function AutoSyncCard({
           <DialogHeader>
             <DialogTitle>
               {hasSavedPassword
-                ? "Change Portal Password"
-                : "Set Portal Password"}
+                ? "เปลี่ยนรหัสผ่านพอร์ทัล"
+                : "ตั้งค่ารหัสผ่านพอร์ทัล"}
             </DialogTitle>
             <DialogDescription>
-              Enter the portal SSO password for{" "}
+              ระบุรหัสผ่านพอร์ทัลสำหรับ{" "}
               <span className="font-mono font-medium text-foreground">
-                {portalUsername.trim() || "your portal account"}
-              </span>
-              . It will be encrypted at rest before saving.
+                {portalUsername.trim() || "บัญชีพอร์ทัลของคุณ"}
+              </span>{" "}
+              โดยระบบจะเข้ารหัสก่อนจัดเก็บ
             </DialogDescription>
           </DialogHeader>
 
@@ -394,7 +401,7 @@ export function AutoSyncCard({
           >
             <div className="space-y-1.5">
               <Label htmlFor="modal-portal-password" className="text-xs">
-                New Portal Password
+                รหัสผ่านพอร์ทัลใหม่
               </Label>
               <div className="relative">
                 <Input
@@ -402,7 +409,7 @@ export function AutoSyncCard({
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   autoFocus
-                  placeholder="Enter portal password"
+                  placeholder="ระบุรหัสผ่านพอร์ทัล"
                   value={modalPassword}
                   onChange={(e) => setModalPassword(e.target.value)}
                   disabled={savePasswordMutation.isPending}
@@ -414,7 +421,7 @@ export function AutoSyncCard({
                   size="icon-xs"
                   onClick={() => setShowPassword((prev) => !prev)}
                   className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
                 >
                   {showPassword ? (
                     <EyeOff className="size-3.5" />
@@ -433,7 +440,7 @@ export function AutoSyncCard({
                 onClick={() => setIsPasswordModalOpen(false)}
                 disabled={savePasswordMutation.isPending}
               >
-                Cancel
+                ยกเลิก
               </Button>
               <Button
                 type="submit"
@@ -445,7 +452,7 @@ export function AutoSyncCard({
                 ) : (
                   <Save data-icon="inline-start" />
                 )}
-                <span>Save Password</span>
+                <span>บันทึกรหัสผ่าน</span>
               </Button>
             </DialogFooter>
           </form>
