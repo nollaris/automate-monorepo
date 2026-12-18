@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, JetBrains_Mono, Noto_Sans_Thai, Inter } from "next/font/google";
-import { Providers } from "./_components/provider";
+import { Providers } from "@/providers";
 import "./globals.css";
 import { cn } from "@repo/ui/lib/utils";
 

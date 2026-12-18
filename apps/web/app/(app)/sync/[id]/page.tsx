@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import SyncDetail from "../_components/sync-detail";
+import { SyncDetail } from "@/features/sync";
 
 export async function generateMetadata({
   params,

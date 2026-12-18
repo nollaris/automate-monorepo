@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import EditUser from "../_components/edit-user";
+import { EditUser } from "@/features/users";
 
 export async function generateMetadata({
   params,

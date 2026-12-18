@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import { Dashboard } from "./_components/dashboard";
+import { Dashboard } from "@/features/dashboard";
 
 export const metadata: Metadata = {
   title: "Dashboard",

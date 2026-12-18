@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import { LoginForm } from "./_components/login-form";
+import { LoginForm } from "@/features/auth";
 
 export const metadata: Metadata = {
   title: "Sign In",

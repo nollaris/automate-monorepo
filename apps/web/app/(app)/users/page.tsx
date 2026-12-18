@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import UsersManagement from "./_components/users-management";
+import { UsersManagement } from "@/features/users";
 
 export const metadata: Metadata = {
   title: "Users",

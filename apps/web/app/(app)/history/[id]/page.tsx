@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import RequestDetail from "../../requests/_components/request-detail";
+import { RequestDetail } from "@/features/requests";
 
 export async function generateMetadata({
   params,
