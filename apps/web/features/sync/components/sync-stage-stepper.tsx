@@ -1,7 +1,5 @@
-"use client";
-
 import React from "react";
-import type { SyncJob } from "@/lib/api";
+import type { SyncJob } from "@/lib/api/sync";
 import { cn } from "@repo/ui/lib/utils";
 import { Card, CardContent } from "@repo/ui/components/card";
 import { Check, Loader2, XCircle } from "lucide-react";

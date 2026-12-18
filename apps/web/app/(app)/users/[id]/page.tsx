@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import { EditUser } from "@/features/users";
+import EditUser from "@/features/users/components/edit-user";
+import { EditUserSkeleton } from "@/features/users/components/users-skeleton";
 
 export async function generateMetadata({
   params,
@@ -13,5 +15,9 @@ export async function generateMetadata({
 }
 
 export default function EditUserPage() {
-  return <EditUser />;
+  return (
+    <Suspense fallback={<EditUserSkeleton />}>
+      <EditUser />
+    </Suspense>
+  );
 }

@@ -1,5 +1,5 @@
 import type { components } from "@repo/api-client";
-import type { RequestAuditTrailItem, RequestRecord } from "@/types";
+import type { RequestAuditTrailItem, RequestRecord } from "@/types/domain";
 import { API_BASE, apiClient, authFetch, extractErrorMessage } from "./client";
 
 export interface GetRequestsQueryOptions {

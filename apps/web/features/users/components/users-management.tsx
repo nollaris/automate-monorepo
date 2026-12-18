@@ -3,10 +3,10 @@
 import React, { useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/providers";
-import { userService } from "@/lib/api";
+import { useAuth } from "@/providers/auth-provider";
+import { userService } from "@/lib/api/users";
 import { userKeys } from "@/lib/query-keys";
-import type { User } from "@/types";
+import type { User } from "@/types/domain";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -52,7 +52,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import { StatusToast } from "@/components/ui";
+import { StatusToast } from "@/components/ui/status-toast";
 import { getUserColumns, USER_COLUMN_LABELS } from "./columns";
 import { ResetPasswordModal } from "./reset-password-modal";
 import {

@@ -1,16 +1,8 @@
-"use client";
-
-import React, { useState } from "react";
-import Link from "next/link";
-import { useParams, useSearchParams } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "@/providers";
-import { auditService } from "@/lib/api";
-import { logKeys } from "@/lib/query-keys";
+import React from "react";
+import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { formatThaiDateTime } from "@/lib/date";
-import { StatusToast } from "@/components/ui";
+import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Badge } from "@repo/ui/components/badge";
-import { Button } from "@repo/ui/components/button";
 import {
   Card,
   CardAction,
@@ -26,8 +18,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import { Skeleton } from "@repo/ui/components/skeleton";
-import { ArrowLeft, Check, Copy, ShieldAlert } from "lucide-react";
+import { CopyButton } from "@/components/ui/copy-button";
+import { AlertTriangle, ShieldAlert } from "lucide-react";
+import { getServerAuditLog } from "../services/log-server-service";
 
 function serializeDetails(
   val: string | Record<string, unknown> | null,
@@ -52,39 +45,9 @@ function formatJson(val: string | Record<string, unknown> | null): string {
   }
 }
 
-export default function LogDetailPage() {
-  const params = useParams();
-  const searchParams = useSearchParams();
-  const id = (params?.id as string | undefined) ?? "";
-  const rawReturnTo = searchParams.get("returnTo");
-  const backHref =
-    rawReturnTo && (rawReturnTo === "/logs" || rawReturnTo.startsWith("/logs?"))
-      ? rawReturnTo
-      : "/logs";
-
-  const { user } = useAuth();
+export async function LogDetail({ id }: { id: string }) {
+  const user = await getServerCurrentUser();
   const canViewLogs = user?.role === "admin" || user?.role === "audit";
-  const [copied, setCopied] = useState(false);
-
-  const {
-    data: log,
-    isLoading,
-    isError,
-    error,
-  } = useQuery({
-    queryKey: logKeys.detail(id),
-    queryFn: ({ signal }) => auditService.getLog(id, signal),
-    enabled: canViewLogs && Boolean(id),
-    refetchOnWindowFocus: false,
-    refetchInterval: false,
-  });
-
-  const handleCopyDetails = (val: string | Record<string, unknown> | null) => {
-    const text = serializeDetails(val);
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
 
   if (!canViewLogs) {
     return (
@@ -107,143 +70,93 @@ export default function LogDetailPage() {
     );
   }
 
+  const { data: log, error } = await getServerAuditLog(id);
+
+  if (error || !log) {
+    return (
+      <Alert variant="destructive">
+        <AlertTriangle />
+        <AlertTitle>Unable to load audit log detail</AlertTitle>
+        <AlertDescription>
+          {error || "Audit log entry not found."}
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
+  const serializedPayload = serializeDetails(log.details);
+
   return (
     <div className="w-full space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={<Link href={backHref} />}
-        >
-          <ArrowLeft data-icon="inline-start" />
-          <span>Back to Audit Logs</span>
-        </Button>
-      </div>
-
-      {isLoading && (
-        <div className="space-y-4" aria-busy="true">
-          <Card>
-            <CardHeader className="border-b">
-              <Skeleton className="h-5 w-48" />
-              <Skeleton className="h-4 w-32" />
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="space-y-1.5">
-                  <Skeleton className="h-3 w-20" />
-                  <Skeleton className="h-4 w-32" />
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="border-b">
-              <Skeleton className="h-5 w-36" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-44 w-full" />
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {isError && (
-        <StatusToast
-          tone="error"
-          message={
-            error instanceof Error
-              ? error.message
-              : "Failed to load audit log detail"
-          }
-        />
-      )}
-
-      {!isLoading && !isError && log && (
-        <>
-          <Card>
-            <CardHeader className="border-b">
-              <div className="flex flex-wrap items-center gap-2">
-                <CardTitle>Audit Event #{log.id}</CardTitle>
-                <Badge variant="outline" className="font-mono">
-                  {log.action}
+      <Card>
+        <CardHeader className="border-b">
+          <div className="flex flex-wrap items-center gap-2">
+            <CardTitle>Audit Event #{log.id}</CardTitle>
+            <Badge variant="outline" className="font-mono">
+              {log.action}
+            </Badge>
+            <Badge
+              variant={log.status === "success" ? "secondary" : "destructive"}
+            >
+              {log.status.toUpperCase()}
+            </Badge>
+          </div>
+          <CardDescription className="font-mono text-xs">
+            {formatThaiDateTime(log.timestamp, { includeSeconds: true })}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 md:grid-cols-4">
+          <div className="space-y-1">
+            <span className="block text-xs text-muted-foreground">
+              Event ID
+            </span>
+            <span className="font-mono font-semibold">#{log.id}</span>
+          </div>
+          <div className="space-y-1">
+            <span className="block text-xs text-muted-foreground">Actor</span>
+            <div className="flex items-center gap-1.5">
+              <span className="font-mono font-medium">
+                {log.username || "System"}
+              </span>
+              {log.role && (
+                <Badge variant="secondary" className="font-mono uppercase">
+                  {log.role}
                 </Badge>
-                <Badge
-                  variant={
-                    log.status === "success" ? "secondary" : "destructive"
-                  }
-                >
-                  {log.status.toUpperCase()}
-                </Badge>
-              </div>
-              <CardDescription className="font-mono text-xs">
-                {formatThaiDateTime(log.timestamp, { includeSeconds: true })}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 md:grid-cols-4">
-              <div className="space-y-1">
-                <span className="block text-xs text-muted-foreground">
-                  Event ID
-                </span>
-                <span className="font-mono font-semibold">#{log.id}</span>
-              </div>
-              <div className="space-y-1">
-                <span className="block text-xs text-muted-foreground">
-                  Actor
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-mono font-medium">
-                    {log.username || "System"}
-                  </span>
-                  {log.role && (
-                    <Badge variant="secondary" className="font-mono uppercase">
-                      {log.role}
-                    </Badge>
-                  )}
-                </div>
-              </div>
-              <div className="space-y-1">
-                <span className="block text-xs text-muted-foreground">
-                  Target
-                </span>
-                <span className="font-mono text-muted-foreground">
-                  {log.target_type || "-"}
-                  {log.target_id ? `:${log.target_id}` : ""}
-                </span>
-              </div>
-            </CardContent>
-          </Card>
+              )}
+            </div>
+          </div>
+          <div className="space-y-1">
+            <span className="block text-xs text-muted-foreground">Target</span>
+            <span className="font-mono text-muted-foreground">
+              {log.target_type || "-"}
+              {log.target_id ? `:${log.target_id}` : ""}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
 
-          <Card>
-            <CardHeader className="border-b">
-              <CardTitle className="text-sm">Event Payload</CardTitle>
-              <CardAction>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => handleCopyDetails(log.details)}
-                  disabled={!log.details}
-                >
-                  {copied ? (
-                    <Check data-icon="inline-start" />
-                  ) : (
-                    <Copy data-icon="inline-start" />
-                  )}
-                  <span>{copied ? "Copied" : "Copy payload"}</span>
-                </Button>
-              </CardAction>
-            </CardHeader>
-            <CardContent>
-              <pre className="max-h-96 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
-                {log.details
-                  ? formatJson(log.details)
-                  : "(No additional payload recorded)"}
-              </pre>
-            </CardContent>
-          </Card>
-        </>
-      )}
+      <Card>
+        <CardHeader className="border-b">
+          <CardTitle className="text-sm">Event Payload</CardTitle>
+          {log.details && (
+            <CardAction>
+              <CopyButton
+                text={serializedPayload}
+                label="Copy payload"
+                variant="ghost"
+                size="xs"
+              />
+            </CardAction>
+          )}
+        </CardHeader>
+        <CardContent>
+          <pre className="max-h-96 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
+            {log.details
+              ? formatJson(log.details)
+              : "(No additional payload recorded)"}
+          </pre>
+        </CardContent>
+      </Card>
     </div>
   );
 }

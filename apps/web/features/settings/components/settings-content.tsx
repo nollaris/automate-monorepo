@@ -2,8 +2,8 @@
 
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/providers";
-import { settingsService } from "@/lib/api";
+import { useAuth } from "@/providers/auth-provider";
+import { settingsService } from "@/lib/api/settings";
 import { logKeys, requestKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
 import { cn } from "@repo/ui/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
@@ -27,9 +27,9 @@ import {
 } from "@repo/ui/components/dialog";
 import { Input } from "@repo/ui/components/input";
 import { Spinner } from "@repo/ui/components/spinner";
-import { ChangePasswordForm } from "@/features/auth";
+import { ChangePasswordForm } from "@/features/auth/components/change-password-form";
 import { LogRetentionCard } from "./log-retention-card";
-import { StatusToast } from "@/components/ui";
+import { StatusToast } from "@/components/ui/status-toast";
 import {
   AlertTriangle,
   Calendar,

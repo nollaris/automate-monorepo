@@ -14,21 +14,21 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useAuth } from "@/providers";
-import { requestService } from "@/lib/api";
+import { useAuth } from "@/providers/auth-provider";
+import { requestService } from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
-import { useDebouncedValue } from "@/hooks";
-import type { RequestRecord } from "@/types";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import type { RequestRecord } from "@/types/domain";
 import { RequestsTable } from "./requests-table";
 import {
   VALID_SCOPES,
   VALID_SORTS,
   type RequestScopeFilter,
   type RequestSortOption,
-} from "../types";
+} from "../types/request-filters";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "./upload-modal";
-import { StatusToast } from "@/components/ui";
+import { StatusToast } from "@/components/ui/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
 import {

@@ -11,7 +11,7 @@ import {
   Settings,
   Users,
 } from "lucide-react";
-import { useAuth } from "@/providers";
+import { useAuth } from "@/providers/auth-provider";
 import { APP_NAME } from "@/config/navigation";
 import {
   Sidebar,

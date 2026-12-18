@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useAuth } from "@/providers";
-import { authService } from "@/lib/api";
+import { useAuth } from "@/providers/auth-provider";
+import { authService } from "@/lib/api/auth";
 import { generateRandomPassword } from "@/lib/password";
 import { copyToClipboard } from "@/lib/clipboard";
 import {
@@ -22,7 +22,9 @@ import {
   CardTitle,
 } from "@repo/ui/components/card";
 import { Label } from "@repo/ui/components/label";
-import { FormField, LoadingButton, StatusToast } from "@/components/ui";
+import { FormField } from "@/components/ui/form-field";
+import { LoadingButton } from "@/components/ui/loading-button";
+import { StatusToast } from "@/components/ui/status-toast";
 import {
   Check,
   CheckCheck,

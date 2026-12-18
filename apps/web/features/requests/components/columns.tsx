@@ -1,14 +1,14 @@
 "use client";
 
 import React from "react";
-import type { RequestRecord } from "@/types";
+import type { RequestRecord } from "@/types/domain";
 import { formatThaiDateTime } from "@/lib/date";
 import { Badge } from "@repo/ui/components/badge";
 import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
-import { ScopeBadgesList } from "@/components/shared";
+import { ScopeBadgesList } from "@/components/shared/scope-badges";
 import { CheckCircle2, Clock } from "lucide-react";
 
 export const REQUEST_COLUMN_LABELS: Record<string, string> = {

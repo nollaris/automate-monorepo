@@ -1,8 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import type { User } from "@/types";
-import { authService } from "@/lib/api";
+import type { User } from "@/types/domain";
+import { authService } from "@/lib/api/auth";
 
 interface AuthContextType {
   user: User | null;

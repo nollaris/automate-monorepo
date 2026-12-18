@@ -1,5 +1,3 @@
-"use client";
-
 import Link from "next/link";
 import { Server } from "lucide-react";
 import { buttonVariants } from "@repo/ui/components/button";

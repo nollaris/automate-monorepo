@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
-import type { SyncHistoryItem } from "@/lib/api";
+import type { SyncHistoryItem } from "@/lib/api/sync";
 import { cn } from "@repo/ui/lib/utils";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";

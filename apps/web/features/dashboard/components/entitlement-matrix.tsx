@@ -1,10 +1,8 @@
-"use client";
-
-import React, { useMemo } from "react";
+import React from "react";
 import Link from "next/link";
-import type { EntitlementCounts } from "@/lib/api";
-import type { RequestRecord } from "@/types";
-import { ENTITLEMENT_SCOPES } from "@/components/shared";
+import type { EntitlementCounts } from "@/lib/api/requests";
+import type { RequestRecord } from "@/types/domain";
+import { ENTITLEMENT_SCOPES } from "@/components/shared/scope-badges";
 import { cn } from "@repo/ui/lib/utils";
 import { ArrowUpRight } from "lucide-react";
 
@@ -27,46 +25,44 @@ export function EntitlementMatrix({
   entitlementCounts,
   records,
 }: EntitlementMatrixProps) {
-  const items = useMemo(() => {
-    const counts: Record<string, number> = entitlementCounts
-      ? {
-          ad: entitlementCounts.ad,
-          email: entitlementCounts.mailbox,
-          internet: entitlementCounts.internet,
-          webapp: entitlementCounts.webapp,
-          vpn: entitlementCounts.vpn,
-        }
-      : {
-          ad: 0,
-          email: 0,
-          internet: 0,
-          webapp: 0,
-          vpn: 0,
-        };
+  const counts: Record<string, number> = entitlementCounts
+    ? {
+        ad: entitlementCounts.ad,
+        email: entitlementCounts.mailbox,
+        internet: entitlementCounts.internet,
+        webapp: entitlementCounts.webapp,
+        vpn: entitlementCounts.vpn,
+      }
+    : {
+        ad: 0,
+        email: 0,
+        internet: 0,
+        webapp: 0,
+        vpn: 0,
+      };
 
-    if (!entitlementCounts) {
-      for (const r of records) {
-        for (const scope of ENTITLEMENT_SCOPES) {
-          const val = r[scope.recordKey];
-          if (typeof val === "string" && val.trim().toUpperCase() === "Y") {
-            counts[scope.id] = (counts[scope.id] ?? 0) + 1;
-          }
+  if (!entitlementCounts) {
+    for (const r of records) {
+      for (const scope of ENTITLEMENT_SCOPES) {
+        const val = r[scope.recordKey];
+        if (typeof val === "string" && val.trim().toUpperCase() === "Y") {
+          counts[scope.id] = (counts[scope.id] ?? 0) + 1;
         }
       }
     }
+  }
 
-    const base = Math.max(entitlementCounts ? total : records.length, 1);
+  const base = Math.max(entitlementCounts ? total : records.length, 1);
 
-    return ENTITLEMENT_SCOPES.map((scope) => {
-      const count = counts[scope.id] ?? 0;
-      const pct = Math.round((count / base) * 100);
-      return {
-        ...scope,
-        count,
-        pct,
-      };
-    });
-  }, [entitlementCounts, records, total]);
+  const items = ENTITLEMENT_SCOPES.map((scope) => {
+    const count = counts[scope.id] ?? 0;
+    const pct = Math.round((count / base) * 100);
+    return {
+      ...scope,
+      count,
+      pct,
+    };
+  });
 
   return (
     <section
