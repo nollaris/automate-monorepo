@@ -6,7 +6,7 @@ import type { SyncHistoryItem, SyncJob } from "@/lib/api/sync";
 import type { User } from "@/types/domain";
 import { formatThaiDateTime } from "@/lib/date";
 import { cn } from "@repo/ui/lib/utils";
-import { Badge } from "@repo/ui/components/badge";
+import { badgeVariants } from "@repo/ui/components/badge";
 import { buttonVariants } from "@repo/ui/components/button";
 import { Progress } from "@repo/ui/components/progress";
 import { Skeleton } from "@repo/ui/components/skeleton";
@@ -88,14 +88,18 @@ export function OperationsRail({
           {assignedHospitals.length > 0 ? (
             <div className="flex flex-wrap gap-1.5">
               {assignedHospitals.map((h) => (
-                <Badge key={h.code} variant="outline" className="py-1">
+                <span
+                  key={h.code}
+                  data-slot="badge"
+                  className={cn(badgeVariants({ variant: "outline" }), "py-1")}
+                >
                   <span className="font-mono font-medium">{h.code}</span>
                   {h.name_th && (
                     <span className="ml-1 text-muted-foreground">
                       {h.name_th}
                     </span>
                   )}
-                </Badge>
+                </span>
               ))}
             </div>
           ) : (
@@ -164,11 +168,17 @@ export function OperationsRail({
                   Portal sync
                 </span>
                 {autoSync && (
-                  <Badge variant="secondary" className="font-mono text-[11px]">
+                  <span
+                    data-slot="badge"
+                    className={cn(
+                      badgeVariants({ variant: "secondary" }),
+                      "font-mono text-[11px]",
+                    )}
+                  >
                     {autoSync.enabled
                       ? `Auto ${autoSync.interval_minutes}m`
                       : "Manual"}
-                  </Badge>
+                  </span>
                 )}
               </div>
               <Link
@@ -200,15 +210,17 @@ export function OperationsRail({
             ) : latestSyncRun ? (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <div className="flex items-center gap-2 min-w-0">
-                  <Badge
-                    variant={
-                      latestSyncRun.status === "completed"
-                        ? "secondary"
-                        : "destructive"
-                    }
+                  <span
+                    data-slot="badge"
+                    className={badgeVariants({
+                      variant:
+                        latestSyncRun.status === "completed"
+                          ? "secondary"
+                          : "destructive",
+                    })}
                   >
                     {latestSyncRun.status}
-                  </Badge>
+                  </span>
                   <span className="truncate text-muted-foreground">
                     {latestSyncRun.records_count} records ({latestSyncRun.scope}
                     )

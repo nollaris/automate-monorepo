@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import type { KpiStats } from "@/types/domain";
 import { cn } from "@repo/ui/lib/utils";
-import { Badge } from "@repo/ui/components/badge";
+import { badgeVariants } from "@repo/ui/components/badge";
 import { buttonVariants } from "@repo/ui/components/button";
 import { ArrowUpRight, CheckCircle2, Clock, Layers } from "lucide-react";
 
@@ -49,9 +49,10 @@ export function QueueHero({ stats, hospitalLabel }: QueueHeroProps) {
             </div>
           </div>
 
-          <Badge
-            variant="outline"
+          <span
+            data-slot="badge"
             className={cn(
+              badgeVariants({ variant: "outline" }),
               "font-mono tabular-nums",
               completionPct >= 80
                 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-300"
@@ -59,7 +60,7 @@ export function QueueHero({ stats, hospitalLabel }: QueueHeroProps) {
             )}
           >
             {completionPct}% resolved
-          </Badge>
+          </span>
         </div>
 
         {/* Segmented completion ratio bar */}
