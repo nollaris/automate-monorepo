@@ -37,12 +37,6 @@ export function PortalSyncSkeleton() {
         </CardContent>
       </Card>
 
-      <Card size="sm">
-        <CardHeader>
-          <Skeleton className="h-4 w-48" />
-        </CardHeader>
-      </Card>
-
       <Card>
         <CardContent className="space-y-3">
           {Array.from({ length: 4 }).map((_, i) => (

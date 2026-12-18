@@ -1,7 +1,8 @@
 import React from "react";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
-import { Badge } from "@repo/ui/components/badge";
+import { badgeVariants } from "@repo/ui/components/badge";
+import { cn } from "@repo/ui/lib/utils";
 import {
   Card,
   CardAction,
@@ -96,12 +97,20 @@ export async function SyncDetail({ id }: { id: string }) {
             <CardTitle className="font-mono">
               Execution #{item.id.slice(0, 8)}
             </CardTitle>
-            <Badge variant="outline" className="font-mono">
+            <span
+              data-slot="badge"
+              className={cn(badgeVariants({ variant: "outline" }), "font-mono")}
+            >
               {item.scope || "-"}
-            </Badge>
-            <Badge variant={getStatusVariant(item.status)}>
+            </span>
+            <span
+              data-slot="badge"
+              className={badgeVariants({
+                variant: getStatusVariant(item.status),
+              })}
+            >
               {getStatusLabel(item.status)}
-            </Badge>
+            </span>
           </div>
           <CardDescription className="font-mono text-xs">
             {item.id}

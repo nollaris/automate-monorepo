@@ -2,7 +2,8 @@ import React from "react";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { formatThaiDateTime } from "@/lib/date";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
-import { Badge } from "@repo/ui/components/badge";
+import { badgeVariants } from "@repo/ui/components/badge";
+import { cn } from "@repo/ui/lib/utils";
 import {
   Card,
   CardAction,
@@ -92,14 +93,20 @@ export async function LogDetail({ id }: { id: string }) {
         <CardHeader className="border-b">
           <div className="flex flex-wrap items-center gap-2">
             <CardTitle>Audit Event #{log.id}</CardTitle>
-            <Badge variant="outline" className="font-mono">
+            <span
+              data-slot="badge"
+              className={cn(badgeVariants({ variant: "outline" }), "font-mono")}
+            >
               {log.action}
-            </Badge>
-            <Badge
-              variant={log.status === "success" ? "secondary" : "destructive"}
+            </span>
+            <span
+              data-slot="badge"
+              className={badgeVariants({
+                variant: log.status === "success" ? "secondary" : "destructive",
+              })}
             >
               {log.status.toUpperCase()}
-            </Badge>
+            </span>
           </div>
           <CardDescription className="font-mono text-xs">
             {formatThaiDateTime(log.timestamp, { includeSeconds: true })}
@@ -119,9 +126,15 @@ export async function LogDetail({ id }: { id: string }) {
                 {log.username || "System"}
               </span>
               {log.role && (
-                <Badge variant="secondary" className="font-mono uppercase">
+                <span
+                  data-slot="badge"
+                  className={cn(
+                    badgeVariants({ variant: "secondary" }),
+                    "font-mono uppercase",
+                  )}
+                >
                   {log.role}
-                </Badge>
+                </span>
               )}
             </div>
           </div>
