@@ -686,6 +686,211 @@ def _init_db_locked(dsn: str) -> None:
             """
         )
 
+        # 17. urgent_requests
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.urgent_requests (
+                id                    BIGINT GENERATED ALWAYS AS IDENTITY,
+                urgent_code           TEXT NOT NULL,
+                req_type              TEXT NOT NULL DEFAULT 'ไม่ระบุ',
+                name_th               TEXT,
+                name_en               TEXT,
+                employee_id           TEXT,
+                employee_id_norm      TEXT,
+                position              TEXT,
+                department_affil      TEXT,
+                division              TEXT,
+                department            TEXT,
+                provisioned_username  TEXT,
+                additional_info       TEXT,
+                status                TEXT NOT NULL DEFAULT 'pending',
+                match_status          TEXT NOT NULL DEFAULT 'unmatched',
+                matched_request_id    BIGINT,
+                matched_at            TIMESTAMPTZ,
+                matched_by            INTEGER,
+                pdf_storage_key       TEXT,
+                pdf_original_name     TEXT,
+                pdf_size_bytes        BIGINT,
+                pdf_sha256            CHAR(64),
+                pdf_uploaded_at       TIMESTAMPTZ,
+                password_ciphertext   BYTEA,
+                password_key_version  TEXT,
+                password_set_at       TIMESTAMPTZ,
+                password_expires_at   TIMESTAMPTZ,
+                password_purged_at    TIMESTAMPTZ,
+                created_by            INTEGER,
+                completed_by          INTEGER,
+                completed_at          TIMESTAMPTZ,
+                created_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_urgent_requests PRIMARY KEY (id),
+                CONSTRAINT uq_urgent_requests_code UNIQUE (urgent_code),
+                CONSTRAINT fk_urgent_requests_matched_request
+                    FOREIGN KEY (matched_request_id) REFERENCES public.user_requests(id) ON DELETE SET NULL,
+                CONSTRAINT fk_urgent_requests_matched_by
+                    FOREIGN KEY (matched_by) REFERENCES public.system_users(id) ON DELETE SET NULL,
+                CONSTRAINT fk_urgent_requests_created_by
+                    FOREIGN KEY (created_by) REFERENCES public.system_users(id) ON DELETE SET NULL,
+                CONSTRAINT fk_urgent_requests_completed_by
+                    FOREIGN KEY (completed_by) REFERENCES public.system_users(id) ON DELETE SET NULL,
+                CONSTRAINT chk_urgent_requests_code_not_blank CHECK (btrim(urgent_code) <> ''),
+                CONSTRAINT chk_urgent_requests_req_type CHECK (
+                    req_type IN ('ขอ Username', 'ขอ Reset Password', 'ขอเพิ่ม/เปลี่ยนสิทธิ์', 'ขอยกเลิกผู้ใช้', 'ไม่ระบุ')
+                ),
+                CONSTRAINT chk_urgent_requests_status CHECK (
+                    status IN ('pending', 'in_progress', 'completed', 'cancelled')
+                ),
+                CONSTRAINT chk_urgent_requests_match_status CHECK (
+                    match_status IN ('unmatched', 'needs_review', 'matched')
+                ),
+                CONSTRAINT chk_urgent_requests_pdf_size CHECK (
+                    pdf_size_bytes IS NULL OR pdf_size_bytes >= 0
+                ),
+                CONSTRAINT chk_urgent_requests_pdf_sha256 CHECK (
+                    pdf_sha256 IS NULL OR pdf_sha256 ~ '^[0-9a-f]{64}$'
+                )
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_urgent_requests_updated_at
+            BEFORE UPDATE ON public.urgent_requests
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+
+        # 18. urgent_request_hospitals
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.urgent_request_hospitals (
+                id                 BIGINT GENERATED ALWAYS AS IDENTITY,
+                urgent_request_id  BIGINT NOT NULL,
+                hospital_id        INTEGER NOT NULL,
+                raw_label          TEXT,
+                created_at         TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_urgent_request_hospitals PRIMARY KEY (id),
+                CONSTRAINT uq_urgent_request_hospitals_pair UNIQUE (urgent_request_id, hospital_id),
+                CONSTRAINT fk_urgent_req_hospitals_urgent
+                    FOREIGN KEY (urgent_request_id) REFERENCES public.urgent_requests(id) ON DELETE CASCADE,
+                CONSTRAINT fk_urgent_req_hospitals_hospital
+                    FOREIGN KEY (hospital_id) REFERENCES public.hospitals(id) ON DELETE RESTRICT
+            )
+            """
+        )
+
+        # 19. urgent_request_accounts
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.urgent_request_accounts (
+                id                    BIGINT GENERATED ALWAYS AS IDENTITY,
+                urgent_request_id     BIGINT NOT NULL,
+                account_type_id       INTEGER NOT NULL,
+                raw_value             TEXT NOT NULL DEFAULT 'Y',
+                provisioned_username  TEXT,
+                created_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at            TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_urgent_request_accounts PRIMARY KEY (id),
+                CONSTRAINT uq_urgent_request_accounts_pair UNIQUE (urgent_request_id, account_type_id),
+                CONSTRAINT fk_urgent_req_accounts_urgent
+                    FOREIGN KEY (urgent_request_id) REFERENCES public.urgent_requests(id) ON DELETE CASCADE,
+                CONSTRAINT fk_urgent_req_accounts_account_type
+                    FOREIGN KEY (account_type_id) REFERENCES public.account_types(id) ON DELETE RESTRICT
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE OR REPLACE TRIGGER trg_urgent_request_accounts_updated_at
+            BEFORE UPDATE ON public.urgent_request_accounts
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+
+        # 20. urgent_request_assignees
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.urgent_request_assignees (
+                id                 BIGINT GENERATED ALWAYS AS IDENTITY,
+                urgent_request_id  BIGINT NOT NULL,
+                user_id            INTEGER NOT NULL,
+                assignment_source  TEXT NOT NULL DEFAULT 'manual',
+                assigned_at        TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_urgent_request_assignees PRIMARY KEY (id),
+                CONSTRAINT uq_urgent_request_assignees_pair UNIQUE (urgent_request_id, user_id),
+                CONSTRAINT fk_urgent_req_assignees_urgent
+                    FOREIGN KEY (urgent_request_id) REFERENCES public.urgent_requests(id) ON DELETE CASCADE,
+                CONSTRAINT fk_urgent_req_assignees_user
+                    FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE CASCADE,
+                CONSTRAINT chk_urgent_req_assignees_source
+                    CHECK (assignment_source IN ('auto', 'manual'))
+            )
+            """
+        )
+
+        # 21. urgent_match_links (post-sync match candidates / confirmed / rejected / unlinked)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS public.urgent_match_links (
+                id                 BIGINT GENERATED ALWAYS AS IDENTITY,
+                urgent_request_id  BIGINT NOT NULL,
+                request_id         BIGINT NOT NULL,
+                link_status        TEXT NOT NULL,
+                match_reason       TEXT,
+                match_score        SMALLINT NOT NULL DEFAULT 0,
+                decided_by         INTEGER,
+                decided_at         TIMESTAMPTZ,
+                created_at         TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_urgent_match_links PRIMARY KEY (id),
+                CONSTRAINT uq_urgent_match_links_pair UNIQUE (urgent_request_id, request_id),
+                CONSTRAINT fk_urgent_match_links_urgent
+                    FOREIGN KEY (urgent_request_id) REFERENCES public.urgent_requests(id) ON DELETE CASCADE,
+                CONSTRAINT fk_urgent_match_links_request
+                    FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE,
+                CONSTRAINT fk_urgent_match_links_decided_by
+                    FOREIGN KEY (decided_by) REFERENCES public.system_users(id) ON DELETE SET NULL,
+                CONSTRAINT chk_urgent_match_links_status
+                    CHECK (link_status IN ('suggested', 'confirmed', 'rejected', 'unlinked'))
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_urgent_match_confirmed_request
+                ON public.urgent_match_links (request_id)
+                WHERE link_status = 'confirmed'
+            """
+        )
+        cursor.execute(
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_urgent_match_confirmed_urgent
+                ON public.urgent_match_links (urgent_request_id)
+                WHERE link_status = 'confirmed'
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_urgent_requests_status_created_at
+                ON public.urgent_requests (status, created_at DESC)
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_urgent_requests_emp_match
+                ON public.urgent_requests (employee_id_norm, req_type)
+                WHERE match_status <> 'matched' AND employee_id_norm IS NOT NULL
+            """
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_urgent_requests_pw_expires
+                ON public.urgent_requests (password_expires_at)
+                WHERE password_ciphertext IS NOT NULL
+            """
+        )
+
         # Seed master tables if empty
         cursor.execute(
             """

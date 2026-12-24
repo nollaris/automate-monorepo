@@ -20,6 +20,7 @@ from .queue import sync_queue
 from .services.auto_sync_scheduler import auto_sync_scheduler
 from .services.automate_sync_service import AutomateSyncService
 from .services.log_cleanup_scheduler import log_cleanup_scheduler
+from .services.urgent_match_service import run_post_sync_matching
 
 logger = logging.getLogger(__name__)
 
@@ -223,6 +224,17 @@ def run_claimed_job(
             records_count=records_count,
             message=error or message,
         )
+        if status == "completed":
+            try:
+                run_post_sync_matching(
+                    triggered_by=triggered_by or "system",
+                    role="system",
+                    dsn=dsn,
+                )
+            except Exception:
+                logger.exception(
+                    "Post-sync urgent request matching failed after job %s", job_id
+                )
         return status
     finally:
         if not finished_written:

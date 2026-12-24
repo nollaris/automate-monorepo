@@ -102,6 +102,12 @@ class LogCleanupScheduler:
                 details=summary,
                 status="success",
             )
+        try:
+            from .urgent_match_service import purge_expired_passwords_job
+
+            purge_expired_passwords_job()
+        except Exception:
+            logger.exception("Expired urgent password purge failed during cleanup tick")
         return True
 
 

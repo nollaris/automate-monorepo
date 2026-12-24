@@ -19,6 +19,7 @@ from app.routers import (
     settings_router,
     sync_router,
     upload_router,
+    urgent_router,
     users_router,
 )
 from app.schemas.common import (
@@ -128,6 +129,7 @@ def _register_routers(app: FastAPI) -> None:
         requests_router,
         sync_router,
         upload_router,
+        urgent_router,
         export_router,
         logs_router,
         settings_router,

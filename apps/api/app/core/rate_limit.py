@@ -28,6 +28,8 @@ AUTH_REFRESH_LIMIT = _settings.AUTH_REFRESH_RATE_LIMIT
 AUTH_REFRESH_WINDOW_SECONDS = _settings.AUTH_REFRESH_RATE_WINDOW
 UPLOAD_LIMIT = _settings.UPLOAD_RATE_LIMIT
 UPLOAD_WINDOW_SECONDS = _settings.UPLOAD_RATE_WINDOW
+URGENT_PASSWORD_LIMIT = _settings.URGENT_PASSWORD_RATE_LIMIT
+URGENT_PASSWORD_WINDOW_SECONDS = _settings.URGENT_PASSWORD_RATE_WINDOW
 
 _lock = threading.Lock()
 _hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
@@ -123,4 +125,9 @@ upload_rate_limit = rate_limit(
     "uploads",
     limit_attr="UPLOAD_LIMIT",
     window_attr="UPLOAD_WINDOW_SECONDS",
+)
+urgent_password_rate_limit = rate_limit(
+    "urgent-password",
+    limit_attr="URGENT_PASSWORD_LIMIT",
+    window_attr="URGENT_PASSWORD_WINDOW_SECONDS",
 )

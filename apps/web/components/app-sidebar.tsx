@@ -11,6 +11,7 @@ import {
   Server,
   Settings,
   Users,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
 import { APP_NAME } from "@/config/navigation";
@@ -45,6 +46,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "คิวคำขอ",
       url: "/requests",
       icon: Layers,
+    },
+    {
+      title: "งานเร่งด่วน",
+      url: "/urgent",
+      icon: Zap,
     },
     {
       title: "ประวัติคำขอ",

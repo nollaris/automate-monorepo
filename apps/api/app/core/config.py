@@ -55,7 +55,14 @@ class Settings(BaseSettings):
     SECRET_KEY: str = ""
     PORTAL_SECRET_KEY: str = ""
     CITIZEN_ID_KEY: str = ""
+    URGENT_PASSWORD_KEY: str = ""
     RUN_DB_MIGRATIONS: bool = True
+
+    URGENT_PDF_STORAGE_DIR: str = str(API_DIR / "data" / "urgent_pdfs")
+    URGENT_PDF_MAX_BYTES: int = 10 * 1024 * 1024  # 10 MB per urgent PDF
+    URGENT_PDF_TEMP_TTL_MINUTES: int = 30
+    URGENT_PASSWORD_RETENTION_DAYS: int = 30
+    URGENT_PASSWORD_COMPLETED_RETENTION_DAYS: int = 7
 
     ADMIN_USERNAME: str = "admin"
     ADMIN_PASSWORD: str = ""
@@ -95,6 +102,8 @@ class Settings(BaseSettings):
     AUTH_REFRESH_RATE_WINDOW: float = 60.0
     UPLOAD_RATE_LIMIT: int = 20
     UPLOAD_RATE_WINDOW: float = 60.0
+    URGENT_PASSWORD_RATE_LIMIT: int = 15
+    URGENT_PASSWORD_RATE_WINDOW: float = 60.0
 
     @model_validator(mode="after")
     def validate_and_build_settings(self) -> "Settings":

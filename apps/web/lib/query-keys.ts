@@ -78,3 +78,22 @@ export const settingsKeys = {
   autoSync: () => [...settingsKeys.all, "auto-sync"] as const,
   logRetention: () => [...settingsKeys.all, "log-retention"] as const,
 };
+
+export interface UrgentListQueryParams {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: "all" | "pending" | "in_progress" | "completed" | "cancelled";
+  match_status?: "all" | "unmatched" | "needs_review" | "matched";
+  hospital?: string;
+  assignee?: string;
+}
+
+export const urgentKeys = {
+  all: ["urgent"] as const,
+  lists: () => [...urgentKeys.all, "list"] as const,
+  list: (params: UrgentListQueryParams) =>
+    [...urgentKeys.lists(), params] as const,
+  details: () => [...urgentKeys.all, "detail"] as const,
+  detail: (id: number | string) => [...urgentKeys.details(), String(id)] as const,
+};

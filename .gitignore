@@ -104,6 +104,9 @@ pip-wheel-metadata/
 *.sqlite3
 *.db
 
+# Local private uploads (urgent PDFs)
+apps/api/data/
+
 # Secrets / certificates
 *.pem
 *.key
