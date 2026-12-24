@@ -336,7 +336,12 @@ export function AuditTrailCard({
       </EmptyHeader>
     </Empty>
   ) : (
-    <>
+    <div
+      role="region"
+      aria-label="รายการประวัติสถานะ"
+      tabIndex={0}
+      className="max-h-96 overflow-y-auto overscroll-contain rounded-lg pr-1.5 pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:pr-2"
+    >
       <ol className="relative space-y-4">
         <div
           aria-hidden="true"
@@ -462,11 +467,11 @@ export function AuditTrailCard({
         })}
       </ol>
 
-      <p className="pt-1 text-center text-xs text-muted-foreground">
+      <p className="pt-3 text-center text-xs text-muted-foreground">
         * ระยะเวลาที่ใช้คำนวณอัตโนมัติจากส่วนต่างของเวลาในแต่ละขั้นตอน
         เพื่อช่วยวิเคราะห์ขั้นตอนที่ล่าช้า
       </p>
-    </>
+    </div>
   );
 
   if (embedded) {
