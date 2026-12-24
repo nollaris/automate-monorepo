@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +9,10 @@ import { LoadingButton } from "@/components/loading-button";
 import { StatusToast } from "@/components/status-toast";
 import { RefCheckAlert } from "./ref-check-alert";
 import { UrgentAdScriptPanel } from "./urgent-ad-script-panel";
+import {
+  deriveUrgentEmail,
+  deriveUrgentUsername,
+} from "./urgent-account-helpers";
 import { hospitalService } from "@/lib/api/hospitals";
 import { urgentService, type UrgentPdfParseResult } from "@/lib/api/urgent";
 import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
@@ -86,6 +90,8 @@ export default function UrgentUploadForm() {
   const [department, setDepartment] = useState("");
   const [provisionedUsername, setProvisionedUsername] = useState("");
   const [provisionedEmail, setProvisionedEmail] = useState("");
+  const [isUsernameCustomized, setIsUsernameCustomized] = useState(false);
+  const [isEmailCustomized, setIsEmailCustomized] = useState(false);
   const [initialPassword, setInitialPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [additionalInfo, setAdditionalInfo] = useState("");
@@ -99,7 +105,30 @@ export default function UrgentUploadForm() {
     enabled: canEdit,
   });
 
-  const hospitals = hospitalsData?.hospitals ?? [];
+  const hospitals = useMemo(
+    () => hospitalsData?.hospitals ?? [],
+    [hospitalsData?.hospitals],
+  );
+  const selectedHospitals = useMemo(
+    () => hospitals.filter((h) => hospitalIds.includes(h.id)),
+    [hospitals, hospitalIds],
+  );
+
+  useEffect(() => {
+    if (isUsernameCustomized) return;
+    setProvisionedUsername(deriveUrgentUsername(nameEn, employeeId));
+  }, [nameEn, employeeId, isUsernameCustomized]);
+
+  useEffect(() => {
+    if (isEmailCustomized) return;
+    setProvisionedEmail(
+      deriveUrgentEmail({
+        username: provisionedUsername,
+        requestId,
+        hospitals: selectedHospitals,
+      }),
+    );
+  }, [provisionedUsername, requestId, selectedHospitals, isEmailCustomized]);
 
   const resetUpload = () => {
     setStep("upload");
@@ -120,6 +149,8 @@ export default function UrgentUploadForm() {
     setDepartment("");
     setProvisionedUsername("");
     setProvisionedEmail("");
+    setIsUsernameCustomized(false);
+    setIsEmailCustomized(false);
     setInitialPassword("");
     setShowPassword(false);
     setAdditionalInfo("");
@@ -149,6 +180,8 @@ export default function UrgentUploadForm() {
     setAdditionalInfo(parsed.additional_info || "");
     setHospitalIds(parsed.hospital_ids ?? []);
     setAccountCodes(parsed.account_codes ?? []);
+    setIsUsernameCustomized(false);
+    setIsEmailCustomized(false);
     setStep("result");
   };
 
@@ -653,26 +686,68 @@ export default function UrgentUploadForm() {
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <Label htmlFor="urgent-upload-username" className="text-xs">
-                    Username ที่สร้าง
-                  </Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="urgent-upload-username" className="text-xs">
+                      Username ที่สร้าง
+                    </Label>
+                    {isUsernameCustomized && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsUsernameCustomized(false);
+                          setProvisionedUsername(
+                            deriveUrgentUsername(nameEn, employeeId),
+                          );
+                        }}
+                        className="text-[11px] text-primary hover:underline"
+                      >
+                        สร้างอัตโนมัติ
+                      </button>
+                    )}
+                  </div>
                   <Input
                     id="urgent-upload-username"
                     value={provisionedUsername}
-                    onChange={(e) => setProvisionedUsername(e.target.value)}
+                    onChange={(e) => {
+                      setIsUsernameCustomized(true);
+                      setProvisionedUsername(e.target.value);
+                    }}
                     placeholder="เช่น somchai_j"
                     className="h-9 font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="urgent-upload-email" className="text-xs">
-                    Email ที่สร้าง
-                  </Label>
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="urgent-upload-email" className="text-xs">
+                      Email ที่สร้าง
+                    </Label>
+                    {isEmailCustomized && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsEmailCustomized(false);
+                          setProvisionedEmail(
+                            deriveUrgentEmail({
+                              username: provisionedUsername,
+                              requestId,
+                              hospitals: selectedHospitals,
+                            }),
+                          );
+                        }}
+                        className="text-[11px] text-primary hover:underline"
+                      >
+                        สร้างอัตโนมัติ
+                      </button>
+                    )}
+                  </div>
                   <Input
                     id="urgent-upload-email"
                     type="email"
                     value={provisionedEmail}
-                    onChange={(e) => setProvisionedEmail(e.target.value)}
+                    onChange={(e) => {
+                      setIsEmailCustomized(true);
+                      setProvisionedEmail(e.target.value);
+                    }}
                     placeholder="e.g. somchai.j@phyathai.com"
                     className="h-9 font-mono text-xs"
                   />

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,6 +13,10 @@ import { LoadingButton } from "@/components/loading-button";
 import { StatusToast } from "@/components/status-toast";
 import { RefCheckAlert } from "./ref-check-alert";
 import { UrgentAdScriptPanel } from "./urgent-ad-script-panel";
+import {
+  deriveUrgentEmail,
+  deriveUrgentUsername,
+} from "./urgent-account-helpers";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
@@ -93,6 +97,8 @@ export default function UrgentDetail() {
   const [editDepartment, setEditDepartment] = useState("");
   const [editProvisionedUsername, setEditProvisionedUsername] = useState("");
   const [editProvisionedEmail, setEditProvisionedEmail] = useState("");
+  const [isEditUsernameCustomized, setIsEditUsernameCustomized] = useState(false);
+  const [isEditEmailCustomized, setIsEditEmailCustomized] = useState(false);
   const [editAdditionalInfo, setEditAdditionalInfo] = useState("");
   const [editHospitalIds, setEditHospitalIds] = useState<number[]>([]);
   const [editAccountCodes, setEditAccountCodes] = useState<string[]>([]);
@@ -103,7 +109,38 @@ export default function UrgentDetail() {
     staleTime: 5 * 60_000,
     enabled: canEdit && isEditing,
   });
-  const hospitals = hospitalsData?.hospitals ?? [];
+  const hospitals = useMemo(
+    () => hospitalsData?.hospitals ?? [],
+    [hospitalsData?.hospitals],
+  );
+  const editSelectedHospitals = useMemo(
+    () => hospitals.filter((h) => editHospitalIds.includes(h.id)),
+    [hospitals, editHospitalIds],
+  );
+
+  useEffect(() => {
+    if (!isEditing || isEditUsernameCustomized) return;
+    setEditProvisionedUsername(
+      deriveUrgentUsername(editNameEn, editEmployeeId),
+    );
+  }, [isEditing, isEditUsernameCustomized, editNameEn, editEmployeeId]);
+
+  useEffect(() => {
+    if (!isEditing || isEditEmailCustomized) return;
+    setEditProvisionedEmail(
+      deriveUrgentEmail({
+        username: editProvisionedUsername,
+        requestId: editRequestId,
+        hospitals: editSelectedHospitals,
+      }),
+    );
+  }, [
+    isEditing,
+    isEditEmailCustomized,
+    editProvisionedUsername,
+    editRequestId,
+    editSelectedHospitals,
+  ]);
 
   const startEditing = (current: UrgentRequestItem) => {
     setErrorMsg(null);
@@ -118,6 +155,8 @@ export default function UrgentDetail() {
     setEditDepartment(current.department || "");
     setEditProvisionedUsername(current.provisioned_username || "");
     setEditProvisionedEmail(current.provisioned_email || "");
+    setIsEditUsernameCustomized(Boolean(current.provisioned_username));
+    setIsEditEmailCustomized(Boolean(current.provisioned_email));
     setEditAdditionalInfo(current.additional_info || "");
     setEditHospitalIds(current.hospitals.map((h) => h.id));
     setEditAccountCodes(current.accounts.map((a) => a.code));
@@ -594,29 +633,73 @@ export default function UrgentDetail() {
                   </h3>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
-                      <Label htmlFor="urgent-edit-username" className="text-xs">
-                        Username ที่สร้าง
-                      </Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label
+                          htmlFor="urgent-edit-username"
+                          className="text-xs"
+                        >
+                          Username ที่สร้าง
+                        </Label>
+                        {isEditUsernameCustomized && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsEditUsernameCustomized(false);
+                              setEditProvisionedUsername(
+                                deriveUrgentUsername(
+                                  editNameEn,
+                                  editEmployeeId,
+                                ),
+                              );
+                            }}
+                            className="text-[11px] text-primary hover:underline"
+                          >
+                            สร้างอัตโนมัติ
+                          </button>
+                        )}
+                      </div>
                       <Input
                         id="urgent-edit-username"
                         value={editProvisionedUsername}
-                        onChange={(e) =>
-                          setEditProvisionedUsername(e.target.value)
-                        }
+                        onChange={(e) => {
+                          setIsEditUsernameCustomized(true);
+                          setEditProvisionedUsername(e.target.value);
+                        }}
                         className="h-9 font-mono text-xs"
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label htmlFor="urgent-edit-email" className="text-xs">
-                        Email ที่สร้าง
-                      </Label>
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor="urgent-edit-email" className="text-xs">
+                          Email ที่สร้าง
+                        </Label>
+                        {isEditEmailCustomized && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsEditEmailCustomized(false);
+                              setEditProvisionedEmail(
+                                deriveUrgentEmail({
+                                  username: editProvisionedUsername,
+                                  requestId: editRequestId,
+                                  hospitals: editSelectedHospitals,
+                                }),
+                              );
+                            }}
+                            className="text-[11px] text-primary hover:underline"
+                          >
+                            สร้างอัตโนมัติ
+                          </button>
+                        )}
+                      </div>
                       <Input
                         id="urgent-edit-email"
                         type="email"
                         value={editProvisionedEmail}
-                        onChange={(e) =>
-                          setEditProvisionedEmail(e.target.value)
-                        }
+                        onChange={(e) => {
+                          setIsEditEmailCustomized(true);
+                          setEditProvisionedEmail(e.target.value);
+                        }}
                         placeholder="e.g. somchai.j@phyathai.com"
                         className="h-9 font-mono text-xs"
                       />
