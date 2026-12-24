@@ -60,7 +60,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       ],
     },
     {
-      title: "ตั้งค่า",
+      title: "ระบบ",
       url: "/settings",
       icon: Settings,
       items: [

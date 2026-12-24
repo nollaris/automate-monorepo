@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Collapsible } from "@base-ui/react/collapsible";
@@ -35,6 +36,64 @@ function isPathActive(pathname: string, url: string, exact?: boolean): boolean {
   return exact
     ? pathname === url
     : pathname === url || pathname.startsWith(`${url}/`);
+}
+
+function CollapsibleNavItem({
+  item,
+  pathname,
+  onNavigate,
+}: {
+  item: NavItem;
+  pathname: string;
+  onNavigate: () => void;
+}) {
+  const Icon = item.icon;
+  const subItems = item.items ?? [];
+  const isGroupActive = subItems.some((sub) =>
+    isPathActive(pathname, sub.url, sub.exact),
+  );
+
+  const [open, setOpen] = React.useState(
+    () => isGroupActive || Boolean(item.defaultOpen),
+  );
+  const [prevIsGroupActive, setPrevIsGroupActive] =
+    React.useState(isGroupActive);
+
+  if (isGroupActive !== prevIsGroupActive) {
+    setPrevIsGroupActive(isGroupActive);
+    if (isGroupActive) {
+      setOpen(true);
+    }
+  }
+
+  return (
+    <Collapsible.Root
+      open={open}
+      onOpenChange={setOpen}
+      className="group/collapsible"
+      render={<SidebarMenuItem />}
+    >
+      <Collapsible.Trigger render={<SidebarMenuButton tooltip={item.title} />}>
+        <Icon />
+        <span>{item.title}</span>
+        <ChevronRight className="ml-auto transition-transform duration-200 group-data-[open]/collapsible:rotate-90" />
+      </Collapsible.Trigger>
+      <Collapsible.Panel>
+        <SidebarMenuSub>
+          {subItems.map((subItem) => (
+            <SidebarMenuSubItem key={subItem.url}>
+              <SidebarMenuSubButton
+                isActive={isPathActive(pathname, subItem.url, subItem.exact)}
+                render={<Link href={subItem.url} onClick={onNavigate} />}
+              >
+                <span>{subItem.title}</span>
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          ))}
+        </SidebarMenuSub>
+      </Collapsible.Panel>
+    </Collapsible.Root>
+  );
 }
 
 export function NavMain({
@@ -77,48 +136,13 @@ export function NavMain({
             );
           }
 
-          const isGroupActive = subItems.some((sub) =>
-            isPathActive(pathname, sub.url, sub.exact),
-          );
-
           return (
-            <Collapsible.Root
+            <CollapsibleNavItem
               key={item.title}
-              defaultOpen={isGroupActive || item.defaultOpen}
-              className="group/collapsible"
-              render={<SidebarMenuItem />}
-            >
-              <Collapsible.Trigger
-                render={<SidebarMenuButton tooltip={item.title} />}
-              >
-                <Icon />
-                <span>{item.title}</span>
-                <ChevronRight className="ml-auto transition-transform duration-200 group-data-[open]/collapsible:rotate-90" />
-              </Collapsible.Trigger>
-              <Collapsible.Panel>
-                <SidebarMenuSub>
-                  {subItems.map((subItem) => (
-                    <SidebarMenuSubItem key={subItem.url}>
-                      <SidebarMenuSubButton
-                        isActive={isPathActive(
-                          pathname,
-                          subItem.url,
-                          subItem.exact,
-                        )}
-                        render={
-                          <Link
-                            href={subItem.url}
-                            onClick={() => setOpenMobile(false)}
-                          />
-                        }
-                      >
-                        <span>{subItem.title}</span>
-                      </SidebarMenuSubButton>
-                    </SidebarMenuSubItem>
-                  ))}
-                </SidebarMenuSub>
-              </Collapsible.Panel>
-            </Collapsible.Root>
+              item={item}
+              pathname={pathname}
+              onNavigate={() => setOpenMobile(false)}
+            />
           );
         })}
       </SidebarMenu>
