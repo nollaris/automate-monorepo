@@ -7,10 +7,13 @@ import { cn } from "@repo/ui/lib/utils";
 import { Layers, RefreshCw } from "lucide-react";
 import { DashboardOperations } from "./_components/dashboard-operations";
 import {
+  DashboardAuditLogsSkeleton,
   DashboardSyncStatusSkeleton,
   DashboardTelemetrySkeleton,
 } from "./_components/dashboard-skeleton";
 import { DashboardTelemetry } from "./_components/dashboard-telemetry";
+import { RecentAuditLogs } from "./_components/recent-audit-logs";
+import { SyncAlertBanner } from "./_components/sync-alert-banner";
 
 export const metadata: Metadata = {
   title: "ภาพรวมระบบ",
@@ -19,6 +22,7 @@ export const metadata: Metadata = {
 export default async function DashboardPage() {
   const user = await getServerCurrentUser();
   const isAdmin = user?.role === "admin";
+  const canViewLogs = isAdmin || user?.role === "audit";
 
   return (
     <div className="w-full min-w-0 space-y-6">
@@ -56,12 +60,27 @@ export default async function DashboardPage() {
         </div>
       </header>
 
+      {isAdmin && (
+        <Suspense fallback={null}>
+          <SyncAlertBanner />
+        </Suspense>
+      )}
+
       <Suspense fallback={<DashboardTelemetrySkeleton />}>
         <DashboardTelemetry
           syncSlot={
-            <Suspense fallback={<DashboardSyncStatusSkeleton />}>
-              <DashboardOperations />
-            </Suspense>
+            isAdmin ? (
+              <Suspense fallback={<DashboardSyncStatusSkeleton />}>
+                <DashboardOperations />
+              </Suspense>
+            ) : null
+          }
+          logsSlot={
+            canViewLogs ? (
+              <Suspense fallback={<DashboardAuditLogsSkeleton />}>
+                <RecentAuditLogs />
+              </Suspense>
+            ) : null
           }
         />
       </Suspense>

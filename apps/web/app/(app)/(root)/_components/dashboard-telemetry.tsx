@@ -12,10 +12,12 @@ import { RecentRequestsTable } from "./recent-requests-table";
 
 interface DashboardTelemetryProps {
   syncSlot?: React.ReactNode;
+  logsSlot?: React.ReactNode;
 }
 
 export async function DashboardTelemetry({
   syncSlot,
+  logsSlot,
 }: DashboardTelemetryProps) {
   const [summaryRes, user] = await Promise.all([
     getDashboardSummary(),
@@ -145,6 +147,7 @@ export async function DashboardTelemetry({
             records={recentRecords}
           />
           {syncSlot}
+          {logsSlot}
         </div>
       </div>
     </div>

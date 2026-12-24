@@ -5,9 +5,34 @@ export function DashboardSyncStatusSkeleton() {
     <div
       aria-busy="true"
       aria-label="กำลังโหลดสถานะการซิงก์"
-      className="rounded-xl border border-border bg-card px-6 py-4"
+      className="space-y-3 rounded-xl border border-border bg-card px-6 py-5"
     >
-      <Skeleton className="h-4 w-52" />
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="h-4 w-16" />
+      </div>
+      <Skeleton className="h-9 w-full rounded-lg" />
+      {[0, 1, 2].map((idx) => (
+        <Skeleton key={idx} className="h-10 w-full" />
+      ))}
+    </div>
+  );
+}
+
+export function DashboardAuditLogsSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="กำลังโหลดกิจกรรมล่าสุด"
+      className="space-y-3 rounded-xl border border-border bg-card px-6 py-5"
+    >
+      <div className="flex items-center justify-between">
+        <Skeleton className="h-5 w-28" />
+        <Skeleton className="h-4 w-16" />
+      </div>
+      {[0, 1, 2, 3, 4].map((idx) => (
+        <Skeleton key={idx} className="h-9 w-full" />
+      ))}
     </div>
   );
 }
