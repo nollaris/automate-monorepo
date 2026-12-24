@@ -20,3 +20,9 @@ tests/
 # VCS & logs
 .git/
 *.log
+
+# Local runtime data & databases
+data/
+*.sqlite
+*.sqlite3
+*.db

@@ -2,7 +2,7 @@
 FROM node:26-alpine AS base
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME/bin:$PNPM_HOME:$PATH"
-RUN npm install -g pnpm@latest
+RUN npm install -g pnpm@11.5.2
 
 FROM base AS builder
 RUN apk add --no-cache libc6-compat
@@ -23,7 +23,8 @@ WORKDIR /app
 
 # Copy locked dependencies and prune output
 COPY --from=builder /app/out/json/ .
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
+    pnpm install --frozen-lockfile
 
 # Copy full pruned source, OpenAPI spec for client type generation, and build
 COPY --from=builder /app/out/full/ .
@@ -34,7 +35,7 @@ RUN pnpm --filter @repo/api-client generate:client && \
     mkdir -p /app/apps/web/public && \
     pnpm --filter @repo/web... run --if-present build
 
-FROM base AS runner
+FROM node:26-alpine AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production \

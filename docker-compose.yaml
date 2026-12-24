@@ -8,6 +8,18 @@ x-defaults: &defaults
       max-size: "10m"
       max-file: "5"
 
+x-api-shared-env: &api-shared-env
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+  PORTAL_SECRET_KEY: ${PORTAL_SECRET_KEY:-}
+  CITIZEN_ID_KEY: ${CITIZEN_ID_KEY:-}
+  RUN_DB_MIGRATIONS: ${RUN_DB_MIGRATIONS:-true}
+  DATABASE_HOST: ${DATABASE_HOST:-postgres}
+  DATABASE_PORT: ${DATABASE_PORT:-5432}
+  DATABASE_USER: ${DATABASE_USER:-automate}
+  DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+  DATABASE_NAME: ${DATABASE_NAME:-automate}
+  TZ: ${TIMEZONE:-Asia/Bangkok}
+
 services:
   postgres:
     <<: *defaults
@@ -16,7 +28,7 @@ services:
       POSTGRES_USER: ${DATABASE_USER:-automate}
       POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
       POSTGRES_DB: ${DATABASE_NAME:-automate}
-      TZ: Asia/Bangkok
+      TZ: ${TIMEZONE:-Asia/Bangkok}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks:
@@ -29,20 +41,22 @@ services:
   api:
     <<: *defaults
     image: automate-api:latest
+    build:
+      context: ./apps/api
+      dockerfile: ../../.docker/api/Dockerfile
     environment:
-      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+      <<: *api-shared-env
       URGENT_PASSWORD_KEY: ${URGENT_PASSWORD_KEY:-}
+      URGENT_PDF_STORAGE_DIR: /app/data/urgent_pdfs
       NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:?Set NEXT_PUBLIC_URL in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-      DATABASE_HOST: ${DATABASE_HOST:-postgres}
-      DATABASE_PORT: ${DATABASE_PORT:-5432}
-      DATABASE_USER: ${DATABASE_USER:-automate}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
-      DATABASE_NAME: ${DATABASE_NAME:-automate}
-      TZ: ${TIMEZONE:?Set TIMEZONE in .env}
+      ENABLE_INPROCESS_SCHEDULERS: "false"
+    volumes:
+      - urgent-pdfs:/app/data/urgent_pdfs
     depends_on:
       postgres:
         condition: service_healthy
@@ -59,21 +73,22 @@ services:
           "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
         ]
       interval: 10s
+      timeout: 5s
       retries: 5
       start_period: 10s
 
   worker:
     <<: *defaults
     image: automate-api:latest
+    build:
+      context: ./apps/api
+      dockerfile: ../../.docker/api/Dockerfile
     command: ["python", "-m", "app.worker"]
     environment:
-      SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
-      DATABASE_HOST: ${DATABASE_HOST:-postgres}
-      DATABASE_PORT: ${DATABASE_PORT:-5432}
-      DATABASE_USER: ${DATABASE_USER:-automate}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
-      DATABASE_NAME: ${DATABASE_NAME:-automate}
-      TZ: Asia/Bangkok
+      <<: *api-shared-env
+      PAOLO_BASE_URL: ${PAOLO_BASE_URL:-https://automate.paolohospital.com}
+      PAOLO_AUTH_URL: ${PAOLO_AUTH_URL:-https://automate-auth.phyathai.com}
+      PAOLO_SKIP_EXISTING: ${PAOLO_SKIP_EXISTING:-true}
     depends_on:
       postgres:
         condition: service_healthy
@@ -93,11 +108,14 @@ services:
   web:
     <<: *defaults
     image: automate-web:latest
+    build:
+      context: .
+      dockerfile: .docker/web/Dockerfile
     ports:
       - "${WEB_PORT:-3000}:3000"
     environment:
       API_URL: http://api:8000
-      TZ: Asia/Bangkok
+      TZ: ${TIMEZONE:-Asia/Bangkok}
     depends_on:
       api:
         condition: service_healthy
@@ -115,6 +133,7 @@ services:
           "require('http').get('http://127.0.0.1:3000', r => process.exit(r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))",
         ]
       interval: 15s
+      timeout: 5s
       retries: 3
       start_period: 15s
 
@@ -126,3 +145,5 @@ networks:
 volumes:
   postgres-data:
     name: automate_data
+  urgent-pdfs:
+    name: automate_urgent_pdfs

@@ -3,8 +3,9 @@ FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
 
 WORKDIR /app
 
-# Enable bytecode compilation
-ENV UV_COMPILE_BYTECODE=1
+# Enable bytecode compilation and copy mode for BuildKit cache mounts
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy
 
 # Copy locked dependency definition
 COPY pyproject.toml uv.lock ./
@@ -22,9 +23,10 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# Create non-root system user
+# Create non-root system user and writable urgent PDF storage directory
 RUN groupadd --system --gid 10001 appgroup && \
     useradd --system --uid 10001 --gid appgroup --no-create-home appuser && \
+    mkdir -p /app/data/urgent_pdfs && \
     chown -R appuser:appgroup /app
 
 # Copy virtual environment from builder

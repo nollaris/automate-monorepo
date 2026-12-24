@@ -150,34 +150,34 @@ pnpm --filter @repo/api worker
 
 ## Configuration
 
-| Variable                      | Default                 | Description                                             |
-| ----------------------------- | ----------------------- | ------------------------------------------------------- |
-| `SECRET_KEY`                  | required                | Secret used for JWT signing                             |
-| `DATABASE_PASSWORD`           | required                | PostgreSQL password                                     |
-| `DATABASE_HOST`               | `localhost`             | PostgreSQL host                                         |
-| `DATABASE_PORT`               | `5432`                  | PostgreSQL port                                         |
-| `DATABASE_USER`               | `automate`              | PostgreSQL user                                         |
-| `DATABASE_NAME`               | `automate`              | PostgreSQL database name                                |
-| `DATABASE_URL`                | derived                 | Optional full PostgreSQL DSN, overrides the parts above |
-| `PORTAL_SECRET_KEY`             | fallback `SECRET_KEY`   | Dedicated key for portal sync credentials               |
-| `CITIZEN_ID_KEY`                | fallback `SECRET_KEY`   | Dedicated key for PDPA `citizen_id` encryption & HMAC   |
-| `URGENT_PASSWORD_KEY`           | none (required for urgent passwords) | Dedicated 32-byte AES-256-GCM key (hex64 or base64); no fallback to `SECRET_KEY` |
-| `RUN_DB_MIGRATIONS`             | `true`                  | Run schema DDL on startup (`false` to use `app.db.migrate`) |
-| `PAOLO_BASE_URL`                | `https://automate.paolohospital.com` | Paolo portal base URL                        |
-| `PAOLO_AUTH_URL`                | `https://automate-auth.phyathai.com` | OIDC SSO base URL                            |
-| `PAOLO_SKIP_EXISTING`           | `true`                  | Skip already-synced records during portal sync          |
-| `ADMIN_USERNAME`                | `admin`                 | Username of the initial admin                           |
-| `ADMIN_PASSWORD`              | generated               | Password of the initial admin                           |
-| `NEXT_PUBLIC_URL`             | empty                   | Public web origin, added to the API CORS allowlist      |
-| `CORS_ORIGINS`                | empty                   | Extra comma-separated CORS origins                      |
-| `COOKIE_SECURE`               | `false`                 | Set `true` when serving over HTTPS                      |
-| `JWT_ALGORITHM`               | `HS256`                 | JWT signing algorithm                                   |
-| `ACCESS_TOKEN_EXPIRE_MINUTES` | `5`                     | Access-token lifetime                                   |
-| `REFRESH_TOKEN_EXPIRE_DAYS`   | `1`                     | Refresh-token lifetime                                  |
-| `API_URL`                     | `http://127.0.0.1:8000` | API address used by the Next.js proxy                   |
-| `NEXT_PUBLIC_API_URL`         | unset                   | Alternative proxy target override                       |
-| `FORWARDED_ALLOW_IPS`         | `127.0.0.1`             | Trusted reverse-proxy addresses (Docker deployment)     |
-| `WEB_PORT`                    | `3000`                  | Published web port (Docker Compose)                     |
+| Variable                      | Default                              | Description                                                                      |
+| ----------------------------- | ------------------------------------ | -------------------------------------------------------------------------------- |
+| `SECRET_KEY`                  | required                             | Secret used for JWT signing                                                      |
+| `DATABASE_PASSWORD`           | required                             | PostgreSQL password                                                              |
+| `DATABASE_HOST`               | `localhost`                          | PostgreSQL host                                                                  |
+| `DATABASE_PORT`               | `5432`                               | PostgreSQL port                                                                  |
+| `DATABASE_USER`               | `automate`                           | PostgreSQL user                                                                  |
+| `DATABASE_NAME`               | `automate`                           | PostgreSQL database name                                                         |
+| `DATABASE_URL`                | derived                              | Optional full PostgreSQL DSN, overrides the parts above                          |
+| `PORTAL_SECRET_KEY`           | fallback `SECRET_KEY`                | Dedicated key for portal sync credentials                                        |
+| `CITIZEN_ID_KEY`              | fallback `SECRET_KEY`                | Dedicated key for PDPA `citizen_id` encryption & HMAC                            |
+| `URGENT_PASSWORD_KEY`         | none (required for urgent passwords) | Dedicated 32-byte AES-256-GCM key (hex64 or base64); no fallback to `SECRET_KEY` |
+| `RUN_DB_MIGRATIONS`           | `true`                               | Run schema DDL on startup (`false` to use `app.db.migrate`)                      |
+| `PAOLO_BASE_URL`              | `https://automate.paolohospital.com` | Paolo portal base URL                                                            |
+| `PAOLO_AUTH_URL`              | `https://automate-auth.phyathai.com` | OIDC SSO base URL                                                                |
+| `PAOLO_SKIP_EXISTING`         | `true`                               | Skip already-synced records during portal sync                                   |
+| `ADMIN_USERNAME`              | `admin`                              | Username of the initial admin                                                    |
+| `ADMIN_PASSWORD`              | generated                            | Password of the initial admin                                                    |
+| `NEXT_PUBLIC_URL`             | empty                                | Public web origin, added to the API CORS allowlist                               |
+| `CORS_ORIGINS`                | empty                                | Extra comma-separated CORS origins                                               |
+| `COOKIE_SECURE`               | `false`                              | Set `true` when serving over HTTPS                                               |
+| `JWT_ALGORITHM`               | `HS256`                              | JWT signing algorithm                                                            |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `5`                                  | Access-token lifetime                                                            |
+| `REFRESH_TOKEN_EXPIRE_DAYS`   | `1`                                  | Refresh-token lifetime                                                           |
+| `API_URL`                     | `http://127.0.0.1:8000`              | API address used by the Next.js proxy                                            |
+| `NEXT_PUBLIC_API_URL`         | unset                                | Alternative proxy target override                                                |
+| `FORWARDED_ALLOW_IPS`         | `127.0.0.1`                          | Trusted reverse-proxy addresses (Docker deployment)                              |
+| `WEB_PORT`                    | `3000`                               | Published web port (Docker Compose)                                              |
 
 Paolo portal credentials are entered in the sync UI or passed to the sync API; they are not stored in environment variables.
 
@@ -230,8 +230,8 @@ docker build -f .docker/api/Dockerfile -t automate-api:latest ./apps/api
 docker build -f .docker/web/Dockerfile -t automate-web:latest .
 ```
 
-- **API image:** Python 3.12 with `uv`, a non-root user, and a `/health` endpoint.
-- **Web image:** Node.js 22, Next.js standalone build, a non-root user, port `3000`.
+- **API image:** Python 3.12 with `uv`, a non-root user, two Uvicorn workers, and a `/health` endpoint.
+- **Web image:** Node.js 26, Next.js standalone build, a non-root user, port `3000`.
 
 ### Run with Docker Compose
 
@@ -239,22 +239,27 @@ Create a `.env` file for the stack:
 
 ```dotenv
 SECRET_KEY=replace-with-a-long-random-secret
+PORTAL_SECRET_KEY=
+CITIZEN_ID_KEY=
+URGENT_PASSWORD_KEY=
 DATABASE_PASSWORD=replace-with-a-strong-password
 DATABASE_HOST=postgres
 DATABASE_PORT=5432
 DATABASE_USER=automate
 DATABASE_NAME=automate
 NEXT_PUBLIC_URL=https://automate.example.com
+ADMIN_USERNAME=admin
 ADMIN_PASSWORD=replace-with-an-admin-password
 COOKIE_SECURE=true
 FORWARDED_ALLOW_IPS=127.0.0.1
 WEB_PORT=3000
+TIMEZONE=Asia/Bangkok
 ```
 
-Then start the stack and seed the database:
+Then build/start the stack and seed the database:
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose exec api python -m app.seed
 docker compose ps
 ```
@@ -267,18 +272,18 @@ docker compose down
 docker compose down --volumes   # destructive: deletes all database data
 ```
 
-PostgreSQL data is stored in the named `automate_data` volume. The database port is not published outside the Compose network.
+PostgreSQL data is stored in the named `automate_data` volume, and uploaded urgent request PDFs are stored in the named `automate_urgent_pdfs` volume. The database port is not published outside the Compose network.
 
 ### Production checklist
 
 - [ ] Serve the web app over HTTPS and set `COOKIE_SECURE=true`
 - [ ] Set `NEXT_PUBLIC_URL` to the exact public web origin
-- [ ] Use unique, strong values for `SECRET_KEY`, `DATABASE_PASSWORD`, and `ADMIN_PASSWORD`
+- [ ] Use unique, strong values for `SECRET_KEY`, `DATABASE_PASSWORD`, and `ADMIN_PASSWORD` (and configure `PORTAL_SECRET_KEY`, `CITIZEN_ID_KEY`, and `URGENT_PASSWORD_KEY` as needed)
 - [ ] Restrict `FORWARDED_ALLOW_IPS` to your trusted reverse proxy
 - [ ] Put the web app behind a reverse proxy and keep PostgreSQL off the public network
-- [ ] Run a single API instance and worker
+- [ ] Run the API (2 Uvicorn workers) alongside the dedicated `worker` container
 - [ ] Pin image tags and scan images before deploying
-- [ ] Back up the `automate_data` volume before upgrades or resets
+- [ ] Back up both the `automate_data` and `automate_urgent_pdfs` volumes before upgrades or resets
 
 ## Security Notes
 
