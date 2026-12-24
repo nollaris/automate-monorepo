@@ -692,6 +692,7 @@ def _init_db_locked(dsn: str) -> None:
             CREATE TABLE IF NOT EXISTS public.urgent_requests (
                 id                    BIGINT GENERATED ALWAYS AS IDENTITY,
                 urgent_code           TEXT NOT NULL,
+                request_id            TEXT,
                 req_type              TEXT NOT NULL DEFAULT 'ไม่ระบุ',
                 name_th               TEXT,
                 name_en               TEXT,
@@ -758,6 +759,16 @@ def _init_db_locked(dsn: str) -> None:
             BEFORE UPDATE ON public.urgent_requests
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+        cursor.execute(
+            "ALTER TABLE public.urgent_requests ADD COLUMN IF NOT EXISTS request_id TEXT"
+        )
+        cursor.execute(
+            """
+            CREATE INDEX IF NOT EXISTS idx_urgent_requests_request_id_match
+                ON public.urgent_requests (upper(btrim(request_id)))
+                WHERE request_id IS NOT NULL AND btrim(request_id) <> ''
             """
         )
 

@@ -28,6 +28,104 @@ def normalize_employee_id(raw: str | None) -> str | None:
     return norm or None
 
 
+def _to_iso(value: Any) -> str | None:
+    if value is None:
+        return None
+    if hasattr(value, "isoformat"):
+        return value.isoformat()
+    return str(value)
+
+
+def _parse_dt(value: Any) -> datetime | None:
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    dt = datetime.fromisoformat(str(value))
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
+def _try_match_by_ref_no_in_tx(
+    cursor: psycopg.Cursor[Any],
+    urgent_id: int,
+    request_id_text: str | None,
+) -> bool:
+    """Attempts to auto-link an urgent request to a portal user_request by exact ref_no."""
+    ref = _clean_text(request_id_text)
+    if not ref:
+        return False
+
+    cursor.execute(
+        """
+        SELECT r.id
+        FROM public.user_requests r
+        WHERE upper(btrim(r.ref_no)) = upper(btrim(%s))
+          AND NOT EXISTS (
+              SELECT 1
+              FROM public.urgent_match_links ml_conf
+              WHERE ml_conf.request_id = r.id
+                AND ml_conf.link_status = 'confirmed'
+                AND ml_conf.urgent_request_id <> %s
+          )
+          AND NOT EXISTS (
+              SELECT 1
+              FROM public.urgent_match_links ml_block
+              WHERE ml_block.urgent_request_id = %s
+                AND ml_block.request_id = r.id
+                AND ml_block.link_status IN ('rejected', 'unlinked')
+          )
+        ORDER BY r.id DESC
+        LIMIT 2
+        """,
+        (ref, urgent_id, urgent_id),
+    )
+    matches = cursor.fetchall()
+    if len(matches) != 1:
+        return False
+
+    req_id = int(matches[0]["id"])
+    cursor.execute(
+        """
+        INSERT INTO public.urgent_match_links (
+            urgent_request_id, request_id, link_status, match_reason, match_score, decided_at
+        )
+        VALUES (%s, %s, 'confirmed', 'ref_no', 100, CURRENT_TIMESTAMP)
+        ON CONFLICT (urgent_request_id, request_id)
+        DO UPDATE SET link_status = 'confirmed',
+                      match_reason = EXCLUDED.match_reason,
+                      match_score = EXCLUDED.match_score,
+                      decided_at = CURRENT_TIMESTAMP
+        WHERE public.urgent_match_links.link_status IN ('suggested', 'confirmed')
+        """,
+        (urgent_id, req_id),
+    )
+    if cursor.rowcount == 0:
+        return False
+
+    cursor.execute(
+        """
+        UPDATE public.urgent_match_links
+        SET link_status = 'rejected', decided_at = CURRENT_TIMESTAMP
+        WHERE urgent_request_id = %s
+          AND request_id <> %s
+          AND link_status = 'suggested'
+        """,
+        (urgent_id, req_id),
+    )
+    cursor.execute(
+        """
+        UPDATE public.urgent_requests
+        SET match_status = 'matched',
+            matched_request_id = %s,
+            matched_at = CURRENT_TIMESTAMP,
+            matched_by = NULL
+        WHERE id = %s
+        """,
+        (req_id, urgent_id),
+    )
+    return True
+
+
 def _generate_urgent_code(cursor: psycopg.Cursor[Any]) -> str:
     now = datetime.now(UTC)
     prefix = f"URG-{now.strftime('%Y%m')}-"
@@ -147,6 +245,7 @@ def _hydrate_urgent_rows(
             {
                 "id": uid,
                 "urgent_code": r["urgent_code"],
+                "request_id": r.get("request_id"),
                 "req_type": r["req_type"],
                 "name_th": r.get("name_th"),
                 "name_en": r.get("name_en"),
@@ -165,35 +264,25 @@ def _hydrate_urgent_rows(
                 "matched_request": matched_map.get(int(r["matched_request_id"]))
                 if r.get("matched_request_id") is not None
                 else None,
-                "matched_at": r["matched_at"].isoformat() if r.get("matched_at") else None,
+                "matched_at": _to_iso(r.get("matched_at")),
                 "has_pdf": bool(r.get("pdf_storage_key")),
                 "pdf_original_name": r.get("pdf_original_name"),
                 "pdf_size_bytes": int(r["pdf_size_bytes"])
                 if r.get("pdf_size_bytes") is not None
                 else None,
-                "pdf_uploaded_at": r["pdf_uploaded_at"].isoformat()
-                if r.get("pdf_uploaded_at")
-                else None,
+                "pdf_uploaded_at": _to_iso(r.get("pdf_uploaded_at")),
                 "has_password": pw_has,
-                "password_set_at": r["password_set_at"].isoformat()
-                if r.get("password_set_at")
-                else None,
-                "password_expires_at": r["password_expires_at"].isoformat()
-                if r.get("password_expires_at")
-                else None,
-                "password_purged_at": r["password_purged_at"].isoformat()
-                if r.get("password_purged_at")
-                else None,
+                "password_set_at": _to_iso(r.get("password_set_at")),
+                "password_expires_at": _to_iso(r.get("password_expires_at")),
+                "password_purged_at": _to_iso(r.get("password_purged_at")),
                 "hospitals": hosp_map.get(uid, []),
                 "accounts": acct_map.get(uid, []),
                 "assignees": assignee_map.get(uid, []),
                 "created_by": r.get("created_by"),
                 "completed_by": r.get("completed_by"),
-                "completed_at": r["completed_at"].isoformat()
-                if r.get("completed_at")
-                else None,
-                "created_at": r["created_at"].isoformat() if r.get("created_at") else None,
-                "updated_at": r["updated_at"].isoformat() if r.get("updated_at") else None,
+                "completed_at": _to_iso(r.get("completed_at")),
+                "created_at": _to_iso(r.get("created_at")),
+                "updated_at": _to_iso(r.get("updated_at")),
             }
         )
     return result
@@ -201,7 +290,7 @@ def _hydrate_urgent_rows(
 
 def _base_select_columns() -> str:
     return """
-        ur.id, ur.urgent_code, ur.req_type, ur.name_th, ur.name_en,
+        ur.id, ur.urgent_code, ur.request_id, ur.req_type, ur.name_th, ur.name_en,
         ur.employee_id, ur.position, ur.department_affil, ur.division, ur.department,
         ur.provisioned_username, ur.additional_info, ur.status, ur.match_status,
         ur.matched_request_id, ur.matched_at, ur.matched_by,
@@ -288,6 +377,7 @@ def create_urgent_request(
     try:
         cursor = conn.cursor()
         urgent_code = _generate_urgent_code(cursor)
+        request_id_val = _clean_text(payload.get("request_id"))
         req_type = _normalize_req_type(payload.get("req_type"))
         name_th = _clean_text(normalize_thai_text(payload.get("name_th") or ""))
         name_en = _clean_text(payload.get("name_en"))
@@ -311,14 +401,14 @@ def create_urgent_request(
         cursor.execute(
             """
             INSERT INTO public.urgent_requests (
-                urgent_code, req_type, name_th, name_en, employee_id, employee_id_norm,
+                urgent_code, request_id, req_type, name_th, name_en, employee_id, employee_id_norm,
                 position, department_affil, division, department,
                 provisioned_username, additional_info, status, match_status,
                 pdf_storage_key, pdf_original_name, pdf_size_bytes, pdf_sha256, pdf_uploaded_at,
                 created_by
             )
             VALUES (
-                %s, %s, %s, %s, %s, %s,
+                %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s,
                 %s, %s, 'pending', 'unmatched',
                 %s, %s, %s, %s, %s,
@@ -328,6 +418,7 @@ def create_urgent_request(
             """,
             (
                 urgent_code,
+                request_id_val,
                 req_type,
                 name_th,
                 name_en,
@@ -372,11 +463,15 @@ def create_urgent_request(
             if auto_ids:
                 _sync_assignees_in_tx(cursor, urgent_id, auto_ids, source="auto")
 
+        if request_id_val:
+            _try_match_by_ref_no_in_tx(cursor, urgent_id, request_id_val)
+
         cursor.execute(
             f"SELECT {_base_select_columns()} FROM public.urgent_requests ur WHERE ur.id = %s",
             (urgent_id,),
         )
         hydrated = _hydrate_urgent_rows(cursor, [dict(cursor.fetchone())])[0]
+        hydrated["match_candidates"] = _get_match_candidates_in_tx(cursor, urgent_id)
         conn.commit()
         return hydrated
     finally:
@@ -446,8 +541,8 @@ def _get_match_candidates_in_tx(
             "link_status": r["link_status"],
             "match_reason": r.get("match_reason"),
             "match_score": int(r["match_score"]),
-            "decided_at": r["decided_at"].isoformat() if r.get("decided_at") else None,
-            "created_at": r["created_at"].isoformat() if r.get("created_at") else None,
+            "decided_at": _to_iso(r.get("decided_at")),
+            "created_at": _to_iso(r.get("created_at")),
         }
         for r in cursor.fetchall()
     ]
@@ -475,11 +570,12 @@ def list_urgent_requests(
         if search_query and search_query.strip():
             term = f"%{search_query.strip()}%"
             conditions.append(
-                "(ur.urgent_code ILIKE %s OR COALESCE(ur.name_th, '') ILIKE %s "
+                "(ur.urgent_code ILIKE %s OR COALESCE(ur.request_id, '') ILIKE %s "
+                "OR COALESCE(ur.name_th, '') ILIKE %s "
                 "OR COALESCE(ur.name_en, '') ILIKE %s OR COALESCE(ur.employee_id, '') ILIKE %s "
                 "OR COALESCE(ur.provisioned_username, '') ILIKE %s)"
             )
-            params.extend([term] * 5)
+            params.extend([term] * 6)
 
         if status_filter and status_filter != "all":
             conditions.append("ur.status = %s")
@@ -628,6 +724,9 @@ def update_urgent_request(
         updates: list[str] = []
         params: list[Any] = []
 
+        if "request_id" in payload:
+            updates.append("request_id = %s")
+            params.append(_clean_text(payload["request_id"]))
         if "req_type" in payload and payload["req_type"] is not None:
             updates.append("req_type = %s")
             params.append(_normalize_req_type(payload["req_type"]))
@@ -682,6 +781,15 @@ def update_urgent_request(
                 cursor, urgent_id, payload["assignee_ids"], source="manual"
             )
 
+        if "request_id" in payload and _clean_text(payload["request_id"]):
+            cursor.execute(
+                "SELECT match_status FROM public.urgent_requests WHERE id = %s",
+                (urgent_id,),
+            )
+            ms_row = cursor.fetchone()
+            if ms_row and ms_row.get("match_status") in ("unmatched", "needs_review"):
+                _try_match_by_ref_no_in_tx(cursor, urgent_id, payload["request_id"])
+
         cursor.execute(
             f"SELECT {_base_select_columns()} FROM public.urgent_requests ur WHERE ur.id = %s",
             (urgent_id,),
@@ -720,7 +828,7 @@ def update_urgent_status(
             completed_ttl = now + timedelta(
                 days=max(1, settings.URGENT_PASSWORD_COMPLETED_RETENTION_DAYS)
             )
-            current_exp = existing.get("password_expires_at")
+            current_exp = _parse_dt(existing.get("password_expires_at"))
             next_exp = (
                 min(current_exp, completed_ttl)
                 if current_exp is not None
@@ -929,9 +1037,75 @@ def purge_expired_urgent_passwords(*, dsn: str | None = None) -> int:
         conn.close()
 
 
+def lookup_portal_request_by_ref_no(
+    ref_no: str,
+    *,
+    exclude_urgent_id: int | None = None,
+    dsn: str | None = None,
+) -> dict[str, Any]:
+    """Looks up a portal user_request by Ref No and checks if it was already completed/matched."""
+    cleaned = _clean_text(ref_no)
+    if not cleaned:
+        return {
+            "found": False,
+            "request": None,
+            "already_completed": False,
+            "already_matched_urgent_code": None,
+        }
+
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT r.id, r.ref_no, r.name_th, r.name_en, r.employee_id, r.req_type, r.status,
+                   (
+                       SELECT ur.urgent_code
+                       FROM public.urgent_match_links ml
+                       JOIN public.urgent_requests ur ON ur.id = ml.urgent_request_id
+                       WHERE ml.request_id = r.id
+                         AND ml.link_status = 'confirmed'
+                         AND (%s::BIGINT IS NULL OR ur.id <> %s::BIGINT)
+                       LIMIT 1
+                   ) AS matched_urgent_code
+            FROM public.user_requests r
+            WHERE upper(btrim(r.ref_no)) = upper(btrim(%s))
+            ORDER BY r.id DESC
+            LIMIT 1
+            """,
+            (exclude_urgent_id, exclude_urgent_id, cleaned),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return {
+                "found": False,
+                "request": None,
+                "already_completed": False,
+                "already_matched_urgent_code": None,
+            }
+        return {
+            "found": True,
+            "request": {
+                "id": int(row["id"]),
+                "ref_no": row["ref_no"],
+                "name_th": row.get("name_th"),
+                "name_en": row.get("name_en"),
+                "employee_id": row.get("employee_id"),
+                "req_type": row.get("req_type"),
+                "status": row.get("status"),
+            },
+            "already_completed": str(row.get("status") or "") == "completed",
+            "already_matched_urgent_code": row.get("matched_urgent_code"),
+        }
+    finally:
+        conn.close()
+
+
 def run_urgent_match_pass(*, dsn: str | None = None) -> dict[str, int]:
     """
     Matches unmatched/needs_review urgent_requests against user_requests using:
+      - Ref No (score 100): exact case-insensitive match of urgent_requests.request_id = user_requests.ref_no
       - Exact (score 100): employee_id_norm + shared hospital_id + matching req_type (not 'ไม่ระบุ')
       - Partial (score 70): employee_id_norm + shared hospital_id (different or unspecified req_type)
 
@@ -946,12 +1120,14 @@ def run_urgent_match_pass(*, dsn: str | None = None) -> dict[str, int]:
         cursor = conn.cursor()
         cursor.execute(
             """
-            SELECT ur.id, ur.employee_id_norm, ur.req_type, ur.match_status
+            SELECT ur.id, ur.request_id, ur.employee_id_norm, ur.req_type, ur.match_status
             FROM public.urgent_requests ur
             WHERE ur.match_status IN ('unmatched', 'needs_review')
               AND ur.status <> 'cancelled'
-              AND ur.employee_id_norm IS NOT NULL
-              AND ur.employee_id_norm <> ''
+              AND (
+                  (ur.request_id IS NOT NULL AND btrim(ur.request_id) <> '')
+                  OR (ur.employee_id_norm IS NOT NULL AND ur.employee_id_norm <> '')
+              )
             ORDER BY ur.id ASC
             """
         )
@@ -959,9 +1135,20 @@ def run_urgent_match_pass(*, dsn: str | None = None) -> dict[str, int]:
 
         for ur in urgent_rows:
             urgent_id = int(ur["id"])
-            emp_norm = str(ur["employee_id_norm"])
+            request_id_text = ur.get("request_id")
+            emp_norm = str(ur["employee_id_norm"] or "")
             req_type = str(ur["req_type"] or "ไม่ระบุ")
             stats["checked"] += 1
+
+            # Priority 1: Exact match by request_id (Ref No)
+            if request_id_text and _try_match_by_ref_no_in_tx(
+                cursor, urgent_id, request_id_text
+            ):
+                stats["auto_matched"] += 1
+                continue
+
+            if not emp_norm:
+                continue
 
             cursor.execute(
                 "SELECT hospital_id FROM public.urgent_request_hospitals WHERE urgent_request_id = %s",

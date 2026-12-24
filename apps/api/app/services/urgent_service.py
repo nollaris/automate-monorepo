@@ -115,6 +115,7 @@ def parse_pdf_draft(
         "size_bytes": info.size_bytes,
         "parsed_ok": parsed_ok,
         "warnings": warnings,
+        "request_id": _clean_text(record.get("Ref No")) or "",
         "req_type": _normalize_req_type(record.get("ประเภทการขอ")),
         "name_th": _clean_text(record.get("ชื่อผู้ขอ (ภาษาไทย)")) or "",
         "name_en": _clean_text(record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")) or "",
@@ -163,8 +164,10 @@ def create_urgent(payload: dict[str, Any], user: dict[str, Any]) -> dict[str, An
         created["id"],
         {
             "urgent_code": created["urgent_code"],
+            "request_id": created.get("request_id"),
             "has_pdf": created["has_pdf"],
             "req_type": created["req_type"],
+            "auto_matched": created.get("match_status") == "matched",
         },
     )
     return created
@@ -484,6 +487,16 @@ def reject_match(
         {"urgent_code": existing["urgent_code"], "request_id": request_id},
     )
     return updated
+
+
+def check_ref_no(
+    ref_no: str,
+    *,
+    exclude_urgent_id: int | None = None,
+) -> dict[str, Any]:
+    return urgent_db.lookup_portal_request_by_ref_no(
+        ref_no, exclude_urgent_id=exclude_urgent_id
+    )
 
 
 def unlink_match(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:

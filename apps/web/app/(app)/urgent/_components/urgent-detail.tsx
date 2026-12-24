@@ -5,15 +5,28 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
-import { urgentService, type UrgentStatus } from "@/lib/api/urgent";
-import { urgentKeys } from "@/lib/query-keys";
+import { hospitalService } from "@/lib/api/hospitals";
+import { urgentService, type UrgentRequestItem, type UrgentStatus } from "@/lib/api/urgent";
+import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
 import { formatThaiDateTime } from "@/lib/date";
+import { LoadingButton } from "@/components/loading-button";
 import { StatusToast } from "@/components/status-toast";
+import { RefCheckAlert } from "./ref-check-alert";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
-import { Spinner } from "@repo/ui/components/spinner";
+import { Label } from "@repo/ui/components/label";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui/components/select";
+import { Spinner } from "@repo/ui/components/spinner";
+import { Textarea } from "@repo/ui/components/textarea";
+import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Copy,
@@ -23,11 +36,28 @@ import {
   FileText,
   KeyRound,
   Link2,
+  Pencil,
   Trash2,
   Unlink,
   Upload,
   X,
 } from "lucide-react";
+
+const REQ_TYPES = [
+  "ขอ Username",
+  "ขอ Reset Password",
+  "ขอเพิ่ม/เปลี่ยนสิทธิ์",
+  "ขอยกเลิกผู้ใช้",
+  "ไม่ระบุ",
+] as const;
+
+const ACCOUNT_OPTIONS = [
+  { code: "AD", label: "AD (Domain)" },
+  { code: "EMAIL", label: "Email" },
+  { code: "INTERNET", label: "Internet" },
+  { code: "EXT_WEB_APP", label: "External Web App" },
+  { code: "VPN", label: "VPN" },
+] as const;
 
 const STATUS_LABEL: Record<UrgentStatus, string> = {
   pending: "รอดำเนินการ",
@@ -48,6 +78,48 @@ export default function UrgentDetail() {
 
   const [notice, setNotice] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Edit mode state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editRequestId, setEditRequestId] = useState("");
+  const [editReqType, setEditReqType] = useState("ไม่ระบุ");
+  const [editNameTh, setEditNameTh] = useState("");
+  const [editNameEn, setEditNameEn] = useState("");
+  const [editEmployeeId, setEditEmployeeId] = useState("");
+  const [editPosition, setEditPosition] = useState("");
+  const [editDepartmentAffil, setEditDepartmentAffil] = useState("");
+  const [editDivision, setEditDivision] = useState("");
+  const [editDepartment, setEditDepartment] = useState("");
+  const [editProvisionedUsername, setEditProvisionedUsername] = useState("");
+  const [editAdditionalInfo, setEditAdditionalInfo] = useState("");
+  const [editHospitalIds, setEditHospitalIds] = useState<number[]>([]);
+  const [editAccountCodes, setEditAccountCodes] = useState<string[]>([]);
+
+  const { data: hospitalsData } = useQuery({
+    queryKey: hospitalKeys.list(),
+    queryFn: () => hospitalService.listHospitals(),
+    staleTime: 5 * 60_000,
+    enabled: canEdit && isEditing,
+  });
+  const hospitals = hospitalsData?.hospitals ?? [];
+
+  const startEditing = (current: UrgentRequestItem) => {
+    setErrorMsg(null);
+    setEditRequestId(current.request_id || "");
+    setEditReqType(current.req_type || "ไม่ระบุ");
+    setEditNameTh(current.name_th || "");
+    setEditNameEn(current.name_en || "");
+    setEditEmployeeId(current.employee_id || "");
+    setEditPosition(current.position || "");
+    setEditDepartmentAffil(current.department_affil || "");
+    setEditDivision(current.division || "");
+    setEditDepartment(current.department || "");
+    setEditProvisionedUsername(current.provisioned_username || "");
+    setEditAdditionalInfo(current.additional_info || "");
+    setEditHospitalIds(current.hospitals.map((h) => h.id));
+    setEditAccountCodes(current.accounts.map((a) => a.code));
+    setIsEditing(true);
+  };
 
   // Password local-only transient state (never cached in React Query)
   const [newPassword, setNewPassword] = useState("");
@@ -83,6 +155,31 @@ export default function UrgentDetail() {
     mutationFn: (status: UrgentStatus) => urgentService.updateStatus(urgentId, status),
     onSuccess: () => {
       setNotice("อัปเดตสถานะเรียบร้อยแล้ว");
+      invalidate();
+    },
+    onError: (err: Error) => setErrorMsg(err.message),
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      urgentService.update(urgentId, {
+        request_id: editRequestId.trim() || null,
+        req_type: editReqType,
+        name_th: editNameTh.trim() || null,
+        name_en: editNameEn.trim() || null,
+        employee_id: editEmployeeId.trim() || null,
+        position: editPosition.trim() || null,
+        department_affil: editDepartmentAffil.trim() || null,
+        division: editDivision.trim() || null,
+        department: editDepartment.trim() || null,
+        provisioned_username: editProvisionedUsername.trim() || null,
+        additional_info: editAdditionalInfo.trim() || null,
+        hospital_ids: editHospitalIds,
+        account_codes: editAccountCodes,
+      }),
+    onSuccess: () => {
+      setIsEditing(false);
+      setNotice("บันทึกการแก้ไขข้อมูลเรียบร้อยแล้ว");
       invalidate();
     },
     onError: (err: Error) => setErrorMsg(err.message),
@@ -259,67 +356,333 @@ export default function UrgentDetail() {
         {/* Left: Request info & Matching */}
         <div className="space-y-5 lg:col-span-2">
           <section className="space-y-3 rounded-xl border border-border bg-card p-5">
-            <h2 className="text-sm font-semibold text-foreground">ข้อมูลคำขอ</h2>
-            <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-              <div>
-                <dt className="text-muted-foreground">ชื่อ-นามสกุล (ไทย)</dt>
-                <dd className="mt-0.5 font-medium text-foreground">{item.name_th || "-"}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">ชื่อ-นามสกุล (อังกฤษ)</dt>
-                <dd className="mt-0.5 font-medium text-foreground">{item.name_en || "-"}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">รหัสพนักงาน</dt>
-                <dd className="mt-0.5 font-mono text-foreground">{item.employee_id || "-"}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">ประเภทคำขอ</dt>
-                <dd className="mt-0.5 text-foreground">{item.req_type}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">ตำแหน่ง / แผนก</dt>
-                <dd className="mt-0.5 text-foreground">
-                  {[item.position, item.department].filter(Boolean).join(" / ") || "-"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Username ที่สร้าง</dt>
-                <dd className="mt-0.5 font-mono text-foreground">
-                  {item.provisioned_username || "-"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">โรงพยาบาล</dt>
-                <dd className="mt-1 flex flex-wrap gap-1">
-                  {item.hospitals.length > 0
-                    ? item.hospitals.map((h) => (
-                        <Badge key={h.id} variant="outline" className="text-[10px]">
-                          {h.code} — {h.name_th}
-                        </Badge>
-                      ))
-                    : "-"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">สิทธิ์ที่ขอ</dt>
-                <dd className="mt-1 flex flex-wrap gap-1">
-                  {item.accounts.length > 0
-                    ? item.accounts.map((a) => (
-                        <Badge key={a.code} variant="secondary" className="text-[10px]">
-                          {a.code}
-                        </Badge>
-                      ))
-                    : "-"}
-                </dd>
-              </div>
-              <div className="sm:col-span-2">
-                <dt className="text-muted-foreground">รายละเอียดเพิ่มเติม</dt>
-                <dd className="mt-0.5 whitespace-pre-wrap text-foreground">
-                  {item.additional_info || "-"}
-                </dd>
-              </div>
-            </dl>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-foreground">ข้อมูลคำขอ</h2>
+              {canEdit && !isEditing && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() => startEditing(item)}
+                >
+                  <Pencil data-icon="inline-start" />
+                  แก้ไขข้อมูล
+                </Button>
+              )}
+            </div>
+
+            {isEditing ? (
+              <form
+                className="space-y-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  setErrorMsg(null);
+                  if (
+                    !editNameTh.trim() &&
+                    !editNameEn.trim() &&
+                    !editEmployeeId.trim()
+                  ) {
+                    setErrorMsg("กรุณากรอกอย่างน้อยชื่อผู้ขอ หรือรหัสพนักงาน");
+                    return;
+                  }
+                  updateMutation.mutate();
+                }}
+              >
+                <p className="text-[11px] text-muted-foreground">
+                  <span className="font-semibold text-destructive">*</span>{" "}
+                  จำเป็นต้องกรอกอย่างน้อย 1 ช่อง (ชื่อภาษาไทย, ชื่อภาษาอังกฤษ หรือรหัสพนักงาน)
+                </p>
+
+                <div className="space-y-2">
+                  <div className="space-y-1.5 sm:max-w-sm">
+                    <Label htmlFor="urgent-edit-request-id" className="text-xs">
+                      Request ID / เลขที่คำขอ (Ref No)
+                    </Label>
+                    <Input
+                      id="urgent-edit-request-id"
+                      value={editRequestId}
+                      onChange={(e) => setEditRequestId(e.target.value)}
+                      placeholder="เช่น ITUPTP-26-00499 (เว้นว่างได้)"
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <RefCheckAlert
+                    refNo={editRequestId}
+                    excludeUrgentId={urgentId}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="urgent-edit-name-th" className="text-xs">
+                      ชื่อ-นามสกุล (ไทย){" "}
+                      <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="urgent-edit-name-th"
+                      value={editNameTh}
+                      onChange={(e) => setEditNameTh(e.target.value)}
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="urgent-edit-name-en" className="text-xs">
+                      ชื่อ-นามสกุล (อังกฤษ){" "}
+                      <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="urgent-edit-name-en"
+                      value={editNameEn}
+                      onChange={(e) => setEditNameEn(e.target.value)}
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="urgent-edit-emp-id" className="text-xs">
+                      รหัสพนักงาน <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="urgent-edit-emp-id"
+                      value={editEmployeeId}
+                      onChange={(e) => setEditEmployeeId(e.target.value)}
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs">ประเภทคำขอ</Label>
+                    <Select
+                      value={editReqType}
+                      onValueChange={(v) => v && setEditReqType(v)}
+                    >
+                      <SelectTrigger className="h-9 text-xs">
+                        <SelectValue>{editReqType}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {REQ_TYPES.map((t) => (
+                          <SelectItem key={t} value={t}>
+                            {t}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="urgent-edit-position" className="text-xs">
+                      ตำแหน่ง
+                    </Label>
+                    <Input
+                      id="urgent-edit-position"
+                      value={editPosition}
+                      onChange={(e) => setEditPosition(e.target.value)}
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="urgent-edit-affil" className="text-xs">
+                      สังกัด
+                    </Label>
+                    <Input
+                      id="urgent-edit-affil"
+                      value={editDepartmentAffil}
+                      onChange={(e) => setEditDepartmentAffil(e.target.value)}
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="urgent-edit-division" className="text-xs">
+                      ฝ่าย
+                    </Label>
+                    <Input
+                      id="urgent-edit-division"
+                      value={editDivision}
+                      onChange={(e) => setEditDivision(e.target.value)}
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="urgent-edit-department" className="text-xs">
+                      แผนก
+                    </Label>
+                    <Input
+                      id="urgent-edit-department"
+                      value={editDepartment}
+                      onChange={(e) => setEditDepartment(e.target.value)}
+                      className="h-9 text-xs"
+                    />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="urgent-edit-username" className="text-xs">
+                      Username ที่สร้าง
+                    </Label>
+                    <Input
+                      id="urgent-edit-username"
+                      value={editProvisionedUsername}
+                      onChange={(e) =>
+                        setEditProvisionedUsername(e.target.value)
+                      }
+                      className="h-9 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs">โรงพยาบาล</Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {hospitals.map((h) => {
+                      const active = editHospitalIds.includes(h.id);
+                      return (
+                        <button
+                          key={h.id}
+                          type="button"
+                          onClick={() =>
+                            setEditHospitalIds((prev) =>
+                              prev.includes(h.id)
+                                ? prev.filter((x) => x !== h.id)
+                                : [...prev, h.id],
+                            )
+                          }
+                          className={`rounded-md border px-2.5 py-1.5 text-xs transition ${
+                            active
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-background text-foreground hover:bg-muted"
+                          }`}
+                        >
+                          {h.code}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="text-xs">สิทธิ์ที่ขอ</Label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ACCOUNT_OPTIONS.map((opt) => {
+                      const active = editAccountCodes.includes(opt.code);
+                      return (
+                        <button
+                          key={opt.code}
+                          type="button"
+                          onClick={() =>
+                            setEditAccountCodes((prev) =>
+                              prev.includes(opt.code)
+                                ? prev.filter((x) => x !== opt.code)
+                                : [...prev, opt.code],
+                            )
+                          }
+                          className={`rounded-md border px-2.5 py-1.5 text-xs transition ${
+                            active
+                              ? "border-primary bg-primary/15 text-primary"
+                              : "border-border bg-background text-muted-foreground hover:bg-muted"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="urgent-edit-info" className="text-xs">
+                    รายละเอียดเพิ่มเติม / หมายเหตุ
+                  </Label>
+                  <Textarea
+                    id="urgent-edit-info"
+                    value={editAdditionalInfo}
+                    onChange={(e) => setEditAdditionalInfo(e.target.value)}
+                    rows={3}
+                    className="text-xs"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={updateMutation.isPending}
+                    onClick={() => setIsEditing(false)}
+                  >
+                    ยกเลิก
+                  </Button>
+                  <LoadingButton
+                    type="submit"
+                    size="sm"
+                    isLoading={updateMutation.isPending}
+                  >
+                    <span>บันทึกการแก้ไข</span>
+                  </LoadingButton>
+                </div>
+              </form>
+            ) : (
+              <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+                <div>
+                  <dt className="text-muted-foreground">Request ID / เลขที่คำขอ</dt>
+                  <dd className="mt-0.5 font-mono font-medium text-foreground">
+                    {item.request_id || "-"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">ประเภทคำขอ</dt>
+                  <dd className="mt-0.5 text-foreground">{item.req_type}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">ชื่อ-นามสกุล (ไทย)</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">{item.name_th || "-"}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">ชื่อ-นามสกุล (อังกฤษ)</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">{item.name_en || "-"}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">รหัสพนักงาน</dt>
+                  <dd className="mt-0.5 font-mono text-foreground">{item.employee_id || "-"}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">ตำแหน่ง / แผนก</dt>
+                  <dd className="mt-0.5 text-foreground">
+                    {[item.position, item.department].filter(Boolean).join(" / ") || "-"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Username ที่สร้าง</dt>
+                  <dd className="mt-0.5 font-mono text-foreground">
+                    {item.provisioned_username || "-"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">โรงพยาบาล</dt>
+                  <dd className="mt-1 flex flex-wrap gap-1">
+                    {item.hospitals.length > 0
+                      ? item.hospitals.map((h) => (
+                          <Badge key={h.id} variant="outline" className="text-[10px]">
+                            {h.code} — {h.name_th}
+                          </Badge>
+                        ))
+                      : "-"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">สิทธิ์ที่ขอ</dt>
+                  <dd className="mt-1 flex flex-wrap gap-1">
+                    {item.accounts.length > 0
+                      ? item.accounts.map((a) => (
+                          <Badge key={a.code} variant="secondary" className="text-[10px]">
+                            {a.code}
+                          </Badge>
+                        ))
+                      : "-"}
+                  </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-muted-foreground">รายละเอียดเพิ่มเติม</dt>
+                  <dd className="mt-0.5 whitespace-pre-wrap text-foreground">
+                    {item.additional_info || "-"}
+                  </dd>
+                </div>
+              </dl>
+            )}
           </section>
 
           {/* Post-sync Match Section */}
@@ -339,31 +702,43 @@ export default function UrgentDetail() {
             </div>
 
             {item.matched_request ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
-                <div className="space-y-0.5">
-                  <Link
-                    href={`/requests/${item.matched_request.id}`}
-                    className="font-mono font-semibold text-primary hover:underline"
-                  >
-                    {item.matched_request.ref_no}
-                  </Link>
-                  <p className="text-muted-foreground">
-                    {item.matched_request.name_th || item.matched_request.name_en || "-"} •{" "}
-                    {item.matched_request.employee_id || "-"} • {item.matched_request.req_type}
-                  </p>
-                </div>
-                {canEdit && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="xs"
-                    disabled={unlinkMatchMutation.isPending}
-                    onClick={() => unlinkMatchMutation.mutate()}
-                  >
-                    <Unlink data-icon="inline-start" />
-                    ยกเลิกการจับคู่
-                  </Button>
+              <div className="space-y-2">
+                {item.matched_request.status === "completed" && (
+                  <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                    <p>
+                      คำขอ <span className="font-mono font-semibold">{item.matched_request.ref_no}</span>{" "}
+                      ดำเนินการเสร็จสิ้นแล้วใน Portal กรุณาตรวจสอบและปิดงานเร่งด่วนหากเรียบร้อยแล้ว
+                    </p>
+                  </div>
                 )}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+                  <div className="space-y-0.5">
+                    <Link
+                      href={`/requests/${item.matched_request.id}`}
+                      className="font-mono font-semibold text-primary hover:underline"
+                    >
+                      {item.matched_request.ref_no}
+                    </Link>
+                    <p className="text-muted-foreground">
+                      {item.matched_request.name_th || item.matched_request.name_en || "-"} •{" "}
+                      {item.matched_request.employee_id || "-"} • {item.matched_request.req_type}
+                      {item.matched_request.status ? ` • สถานะ: ${item.matched_request.status}` : ""}
+                    </p>
+                  </div>
+                  {canEdit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={unlinkMatchMutation.isPending}
+                      onClick={() => unlinkMatchMutation.mutate()}
+                    >
+                      <Unlink data-icon="inline-start" />
+                      ยกเลิกการจับคู่
+                    </Button>
+                  )}
+                </div>
               </div>
             ) : item.match_candidates.length > 0 ? (
               <div className="space-y-2">

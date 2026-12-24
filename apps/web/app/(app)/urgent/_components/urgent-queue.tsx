@@ -170,7 +170,7 @@ export default function UrgentQueue() {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="ค้นหารหัส, ชื่อ, รหัสพนักงาน..."
+            placeholder="ค้นหารหัส, Request ID, ชื่อ, รหัสพนักงาน..."
             className="h-8 pl-8 text-xs"
           />
         </div>
@@ -261,9 +261,19 @@ export default function UrgentQueue() {
                     className="cursor-pointer transition-colors hover:bg-muted/40"
                   >
                     <td className="px-4 py-3">
-                      <p className="font-mono text-[11px] text-muted-foreground">
-                        {item.urgent_code}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="font-mono text-[11px] text-muted-foreground">
+                          {item.urgent_code}
+                        </p>
+                        {item.request_id && (
+                          <Badge
+                            variant="outline"
+                            className="font-mono text-[10px]"
+                          >
+                            {item.request_id}
+                          </Badge>
+                        )}
+                      </div>
                       <p className="font-semibold text-foreground">
                         {item.name_th || item.name_en || "-"}
                       </p>
@@ -311,6 +321,15 @@ export default function UrgentQueue() {
                             {MATCH_LABEL[item.match_status]}
                           </Badge>
                         )}
+                        {item.matched_request?.status === "completed" &&
+                          item.status !== "completed" && (
+                            <Badge
+                              variant="outline"
+                              className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                            >
+                              ดำเนินการใน Portal แล้ว
+                            </Badge>
+                          )}
                         {item.match_status === "needs_review" && (
                           <Badge
                             variant="outline"

@@ -1,0 +1,101 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { useDebounce } from "use-debounce";
+import { urgentService } from "@/lib/api/urgent";
+import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
+
+interface RefCheckAlertProps {
+  refNo: string;
+  excludeUrgentId?: number;
+}
+
+export function RefCheckAlert({ refNo, excludeUrgentId }: RefCheckAlertProps) {
+  const [debounced] = useDebounce(refNo.trim(), 400);
+
+  const { data } = useQuery({
+    queryKey: ["urgent-ref-check", debounced, excludeUrgentId ?? null],
+    queryFn: ({ signal }) =>
+      urgentService.checkRefNo(debounced, excludeUrgentId, signal),
+    enabled: debounced.length >= 3,
+    staleTime: 15_000,
+  });
+
+  if (!debounced || !data || !data.found || !data.request) {
+    return null;
+  }
+
+  const req = data.request;
+
+  if (data.already_completed) {
+    return (
+      <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+        <div className="space-y-0.5">
+          <p className="font-semibold">
+            แจ้งเตือน: เลขที่คำขอ{" "}
+            <Link
+              href={`/requests/${req.id}`}
+              className="font-mono underline hover:opacity-80"
+            >
+              {req.ref_no}
+            </Link>{" "}
+            ดำเนินการเสร็จสิ้นแล้วใน Portal
+          </p>
+          <p>
+            ผู้ขอ: {req.name_th || req.name_en || "-"} • รหัสพนักงาน:{" "}
+            {req.employee_id || "-"}
+            {data.already_matched_urgent_code
+              ? ` • ผูกกับงานเร่งด่วน ${data.already_matched_urgent_code} แล้ว`
+              : ""}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (data.already_matched_urgent_code) {
+    return (
+      <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+        <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+        <div className="space-y-0.5">
+          <p className="font-semibold">
+            แจ้งเตือน: เลขที่คำขอ{" "}
+            <Link
+              href={`/requests/${req.id}`}
+              className="font-mono underline hover:opacity-80"
+            >
+              {req.ref_no}
+            </Link>{" "}
+            ถูกจับคู่กับงานเร่งด่วน {data.already_matched_urgent_code} ไปแล้ว
+          </p>
+          <p>สถานะใน Portal: {req.status || "-"}</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs text-emerald-800 dark:text-emerald-300">
+      <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
+      <div className="space-y-0.5">
+        <p className="font-semibold">
+          พบเลขที่คำขอ{" "}
+          <Link
+            href={`/requests/${req.id}`}
+            className="font-mono underline hover:opacity-80"
+          >
+            {req.ref_no}
+          </Link>{" "}
+          ใน Portal แล้ว (สถานะ: {req.status || "-"})
+        </p>
+        <p className="inline-flex items-center gap-1">
+          <Info className="size-3 shrink-0" />
+          เมื่อบันทึก ระบบจะจับคู่เชื่อมโยงกับคำขอนี้ให้อัตโนมัติ
+        </p>
+      </div>
+    </div>
+  );
+}

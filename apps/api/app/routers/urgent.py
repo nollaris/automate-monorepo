@@ -19,6 +19,7 @@ from ..schemas.urgent import (
     UrgentPasswordRevealData,
     UrgentPasswordSetPayload,
     UrgentPdfParseResult,
+    UrgentRefCheckResult,
     UrgentRequestItem,
     UrgentStatusUpdatePayload,
     UrgentUpdatePayload,
@@ -120,6 +121,22 @@ def run_urgent_matching(
         role="admin",
     )
     return api_success(data=UrgentMatchRunResult(**stats))
+
+
+@router.get(
+    "/check-ref",
+    response_model=ApiResponse[UrgentRefCheckResult],
+    dependencies=[Depends(data_table_rate_limit)],
+)
+def check_urgent_ref_no(
+    ref_no: str = Query(default="", max_length=120),
+    exclude_urgent_id: int | None = Query(default=None, ge=1),
+    current_user: dict[str, Any] = Depends(get_current_user),
+):
+    data = urgent_service.check_ref_no(
+        ref_no, exclude_urgent_id=exclude_urgent_id
+    )
+    return api_success(data=UrgentRefCheckResult(**data))
 
 
 @router.get(

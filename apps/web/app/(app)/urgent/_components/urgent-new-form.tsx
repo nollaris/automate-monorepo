@@ -10,6 +10,7 @@ import { urgentService } from "@/lib/api/urgent";
 import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
 import { LoadingButton } from "@/components/loading-button";
 import { StatusToast } from "@/components/status-toast";
+import { RefCheckAlert } from "./ref-check-alert";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
@@ -47,6 +48,7 @@ export default function UrgentNewForm() {
   const canEdit = user?.role === "admin" || user?.role === "operator";
 
   const [errorMsg, setErrorMsg] = useState("");
+  const [requestId, setRequestId] = useState("");
   const [reqType, setReqType] = useState<string>("ไม่ระบุ");
   const [nameTh, setNameTh] = useState("");
   const [nameEn, setNameEn] = useState("");
@@ -71,6 +73,7 @@ export default function UrgentNewForm() {
   const createMutation = useMutation({
     mutationFn: () =>
       urgentService.create({
+        request_id: requestId.trim() || null,
         req_type: reqType,
         name_th: nameTh.trim() || null,
         name_en: nameEn.trim() || null,
@@ -165,10 +168,32 @@ export default function UrgentNewForm() {
         onSubmit={handleSubmit}
         className="space-y-5 rounded-xl border border-border bg-card p-6"
       >
+        <p className="text-[11px] text-muted-foreground">
+          <span className="font-semibold text-destructive">*</span>{" "}
+          จำเป็นต้องกรอกอย่างน้อย 1 ช่อง (ชื่อภาษาไทย, ชื่อภาษาอังกฤษ หรือรหัสพนักงาน) ส่วนฟิลด์อื่นเว้นว่างและแก้ไขย้อนหลังได้
+        </p>
+
+        <div className="space-y-2">
+          <div className="space-y-1.5 sm:max-w-sm">
+            <Label htmlFor="urgent-new-request-id" className="text-xs">
+              Request ID / เลขที่คำขอ (Ref No)
+            </Label>
+            <Input
+              id="urgent-new-request-id"
+              value={requestId}
+              onChange={(e) => setRequestId(e.target.value)}
+              placeholder="เช่น ITUPTP-26-00499 (เว้นว่างได้)"
+              className="h-9 font-mono text-xs"
+            />
+          </div>
+          <RefCheckAlert refNo={requestId} />
+        </div>
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="urgent-new-name-th" className="text-xs">
-              ชื่อ-นามสกุล (ภาษาไทย)
+              ชื่อ-นามสกุล (ภาษาไทย){" "}
+              <span className="text-destructive">*</span>
             </Label>
             <Input
               id="urgent-new-name-th"
@@ -180,7 +205,8 @@ export default function UrgentNewForm() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="urgent-new-name-en" className="text-xs">
-              ชื่อ-นามสกุล (ภาษาอังกฤษ)
+              ชื่อ-นามสกุล (ภาษาอังกฤษ){" "}
+              <span className="text-destructive">*</span>
             </Label>
             <Input
               id="urgent-new-name-en"
@@ -192,7 +218,7 @@ export default function UrgentNewForm() {
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="urgent-new-emp-id" className="text-xs">
-              รหัสพนักงาน
+              รหัสพนักงาน <span className="text-destructive">*</span>
             </Label>
             <Input
               id="urgent-new-emp-id"

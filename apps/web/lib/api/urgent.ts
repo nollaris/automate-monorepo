@@ -52,6 +52,7 @@ export interface UrgentMatchCandidate {
 export interface UrgentRequestItem {
   id: number;
   urgent_code: string;
+  request_id?: string | null;
   req_type: string;
   name_th?: string | null;
   name_en?: string | null;
@@ -92,6 +93,7 @@ export interface UrgentPdfParseResult {
   size_bytes: number;
   parsed_ok: boolean;
   warnings: string[];
+  request_id: string;
   req_type: string;
   name_th: string;
   name_en: string;
@@ -107,6 +109,7 @@ export interface UrgentPdfParseResult {
 }
 
 export interface UrgentCreatePayload {
+  request_id?: string | null;
   req_type: string;
   name_th?: string | null;
   name_en?: string | null;
@@ -122,6 +125,30 @@ export interface UrgentCreatePayload {
   assignee_ids?: number[] | null;
   pdf_temp_token?: string | null;
   pdf_original_name?: string | null;
+}
+
+export interface UrgentUpdatePayload {
+  request_id?: string | null;
+  req_type?: string | null;
+  name_th?: string | null;
+  name_en?: string | null;
+  employee_id?: string | null;
+  position?: string | null;
+  department_affil?: string | null;
+  division?: string | null;
+  department?: string | null;
+  provisioned_username?: string | null;
+  additional_info?: string | null;
+  hospital_ids?: number[] | null;
+  account_codes?: string[] | null;
+  assignee_ids?: number[] | null;
+}
+
+export interface UrgentRefCheckResult {
+  found: boolean;
+  request?: UrgentMatchedRequestSummary | null;
+  already_completed: boolean;
+  already_matched_urgent_code?: string | null;
 }
 
 export interface UrgentListResponse {
@@ -231,6 +258,37 @@ export const urgentService = {
     const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
       res,
       "ไม่สามารถบันทึกงานเร่งด่วนได้",
+    );
+    return json.data;
+  },
+
+  async update(id: number, payload: UrgentUpdatePayload): Promise<UrgentRequestItem> {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
+      res,
+      "ไม่สามารถแก้ไขงานเร่งด่วนได้",
+    );
+    return json.data;
+  },
+
+  async checkRefNo(
+    refNo: string,
+    excludeUrgentId?: number,
+    signal?: AbortSignal,
+  ): Promise<UrgentRefCheckResult> {
+    const qs = new URLSearchParams({ ref_no: refNo });
+    if (excludeUrgentId) qs.set("exclude_urgent_id", String(excludeUrgentId));
+    const res = await authFetch(
+      `${API_BASE}/api/v1/urgent/check-ref?${qs.toString()}`,
+      { signal },
+    );
+    const json = await parseJsonOrThrow<{ data: UrgentRefCheckResult }>(
+      res,
+      "ไม่สามารถตรวจสอบเลขที่คำขอได้",
     );
     return json.data;
   },

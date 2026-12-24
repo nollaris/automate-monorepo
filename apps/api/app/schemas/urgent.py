@@ -57,6 +57,7 @@ class UrgentMatchCandidate(BaseModel):
 class UrgentRequestItem(BaseModel):
     id: int
     urgent_code: str
+    request_id: str | None = None
     req_type: str
     name_th: str | None = None
     name_en: str | None = None
@@ -97,6 +98,7 @@ class UrgentPdfParseResult(BaseModel):
     size_bytes: int
     parsed_ok: bool
     warnings: list[str] = Field(default_factory=list)
+    request_id: str = ""
     req_type: str = "ไม่ระบุ"
     name_th: str = ""
     name_en: str = ""
@@ -112,6 +114,7 @@ class UrgentPdfParseResult(BaseModel):
 
 
 class UrgentCreatePayload(BaseModel):
+    request_id: str | None = None
     req_type: str = "ไม่ระบุ"
     name_th: str | None = None
     name_en: str | None = None
@@ -130,6 +133,7 @@ class UrgentCreatePayload(BaseModel):
 
 
 class UrgentUpdatePayload(BaseModel):
+    request_id: str | None = None
     req_type: str | None = None
     name_th: str | None = None
     name_en: str | None = None
@@ -168,3 +172,10 @@ class UrgentMatchRunResult(BaseModel):
     auto_matched: int
     needs_review: int
     new_suggestions: int
+
+
+class UrgentRefCheckResult(BaseModel):
+    found: bool
+    request: UrgentMatchedRequestSummary | None = None
+    already_completed: bool = False
+    already_matched_urgent_code: str | None = None

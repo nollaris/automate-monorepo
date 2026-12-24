@@ -2646,6 +2646,72 @@
         ]
       }
     },
+    "/api/v1/urgent/check-ref": {
+      "get": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Check Urgent Ref No",
+        "operationId": "check_urgent_ref_no_api_v1_urgent_check_ref_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ref_no",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "default": "",
+              "title": "Ref No"
+            }
+          },
+          {
+            "name": "exclude_urgent_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Urgent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRefCheckResult_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/urgent/{urgent_id}": {
       "get": {
         "tags": [
@@ -4742,6 +4808,37 @@
         "type": "object",
         "title": "ApiResponse[UrgentPdfParseResult]"
       },
+      "ApiResponse_UrgentRefCheckResult_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgentRefCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[UrgentRefCheckResult]"
+      },
       "ApiResponse_UrgentRequestItem_": {
         "properties": {
           "success": {
@@ -6459,6 +6556,17 @@
       },
       "UrgentCreatePayload": {
         "properties": {
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
           "req_type": {
             "type": "string",
             "title": "Req Type",
@@ -6960,6 +7068,11 @@
             "type": "array",
             "title": "Warnings"
           },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "default": ""
+          },
           "req_type": {
             "type": "string",
             "title": "Req Type",
@@ -7036,6 +7149,45 @@
         ],
         "title": "UrgentPdfParseResult"
       },
+      "UrgentRefCheckResult": {
+        "properties": {
+          "found": {
+            "type": "boolean",
+            "title": "Found"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgentMatchedRequestSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "already_completed": {
+            "type": "boolean",
+            "title": "Already Completed",
+            "default": false
+          },
+          "already_matched_urgent_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Already Matched Urgent Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "found"
+        ],
+        "title": "UrgentRefCheckResult"
+      },
       "UrgentRequestItem": {
         "properties": {
           "id": {
@@ -7045,6 +7197,17 @@
           "urgent_code": {
             "type": "string",
             "title": "Urgent Code"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
           },
           "req_type": {
             "type": "string",
@@ -7391,6 +7554,17 @@
       },
       "UrgentUpdatePayload": {
         "properties": {
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
           "req_type": {
             "anyOf": [
               {

@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
 import { LoadingButton } from "@/components/loading-button";
 import { StatusToast } from "@/components/status-toast";
+import { RefCheckAlert } from "./ref-check-alert";
 import { hospitalService } from "@/lib/api/hospitals";
 import { urgentService, type UrgentPdfParseResult } from "@/lib/api/urgent";
 import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
@@ -70,6 +71,7 @@ export default function UrgentUploadForm() {
   // Form fields populated after parsing
   const [pdfTempToken, setPdfTempToken] = useState<string | null>(null);
   const [pdfOriginalName, setPdfOriginalName] = useState<string | null>(null);
+  const [requestId, setRequestId] = useState("");
   const [reqType, setReqType] = useState<string>("ไม่ระบุ");
   const [nameTh, setNameTh] = useState("");
   const [nameEn, setNameEn] = useState("");
@@ -100,6 +102,7 @@ export default function UrgentUploadForm() {
     setWarnings([]);
     setPdfTempToken(null);
     setPdfOriginalName(null);
+    setRequestId("");
     setReqType("ไม่ระบุ");
     setNameTh("");
     setNameEn("");
@@ -124,6 +127,7 @@ export default function UrgentUploadForm() {
       hospitalLabels: parsed.hospital_labels ?? [],
     });
     setWarnings(parsed.warnings ?? []);
+    setRequestId(parsed.request_id || "");
     setReqType(parsed.req_type || "ไม่ระบุ");
     setNameTh(parsed.name_th || "");
     setNameEn(parsed.name_en || "");
@@ -152,6 +156,7 @@ export default function UrgentUploadForm() {
   const createMutation = useMutation({
     mutationFn: () =>
       urgentService.create({
+        request_id: requestId.trim() || null,
         req_type: reqType,
         name_th: nameTh.trim() || null,
         name_en: nameEn.trim() || null,
@@ -434,10 +439,32 @@ export default function UrgentUploadForm() {
             onSubmit={handleSubmit}
             className="space-y-5 rounded-xl border border-border bg-card p-6"
           >
+            <p className="text-[11px] text-muted-foreground">
+              <span className="font-semibold text-destructive">*</span>{" "}
+              จำเป็นต้องกรอกอย่างน้อย 1 ช่อง (ชื่อภาษาไทย, ชื่อภาษาอังกฤษ หรือรหัสพนักงาน) ส่วนฟิลด์อื่นเว้นว่างและแก้ไขย้อนหลังได้
+            </p>
+
+            <div className="space-y-2">
+              <div className="space-y-1.5 sm:max-w-sm">
+                <Label htmlFor="urgent-upload-request-id" className="text-xs">
+                  Request ID / เลขที่คำขอ (Ref No)
+                </Label>
+                <Input
+                  id="urgent-upload-request-id"
+                  value={requestId}
+                  onChange={(e) => setRequestId(e.target.value)}
+                  placeholder="เช่น ITUPTP-26-00499 (เว้นว่างได้)"
+                  className="h-9 font-mono text-xs"
+                />
+              </div>
+              <RefCheckAlert refNo={requestId} />
+            </div>
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="urgent-upload-name-th" className="text-xs">
-                  ชื่อ-นามสกุล (ภาษาไทย)
+                  ชื่อ-นามสกุล (ภาษาไทย){" "}
+                  <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="urgent-upload-name-th"
@@ -449,7 +476,8 @@ export default function UrgentUploadForm() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="urgent-upload-name-en" className="text-xs">
-                  ชื่อ-นามสกุล (ภาษาอังกฤษ)
+                  ชื่อ-นามสกุล (ภาษาอังกฤษ){" "}
+                  <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="urgent-upload-name-en"
@@ -461,7 +489,7 @@ export default function UrgentUploadForm() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="urgent-upload-emp-id" className="text-xs">
-                  รหัสพนักงาน
+                  รหัสพนักงาน <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="urgent-upload-emp-id"
