@@ -19,7 +19,6 @@ export async function SyncAlertBanner() {
     return null;
   }
 
-  const workerDown = overview.queue !== null && !overview.queue.worker_alive;
   const latestHistory = overview.history[0] ?? null;
   const latestStatus = (latestHistory?.status || "").toLowerCase();
   const latestFailed =
@@ -27,21 +26,17 @@ export async function SyncAlertBanner() {
   const currentJobFailed =
     (overview.queue?.current_job?.status || "").toLowerCase() === "error";
 
-  if (!workerDown && !latestFailed && !currentJobFailed) {
+  if (!latestFailed && !currentJobFailed) {
     return null;
   }
 
-  const title = workerDown
-    ? "Background Worker หยุดทำงาน"
-    : "การซิงก์ข้อมูลล่าสุดล้มเหลว";
+  const title = "การซิงก์ข้อมูลล่าสุดล้มเหลว";
 
-  const detail = workerDown
-    ? "ระบบไม่สามารถประมวลผลงานซิงก์อัตโนมัติได้ในขณะนี้ กรุณาตรวจสอบที่หน้าซิงก์ข้อมูล"
-    : currentJobFailed
-      ? overview.queue?.current_job?.error ||
-        overview.queue?.current_job?.message ||
-        "งานซิงก์ล่าสุดเกิดข้อผิดพลาด"
-      : `${latestHistory?.finished_at || latestHistory?.started_at ? `เมื่อ ${formatThaiDateTime(latestHistory.finished_at || latestHistory.started_at)} — ` : ""}${latestHistory?.message || "กรุณาตรวจสอบรายละเอียดในหน้าซิงก์ข้อมูล"}`;
+  const detail = currentJobFailed
+    ? overview.queue?.current_job?.error ||
+      overview.queue?.current_job?.message ||
+      "งานซิงก์ล่าสุดเกิดข้อผิดพลาด"
+    : `${latestHistory?.finished_at || latestHistory?.started_at ? `เมื่อ ${formatThaiDateTime(latestHistory.finished_at || latestHistory.started_at)} — ` : ""}${latestHistory?.message || "กรุณาตรวจสอบรายละเอียดในหน้าซิงก์ข้อมูล"}`;
 
   return (
     <Alert variant="destructive">
