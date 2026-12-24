@@ -147,6 +147,19 @@ const REQUESTER_FORM_INITIAL: RequesterFormValues = {
   department_affil: "",
 };
 
+function getDetailCacheKeys(
+  routeKey: string,
+  refNo?: string | null,
+  recordId?: number | string | null,
+): string[] {
+  const keys = [
+    routeKey,
+    refNo || "",
+    recordId != null ? String(recordId) : "",
+  ];
+  return Array.from(new Set(keys.filter(Boolean)));
+}
+
 function buildRequesterFormValues(record: RequestRecord): RequesterFormValues {
   const rawCitizenId = (
     record["เลขที่บัตรประชาชน"] ||
@@ -268,6 +281,7 @@ export default function RequestDetailPage({
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [isStatusHistoryOpen, setIsStatusHistoryOpen] = useState(false);
   const [username, setUsername] = useState<string>("");
+  const [isUsernameCustomized, setIsUsernameCustomized] = useState(false);
   const [password, setPassword] = useState<string>("");
   const [activeScriptTab, setActiveScriptTab] = useState<
     "ad" | "email" | "exchange"
@@ -339,6 +353,7 @@ export default function RequestDetailPage({
       record["รหัสพนักงานผู้ขอ"],
     );
     setUsername(cands[0] || "");
+    setIsUsernameCustomized(false);
     setPassword((prev) => prev || generateRandomPassword(8));
     const needsAd = shouldCreateAdAccount(record);
     const needsVpn = isVpnRequest(record);
@@ -414,12 +429,19 @@ export default function RequestDetailPage({
         completed_at: res.completed_at ?? null,
       });
 
-      queryClient.setQueryData<{
-        record: RequestRecord;
-        columns: string[];
-      }>(requestKeys.detail(targetRefNo), (prev) =>
-        prev?.record ? { ...prev, record: applyConfirmed(prev.record) } : prev,
+      const detailCacheKeys = getDetailCacheKeys(
+        ref_no,
+        targetRefNo,
+        record.id,
       );
+      for (const cacheKey of detailCacheKeys) {
+        queryClient.setQueryData<{
+          record: RequestRecord;
+          columns: string[];
+        }>(requestKeys.detail(cacheKey), (prev) =>
+          prev?.record ? { ...prev, record: applyConfirmed(prev.record) } : prev,
+        );
+      }
       if (initialRecord) {
         setRecordOverride((prev) =>
           prev ? applyConfirmed(prev) : applyConfirmed(initialRecord),
@@ -430,9 +452,11 @@ export default function RequestDetailPage({
       }
 
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: requestKeys.detail(targetRefNo),
-        }),
+        ...detailCacheKeys.map((cacheKey) =>
+          queryClient.invalidateQueries({
+            queryKey: requestKeys.detail(cacheKey),
+          }),
+        ),
         queryClient.invalidateQueries({
           queryKey: requestKeys.auditTrails(targetRefNo),
         }),
@@ -667,22 +691,38 @@ export default function RequestDetailPage({
       setRequesterForm(nextValues);
       setRequesterBaseline(nextValues);
       setIsEditingRequester(false);
+      if (!isUsernameCustomized) {
+        const nextCandidates = generateUsernameCandidates(
+          updatedRecord["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
+          updatedRecord["รหัสพนักงานผู้ขอ"],
+        );
+        setUsername(nextCandidates[0] || "");
+      }
 
-      queryClient.setQueryData<{
-        record: RequestRecord;
-        columns: string[];
-      }>(requestKeys.detail(targetRefNo), {
-        record: updatedRecord,
-        columns: res.columns,
-      });
+      const detailCacheKeys = getDetailCacheKeys(
+        ref_no,
+        updatedRecord["Ref No"] || targetRefNo,
+        updatedRecord.id ?? record.id,
+      );
+      for (const cacheKey of detailCacheKeys) {
+        queryClient.setQueryData<{
+          record: RequestRecord;
+          columns: string[];
+        }>(requestKeys.detail(cacheKey), {
+          record: updatedRecord,
+          columns: res.columns,
+        });
+      }
       if (initialRecord) {
         setRecordOverride(updatedRecord);
       }
 
       await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: requestKeys.detail(targetRefNo),
-        }),
+        ...detailCacheKeys.map((cacheKey) =>
+          queryClient.invalidateQueries({
+            queryKey: requestKeys.detail(cacheKey),
+          }),
+        ),
         queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),
       ]);
@@ -1159,7 +1199,10 @@ export default function RequestDetailPage({
                   id="sam-account-name-input"
                   type="text"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    setIsUsernameCustomized(true);
+                  }}
                   placeholder="ระบุชื่อผู้ใช้"
                   className="font-mono"
                 />
@@ -1281,6 +1324,12 @@ export default function RequestDetailPage({
               </TabsList>
               <Button
                 size="sm"
+                disabled={isEditingRequester}
+                title={
+                  isEditingRequester
+                    ? "กรุณาบันทึกหรือยกเลิกการแก้ไขข้อมูลผู้ขอก่อนคัดลอกคำสั่ง"
+                    : "คัดลอกคำสั่ง"
+                }
                 onClick={() => {
                   const targetScript =
                     activeScriptTab === "ad"

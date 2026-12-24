@@ -762,6 +762,7 @@ export function generateAdScript(params: AdScriptParams): string {
 
   const branch = resolveBranchMetadataForRecord(record);
   const user = buildUserAttributes(params, branch);
+
   const groups = collectGroups(
     shouldAssignProxyGroup(record) ? [PROXY_GROUP_NAME] : [],
     memberOf,
@@ -795,18 +796,37 @@ export function generateAdScript(params: AdScriptParams): string {
 
   const memberships = groups.map(
     (group) =>
-      `Add-ADGroupMember -Identity ${toPowerShellLiteral(group)} -Members ${toPowerShellLiteral(user.samAccountName)}`,
+      `Add-ADGroupMember -Identity ${toPowerShellLiteral(group)} -Members ${toPowerShellLiteral(user.samAccountName)} -ErrorAction Stop`,
   );
 
   return [
-    "#Requires -Modules ActiveDirectory",
-    "# Stop on the first error so that group membership is never applied to a user that failed to create.",
     "$ErrorActionPreference = 'Stop'",
+    "$ProgressPreference = 'SilentlyContinue'",
     "",
-    renderHashtable("userParams", entries),
+    "$result = @{",
+    "    status = 'Failed'",
+    "    message = 'Failed to create user account.'",
+    `    username = ${toPowerShellLiteral(user.samAccountName)}`,
+    "}",
     "",
-    "New-ADUser @userParams",
-    ...memberships,
+    "try {",
+    renderHashtable("userParams", entries)
+      .split("\n")
+      .map((line) => `    ${line}`)
+      .join("\n"),
+    "",
+    "    New-ADUser @userParams -ErrorAction Stop",
+    "",
+    ...memberships.map((line) => `    ${line}`),
+    "",
+    "    $result.status = 'Success'",
+    "    $result.message = 'User account created successfully.'",
+    "} catch {",
+    "    $result.status = 'Failed'",
+    "    $result.message = 'Failed to create user account. Please check the provided information and permissions.'",
+    "}",
+    "",
+    "$result | ConvertTo-Json -Compress",
   ].join("\n");
 }
 
@@ -852,58 +872,109 @@ export function generateEmailScript(params: EmailScriptParams): string {
     .filter(([, value]) => value !== "")
     .map(([name, value]) => `$user.Put(${lit(name)}, ${lit(value)})`);
 
+  const groupEntries = groups
+    .map(
+      (group) =>
+        `    @{ Name = ${lit(group)}; Filter = ${lit(
+          `(&(objectCategory=group)(sAMAccountName=${escapeLdapFilterValue(group)}))`,
+        )} }`,
+    )
+    .join(",\n");
+
   const createUser = [
     "$ErrorActionPreference = 'Stop'",
+    "$ProgressPreference = 'SilentlyContinue'",
     "",
     `$dc     = ${lit(domainController)}`,
     `$rootDn = ${lit(rootDn)}`,
     `$ouDn   = ${lit(targetOu)}`,
     "",
-    "# Bind to the target OU and create the user object.",
-    '$ou   = [ADSI]"LDAP://$dc/$ouDn"',
-    `$user = $ou.Create('user', ${lit(`CN=${escapeDnValue(user.displayName)}`)})`,
-    ...putCommands,
-    "$user.SetInfo()",
+    "$userCreated = $false",
+    "$failedGroups = @()",
     "",
-    "# Set the initial password, enable the account and apply the password-change policy.",
-    `$user.SetPassword(${lit(password)})`,
-    "$user.Put('userAccountControl', 512)   # NORMAL_ACCOUNT (enabled)",
-    "$user.Put('pwdLastSet', -1)   # -1 = do not force password change at next logon",
-    "$user.SetInfo()",
+    "$result = [ordered]@{",
+    "    status = 'Failed'",
+    "    message = 'Failed to create user account.'",
+    `    username = ${lit(user.samAccountName)}`,
+    "    failedGroups = @()",
+    "}",
+    "",
+    "try {",
+    "    # Create the user object in the target OU.",
+    '    $ou = [ADSI]"LDAP://$dc/$ouDn"',
+    `    $user = $ou.Create('user', ${lit(`CN=${escapeDnValue(user.displayName)}`)})`,
+    "",
+    ...putCommands.map((command) => `    ${command}`),
+    "",
+    "    $user.SetInfo()",
+    "    $userCreated = $true",
+    "",
+    "    # Set the initial password and configure the account.",
+    `    $user.SetPassword(${lit(password)})`,
+    "    $user.Put('userAccountControl', 512)",
+    "    $user.Put('pwdLastSet', -1)",
+    "    $user.SetInfo()",
+    "",
+    "} catch {",
+    "    if ($userCreated) {",
+    "        $result.status = 'PartialSuccess'",
+    "        $result.message = 'User account was created but could not be fully configured.'",
+    "    } else {",
+    "        $result.status = 'Failed'",
+    "        $result.message = 'Failed to create user account. Please check the provided information and permissions.'",
+    "    }",
+    "}",
+    "",
+    "if ($userCreated -and $result.status -ne 'Failed') {",
+    "    try {",
+    "        $groupEntries = @(",
+    ...(groups.length > 0 ? [groupEntries] : []),
+    "        )",
+    "",
+    "        # Add the user to the requested groups.",
+    "        foreach ($entry in $groupEntries) {",
+    "            try {",
+    "                $searcher = [adsisearcher]$entry.Filter",
+    '                $searcher.SearchRoot = [ADSI]"LDAP://$dc/$rootDn"',
+    "                $group = $searcher.FindOne()",
+    "",
+    "                if (-not $group) {",
+    "                    $failedGroups += $entry.Name",
+    "                    continue",
+    "                }",
+    "",
+    "                ([ADSI]$group.Path).Add($user.Path)",
+    "            } catch {",
+    "                $failedGroups += $entry.Name",
+    "            } finally {",
+    "                if ($searcher) {",
+    "                    $searcher.Dispose()",
+    "                    $searcher = $null",
+    "                }",
+    "            }",
+    "        }",
+    "    } catch {",
+    "        $result.status = 'PartialSuccess'",
+    "        $result.message = 'User account was created, but group assignment could not be completed.'",
+    "    }",
+    "",
+    "    $result.failedGroups = @($failedGroups)",
+    "",
+    "    if ($result.status -ne 'PartialSuccess') {",
+    "        if ($failedGroups.Count -gt 0) {",
+    "            $result.status = 'PartialSuccess'",
+    "            $result.message = 'User account was created, but some group assignments failed.'",
+    "        } else {",
+    "            $result.status = 'Success'",
+    "            $result.message = 'User account created successfully.'",
+    "        }",
+    "    }",
+    "}",
+    "",
+    "$result | ConvertTo-Json -Compress -Depth 3",
   ].join("\n");
 
-  if (groups.length === 0) return createUser;
-
-  const filters = groups
-    .map(
-      (group) =>
-        `    ${lit(`(&(objectCategory=group)(sAMAccountName=${escapeLdapFilterValue(group)}))`)}`,
-    )
-    .join(",\n");
-
-  const addGroups = `# Add the new user to each group; report (rather than hide) any failure.
-$groupFilters = @(
-${filters}
-)
-
-foreach ($filter in $groupFilters) {
-    $searcher = [adsisearcher]$filter
-    $searcher.SearchRoot = [ADSI]"LDAP://$dc/$rootDn"
-    $group = $searcher.FindOne()
-
-    if (-not $group) {
-        Write-Warning "Group not found: $filter"
-        continue
-    }
-
-    try {
-        ([ADSI]$group.Path).Add($user.Path)
-    } catch {
-        Write-Warning "Could not add user to group $filter : $($_.Exception.Message)"
-    }
-}`;
-
-  return `${createUser}\n\n${addGroups}`;
+  return createUser;
 }
 
 /**
