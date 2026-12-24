@@ -1448,3 +1448,26 @@ def unlink_urgent_match(
         return item
     finally:
         conn.close()
+
+
+def delete_urgent_request(
+    urgent_id: int, *, dsn: str | None = None
+) -> dict[str, Any] | None:
+    """Deletes an urgent request (cascading to child tables) and returns metadata for cleanup."""
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            DELETE FROM public.urgent_requests
+            WHERE id = %s
+            RETURNING id, urgent_code, pdf_storage_key
+            """,
+            (urgent_id,),
+        )
+        row = cursor.fetchone()
+        conn.commit()
+        return dict(row) if row else None
+    finally:
+        conn.close()

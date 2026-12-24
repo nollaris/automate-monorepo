@@ -425,4 +425,15 @@ export const urgentService = {
     );
     return json.data;
   },
+
+  async delete(id: number): Promise<string> {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}`, {
+      method: "DELETE",
+    });
+    const json = await parseJsonOrThrow<{ data: { message: string } }>(
+      res,
+      "ไม่สามารถลบงานเร่งด่วนได้",
+    );
+    return json.data.message;
+  },
 };

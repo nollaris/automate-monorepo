@@ -11,7 +11,7 @@ from ..core.rate_limit import (
     urgent_password_rate_limit,
 )
 from ..dependencies import get_current_user, require_role
-from ..schemas.common import ApiMeta, ApiResponse, api_success
+from ..schemas.common import ApiMeta, ApiResponse, MessageData, api_success
 from ..schemas.urgent import (
     UrgentCreatePayload,
     UrgentMatchActionPayload,
@@ -144,6 +144,22 @@ def check_urgent_ref_no(
         ref_no, exclude_urgent_id=exclude_urgent_id
     )
     return api_success(data=UrgentRefCheckResult(**data))
+
+
+@router.delete(
+    "/{urgent_id}",
+    response_model=ApiResponse[MessageData],
+)
+def delete_urgent_request(
+    urgent_id: int,
+    admin: dict[str, Any] = Depends(require_role("admin")),
+):
+    deleted = urgent_service.delete_urgent(urgent_id, admin)
+    return api_success(
+        data=MessageData(
+            message=f"Deleted urgent request {deleted['urgent_code']} successfully"
+        )
+    )
 
 
 @router.get(

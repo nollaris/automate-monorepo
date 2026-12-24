@@ -528,3 +528,28 @@ def unlink_match(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
         },
     )
     return updated
+
+
+def delete_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
+    """Deletes an urgent request permanently (Admin only) and removes any attached PDF."""
+    if str(user.get("role", "")) != "admin":
+        raise AuthorizationError("Only administrators can delete urgent requests")
+
+    deleted = urgent_db.delete_urgent_request(urgent_id)
+    if not deleted:
+        raise NotFoundError("Urgent request not found")
+
+    pdf_storage_key = deleted.get("pdf_storage_key")
+    if pdf_storage_key:
+        pdf_storage.delete_pdf_file(str(pdf_storage_key))
+
+    _audit(
+        "URGENT_DELETE",
+        user,
+        urgent_id,
+        {
+            "urgent_code": deleted["urgent_code"],
+            "had_pdf": bool(pdf_storage_key),
+        },
+    )
+    return deleted

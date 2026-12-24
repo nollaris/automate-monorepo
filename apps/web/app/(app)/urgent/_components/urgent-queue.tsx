@@ -6,7 +6,12 @@ import { useRouter } from "next/navigation";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDebounce } from "use-debounce";
 import { useAuth } from "@/providers/auth-provider";
-import { urgentService, type UrgentMatchStatus, type UrgentStatus } from "@/lib/api/urgent";
+import {
+  urgentService,
+  type UrgentMatchStatus,
+  type UrgentRequestItem,
+  type UrgentStatus,
+} from "@/lib/api/urgent";
 import { urgentKeys } from "@/lib/query-keys";
 import { formatThaiDateTime } from "@/lib/date";
 import { StatusToast } from "@/components/status-toast";
@@ -27,8 +32,18 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@repo/ui/components/alert-dialog";
 import { Spinner } from "@repo/ui/components/spinner";
-import { Inbox, Link2, Plus, RefreshCw, Search, Upload } from "lucide-react";
+import { Inbox, Link2, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 
 const STATUS_LABEL: Record<UrgentStatus, string> = {
   pending: "รอดำเนินการ",
@@ -56,6 +71,7 @@ export default function UrgentQueue() {
   const [statusFilter, setStatusFilter] = useState<"all" | UrgentStatus>("all");
   const [matchFilter, setMatchFilter] = useState<"all" | UrgentMatchStatus>("all");
   const [notice, setNotice] = useState<string | null>(null);
+  const [deletingItem, setDeletingItem] = useState<UrgentRequestItem | null>(null);
 
   const [debouncedSearch] = useDebounce(search, 300);
 
@@ -84,6 +100,22 @@ export default function UrgentQueue() {
         `ตรวจจับคู่แล้ว ${res.checked} รายการ (จับคู่อัตโนมัติ ${res.auto_matched}, รอตรวจสอบ ${res.needs_review})`,
       );
       queryClient.invalidateQueries({ queryKey: urgentKeys.lists() });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (item: UrgentRequestItem) => urgentService.delete(item.id),
+    onSuccess: (_msg, item) => {
+      setDeletingItem(null);
+      setNotice(`ลบรายการ ${item.urgent_code} เรียบร้อยแล้ว`);
+      if (records.length === 1 && page > 1) {
+        setPage((p) => Math.max(1, p - 1));
+      }
+      queryClient.invalidateQueries({ queryKey: urgentKeys.lists() });
+      queryClient.removeQueries({ queryKey: urgentKeys.detail(item.id) });
+    },
+    onError: () => {
+      setDeletingItem(null);
     },
   });
 
@@ -148,15 +180,19 @@ export default function UrgentQueue() {
           onClose={() => setNotice(null)}
         />
       )}
-      {(isError || runMatchMutation.error) && (
+      {(isError || runMatchMutation.error || deleteMutation.error) && (
         <StatusToast
           tone="error"
           message={
             (error instanceof Error ? error.message : "") ||
             runMatchMutation.error?.message ||
+            deleteMutation.error?.message ||
             "เกิดข้อผิดพลาด"
           }
-          onClose={() => runMatchMutation.reset()}
+          onClose={() => {
+            runMatchMutation.reset();
+            deleteMutation.reset();
+          }}
         />
       )}
 
@@ -251,6 +287,9 @@ export default function UrgentQueue() {
                   <th className="px-4 py-3 font-medium">สถานะ</th>
                   <th className="px-4 py-3 font-medium">ผู้รับผิดชอบ</th>
                   <th className="px-4 py-3 font-medium">วันที่</th>
+                  {isAdmin && (
+                    <th className="px-4 py-3 text-right font-medium">จัดการ</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -348,6 +387,31 @@ export default function UrgentQueue() {
                     <td className="px-4 py-3 whitespace-nowrap tabular-nums text-muted-foreground">
                       {formatThaiDateTime(item.created_at)}
                     </td>
+                    {isAdmin && (
+                      <td
+                        className="px-4 py-3 text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          aria-label={`ลบรายการ ${item.urgent_code}`}
+                          title={`ลบรายการ ${item.urgent_code}`}
+                          disabled={
+                            deleteMutation.isPending &&
+                            deleteMutation.variables?.id === item.id
+                          }
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeletingItem(item);
+                          }}
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -384,6 +448,44 @@ export default function UrgentQueue() {
           </div>
         )}
       </div>
+
+      <AlertDialog
+        open={deletingItem !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteMutation.isPending) {
+            setDeletingItem(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>ยืนยันการลบงานเร่งด่วน</AlertDialogTitle>
+            <AlertDialogDescription>
+              ต้องการลบรายการ{" "}
+              <span className="font-mono font-semibold text-foreground">
+                {deletingItem?.urgent_code}
+              </span>
+              {deletingItem?.name_th || deletingItem?.name_en
+                ? ` (${deletingItem?.name_th || deletingItem?.name_en})`
+                : ""}{" "}
+              แบบถาวรหรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteMutation.isPending}>
+              ยกเลิก
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteMutation.isPending}
+              onClick={() =>
+                deletingItem && deleteMutation.mutate(deletingItem)
+              }
+            >
+              {deleteMutation.isPending ? "กำลังลบ..." : "ลบรายการ"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
