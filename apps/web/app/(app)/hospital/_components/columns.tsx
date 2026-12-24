@@ -19,21 +19,21 @@ import { MoreVertical, Pencil, Trash2 } from "lucide-react";
 
 export const HOSPITAL_COLUMN_LABELS: Record<string, string> = {
   index: "#",
-  code: "Code",
-  name_th: "Hospital name",
-  hospital_group: "Group",
-  name_patterns: "Name aliases",
-  ref_no_patterns: "Ref No patterns",
-  request_count: "Requests",
-  is_active: "Status",
-  actions: "Actions",
+  code: "รหัส",
+  name_th: "ชื่อโรงพยาบาล",
+  hospital_group: "กลุ่ม",
+  name_patterns: "ชื่อเรียกอื่น",
+  ref_no_patterns: "รูปแบบ Ref No",
+  request_count: "คำขอ",
+  is_active: "สถานะ",
+  actions: "จัดการ",
 };
 
-const GROUP_LABELS: Record<string, string> = {
+export const GROUP_LABELS: Record<string, string> = {
   phyathai: "Phyathai",
   paolo: "Paolo",
   prasit: "Prasit",
-  other: "Other",
+  other: "อื่นๆ",
 };
 
 function PatternListCell({
@@ -97,7 +97,7 @@ export function getHospitalColumns({
       accessorKey: "code",
       enableHiding: false,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Code" />
+        <DataTableColumnHeader column={column} title="รหัส" />
       ),
       cell: ({ row }) => (
         <Badge variant="outline" className="font-mono font-semibold">
@@ -109,7 +109,7 @@ export function getHospitalColumns({
       accessorKey: "name_th",
       enableHiding: false,
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Hospital name" />
+        <DataTableColumnHeader column={column} title="ชื่อโรงพยาบาล" />
       ),
       cell: ({ row }) => (
         <div className="min-w-44">
@@ -127,7 +127,7 @@ export function getHospitalColumns({
     {
       accessorKey: "hospital_group",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Group" />
+        <DataTableColumnHeader column={column} title="กลุ่ม" />
       ),
       filterFn: (row, id, value) => row.getValue(id) === value,
       cell: ({ row }) => (
@@ -140,7 +140,7 @@ export function getHospitalColumns({
     {
       accessorKey: "name_patterns",
       enableSorting: false,
-      header: "Name aliases",
+      header: "ชื่อเรียกอื่น",
       cell: ({ row }) => (
         <PatternListCell patterns={row.original.name_patterns} />
       ),
@@ -148,7 +148,7 @@ export function getHospitalColumns({
     {
       accessorKey: "ref_no_patterns",
       enableSorting: false,
-      header: "Ref No patterns",
+      header: "รูปแบบ Ref No",
       cell: ({ row }) => (
         <PatternListCell patterns={row.original.ref_no_patterns} mono />
       ),
@@ -156,7 +156,7 @@ export function getHospitalColumns({
     {
       accessorKey: "request_count",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Requests" />
+        <DataTableColumnHeader column={column} title="คำขอ" />
       ),
       meta: {
         headerClassName: "text-right",
@@ -167,7 +167,7 @@ export function getHospitalColumns({
     {
       accessorKey: "is_active",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Status" />
+        <DataTableColumnHeader column={column} title="สถานะ" />
       ),
       filterFn: (row, id, value) => {
         const active = Boolean(row.getValue(id));
@@ -177,10 +177,10 @@ export function getHospitalColumns({
       },
       cell: ({ row }) =>
         row.original.is_active ? (
-          <Badge variant="default">Active</Badge>
+          <Badge variant="default">ใช้งานอยู่</Badge>
         ) : (
           <Badge variant="outline" className="text-muted-foreground">
-            Inactive
+            ปิดใช้งาน
           </Badge>
         ),
     },
@@ -188,7 +188,7 @@ export function getHospitalColumns({
       id: "actions",
       enableSorting: false,
       enableHiding: false,
-      header: () => <span className="sr-only">Actions</span>,
+      header: () => <span className="sr-only">จัดการ</span>,
       meta: {
         headerClassName: "w-14 text-right",
         cellClassName: "text-right",
@@ -202,7 +202,7 @@ export function getHospitalColumns({
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  aria-label={`Actions for ${hospital.code}`}
+                  aria-label={`จัดการไซต์ ${hospital.code}`}
                 />
               }
             >
@@ -211,7 +211,7 @@ export function getHospitalColumns({
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={() => onEdit(hospital)}>
                 <Pencil data-icon="inline-start" />
-                Edit site
+                แก้ไขข้อมูล
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -219,7 +219,7 @@ export function getHospitalColumns({
                 onClick={() => onDelete(hospital)}
               >
                 <Trash2 data-icon="inline-start" />
-                Delete site
+                ลบโรงพยาบาล
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

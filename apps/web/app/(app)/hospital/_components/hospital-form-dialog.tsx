@@ -31,7 +31,7 @@ const GROUP_OPTIONS: { value: HospitalGroup; label: string }[] = [
   { value: "phyathai", label: "Phyathai" },
   { value: "paolo", label: "Paolo" },
   { value: "prasit", label: "Prasit" },
-  { value: "other", label: "Other" },
+  { value: "other", label: "อื่นๆ" },
 ];
 
 const REGEX_META_RE = /[\^\$\.\*\+\?\[\]\(\)\|\\]/;
@@ -42,8 +42,8 @@ function validateRefPattern(pattern: string): string | null {
       new RegExp(pattern, "i");
     } catch (err) {
       return err instanceof Error
-        ? `Invalid regex "${pattern}": ${err.message}`
-        : `Invalid regex "${pattern}"`;
+        ? `รูปแบบ regex ไม่ถูกต้อง "${pattern}": ${err.message}`
+        : `รูปแบบ regex ไม่ถูกต้อง "${pattern}"`;
     }
   }
   return null;
@@ -103,11 +103,11 @@ export function HospitalFormDialog({
     const cleanNameTh = nameTh.trim();
 
     if (!cleanCode) {
-      setFormError("Hospital code is required.");
+      setFormError("กรุณาระบุรหัสโรงพยาบาล");
       return;
     }
     if (!cleanNameTh) {
-      setFormError("Hospital Thai name is required.");
+      setFormError("กรุณาระบุชื่อโรงพยาบาล (ภาษาไทย)");
       return;
     }
     for (const pat of refNoPatterns) {
@@ -131,7 +131,7 @@ export function HospitalFormDialog({
       });
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "Failed to save hospital site.",
+        err instanceof Error ? err.message : "ไม่สามารถบันทึกข้อมูลโรงพยาบาลได้",
       );
     }
   };
@@ -146,23 +146,23 @@ export function HospitalFormDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? "Edit hospital site" : "Add hospital site"}
+            {isEditing ? "แก้ไขข้อมูลโรงพยาบาล" : "เพิ่มไซต์โรงพยาบาล"}
           </DialogTitle>
           <DialogDescription>
-            Configure the hospital name and document matching patterns used by
-            PDF parsing and portal sync.
+            ตั้งค่าชื่อโรงพยาบาลและรูปแบบการจับคู่เอกสารสำหรับใช้อ่านไฟล์ PDF
+            และซิงก์ข้อมูลจากพอร์ทัล
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="hospital-code">Site code *</Label>
+              <Label htmlFor="hospital-code">รหัสไซต์ *</Label>
               <Input
                 id="hospital-code"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
-                placeholder="e.g. PT2, PLK"
+                placeholder="เช่น PT2, PLK"
                 className="font-mono uppercase"
                 maxLength={32}
                 disabled={submitting}
@@ -171,7 +171,7 @@ export function HospitalFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="hospital-group">Hospital group *</Label>
+              <Label htmlFor="hospital-group">กลุ่มโรงพยาบาล *</Label>
               <Select
                 value={group}
                 onValueChange={(val) => setGroup(val as HospitalGroup)}
@@ -195,72 +195,74 @@ export function HospitalFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="hospital-name-th">Hospital name (Thai) *</Label>
+            <Label htmlFor="hospital-name-th">ชื่อโรงพยาบาล (ภาษาไทย) *</Label>
             <Input
               id="hospital-name-th"
               value={nameTh}
               onChange={(e) => setNameTh(e.target.value)}
-              placeholder="e.g. รพ. พญาไท 2"
+              placeholder="เช่น รพ. พญาไท 2"
               disabled={submitting}
               required
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="hospital-name-en">Hospital name (English)</Label>
+            <Label htmlFor="hospital-name-en">
+              ชื่อโรงพยาบาล (ภาษาอังกฤษ)
+            </Label>
             <Input
               id="hospital-name-en"
               value={nameEn}
               onChange={(e) => setNameEn(e.target.value)}
-              placeholder="e.g. Phyathai 2 Hospital"
+              placeholder="เช่น Phyathai 2 Hospital"
               disabled={submitting}
             />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="hospital-name-patterns">
-              Document name aliases
+              ชื่อเรียกอื่นในเอกสาร
             </Label>
             <p className="text-[11px] text-muted-foreground">
-              Alternative labels appearing in PDF or portal forms (e.g.
-              โรงพยาบาลพญาไท 2, Phyathai 2).
+              ชื่ออื่นที่อาจปรากฏในไฟล์ PDF หรือแบบฟอร์มพอร์ทัล (เช่น
+              โรงพยาบาลพญาไท 2, Phyathai 2)
             </p>
             <PatternTagInput
               id="hospital-name-patterns"
               values={namePatterns}
               onChange={setNamePatterns}
-              placeholder="Add alias and press Enter..."
+              placeholder="เพิ่มชื่อเรียกอื่นแล้วกด Enter..."
               disabled={submitting}
             />
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="hospital-ref-patterns">
-              Document Ref No patterns / prefixes
+              รูปแบบ / คำนำหน้า Ref No ในเอกสาร
             </Label>
             <p className="text-[11px] text-muted-foreground">
-              Prefix (e.g. <span className="font-mono">ITUPTP-</span>) or regex
-              (e.g. <span className="font-mono">^ITUPT2-\d+</span>) matched when
-              no hospital name label matches.
+              คำนำหน้า (เช่น <span className="font-mono">ITUPTP-</span>) หรือ
+              regex (เช่น <span className="font-mono">^ITUPT2-\d+</span>)
+              สำหรับจับคู่กรณีไม่พบชื่อโรงพยาบาลที่ตรงกัน
             </p>
             <PatternTagInput
               id="hospital-ref-patterns"
               values={refNoPatterns}
               onChange={setRefNoPatterns}
-              placeholder="Add prefix or regex and press Enter..."
+              placeholder="เพิ่มคำนำหน้าหรือ regex แล้วกด Enter..."
               mono
               disabled={submitting}
               validateItem={validateRefPattern}
             />
           </div>
 
-          <div className="flex items-center justify-between rounded-md border px-3 py-2.5">
+          <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
             <div className="space-y-0.5">
               <Label htmlFor="hospital-active" className="text-sm font-medium">
-                Active site
+                เปิดใช้งานไซต์
               </Label>
               <p className="text-[11px] text-muted-foreground">
-                Inactive sites are skipped during automatic document matching.
+                ไซต์ที่ปิดใช้งานจะถูกข้ามระหว่างการจับคู่เอกสารอัตโนมัติ
               </p>
             </div>
             <Switch
@@ -284,14 +286,14 @@ export function HospitalFormDialog({
               disabled={submitting}
               onClick={() => onOpenChange(false)}
             >
-              Cancel
+              ยกเลิก
             </Button>
             <Button type="submit" disabled={submitting}>
               {submitting
-                ? "Saving..."
+                ? "กำลังบันทึก..."
                 : isEditing
-                  ? "Save changes"
-                  : "Create hospital"}
+                  ? "บันทึกการเปลี่ยนแปลง"
+                  : "เพิ่มโรงพยาบาล"}
             </Button>
           </DialogFooter>
         </form>

@@ -66,7 +66,11 @@ import {
   ShieldAlert,
   X,
 } from "lucide-react";
-import { getHospitalColumns, HOSPITAL_COLUMN_LABELS } from "./columns";
+import {
+  getHospitalColumns,
+  GROUP_LABELS,
+  HOSPITAL_COLUMN_LABELS,
+} from "./columns";
 import { HospitalFormDialog } from "./hospital-form-dialog";
 
 type GroupFilter = "all" | HospitalGroup;
@@ -201,7 +205,7 @@ export default function HospitalsManagement() {
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to delete hospital site.",
+        err instanceof Error ? err.message : "ไม่สามารถลบข้อมูลโรงพยาบาลได้",
       );
       setDeletingHospital(null);
     },
@@ -249,10 +253,9 @@ export default function HospitalsManagement() {
             <EmptyMedia variant="icon">
               <ShieldAlert />
             </EmptyMedia>
-            <EmptyTitle>Administrator access required</EmptyTitle>
+            <EmptyTitle>ต้องใช้สิทธิ์ผู้ดูแลระบบ</EmptyTitle>
             <EmptyDescription>
-              Only administrators can manage hospital sites and document
-              matching patterns.
+              เฉพาะผู้ดูแลระบบเท่านั้นที่สามารถจัดการข้อมูลโรงพยาบาลและรูปแบบการจับคู่เอกสารได้
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -265,16 +268,16 @@ export default function HospitalsManagement() {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-            Hospital Sites
+            ไซต์โรงพยาบาล
           </h1>
           <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-            Manage hospital names and document matching patterns (name aliases
-            and Ref No rules). Automatic site creation is disabled.
+            จัดการชื่อโรงพยาบาลและรูปแบบการจับคู่เอกสาร (ชื่อเรียกอื่นและกฎ Ref
+            No) โดยปิดการสร้างไซต์อัตโนมัติ
           </p>
         </div>
         <Button size="sm" onClick={handleOpenCreate} className="shrink-0">
           <Plus data-icon="inline-start" />
-          <span>Add hospital</span>
+          <span>เพิ่มโรงพยาบาล</span>
         </Button>
       </div>
 
@@ -282,7 +285,7 @@ export default function HospitalsManagement() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Total sites</CardDescription>
+              <CardDescription>ไซต์ทั้งหมด</CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.total}
               </CardTitle>
@@ -294,7 +297,7 @@ export default function HospitalsManagement() {
 
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Active</CardDescription>
+              <CardDescription>ใช้งานอยู่</CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.active}
               </CardTitle>
@@ -306,7 +309,7 @@ export default function HospitalsManagement() {
 
           <Card size="sm">
             <CardHeader>
-              <CardDescription>With patterns</CardDescription>
+              <CardDescription>ตั้งค่ารูปแบบแล้ว</CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.withPatterns}
               </CardTitle>
@@ -318,7 +321,7 @@ export default function HospitalsManagement() {
 
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Linked requests</CardDescription>
+              <CardDescription>คำขอที่เชื่อมโยง</CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.totalRequests}
               </CardTitle>
@@ -337,7 +340,7 @@ export default function HospitalsManagement() {
             actionError ||
             (hospitalsQuery.error instanceof Error
               ? hospitalsQuery.error.message
-              : "Failed to load hospital sites")
+              : "ไม่สามารถโหลดข้อมูลโรงพยาบาลได้")
           }
           onClose={actionError ? () => setActionError("") : undefined}
         />
@@ -363,6 +366,7 @@ export default function HospitalsManagement() {
               <DataTableViewOptions
                 table={table}
                 columnLabels={HOSPITAL_COLUMN_LABELS}
+                label="มุมมอง"
               />
             }
           >
@@ -374,15 +378,15 @@ export default function HospitalsManagement() {
                 type="search"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search code, name, or pattern..."
-                aria-label="Search hospital sites"
+                placeholder="ค้นหารหัส ชื่อ หรือรูปแบบ..."
+                aria-label="ค้นหาไซต์โรงพยาบาล"
               />
               {search && (
                 <InputGroupAddon align="inline-end">
                   <InputGroupButton
                     size="icon-xs"
                     onClick={() => setSearch("")}
-                    aria-label="Clear search"
+                    aria-label="ล้างคำค้นหา"
                   >
                     <X />
                   </InputGroupButton>
@@ -394,20 +398,19 @@ export default function HospitalsManagement() {
               value={groupFilter}
               onValueChange={(val) => setGroupFilter(val as GroupFilter)}
             >
-              <SelectTrigger aria-label="Filter by group" className="w-36">
+              <SelectTrigger aria-label="กรองตามกลุ่ม" className="min-w-36">
                 <SelectValue>
                   {groupFilter === "all"
-                    ? "All groups"
-                    : groupFilter.charAt(0).toUpperCase() +
-                      groupFilter.slice(1)}
+                    ? "กลุ่มทั้งหมด"
+                    : (GROUP_LABELS[groupFilter] ?? groupFilter)}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All groups</SelectItem>
+                <SelectItem value="all">กลุ่มทั้งหมด</SelectItem>
                 <SelectItem value="phyathai">Phyathai</SelectItem>
                 <SelectItem value="paolo">Paolo</SelectItem>
                 <SelectItem value="prasit">Prasit</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
+                <SelectItem value="other">อื่นๆ</SelectItem>
               </SelectContent>
             </Select>
 
@@ -415,19 +418,19 @@ export default function HospitalsManagement() {
               value={statusFilter}
               onValueChange={(val) => setStatusFilter(val as StatusFilter)}
             >
-              <SelectTrigger aria-label="Filter by status" className="w-35">
+              <SelectTrigger aria-label="กรองตามสถานะ" className="min-w-36">
                 <SelectValue>
                   {statusFilter === "all"
-                    ? "All statuses"
+                    ? "สถานะทั้งหมด"
                     : statusFilter === "active"
-                      ? "Active"
-                      : "Inactive"}
+                      ? "ใช้งานอยู่"
+                      : "ปิดใช้งาน"}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="inactive">Inactive</SelectItem>
+                <SelectItem value="all">สถานะทั้งหมด</SelectItem>
+                <SelectItem value="active">ใช้งานอยู่</SelectItem>
+                <SelectItem value="inactive">ปิดใช้งาน</SelectItem>
               </SelectContent>
             </Select>
           </DataTableToolbar>
@@ -439,15 +442,14 @@ export default function HospitalsManagement() {
                 <EmptyMedia variant="icon">
                   <Building2 />
                 </EmptyMedia>
-                <EmptyTitle>No hospital sites found</EmptyTitle>
+                <EmptyTitle>ยังไม่มีข้อมูลโรงพยาบาล</EmptyTitle>
                 <EmptyDescription>
-                  Add a hospital site and configure its document patterns to
-                  enable request matching.
+                  เพิ่มไซต์โรงพยาบาลและตั้งค่ารูปแบบเอกสารเพื่อเปิดใช้งานการจับคู่คำขอ
                 </EmptyDescription>
               </EmptyHeader>
               <Button size="sm" onClick={handleOpenCreate}>
                 <Plus data-icon="inline-start" />
-                <span>Add hospital</span>
+                <span>เพิ่มโรงพยาบาล</span>
               </Button>
             </Empty>
           ) : (
@@ -456,10 +458,9 @@ export default function HospitalsManagement() {
                 <EmptyMedia variant="icon">
                   <Search />
                 </EmptyMedia>
-                <EmptyTitle>No matching hospital sites</EmptyTitle>
+                <EmptyTitle>ไม่พบโรงพยาบาลที่ตรงกับเงื่อนไข</EmptyTitle>
                 <EmptyDescription>
-                  Adjust your search query or group and status filters to see
-                  hospital sites.
+                  ลองปรับคำค้นหาหรือตัวกรองกลุ่มและสถานะเพื่อแสดงรายการโรงพยาบาล
                 </EmptyDescription>
               </EmptyHeader>
               {hasActiveFilters && (
@@ -469,7 +470,7 @@ export default function HospitalsManagement() {
                   size="sm"
                   onClick={clearFilters}
                 >
-                  Clear filters
+                  ล้างตัวกรอง
                 </Button>
               )}
             </Empty>
@@ -480,7 +481,7 @@ export default function HospitalsManagement() {
             <DataTablePagination
               table={table}
               pageSizeOptions={[10, 15, 30, 50]}
-              itemLabel="hospitals"
+              itemLabel="รายการ"
             />
           ) : null
         }
@@ -502,35 +503,35 @@ export default function HospitalsManagement() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete hospital site</AlertDialogTitle>
+            <AlertDialogTitle>ลบไซต์โรงพยาบาล</AlertDialogTitle>
             {deletingHospital && deletingHospital.request_count > 0 ? (
               <AlertDialogDescription>
                 <span className="font-mono font-semibold text-foreground">
                   {deletingHospital.code}
                 </span>{" "}
-                ({deletingHospital.name_th}) cannot be deleted because it is
-                linked to{" "}
+                ({deletingHospital.name_th}) ไม่สามารถลบได้
+                เนื่องจากเชื่อมโยงกับคำขอ{" "}
                 <span className="font-semibold text-foreground">
                   {deletingHospital.request_count}
                 </span>{" "}
-                request(s). Edit the site and mark it as{" "}
-                <span className="font-semibold text-foreground">Inactive</span>{" "}
-                instead.
+                รายการ กรุณาแก้ไขข้อมูลและเปลี่ยนสถานะเป็น{" "}
+                <span className="font-semibold text-foreground">ปิดใช้งาน</span>{" "}
+                แทน
               </AlertDialogDescription>
             ) : (
               <AlertDialogDescription>
-                This will permanently delete{" "}
+                การดำเนินการนี้จะลบ{" "}
                 <span className="font-mono font-semibold text-foreground">
                   {deletingHospital?.code}
                 </span>{" "}
-                ({deletingHospital?.name_th}) and remove any user scope
-                assignments referencing it.
+                ({deletingHospital?.name_th}) ถาวร
+                และนำออกจากขอบเขตสิทธิ์ของผู้ใช้งานทั้งหมดที่อ้างอิงไซต์นี้
               </AlertDialogDescription>
             )}
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteMutation.isPending}>
-              Cancel
+              ยกเลิก
             </AlertDialogCancel>
             {deletingHospital && deletingHospital.request_count > 0 ? (
               <Button
@@ -541,7 +542,7 @@ export default function HospitalsManagement() {
                   handleOpenEdit(target);
                 }}
               >
-                Edit site
+                แก้ไขข้อมูล
               </Button>
             ) : (
               <AlertDialogAction
@@ -552,7 +553,7 @@ export default function HospitalsManagement() {
                   }
                 }}
               >
-                {deleteMutation.isPending ? "Deleting..." : "Delete site"}
+                {deleteMutation.isPending ? "กำลังลบ..." : "ลบโรงพยาบาล"}
               </AlertDialogAction>
             )}
           </AlertDialogFooter>
