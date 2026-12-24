@@ -1,18 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  Archive,
-  Building2,
-  History,
-  Layers,
-  LayoutDashboard,
-  RefreshCw,
-  Server,
-  Settings,
-  Users,
-  Zap,
-} from "lucide-react";
+import { Layers, LayoutDashboard, Server, Settings } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
 import { APP_NAME } from "@/config/navigation";
 import {
@@ -43,56 +32,63 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       exact: true,
     },
     {
-      title: "คิวคำขอ",
+      title: "จัดการ",
       url: "/requests",
       icon: Layers,
+      defaultOpen: true,
+      items: [
+        {
+          title: "คิวคำขอ",
+          url: "/requests",
+        },
+        {
+          title: "งานเร่งด่วน",
+          url: "/urgent",
+        },
+        {
+          title: "ประวัติคำขอ",
+          url: "/history",
+        },
+        ...(user?.role === "admin"
+          ? [
+              {
+                title: "ซิงก์ข้อมูล",
+                url: "/sync",
+              },
+            ]
+          : []),
+      ],
     },
-    {
-      title: "งานเร่งด่วน",
-      url: "/urgent",
-      icon: Zap,
-    },
-    {
-      title: "ประวัติคำขอ",
-      url: "/history",
-      icon: Archive,
-    },
-    ...(user?.role === "admin"
-      ? [
-          {
-            title: "ซิงก์ข้อมูล",
-            url: "/sync",
-            icon: RefreshCw,
-          },
-        ]
-      : []),
-    ...(user?.role === "admin"
-      ? [
-          {
-            title: "ผู้ใช้งาน",
-            url: "/users",
-            icon: Users,
-          },
-          {
-            title: "โรงพยาบาล",
-            url: "/hospital",
-            icon: Building2,
-          },
-        ]
-      : []),
-    ...(user?.role === "admin" || user?.role === "audit"
-      ? [
-          {
-            title: "บันทึกการใช้งาน",
-            url: "/logs",
-            icon: History,
-          },
-        ]
-      : []),
     {
       title: "ตั้งค่า",
       url: "/settings",
       icon: Settings,
+      items: [
+        ...(user?.role === "admin"
+          ? [
+              {
+                title: "ผู้ใช้งาน",
+                url: "/users",
+              },
+              {
+                title: "โรงพยาบาล",
+                url: "/hospital",
+              },
+            ]
+          : []),
+        ...(user?.role === "admin" || user?.role === "audit"
+          ? [
+              {
+                title: "บันทึกการใช้งาน",
+                url: "/logs",
+              },
+            ]
+          : []),
+        {
+          title: "ตั้งค่า",
+          url: "/settings",
+        },
+      ],
     },
   ];
 
@@ -102,7 +98,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <TeamSwitcher teams={teams} />
       </SidebarHeader>
       <SidebarContent>
-        <NavMain items={navItems} />
+        <NavMain label="ภาพรวม" items={navItems} />
       </SidebarContent>
       <SidebarFooter>
         <NavUser />
