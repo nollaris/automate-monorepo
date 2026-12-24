@@ -109,3 +109,6 @@ pip-wheel-metadata/
 
 # Docker local overrides
 docker-compose.override.y*ml
+
+# Others
+.agents/plans/*.md

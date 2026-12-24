@@ -26,24 +26,24 @@ export default function AppError({
               <AlertTriangle className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold tracking-tight">
-                Unable to load this section
+              <h2 className="text-lg font-semibold text-foreground">
+                ไม่สามารถโหลดส่วนนี้ได้
               </h2>
               <p className="text-xs text-muted-foreground">
-                {error.message || "An unexpected error occurred."}
+                {error.message || "เกิดข้อผิดพลาดที่ไม่คาดคิด"}
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <Button size="sm" onClick={() => reset()}>
               <RefreshCw className="w-3.5 h-3.5 mr-1.5" />
-              Retry
+              ลองใหม่อีกครั้ง
             </Button>
             <Link
               href="/"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              Return to overview
+              กลับหน้าภาพรวม
             </Link>
           </div>
         </CardContent>

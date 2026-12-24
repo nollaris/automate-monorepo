@@ -1,18 +1,5 @@
 import { apiClient, extractErrorMessage } from "./client";
 
-export interface SyncScope {
-  key: string;
-  name: string;
-}
-
-export interface SyncEvent {
-  step: string;
-  progress: number;
-  message: string;
-  data?: Record<string, unknown>;
-  error?: string;
-}
-
 export interface SyncJob {
   id: string;
   scope: string;
@@ -45,47 +32,12 @@ export interface SyncHistoryItem {
 }
 
 export const syncService = {
-  async getScopes(): Promise<SyncScope[]> {
-    const { data, error } = await apiClient.GET("/api/v1/sync/scopes");
-    if (error || !data) {
-      throw new Error(
-        extractErrorMessage(error, "Failed to fetch sync scopes"),
-      );
-    }
-    return (data.data || []) as SyncScope[];
-  },
-
-  async startJob(payload: {
-    hospital: string;
-    username?: string;
-    password?: string;
-  }): Promise<SyncJob> {
-    const { data, error } = await apiClient.POST("/api/v1/sync/jobs", {
-      body: {
-        hospital: payload.hospital,
-        username: payload.username ?? "",
-        password: payload.password ?? "",
-      },
-    });
-    if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to start sync job"));
-    }
-    return (data as { data: SyncJob }).data;
-  },
-
-  async getJob(
-    id: string,
-    options?: { logOffset?: number; signal?: AbortSignal },
-  ): Promise<SyncJob> {
+  async getJob(id: string, signal?: AbortSignal): Promise<SyncJob> {
     const { data, error } = await apiClient.GET("/api/v1/sync/jobs/{job_id}", {
       params: {
         path: { job_id: id },
-        query:
-          options?.logOffset !== undefined
-            ? { log_offset: options.logOffset }
-            : undefined,
       },
-      signal: options?.signal,
+      signal,
     });
     if (error || !data) {
       throw new Error(extractErrorMessage(error, "Failed to read sync job"));
@@ -103,18 +55,6 @@ export const syncService = {
     return (data as { data?: SyncJob | null } | undefined)?.data ?? null;
   },
 
-  async cancelJob(id?: string): Promise<SyncJob> {
-    const { data, error } = id
-      ? await apiClient.DELETE("/api/v1/sync/jobs/{job_id}/cancel", {
-          params: { path: { job_id: id } },
-        })
-      : await apiClient.DELETE("/api/v1/sync/cancel");
-    if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to cancel sync job"));
-    }
-    return (data as { data: SyncJob }).data;
-  },
-
   async getHistory(limit: number = 30): Promise<SyncHistoryItem[]> {
     const { data, error } = await apiClient.GET("/api/v1/sync/history", {
       params: { query: { limit } },
@@ -125,24 +65,5 @@ export const syncService = {
       );
     }
     return (data.data || []) as unknown as SyncHistoryItem[];
-  },
-
-  async getHistoryItem(
-    id: string,
-    signal?: AbortSignal,
-  ): Promise<SyncHistoryItem> {
-    const { data, error } = await apiClient.GET(
-      "/api/v1/sync/history/{job_id}",
-      {
-        params: { path: { job_id: id } },
-        signal,
-      },
-    );
-    if (error || !data?.data) {
-      throw new Error(
-        extractErrorMessage(error, "Failed to fetch sync history item"),
-      );
-    }
-    return data.data as unknown as SyncHistoryItem;
   },
 };

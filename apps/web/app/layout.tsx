@@ -1,27 +1,14 @@
 import type { Metadata } from "next";
-import { Geist, JetBrains_Mono, Noto_Sans_Thai, Inter } from "next/font/google";
-import { Providers } from "./_components/provider";
+import { Noto_Sans_Thai } from "next/font/google";
+import { Providers } from "@/providers/app-providers";
 import "./globals.css";
 import { cn } from "@repo/ui/lib/utils";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-
-const geistSans = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist",
-  display: "swap",
-});
-
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  variable: "--font-mono",
-  display: "swap",
-});
-
 const notoSansThai = Noto_Sans_Thai({
   subsets: ["thai", "latin"],
-  variable: "--font-thai",
+  weight: ["400", "500", "600", "700"],
   display: "swap",
+  variable: "--font-sans",
 });
 
 export const metadata: Metadata = {
@@ -40,13 +27,7 @@ export default function RootLayout({
     <html
       lang="th"
       suppressHydrationWarning
-      className={cn(
-        geistSans.variable,
-        jetbrainsMono.variable,
-        notoSansThai.variable,
-        "font-sans",
-        inter.variable,
-      )}
+      className={cn(notoSansThai.variable, "font-sans antialiased")}
     >
       <body className="min-h-svh bg-background text-foreground flex selection:bg-primary/15 selection:text-primary antialiased">
         <Providers>{children}</Providers>

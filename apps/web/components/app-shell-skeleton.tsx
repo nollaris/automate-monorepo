@@ -1,0 +1,50 @@
+import { Skeleton } from "@repo/ui/components/skeleton";
+
+export function AppShellSkeleton({
+  sidebarOpen = true,
+}: {
+  sidebarOpen?: boolean;
+}) {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Verifying session"
+      className="flex min-h-dvh w-full bg-background"
+    >
+      <div
+        className={`hidden md:flex shrink-0 flex-col justify-between p-2 border-r border-border bg-sidebar ${
+          sidebarOpen ? "w-64" : "w-12"
+        }`}
+      >
+        <div className="space-y-4">
+          <Skeleton className="h-12 w-full rounded-lg" />
+          <div className="space-y-2 pt-2">
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+            <Skeleton className="h-8 w-full" />
+          </div>
+        </div>
+        <Skeleton className="h-12 w-full rounded-lg" />
+      </div>
+      <div className="flex-1 flex flex-col min-w-0">
+        <div className="h-16 px-4 flex items-center justify-between">
+          <Skeleton className="h-4 w-36" />
+          <Skeleton className="h-7 w-24" />
+        </div>
+        <div className="flex flex-1 flex-col gap-4 p-4">
+          <div className="space-y-1.5">
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-3.5 w-full max-w-64" />
+          </div>
+          <div className="bg-card rounded-md border border-border p-4 space-y-3">
+            <Skeleton className="h-4 w-1/3" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-5/6" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

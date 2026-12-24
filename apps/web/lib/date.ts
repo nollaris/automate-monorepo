@@ -49,3 +49,17 @@ export function formatThaiDateTime(
 
   return `${datePart} ${timePart}`;
 }
+
+/**
+ * Formats an ISO-8601 or SQL timestamp string as HH:mm in Asia/Bangkok (UTC+7).
+ */
+export function formatThaiTime(value?: string | null): string {
+  if (!value) return "-";
+  const date = parseTimestamp(value);
+  if (!date) return "-";
+
+  const parts = Object.fromEntries(
+    BANGKOK_PARTS_FORMATTER.formatToParts(date).map((p) => [p.type, p.value]),
+  );
+  return `${parts.hour}:${parts.minute}`;
+}

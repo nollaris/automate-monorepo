@@ -1,5 +1,5 @@
 import { createApiClient } from "@repo/api-client";
-import type { User } from "@/types";
+import type { User } from "@/types/domain";
 
 export const API_BASE = "";
 

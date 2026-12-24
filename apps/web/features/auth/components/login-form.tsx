@@ -1,0 +1,166 @@
+"use client";
+
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useMutation } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useAuth } from "@/providers/auth-provider";
+import { loginSchema, type LoginFormValues } from "../schemas/auth";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@repo/ui/components/card";
+import { Input } from "@repo/ui/components/input";
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from "@repo/ui/components/input-group";
+import { Label } from "@repo/ui/components/label";
+import { LoadingButton } from "@/components/loading-button";
+import { StatusToast } from "@/components/status-toast";
+import { Eye, EyeOff, Server } from "lucide-react";
+
+export function LoginForm() {
+  const [serverError, setServerError] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const { login } = useAuth();
+  const router = useRouter();
+
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginFormValues>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      username: "",
+      password: "",
+    },
+  });
+
+  const loginMutation = useMutation({
+    mutationFn: ({ username, password }: LoginFormValues) =>
+      login(username.trim(), password),
+    onSuccess: () => {
+      router.replace("/");
+    },
+    onError: (err: unknown) => {
+      const apiErr = err as {
+        message?: string;
+        response?: { data?: { detail?: string } };
+      };
+      const msg =
+        apiErr?.message ||
+        apiErr?.response?.data?.detail ||
+        "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
+      setServerError(msg);
+    },
+  });
+
+  const onSubmit = (values: LoginFormValues) => {
+    setServerError("");
+    loginMutation.mutate(values);
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex items-center gap-2 self-center font-medium">
+        <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
+          <Server className="size-4" />
+        </div>
+        <span>Automate Monorepo</span>
+      </div>
+
+      <Card>
+        <CardHeader className="text-center">
+          <CardTitle className="text-lg font-semibold">เข้าสู่ระบบ</CardTitle>
+          <CardDescription className="text-xs">
+            ลงชื่อเข้าใช้งานบัญชีระบบของคุณ
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent>
+          <form
+            onSubmit={handleSubmit(onSubmit)}
+            className="grid gap-4"
+            noValidate
+          >
+            {serverError && (
+              <StatusToast
+                tone="error"
+                message={serverError}
+                onClose={() => setServerError("")}
+              />
+            )}
+
+            <div className="grid gap-2">
+              <Label htmlFor="login-username">ชื่อผู้ใช้</Label>
+              <Input
+                id="login-username"
+                type="text"
+                placeholder="ระบุชื่อผู้ใช้"
+                autoComplete="username"
+                autoFocus
+                aria-invalid={Boolean(errors.username)}
+                {...register("username")}
+              />
+              {errors.username?.message && (
+                <p className="text-xs text-destructive">
+                  {errors.username.message}
+                </p>
+              )}
+            </div>
+
+            <div className="grid gap-2">
+              <Label htmlFor="login-password">รหัสผ่าน</Label>
+              <InputGroup>
+                <InputGroupInput
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  autoComplete="current-password"
+                  aria-invalid={Boolean(errors.password)}
+                  {...register("password")}
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-xs"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                  >
+                    {showPassword ? <EyeOff /> : <Eye />}
+                  </InputGroupButton>
+                </InputGroupAddon>
+              </InputGroup>
+              {errors.password?.message && (
+                <p className="text-xs text-destructive">
+                  {errors.password.message}
+                </p>
+              )}
+            </div>
+
+            <LoadingButton
+              variant="default"
+              size="default"
+              type="submit"
+              isLoading={loginMutation.isPending}
+              className="w-full"
+            >
+              <span>เข้าสู่ระบบ</span>
+            </LoadingButton>
+          </form>
+        </CardContent>
+      </Card>
+
+      <p className="px-6 text-center text-xs text-muted-foreground">
+        สำหรับเจ้าหน้าที่ฝ่ายเทคโนโลยีสารสนเทศที่ได้รับอนุญาตเท่านั้น
+      </p>
+    </div>
+  );
+}
