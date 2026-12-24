@@ -10,7 +10,7 @@ import {
   resolveBranchMetadataForRecord,
   shouldCreateAdAccount,
   type AdUserRecord,
-} from "@/app/(app)/requests/_lib/adscript";
+} from "@/lib/adscript";
 import { Button } from "@repo/ui/components/button";
 import {
   Tabs,

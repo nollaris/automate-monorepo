@@ -61,7 +61,7 @@ import {
   isVpnRequest,
   resolveBranchMetadataForRecord,
   shouldCreateAdAccount,
-} from "../_lib/adscript";
+} from "@/lib/adscript";
 import {
   AlertTriangle,
   Check,

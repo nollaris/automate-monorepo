@@ -7,10 +7,6 @@ import {
   isMissingOrNoData,
   toPowerShellLiteral,
 } from "./adscript.ts";
-import {
-  generateAdScript as generateHistoryAdScript,
-  generateEmailScript as generateHistoryEmailScript,
-} from "../../history/_lib/adscript.ts";
 
 function resolveDepartment(record) {
   return (
@@ -270,22 +266,6 @@ describe("adscript generation and PowerShell escaping", () => {
     assert.match(
       email,
       /Write-Host \(\$result \| ConvertTo-Json -Compress -Depth 3\) -ForegroundColor \$outputColor/,
-    );
-  });
-
-  it("keeps history and requests adscript generators in sync", () => {
-    const params = {
-      record: baseRecord,
-      username: "somchai_jai",
-      displayName: baseRecord["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
-      department: resolveDepartment(baseRecord),
-      password: "Password@1",
-    };
-
-    assert.equal(generateHistoryAdScript(params), generateAdScript(params));
-    assert.equal(
-      generateHistoryEmailScript(params),
-      generateEmailScript(params),
     );
   });
 });

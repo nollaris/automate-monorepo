@@ -2,7 +2,7 @@ import {
   isMissingOrNoData,
   resolveBranchMetadataForRecord,
   type AdUserRecord,
-} from "@/app/(app)/requests/_lib/adscript";
+} from "@/lib/adscript";
 import { generateUsernameCandidates } from "@/app/(app)/requests/_lib/username";
 
 export function deriveUrgentUsername(
