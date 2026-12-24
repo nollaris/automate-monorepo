@@ -29,7 +29,6 @@ import {
 } from "@repo/ui/components/empty";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Inbox, Link2, Plus, RefreshCw, Search, Upload } from "lucide-react";
-import { UrgentCreateDialog } from "./urgent-create-dialog";
 
 const STATUS_LABEL: Record<UrgentStatus, string> = {
   pending: "รอดำเนินการ",
@@ -56,7 +55,6 @@ export default function UrgentQueue() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"all" | UrgentStatus>("all");
   const [matchFilter, setMatchFilter] = useState<"all" | UrgentMatchStatus>("all");
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
   const [debouncedSearch] = useDebounce(search, 300);
@@ -131,9 +129,9 @@ export default function UrgentQueue() {
                 <span>กรอกเอง</span>
               </Button>
               <Button
-                type="button"
                 size="sm"
-                onClick={() => setIsUploadOpen(true)}
+                nativeButton={false}
+                render={<Link href="/urgent/upload" />}
               >
                 <Upload data-icon="inline-start" />
                 <span>อัปโหลด PDF</span>
@@ -367,13 +365,6 @@ export default function UrgentQueue() {
           </div>
         )}
       </div>
-
-      <UrgentCreateDialog
-        isOpen={isUploadOpen}
-        initialMode="pdf"
-        onClose={() => setIsUploadOpen(false)}
-        onSuccess={(msg) => setNotice(msg)}
-      />
     </div>
   );
 }
