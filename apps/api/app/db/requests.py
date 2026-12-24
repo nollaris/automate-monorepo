@@ -29,6 +29,25 @@ from .security import compute_citizen_id_hmac, encrypt_citizen_id
 
 logger = logging.getLogger(__name__)
 
+# Server-side allowlist mapping API field names to DB columns in public.user_requests.
+# Column names interpolated into SQL must always come from this constant mapping.
+REQUESTER_FIELD_TO_COLUMN: dict[str, str] = {
+    "name_th": "name_th",
+    "name_en": "name_en",
+    "employee_id": "employee_id",
+    "citizen_id": "citizen_id",
+    "position": "position",
+    "department_affil": "department_affil",
+    "division": "division",
+    "department": "department",
+}
+
+CITIZEN_ID_LOCKED_COLUMNS: tuple[str, ...] = (
+    "citizen_id",
+    "citizen_id_hash",
+    "citizen_id_last4",
+)
+
 
 def _save_or_update_record_in_tx(
     cursor: psycopg.Cursor[Any], record: dict[str, Any]
@@ -84,16 +103,56 @@ def _save_or_update_record_in_tx(
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (ref_no) DO UPDATE SET
             req_type = EXCLUDED.req_type,
-            name_th = COALESCE(EXCLUDED.name_th, public.user_requests.name_th),
-            name_en = COALESCE(EXCLUDED.name_en, public.user_requests.name_en),
-            employee_id = COALESCE(EXCLUDED.employee_id, public.user_requests.employee_id),
-            citizen_id = COALESCE(EXCLUDED.citizen_id, public.user_requests.citizen_id),
-            citizen_id_hash = COALESCE(EXCLUDED.citizen_id_hash, public.user_requests.citizen_id_hash),
-            citizen_id_last4 = COALESCE(EXCLUDED.citizen_id_last4, public.user_requests.citizen_id_last4),
-            position = COALESCE(EXCLUDED.position, public.user_requests.position),
-            department_affil = COALESCE(EXCLUDED.department_affil, public.user_requests.department_affil),
-            division = COALESCE(EXCLUDED.division, public.user_requests.division),
-            department = COALESCE(EXCLUDED.department, public.user_requests.department),
+            name_th = CASE
+                WHEN 'name_th' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.name_th
+                ELSE COALESCE(EXCLUDED.name_th, public.user_requests.name_th)
+            END,
+            name_en = CASE
+                WHEN 'name_en' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.name_en
+                ELSE COALESCE(EXCLUDED.name_en, public.user_requests.name_en)
+            END,
+            employee_id = CASE
+                WHEN 'employee_id' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.employee_id
+                ELSE COALESCE(EXCLUDED.employee_id, public.user_requests.employee_id)
+            END,
+            citizen_id = CASE
+                WHEN 'citizen_id' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.citizen_id
+                ELSE COALESCE(EXCLUDED.citizen_id, public.user_requests.citizen_id)
+            END,
+            citizen_id_hash = CASE
+                WHEN 'citizen_id_hash' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.citizen_id_hash
+                ELSE COALESCE(EXCLUDED.citizen_id_hash, public.user_requests.citizen_id_hash)
+            END,
+            citizen_id_last4 = CASE
+                WHEN 'citizen_id_last4' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.citizen_id_last4
+                ELSE COALESCE(EXCLUDED.citizen_id_last4, public.user_requests.citizen_id_last4)
+            END,
+            position = CASE
+                WHEN 'position' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.position
+                ELSE COALESCE(EXCLUDED.position, public.user_requests.position)
+            END,
+            department_affil = CASE
+                WHEN 'department_affil' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.department_affil
+                ELSE COALESCE(EXCLUDED.department_affil, public.user_requests.department_affil)
+            END,
+            division = CASE
+                WHEN 'division' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.division
+                ELSE COALESCE(EXCLUDED.division, public.user_requests.division)
+            END,
+            department = CASE
+                WHEN 'department' = ANY(public.user_requests.manually_edited_fields)
+                THEN public.user_requests.department
+                ELSE COALESCE(EXCLUDED.department, public.user_requests.department)
+            END,
             additional_info = COALESCE(EXCLUDED.additional_info, public.user_requests.additional_info),
             submitter_name_th = COALESCE(EXCLUDED.submitter_name_th, public.user_requests.submitter_name_th),
             submitter_name_en = COALESCE(EXCLUDED.submitter_name_en, public.user_requests.submitter_name_en),
@@ -458,6 +517,135 @@ def iter_records_csv_chunks(
     remaining = buf.getvalue()
     if remaining:
         yield remaining.encode("utf-8")
+
+
+def update_requester_fields(
+    ref_no: str,
+    updates: dict[str, Any],
+    dsn: str | None = None,
+) -> tuple[dict[str, Any] | None, dict[str, dict[str, str | None]]]:
+    """Updates allowlisted requester fields, locks only actually changed columns, and returns (record, audit_changes).
+
+    For `citizen_id`, recomputes `citizen_id_hash` and `citizen_id_last4` with the existing logic,
+    locks all three columns together, and masks the audit diff to only the last 4 digits.
+    """
+    ensure_db_initialized(dsn)
+    where_sql, param = _request_lookup_clause(ref_no)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            f"""
+            SELECT *
+            FROM public.user_requests
+            WHERE {where_sql}
+            FOR UPDATE
+            """,
+            (param,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return None, {}
+
+        set_clauses: list[str] = []
+        set_params: list[Any] = []
+        locked_to_add: list[str] = []
+        audit_changes: dict[str, dict[str, str | None]] = {}
+
+        for field_name, raw_value in updates.items():
+            column = REQUESTER_FIELD_TO_COLUMN.get(field_name)
+            if not column:
+                continue
+
+            if column == "citizen_id":
+                from .security import decrypt_citizen_id
+
+                current_plain = (
+                    decrypt_citizen_id(row.get("citizen_id")) or ""
+                ).strip()
+                current_last4 = row.get("citizen_id_last4")
+                cleaned_raw = "" if raw_value is None else str(raw_value).strip()
+                new_digits = re.sub(r"\D", "", cleaned_raw)
+                new_plain = new_digits if new_digits else None
+                if (new_plain or "") == current_plain:
+                    continue
+
+                new_encrypted = encrypt_citizen_id(new_plain)
+                new_hash, new_last4 = compute_citizen_id_hmac(new_plain)
+                set_clauses.extend(
+                    [
+                        "citizen_id = %s",
+                        "citizen_id_hash = %s",
+                        "citizen_id_last4 = %s",
+                    ]
+                )
+                set_params.extend([new_encrypted, new_hash, new_last4])
+                locked_to_add.extend(CITIZEN_ID_LOCKED_COLUMNS)
+                audit_changes["citizen_id"] = {
+                    "old": current_last4,
+                    "new": new_last4,
+                }
+            elif column == "employee_id":
+                current_val = row.get(column) or ""
+                new_val = _clean_emp_id(raw_value)
+                if (new_val or "") == current_val:
+                    continue
+                set_clauses.append(f"{column} = %s")
+                set_params.append(new_val)
+                locked_to_add.append(column)
+                audit_changes[field_name] = {
+                    "old": current_val or None,
+                    "new": new_val,
+                }
+            else:
+                current_val = row.get(column) or ""
+                text_in = "" if raw_value is None else str(raw_value)
+                new_val = _clean_text(normalize_thai_text(text_in))
+                if (new_val or "") == current_val:
+                    continue
+                set_clauses.append(f"{column} = %s")
+                set_params.append(new_val)
+                locked_to_add.append(column)
+                audit_changes[field_name] = {
+                    "old": current_val or None,
+                    "new": new_val,
+                }
+
+        if set_clauses:
+            existing_locked = list(row.get("manually_edited_fields") or [])
+            merged_locked = list(dict.fromkeys(existing_locked + locked_to_add))
+            set_clauses.append("manually_edited_fields = %s")
+            set_params.append(merged_locked)
+            set_params.append(row["id"])
+            cursor.execute(
+                f"""
+                UPDATE public.user_requests
+                SET {", ".join(set_clauses)}
+                WHERE id = %s
+                """,
+                set_params,
+            )
+            conn.commit()
+
+        cursor.execute(
+            """
+            SELECT ur.*, su.username AS completed_by_username
+            FROM public.user_requests ur
+            LEFT JOIN public.system_users su ON su.id = ur.completed_by
+            WHERE ur.id = %s
+            """,
+            (row["id"],),
+        )
+        updated_row = cursor.fetchone()
+        if not updated_row:
+            return None, audit_changes
+        hydrated = _hydrate_requests(cursor, [updated_row], include_history=True)
+        return hydrated[0], audit_changes
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def get_record_by_ref_no(ref_no: str, dsn: str | None = None) -> dict[str, Any] | None:

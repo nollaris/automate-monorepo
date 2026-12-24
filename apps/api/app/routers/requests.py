@@ -12,6 +12,7 @@ from ..schemas.common import ApiMeta, ApiResponse, MessageData, api_success
 from ..schemas.request import (
     AutoAssignResultData,
     CandidatesData,
+    RequesterUpdatePayload,
     StatusUpdateData,
 )
 from ..services import request_service
@@ -196,6 +197,17 @@ def patch_status(
     """
     data = request_service.update_request_status(ref_no, user)
     return api_success(data=data)
+
+
+@router.patch("/{ref_no:path}", response_model=ApiResponse[dict[str, Any]])
+def patch_request_requester(
+    ref_no: str,
+    payload: RequesterUpdatePayload,
+    user: dict[str, Any] = Depends(require_role("admin", "operator")),
+):
+    """Updates allowlisted requester fields on a request with RBAC and audit logging."""
+    record = request_service.update_requester_info(ref_no, payload, user)
+    return api_success(data={"record": record, "columns": COLUMNS})
 
 
 @router.get("/{ref_no:path}", response_model=ApiResponse[dict[str, Any]])

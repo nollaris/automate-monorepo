@@ -83,6 +83,7 @@ from .db.request_queries import (  # noqa: F401
     is_user_assigned_to_request,
 )
 from .db.requests import (  # noqa: F401
+    REQUESTER_FIELD_TO_COLUMN,
     _auto_assign_request_in_tx,
     backfill_unassigned_requests,
     clear_all_records,
@@ -96,6 +97,7 @@ from .db.requests import (  # noqa: F401
     save_request_audit_trails,
     toggle_request_status,
     toggle_request_status_detail,
+    update_requester_fields,
 )
 from .db.security import (  # noqa: F401
     _get_citizen_id_fernet,

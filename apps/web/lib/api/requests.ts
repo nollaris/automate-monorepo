@@ -70,6 +70,17 @@ export interface RequestFilterOptionsResponse {
   assignees?: RequestAssigneeFilterOption[];
 }
 
+export interface UpdateRequesterPayload {
+  name_th?: string | null;
+  name_en?: string | null;
+  employee_id?: string | null;
+  citizen_id?: string | null;
+  position?: string | null;
+  department_affil?: string | null;
+  division?: string | null;
+  department?: string | null;
+}
+
 export const requestService = {
   async getData(optionsOrQ?: string | GetRequestsQueryOptions): Promise<{
     records: RequestRecord[];
@@ -260,6 +271,35 @@ export const requestService = {
       data?: { audit_trails?: RequestAuditTrailItem[] };
     };
     return payload.data?.audit_trails || [];
+  },
+
+  async updateRequester(
+    ref_no: string,
+    payload: UpdateRequesterPayload,
+  ): Promise<{ record: RequestRecord; columns: string[] }> {
+    const { data, error, response } = await apiClient.PATCH(
+      "/api/v1/requests/{ref_no}",
+      {
+        params: { path: { ref_no } },
+        body: payload,
+      },
+    );
+    if (!response.ok || error || !data?.data) {
+      throw new Error(
+        extractErrorMessage(
+          error,
+          "ไม่สามารถบันทึกข้อมูลผู้ขอได้ กรุณาลองใหม่อีกครั้ง",
+        ),
+      );
+    }
+    const result = data.data as {
+      record?: RequestRecord;
+      columns?: string[];
+    };
+    return {
+      record: result.record as RequestRecord,
+      columns: result.columns || [],
+    };
   },
 
   async toggleStatus(ref_no: string): Promise<{

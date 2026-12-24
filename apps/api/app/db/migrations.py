@@ -221,6 +221,9 @@ def _init_db_locked(dsn: str) -> None:
             "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS proxy_parse_warning TEXT"
         )
         cursor.execute(
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS manually_edited_fields TEXT[] NOT NULL DEFAULT '{}'::TEXT[]"
+        )
+        cursor.execute(
             """
             CREATE OR REPLACE TRIGGER trg_user_requests_updated_at
             BEFORE UPDATE ON public.user_requests

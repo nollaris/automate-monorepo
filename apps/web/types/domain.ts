@@ -87,6 +87,7 @@ export interface RequestRecord {
   completed_by?: number | null;
   completed_by_username?: string | null;
   completed_at?: string | null;
+  manually_edited_fields?: string[];
   status_history?: RequestStatusHistoryItem[];
   created_at?: string;
   updated_at?: string;

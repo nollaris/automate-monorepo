@@ -165,6 +165,7 @@ def _hydrate_requests(
             "completed_by": row.get("completed_by"),
             "completed_by_username": row.get("completed_by_username"),
             "completed_at": row.get("completed_at"),
+            "manually_edited_fields": list(row.get("manually_edited_fields") or []),
         }
         if include_history:
             record["status_history"] = history_map.get(rid, [])

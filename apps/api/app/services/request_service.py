@@ -4,10 +4,14 @@ import re
 from typing import Any
 
 from .. import database as db
-from ..core.exceptions import AuthorizationError, NotFoundError
+from ..core.exceptions import AuthorizationError, NotFoundError, ValidationError
 from ..db import request_queries
 from ..form_parser import is_empty_or_no_data
-from ..schemas.request import CandidatesData, StatusUpdateData
+from ..schemas.request import (
+    CandidatesData,
+    RequesterUpdatePayload,
+    StatusUpdateData,
+)
 
 TITLE_PREFIX_PATTERN = re.compile(
     r"^(?:"
@@ -139,6 +143,46 @@ def get_audit_trails_for_request(
 ) -> list[dict[str, Any]]:
     get_authorized_request(ref_no, current_user)
     return db.get_request_audit_trails(ref_no)
+
+
+def update_requester_info(
+    ref_no: str,
+    payload: RequesterUpdatePayload,
+    actor: dict[str, Any],
+) -> dict[str, Any]:
+    """Updates allowlisted requester fields with RBAC, completed-case protection, and masked audit logging."""
+    record = get_authorized_request(ref_no, actor)
+    if record.get("status") == "completed" and actor.get("role") != "admin":
+        raise AuthorizationError("Only admins can edit a completed request")
+
+    updates = {
+        field_name: getattr(payload, field_name)
+        for field_name in payload.model_fields_set
+        if field_name in db.REQUESTER_FIELD_TO_COLUMN
+    }
+    if not updates:
+        raise ValidationError("At least one requester field must be provided")
+
+    updated_record, audit_changes = db.update_requester_fields(ref_no, updates)
+    if not updated_record:
+        raise NotFoundError(f"Request record not found for Ref No: {ref_no}")
+
+    if audit_changes:
+        db.record_audit_log(
+            action="REQUEST_REQUESTER_UPDATE",
+            user_id=actor.get("id"),
+            username=actor.get("username", ""),
+            role=actor.get("role", ""),
+            target_type="request",
+            target_id=updated_record.get("Ref No") or ref_no,
+            details={
+                "changed_fields": list(audit_changes.keys()),
+                "changes": audit_changes,
+            },
+            status="success",
+        )
+
+    return updated_record
 
 
 def update_request_status(ref_no: str, actor: dict[str, Any]) -> StatusUpdateData:
