@@ -34,7 +34,11 @@ export interface RequestsSummaryResponse {
   total: number;
   completed: number;
   pending: number;
+  unassigned_pending?: number;
+  proxy_warning_count?: number;
+  oldest_pending_at?: string | null;
   entitlement_counts?: EntitlementCounts;
+  pending_entitlement_counts?: EntitlementCounts;
   daily_intake?: DailyIntakeBucket[];
   recent_records: RequestRecord[];
 }

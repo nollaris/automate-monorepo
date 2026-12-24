@@ -10,7 +10,9 @@ import { cn } from "@repo/ui/lib/utils";
 
 interface EntitlementMatrixProps {
   total: number;
+  pending?: number;
   entitlementCounts?: EntitlementCounts;
+  pendingEntitlementCounts?: EntitlementCounts;
   records: RequestRecord[];
 }
 
@@ -24,16 +26,21 @@ const SCOPE_BAR_CLASS: Record<EntitlementScopeKey, string> = {
 
 export function EntitlementMatrix({
   total,
+  pending,
   entitlementCounts,
+  pendingEntitlementCounts,
   records,
 }: EntitlementMatrixProps) {
-  const counts: Record<string, number> = entitlementCounts
+  const usingPending = Boolean(pendingEntitlementCounts);
+  const activeCounts = pendingEntitlementCounts ?? entitlementCounts;
+
+  const counts: Record<string, number> = activeCounts
     ? {
-        ad: entitlementCounts.ad,
-        email: entitlementCounts.mailbox,
-        internet: entitlementCounts.internet,
-        webapp: entitlementCounts.webapp,
-        vpn: entitlementCounts.vpn,
+        ad: activeCounts.ad,
+        email: activeCounts.mailbox,
+        internet: activeCounts.internet,
+        webapp: activeCounts.webapp,
+        vpn: activeCounts.vpn,
       }
     : {
         ad: 0,
@@ -43,7 +50,7 @@ export function EntitlementMatrix({
         vpn: 0,
       };
 
-  if (!entitlementCounts) {
+  if (!activeCounts) {
     for (const r of records) {
       for (const scope of ENTITLEMENT_SCOPES) {
         const val = r[scope.recordKey];
@@ -54,7 +61,11 @@ export function EntitlementMatrix({
     }
   }
 
-  const denominator = entitlementCounts ? total : records.length;
+  const denominator = activeCounts
+    ? usingPending
+      ? (pending ?? 0)
+      : total
+    : records.length;
   const base = Math.max(denominator, 1);
 
   const items = ENTITLEMENT_SCOPES.map((scope) => {
@@ -78,16 +89,18 @@ export function EntitlementMatrix({
     >
       <div className="space-y-0.5">
         <h2 className="text-base font-semibold text-foreground">
-          สัดส่วนสิทธิ์ที่ขอ
+          {usingPending ? "สิทธิ์ในคิวรอดำเนินการ" : "สัดส่วนสิทธิ์ที่ขอ"}
         </h2>
         <p className="text-[11px] text-muted-foreground">
-          จากคำขอทั้งหมด {total.toLocaleString()} รายการ · คลิกเพื่อดูคิวค้าง
+          {usingPending
+            ? `จากคำขอค้าง ${(pending ?? 0).toLocaleString()} รายการ · คลิกเพื่อกรองคิว`
+            : `จากคำขอทั้งหมด ${total.toLocaleString()} รายการ · คลิกเพื่อดูคิวค้าง`}
         </p>
       </div>
 
-      {total === 0 ? (
+      {denominator === 0 ? (
         <p className="mt-4 text-xs text-muted-foreground">
-          ยังไม่มีคำขอในระบบ
+          {usingPending ? "ไม่มีคำขอค้างในคิว" : "ยังไม่มีคำขอในระบบ"}
         </p>
       ) : (
         <div className="mt-4 space-y-2">

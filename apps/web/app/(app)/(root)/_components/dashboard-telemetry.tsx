@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { AlertTriangle } from "lucide-react";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
+import { formatThaiDateTime } from "@/lib/date";
 import type { KpiStats } from "@/types/domain";
 import { getDashboardSummary } from "../_lib/dashboard-service";
 import { DailyIntakeChart } from "./daily-intake-chart";
@@ -54,6 +55,11 @@ export async function DashboardTelemetry({
   const completionPct =
     stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
   const pendingPct = stats.total > 0 ? 100 - completionPct : 0;
+  const unassignedPending = data.unassigned_pending ?? 0;
+  const proxyWarningCount = data.proxy_warning_count ?? 0;
+  const oldestPendingLabel = data.oldest_pending_at
+    ? formatThaiDateTime(data.oldest_pending_at)
+    : null;
 
   return (
     <div className="space-y-6">
@@ -75,7 +81,27 @@ export async function DashboardTelemetry({
           </p>
           <p className="mt-1 text-xs text-amber-700/80 dark:text-amber-300/80">
             คำขอที่ต้องจัดการ
+            {oldestPendingLabel ? (
+              <span className="tabular-nums">
+                {" "}
+                · เก่าสุด {oldestPendingLabel}
+              </span>
+            ) : null}
           </p>
+          {(unassignedPending > 0 || proxyWarningCount > 0) && (
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-amber-800 dark:text-amber-200">
+              {unassignedPending > 0 && (
+                <span className="tabular-nums">
+                  ยังไม่มอบหมาย {unassignedPending.toLocaleString()}
+                </span>
+              )}
+              {proxyWarningCount > 0 && (
+                <span className="tabular-nums text-destructive">
+                  ต้องตรวจข้อมูล {proxyWarningCount.toLocaleString()}
+                </span>
+              )}
+            </div>
+          )}
         </Link>
 
         {/* Completed Card */}
@@ -143,7 +169,9 @@ export async function DashboardTelemetry({
         <div className="space-y-4">
           <EntitlementMatrix
             total={stats.total}
+            pending={stats.pending}
             entitlementCounts={data.entitlement_counts}
+            pendingEntitlementCounts={data.pending_entitlement_counts}
             records={recentRecords}
           />
           {syncSlot}

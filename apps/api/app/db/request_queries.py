@@ -453,7 +453,21 @@ def get_requests_summary(
             SELECT
                 COUNT(*) AS total,
                 COUNT(*) FILTER (WHERE ur.status = 'completed') AS completed,
-                COUNT(*) FILTER (WHERE COALESCE(ur.status, 'pending') <> 'completed') AS pending
+                COUNT(*) FILTER (WHERE COALESCE(ur.status, 'pending') <> 'completed') AS pending,
+                COUNT(*) FILTER (
+                    WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                      AND NOT EXISTS (
+                          SELECT 1 FROM public.request_assignees ra_u
+                          WHERE ra_u.request_id = ur.id
+                      )
+                ) AS unassigned_pending,
+                COUNT(*) FILTER (
+                    WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                      AND COALESCE(TRIM(ur.proxy_parse_warning), '') <> ''
+                ) AS proxy_warning_count,
+                MIN(ur.created_at) FILTER (
+                    WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                ) AS oldest_pending_at
             FROM public.user_requests ur
             {where_clause}
             """,
@@ -495,7 +509,27 @@ def get_requests_summary(
                 ) AS webapp,
                 COUNT(DISTINCT ra.request_id) FILTER (
                     WHERE at.code = 'VPN' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
-                ) AS vpn
+                ) AS vpn,
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                      AND at.code = 'AD' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS pending_ad,
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                      AND at.code = 'EMAIL' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS pending_mailbox,
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                      AND at.code = 'INTERNET' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS pending_internet,
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                      AND at.code = 'EXT_WEB_APP' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS pending_webapp,
+                COUNT(DISTINCT ra.request_id) FILTER (
+                    WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                      AND at.code = 'VPN' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
+                ) AS pending_vpn
             FROM public.user_requests ur
             LEFT JOIN public.request_accounts ra ON ra.request_id = ur.id
             LEFT JOIN public.account_types at ON at.id = ra.account_type_id
@@ -527,16 +561,33 @@ def get_requests_summary(
         )
         daily_rows = list(reversed(cursor.fetchall()))
 
+        raw_oldest_pending = counts_row.get("oldest_pending_at")
+        oldest_pending_at = (
+            raw_oldest_pending.isoformat()
+            if hasattr(raw_oldest_pending, "isoformat")
+            else (str(raw_oldest_pending) if raw_oldest_pending else None)
+        )
+
         return {
             "total": int(counts_row.get("total") or 0),
             "completed": int(counts_row.get("completed") or 0),
             "pending": int(counts_row.get("pending") or 0),
+            "unassigned_pending": int(counts_row.get("unassigned_pending") or 0),
+            "proxy_warning_count": int(counts_row.get("proxy_warning_count") or 0),
+            "oldest_pending_at": oldest_pending_at,
             "entitlement_counts": {
                 "ad": int(ent_row.get("ad") or 0),
                 "mailbox": int(ent_row.get("mailbox") or 0),
                 "internet": int(ent_row.get("internet") or 0),
                 "webapp": int(ent_row.get("webapp") or 0),
                 "vpn": int(ent_row.get("vpn") or 0),
+            },
+            "pending_entitlement_counts": {
+                "ad": int(ent_row.get("pending_ad") or 0),
+                "mailbox": int(ent_row.get("pending_mailbox") or 0),
+                "internet": int(ent_row.get("pending_internet") or 0),
+                "webapp": int(ent_row.get("pending_webapp") or 0),
+                "vpn": int(ent_row.get("pending_vpn") or 0),
             },
             "daily_intake": [
                 {
