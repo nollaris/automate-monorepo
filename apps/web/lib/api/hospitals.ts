@@ -32,7 +32,7 @@ export const hospitalService = {
     const { data, error } = await apiClient.GET("/api/v1/hospitals");
     if (error || !data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to retrieve hospital sites"),
+        extractErrorMessage(error, "ไม่สามารถดึงข้อมูลโรงพยาบาลได้"),
       );
     }
     return { hospitals: (data.data || []) as unknown as HospitalSite[] };
@@ -47,7 +47,7 @@ export const hospitalService = {
     );
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to retrieve hospital site"),
+        extractErrorMessage(error, "ไม่สามารถดึงข้อมูลโรงพยาบาลได้"),
       );
     }
     return data.data as unknown as HospitalSite;
@@ -67,7 +67,7 @@ export const hospitalService = {
     });
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to create hospital site"),
+        extractErrorMessage(error, "ไม่สามารถเพิ่มโรงพยาบาลได้"),
       );
     }
     return data.data as unknown as HospitalSite;
@@ -94,7 +94,7 @@ export const hospitalService = {
     );
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to update hospital site"),
+        extractErrorMessage(error, "ไม่สามารถแก้ไขข้อมูลโรงพยาบาลได้"),
       );
     }
     return data.data as unknown as HospitalSite;
@@ -109,7 +109,7 @@ export const hospitalService = {
     );
     if (error || !data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to delete hospital site"),
+        extractErrorMessage(error, "ไม่สามารถลบข้อมูลโรงพยาบาลได้"),
       );
     }
     return data;

@@ -101,9 +101,10 @@ export function PatternTagInput({
           size="sm"
           disabled={disabled || draft.trim() === ""}
           onClick={() => addValues(draft)}
+          className="shrink-0"
         >
           <Plus data-icon="inline-start" />
-          Add
+          เพิ่ม
         </Button>
       </div>
 
@@ -122,7 +123,7 @@ export function PatternTagInput({
                 type="button"
                 disabled={disabled}
                 onClick={() => removeValue(val)}
-                aria-label={`Remove ${val}`}
+                aria-label={`ลบ ${val}`}
                 className="rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none"
               >
                 <X className="size-3" />
@@ -132,8 +133,8 @@ export function PatternTagInput({
         </div>
       ) : (
         <p className="text-[11px] text-muted-foreground">
-          No patterns configured yet. Press Enter or paste comma-separated
-          values.
+          ยังไม่ได้ตั้งค่ารูปแบบ กด Enter หรือวางค่าที่คั่นด้วยเครื่องหมายจุลภาค
+          (,)
         </p>
       )}
     </div>
