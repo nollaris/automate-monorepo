@@ -25,6 +25,7 @@ next-env.d.ts
 
 # Testing / Coverage
 coverage/
+test-results/
 .coverage
 .coverage.*
 htmlcov/
@@ -71,6 +72,7 @@ Thumbs.db
 Desktop.ini
 
 # Project
+.agents/plans/
 .implement_plan/*.md
 
 # api-client
