@@ -56,6 +56,16 @@ from .db.connection import (  # noqa: F401
     get_db_connection,
     init_db,
 )
+from .db.hospitals import (  # noqa: F401
+    VALID_HOSPITAL_GROUPS,
+    _hospital_lookup_candidates,
+    create_hospital,
+    delete_hospital,
+    get_hospital_by_id,
+    list_hospitals,
+    match_hospital_ids_for_record,
+    update_hospital,
+)
 from .db.log_retention import (  # noqa: F401
     RETENTION_LIMITS,
     get_log_retention_settings,
@@ -74,8 +84,6 @@ from .db.request_queries import (  # noqa: F401
 )
 from .db.requests import (  # noqa: F401
     _auto_assign_request_in_tx,
-    _hospital_lookup_candidates,
-    _infer_hospital_group,
     backfill_unassigned_requests,
     clear_all_records,
     delete_record_by_ref_no,

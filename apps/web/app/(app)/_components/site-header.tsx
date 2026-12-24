@@ -20,6 +20,7 @@ export function SiteHeader() {
     if (pathname.startsWith("/history")) return "Requests History";
     if (pathname.startsWith("/sync")) return "Portal Sync";
     if (pathname.startsWith("/users")) return "Users";
+    if (pathname.startsWith("/hospital")) return "Hospitals";
     if (pathname.startsWith("/logs")) return "Audit Logs";
     if (pathname.startsWith("/settings")) return "Settings";
     return "Desk";

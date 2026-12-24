@@ -20,6 +20,12 @@ export {
 } from "./requests";
 export { userService } from "./users";
 export {
+  hospitalService,
+  type HospitalGroup,
+  type HospitalPayload,
+  type HospitalSite,
+} from "./hospitals";
+export {
   syncService,
   type SyncEvent,
   type SyncHistoryItem,
