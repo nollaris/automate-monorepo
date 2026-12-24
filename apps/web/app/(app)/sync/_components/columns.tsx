@@ -16,7 +16,7 @@ import {
   getStatusLabel,
   getStatusVariant,
   getSuccessFailureCounts,
-} from "../utils/sync-status";
+} from "../_lib/sync-status";
 
 export const SYNC_COLUMN_LABELS: Record<string, string> = {
   id: "รหัสงาน",

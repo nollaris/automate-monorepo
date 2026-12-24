@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { SyncDetail } from "@/features/sync/components/sync-detail";
-import { SyncDetailSkeleton } from "@/features/sync/components/sync-skeleton";
+import { SyncDetail } from "../_components/sync-detail";
+import { SyncDetailSkeleton } from "../_components/sync-skeleton";
 
 export async function generateMetadata({
   params,

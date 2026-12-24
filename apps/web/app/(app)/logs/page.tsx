@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { LogsDataTable } from "@/features/logs/components/logs-data-table";
-import { LogsTableSkeleton } from "@/features/logs/components/logs-skeleton";
+import { LogsDataTable } from "./_components/logs-data-table";
+import { LogsTableSkeleton } from "./_components/logs-skeleton";
 
 export const metadata: Metadata = {
   title: "บันทึกการใช้งาน",

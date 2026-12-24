@@ -2,7 +2,7 @@ import React from "react";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { AlertTriangle } from "lucide-react";
 import type { KpiStats } from "@/types/domain";
-import { getDashboardSummary } from "../services/dashboard-service";
+import { getDashboardSummary } from "../_lib/dashboard-service";
 import { EntitlementMatrix } from "./entitlement-matrix";
 import { RecentRequestsTable } from "./recent-requests-table";
 

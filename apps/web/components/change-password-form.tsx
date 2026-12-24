@@ -12,7 +12,7 @@ import { copyToClipboard } from "@/lib/clipboard";
 import {
   changePasswordSchema,
   type ChangePasswordFormValues,
-} from "../schemas/auth";
+} from "@/lib/schemas/auth";
 import { Button } from "@repo/ui/components/button";
 import {
   Card,

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import RequestsQueue from "@/features/requests/components/requests-queue";
-import { RequestsQueueSkeleton } from "@/features/requests/components/requests-skeleton";
+import RequestsQueue from "./_components/requests-queue";
+import { RequestsQueueSkeleton } from "./_components/requests-skeleton";
 
 export const metadata: Metadata = {
   title: "ประวัติคำขอ",

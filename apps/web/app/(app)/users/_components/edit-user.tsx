@@ -10,7 +10,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { requestService } from "@/lib/api/requests";
 import { userService } from "@/lib/api/users";
 import { requestKeys, userKeys } from "@/lib/query-keys";
-import { updateUserSchema, type UpdateUserFormValues } from "../schemas/user";
+import { updateUserSchema, type UpdateUserFormValues } from "../_lib/user";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {

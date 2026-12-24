@@ -28,7 +28,7 @@ import { copyToClipboard } from "@/lib/clipboard";
 import {
   resetPasswordSchema,
   type ResetPasswordFormValues,
-} from "../schemas/user";
+} from "../_lib/user";
 import { Check, Copy, Eye, EyeOff, Sparkles } from "lucide-react";
 
 interface ResetPasswordModalProps {

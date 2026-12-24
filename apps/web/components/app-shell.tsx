@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { SidebarInset, SidebarProvider } from "@repo/ui/components/sidebar";
 import { AppShellSkeleton } from "./app-shell-skeleton";
 import { AppSidebar } from "./app-sidebar";
-import { ForceChangePasswordModal } from "@/features/auth/components/force-change-password-modal";
+import { ForceChangePasswordModal } from "@/components/force-change-password-modal";
 import { SiteHeader } from "./site-header";
 import { useAuth } from "@/providers/auth-provider";
 

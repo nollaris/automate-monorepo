@@ -20,14 +20,14 @@ import {
 } from "@repo/ui/components/empty";
 import { CopyButton } from "@/components/copy-button";
 import { AlertTriangle, ShieldAlert, Terminal } from "lucide-react";
-import { getServerSyncHistoryItem } from "../services/sync-server-service";
-import { sanitizeSyncLogLine } from "../utils/sanitize-log";
+import { getServerSyncHistoryItem } from "../_lib/sync-server-service";
+import { sanitizeSyncLogLine } from "../_lib/sanitize-log";
 import {
   formatSyncTimestamp,
   getStatusLabel,
   getStatusVariant,
   getSuccessFailureCounts,
-} from "../utils/sync-status";
+} from "../_lib/sync-status";
 
 function formatDuration(startedAt?: string | null, finishedAt?: string | null) {
   if (!startedAt || !finishedAt) return "-";

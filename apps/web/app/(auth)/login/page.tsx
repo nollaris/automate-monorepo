@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Metadata } from "next";
-import { LoginForm } from "@/features/auth/components/login-form";
-import { LoginSkeleton } from "@/features/auth/components/login-skeleton";
+import { LoginForm } from "./_components/login-form";
+import { LoginSkeleton } from "./_components/login-skeleton";
 
 export const metadata: Metadata = {
   title: "เข้าสู่ระบบ",

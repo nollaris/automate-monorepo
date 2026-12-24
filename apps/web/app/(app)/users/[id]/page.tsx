@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import EditUser from "@/features/users/components/edit-user";
-import { EditUserSkeleton } from "@/features/users/components/users-skeleton";
+import EditUser from "../_components/edit-user";
+import { EditUserSkeleton } from "../_components/users-skeleton";
 
 export async function generateMetadata({
   params,

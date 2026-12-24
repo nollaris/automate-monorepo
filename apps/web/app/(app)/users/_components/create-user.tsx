@@ -12,7 +12,7 @@ import { userService } from "@/lib/api/users";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import { generateRandomPassword } from "@/lib/password";
 import { copyToClipboard } from "@/lib/clipboard";
-import { createUserSchema, type CreateUserFormValues } from "../schemas/user";
+import { createUserSchema, type CreateUserFormValues } from "../_lib/user";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {

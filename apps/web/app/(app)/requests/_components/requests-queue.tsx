@@ -25,7 +25,7 @@ import {
   VALID_SORTS,
   type RequestScopeFilter,
   type RequestSortOption,
-} from "../types/request-filters";
+} from "../_lib/request-filters";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { UploadModal } from "./upload-modal";
 import { StatusToast } from "@/components/status-toast";

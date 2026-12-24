@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { LogDetail } from "@/features/logs/components/log-detail";
-import { LogDetailSkeleton } from "@/features/logs/components/logs-skeleton";
+import { LogDetail } from "../_components/log-detail";
+import { LogDetailSkeleton } from "../_components/logs-skeleton";
 
 export async function generateMetadata({
   params,

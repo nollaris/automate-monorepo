@@ -6,7 +6,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/providers/auth-provider";
-import { loginSchema, type LoginFormValues } from "../schemas/auth";
+import { loginSchema, type LoginFormValues } from "@/lib/schemas/auth";
 import {
   Card,
   CardContent,

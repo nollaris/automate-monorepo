@@ -2,7 +2,7 @@ import React from "react";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { formatThaiTime } from "@/lib/date";
 import { cn } from "@repo/ui/lib/utils";
-import { getDashboardLatestSync } from "../services/dashboard-service";
+import { getDashboardLatestSync } from "../_lib/dashboard-service";
 
 function getSyncStatusMeta(status: string): {
   dotClass: string;

@@ -1,11 +1,11 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { DashboardOperations } from "@/features/dashboard/components/dashboard-operations";
+import { DashboardOperations } from "./_components/dashboard-operations";
 import {
   DashboardSyncStatusSkeleton,
   DashboardTelemetrySkeleton,
-} from "@/features/dashboard/components/dashboard-skeleton";
-import { DashboardTelemetry } from "@/features/dashboard/components/dashboard-telemetry";
+} from "./_components/dashboard-skeleton";
+import { DashboardTelemetry } from "./_components/dashboard-telemetry";
 
 export const metadata: Metadata = {
   title: "ภาพรวมระบบ",

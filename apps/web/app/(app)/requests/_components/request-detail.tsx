@@ -10,7 +10,7 @@ import { generateRandomPassword } from "@/lib/password";
 import {
   generateUsernameCandidates,
   isMissingOrNoData,
-} from "../utils/username";
+} from "../_lib/username";
 import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types/domain";
 import { useAuth } from "@/providers/auth-provider";
@@ -61,7 +61,7 @@ import {
   isVpnRequest,
   resolveBranchMetadataForRecord,
   shouldCreateAdAccount,
-} from "../utils/adscript";
+} from "../_lib/adscript";
 import {
   AlertTriangle,
   Check,

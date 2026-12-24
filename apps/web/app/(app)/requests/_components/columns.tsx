@@ -18,7 +18,6 @@ export const REQUEST_COLUMN_LABELS: Record<string, string> = {
   hospital: "โรงพยาบาล",
   scope: "สิทธิ์ที่ขอ",
   assignees: "ผู้รับผิดชอบ",
-  status: "สถานะ",
   completed_by_username: "ปิดงานโดย",
   completed_at: "วันที่ปิดงาน",
   created_at: "วันที่สร้าง",
@@ -149,71 +148,6 @@ export function getRequestColumns({
                 @{asg.username}
               </Badge>
             ))}
-          </div>
-        );
-      },
-    },
-    {
-      accessorKey: "status",
-      enableSorting: false,
-      header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="สถานะ" />
-      ),
-      meta: {
-        headerClassName: "text-center",
-        cellClassName: "text-center whitespace-nowrap",
-      },
-      cell: ({ row }) => {
-        const r = row.original;
-        const isCompleted = r.status === "completed";
-        const statusColorClass = isCompleted
-          ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-          : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400";
-        const content = (
-          <>
-            {isCompleted ? (
-              <CheckCircle2 data-icon="inline-start" />
-            ) : (
-              <Clock data-icon="inline-start" />
-            )}
-            {isCompleted ? "เสร็จสิ้น" : "รอดำเนินการ"}
-          </>
-        );
-
-        return (
-          <div onClick={(e) => e.stopPropagation()} className="inline-flex">
-            {canEdit && (!isCompleted || canReopen) ? (
-              <Badge
-                variant="outline"
-                className={`cursor-pointer ${statusColorClass}`}
-                render={
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onRequestStatusChange
-                        ? onRequestStatusChange(r)
-                        : onToggleStatus(r["Ref No"])
-                    }
-                    title={
-                      isCompleted
-                        ? "คลิกเพื่อเปิดคำขอกลับมารอดำเนินการ"
-                        : "คลิกเพื่อยืนยันดำเนินการเสร็จสิ้น"
-                    }
-                    aria-label={
-                      isCompleted
-                        ? `สถานะเสร็จสิ้นสำหรับ ${r["Ref No"]} คลิกเพื่อเปิดใหม่`
-                        : `สถานะรอดำเนินการสำหรับ ${r["Ref No"]} คลิกเพื่อยืนยันเสร็จสิ้น`
-                    }
-                  />
-                }
-              >
-                {content}
-              </Badge>
-            ) : (
-              <Badge variant="outline" className={statusColorClass}>
-                {content}
-              </Badge>
-            )}
           </div>
         );
       },

@@ -21,7 +21,7 @@ import {
 } from "@repo/ui/components/empty";
 import { CopyButton } from "@/components/copy-button";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
-import { getServerAuditLog } from "../services/log-server-service";
+import { getServerAuditLog } from "../_lib/log-server-service";
 
 function serializeDetails(
   val: string | Record<string, unknown> | null,
