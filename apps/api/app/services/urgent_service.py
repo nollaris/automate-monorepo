@@ -19,8 +19,8 @@ from ..core.exceptions import (
 from ..core.urgent_crypto import decrypt_urgent_password, encrypt_urgent_password
 from ..db import urgent as urgent_db
 from ..db.audit import record_audit_log
-from ..db.common import ACCOUNT_TYPE_KEY_MAP, _normalize_req_type
-from ..db.hospitals import match_hospital_ids_for_record
+from ..db.common import ACCOUNT_TYPE_KEY_MAP, _clean_text, _normalize_req_type
+from ..db.hospitals import match_hospital_ids_by_labels
 from ..form_parser import parse_form_pdf
 from . import pdf_storage
 
@@ -76,7 +76,7 @@ def parse_pdf_draft(
     try:
         record = parse_form_pdf(str(temp_path))
         has_any = any(
-            (record.get(k) or "").strip()
+            _clean_text(record.get(k))
             for k in (
                 "ชื่อผู้ขอ (ภาษาไทย)",
                 "ชื่อผู้ขอ (ภาษาอังกฤษ)",
@@ -91,19 +91,20 @@ def parse_pdf_draft(
         logger.warning("Failed to parse urgent PDF draft (file=%s)", info.original_name)
         warnings.append("ไม่สามารถอ่านข้อมูลจากไฟล์ PDF ได้ กรุณากรอกข้อมูลด้วยตนเอง")
 
-    raw_hospital = (record.get("โรงพยาบาล") or "").strip()
+    raw_hospital = _clean_text(record.get("โรงพยาบาล")) or ""
     hospital_labels = [
         lbl.strip() for lbl in raw_hospital.split(",") if lbl.strip() and lbl.strip() != "No Data"
     ]
     hospital_ids: list[int] = []
     if hospital_labels:
         try:
-            hospital_ids = match_hospital_ids_for_record(hospital_labels)
+            hospital_ids = match_hospital_ids_by_labels(hospital_labels)
         except Exception:
+            logger.warning("Failed to auto-match hospitals for urgent PDF (labels=%s)", hospital_labels)
             warnings.append("ไม่สามารถจับคู่ชื่อโรงพยาบาลอัตโนมัติได้ กรุณาเลือกโรงพยาบาลเอง")
 
     account_codes: list[str] = []
-    for key, code in ACCOUNT_TYPE_KEY_MAP.items():
+    for code, key in ACCOUNT_TYPE_KEY_MAP.items():
         val = (record.get(key) or "").strip().upper()
         if val in ("Y", "YES", "1", "TRUE", "✓", "☑"):
             account_codes.append(code)
@@ -115,14 +116,14 @@ def parse_pdf_draft(
         "parsed_ok": parsed_ok,
         "warnings": warnings,
         "req_type": _normalize_req_type(record.get("ประเภทการขอ")),
-        "name_th": (record.get("ชื่อผู้ขอ (ภาษาไทย)") or "").strip(),
-        "name_en": (record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)") or "").strip(),
-        "employee_id": (record.get("รหัสพนักงานผู้ขอ") or "").strip(),
-        "position": (record.get("ตำแหน่ง") or "").strip(),
-        "department_affil": (record.get("สังกัด") or "").strip(),
-        "division": (record.get("ฝ่าย") or "").strip(),
-        "department": (record.get("แผนก") or "").strip(),
-        "additional_info": (record.get("ข้อมูลเพิ่มเติม") or "").strip(),
+        "name_th": _clean_text(record.get("ชื่อผู้ขอ (ภาษาไทย)")) or "",
+        "name_en": _clean_text(record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)")) or "",
+        "employee_id": _clean_text(record.get("รหัสพนักงานผู้ขอ")) or "",
+        "position": _clean_text(record.get("ตำแหน่ง")) or "",
+        "department_affil": _clean_text(record.get("สังกัด")) or "",
+        "division": _clean_text(record.get("ฝ่าย")) or "",
+        "department": _clean_text(record.get("แผนก")) or "",
+        "additional_info": _clean_text(record.get("ข้อมูลเพิ่มเติม")) or "",
         "hospital_ids": hospital_ids,
         "hospital_labels": hospital_labels,
         "account_codes": account_codes,

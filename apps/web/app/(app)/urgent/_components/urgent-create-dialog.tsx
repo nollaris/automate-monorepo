@@ -268,7 +268,10 @@ export function UrgentCreateDialog({
                 type="file"
                 accept=".pdf"
                 className="hidden"
-                onChange={(e) => handleFilePicked(e.target.files?.[0])}
+                onChange={(e) => {
+                  handleFilePicked(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
               />
               <div className="mx-auto mb-2 flex size-9 items-center justify-center rounded-md bg-muted text-primary">
                 <FileText className="size-4.5" />

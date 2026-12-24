@@ -512,3 +512,20 @@ def match_hospital_ids_for_record(
                 matched_pairs.append((hid, f"ref_no:{ref_no}"))
 
     return matched_pairs, unmatched_labels
+
+
+def match_hospital_ids_by_labels(
+    hosp_labels: list[str],
+    dsn: str | None = None,
+) -> list[int]:
+    """Matches extracted hospital labels against active hospitals and returns matched IDs."""
+    if not hosp_labels:
+        return []
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        matched_pairs, _ = match_hospital_ids_for_record(cursor, hosp_labels)
+        return [hid for hid, _ in matched_pairs]
+    finally:
+        conn.close()

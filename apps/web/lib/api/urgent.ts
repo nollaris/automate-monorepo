@@ -179,7 +179,7 @@ export const urgentService = {
     if (params.assignee && params.assignee !== "all") {
       qs.set("assignee", params.assignee);
     }
-    const res = await authFetch(`${API_BASE}/v1/urgent?${qs.toString()}`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent?${qs.toString()}`, {
       signal: params.signal,
     });
     const json = await parseJsonOrThrow<{
@@ -198,7 +198,7 @@ export const urgentService = {
   },
 
   async getById(id: number | string, signal?: AbortSignal): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/${encodeURIComponent(String(id))}`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${encodeURIComponent(String(id))}`, {
       signal,
     });
     const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
@@ -211,7 +211,7 @@ export const urgentService = {
   async parsePdf(file: File): Promise<UrgentPdfParseResult> {
     const formData = new FormData();
     formData.append("pdf_file", file);
-    const res = await authFetch(`${API_BASE}/v1/urgent/parse-pdf`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/parse-pdf`, {
       method: "POST",
       body: formData,
     });
@@ -223,7 +223,7 @@ export const urgentService = {
   },
 
   async create(payload: UrgentCreatePayload): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/v1/urgent`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -236,7 +236,7 @@ export const urgentService = {
   },
 
   async updateStatus(id: number, status: UrgentStatus): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/${id}/status`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ status }),
@@ -251,7 +251,7 @@ export const urgentService = {
   async uploadPdf(id: number, file: File): Promise<UrgentRequestItem> {
     const formData = new FormData();
     formData.append("pdf_file", file);
-    const res = await authFetch(`${API_BASE}/v1/urgent/${id}/pdf`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/pdf`, {
       method: "POST",
       body: formData,
     });
@@ -263,7 +263,7 @@ export const urgentService = {
   },
 
   getPdfUrl(id: number, disposition: "inline" | "attachment" = "attachment"): string {
-    return `${API_BASE}/v1/urgent/${id}/pdf?disposition=${disposition}`;
+    return `${API_BASE}/api/v1/urgent/${id}/pdf?disposition=${disposition}`;
   },
 
   async setPassword(
@@ -271,7 +271,7 @@ export const urgentService = {
     password: string,
     retention_days?: number,
   ): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/${id}/password`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/password`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password, retention_days }),
@@ -284,7 +284,7 @@ export const urgentService = {
   },
 
   async revealPassword(id: number): Promise<UrgentPasswordRevealData> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/${id}/password/reveal`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/password/reveal`, {
       method: "POST",
     });
     const json = await parseJsonOrThrow<{ data: UrgentPasswordRevealData }>(
@@ -295,7 +295,7 @@ export const urgentService = {
   },
 
   async copyPassword(id: number): Promise<UrgentPasswordRevealData> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/${id}/password/copy`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/password/copy`, {
       method: "POST",
     });
     const json = await parseJsonOrThrow<{ data: UrgentPasswordRevealData }>(
@@ -306,7 +306,7 @@ export const urgentService = {
   },
 
   async deletePassword(id: number): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/${id}/password`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/password`, {
       method: "DELETE",
     });
     const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
@@ -317,7 +317,7 @@ export const urgentService = {
   },
 
   async runMatching(): Promise<UrgentMatchRunResult> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/match/run`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/match/run`, {
       method: "POST",
     });
     const json = await parseJsonOrThrow<{ data: UrgentMatchRunResult }>(
@@ -328,7 +328,7 @@ export const urgentService = {
   },
 
   async confirmMatch(id: number, request_id: number): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/${id}/match/confirm`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/match/confirm`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ request_id }),
@@ -341,7 +341,7 @@ export const urgentService = {
   },
 
   async rejectMatch(id: number, request_id: number): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/${id}/match/reject`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/match/reject`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ request_id }),
@@ -354,7 +354,7 @@ export const urgentService = {
   },
 
   async unlinkMatch(id: number): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/v1/urgent/${id}/match`, {
+    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/match`, {
       method: "DELETE",
     });
     const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(

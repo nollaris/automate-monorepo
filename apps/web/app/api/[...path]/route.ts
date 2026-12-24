@@ -28,7 +28,12 @@ function getApiBaseUrl(): string {
 
 function getTimeoutMs(pathSegments: string[]): number {
   const joined = pathSegments.join("/");
-  if (joined.includes("uploads") || joined.includes("exports")) {
+  if (
+    joined.includes("uploads") ||
+    joined.includes("exports") ||
+    joined.includes("urgent/parse-pdf") ||
+    /^v1\/urgent\/[^/]+\/pdf$/.test(joined)
+  ) {
     return 120_000;
   }
   return 30_000;
