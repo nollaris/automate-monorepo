@@ -19,7 +19,7 @@ export function DashboardTelemetrySkeleton() {
       aria-label="กำลังโหลดภาพรวมระบบ"
       className="space-y-6"
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {[0, 1, 2].map((idx) => (
           <div
             key={idx}
@@ -33,19 +33,33 @@ export function DashboardTelemetrySkeleton() {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="space-y-3 rounded-xl border border-border bg-card px-6 py-5">
-          <div className="flex items-center justify-between pb-3 border-b border-border">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-4 w-28" />
+        <div className="min-w-0 space-y-4">
+          <div className="space-y-3 rounded-xl border border-border bg-card px-6 py-5">
+            <div className="flex items-center justify-between border-b border-border pb-3">
+              <Skeleton className="h-5 w-44" />
+              <Skeleton className="h-4 w-28" />
+            </div>
+            {[0, 1, 2, 3, 4, 5].map((idx) => (
+              <Skeleton key={idx} className="h-12 w-full" />
+            ))}
           </div>
-          {[0, 1, 2, 3, 4, 5].map((idx) => (
-            <Skeleton key={idx} className="h-11 w-full" />
-          ))}
+
+          <div className="space-y-4 rounded-xl border border-border bg-card px-6 py-5">
+            <div className="space-y-1.5">
+              <Skeleton className="h-5 w-44" />
+              <Skeleton className="h-3 w-64" />
+            </div>
+            <div className="grid grid-cols-7 items-end gap-2 sm:gap-3">
+              {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
+                <Skeleton key={idx} className="h-28 w-full rounded-t-md" />
+              ))}
+            </div>
+          </div>
         </div>
 
         <div className="space-y-4">
           <div className="space-y-3 rounded-xl border border-border bg-card px-6 py-5">
-            <Skeleton className="h-5 w-32" />
+            <Skeleton className="h-5 w-36" />
             {[0, 1, 2, 3, 4].map((idx) => (
               <Skeleton key={idx} className="h-10 w-full" />
             ))}
@@ -64,9 +78,15 @@ export function DashboardSkeleton() {
       aria-busy="true"
       aria-label="กำลังโหลดหน้าภาพรวมระบบ"
     >
-      <div className="space-y-1.5">
-        <Skeleton className="h-7 w-40" />
-        <Skeleton className="h-4 w-56" />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1.5">
+          <Skeleton className="h-7 w-40" />
+          <Skeleton className="h-4 w-56" />
+        </div>
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-10 w-28" />
+          <Skeleton className="h-10 w-28" />
+        </div>
       </div>
 
       <DashboardTelemetrySkeleton />

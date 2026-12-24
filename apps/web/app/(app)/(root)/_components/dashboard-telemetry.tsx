@@ -1,8 +1,12 @@
 import React from "react";
+import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { AlertTriangle } from "lucide-react";
+import { getServerCurrentUser } from "@/lib/api/server-auth";
 import type { KpiStats } from "@/types/domain";
 import { getDashboardSummary } from "../_lib/dashboard-service";
+import { DailyIntakeChart } from "./daily-intake-chart";
+import { DashboardRetryButton } from "./dashboard-retry-button";
 import { EntitlementMatrix } from "./entitlement-matrix";
 import { RecentRequestsTable } from "./recent-requests-table";
 
@@ -13,7 +17,11 @@ interface DashboardTelemetryProps {
 export async function DashboardTelemetry({
   syncSlot,
 }: DashboardTelemetryProps) {
-  const summaryRes = await getDashboardSummary();
+  const [summaryRes, user] = await Promise.all([
+    getDashboardSummary(),
+    getServerCurrentUser(),
+  ]);
+  const isAdmin = user?.role === "admin";
 
   if (summaryRes.error || !summaryRes.data) {
     return (
@@ -21,7 +29,10 @@ export async function DashboardTelemetry({
         <AlertTriangle />
         <AlertTitle>ไม่สามารถโหลดข้อมูลภาพรวมได้</AlertTitle>
         <AlertDescription>
-          {summaryRes.error || "ดึงข้อมูลสรุปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"}
+          <p>
+            {summaryRes.error || "ดึงข้อมูลสรุปไม่สำเร็จ กรุณาลองใหม่อีกครั้ง"}
+          </p>
+          <DashboardRetryButton />
         </AlertDescription>
       </Alert>
     );
@@ -34,10 +45,9 @@ export async function DashboardTelemetry({
     pending: data.pending ?? 0,
   };
   const recentRecords = data.recent_records ?? [];
-  const pendingRecords = recentRecords.filter((r) => r.status !== "completed");
-  const queueRecords = (
-    pendingRecords.length > 0 ? pendingRecords : recentRecords
-  ).slice(0, 8);
+  const pendingRecords = recentRecords
+    .filter((r) => r.status !== "completed")
+    .slice(0, 8);
 
   const completionPct =
     stats.total > 0 ? Math.round((stats.completed / stats.total) * 100) : 0;
@@ -48,10 +58,13 @@ export async function DashboardTelemetry({
       {/* 3 KPI Cards */}
       <section
         aria-label="สรุปจำนวนคำขอ"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
       >
         {/* Pending Card (Most Prominent) */}
-        <div className="rounded-xl border border-amber-500/40 bg-amber-500/5 px-6 py-5 dark:border-amber-400/35 dark:bg-amber-400/10">
+        <Link
+          href="/requests"
+          className="block rounded-xl border border-amber-500/40 bg-amber-500/5 px-6 py-5 transition-colors hover:border-amber-500/60 hover:bg-amber-500/10 dark:border-amber-400/35 dark:bg-amber-400/10 dark:hover:border-amber-400/55"
+        >
           <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
             รอดำเนินการ
           </p>
@@ -61,10 +74,13 @@ export async function DashboardTelemetry({
           <p className="mt-1 text-xs text-amber-700/80 dark:text-amber-300/80">
             คำขอที่ต้องจัดการ
           </p>
-        </div>
+        </Link>
 
         {/* Completed Card */}
-        <div className="rounded-xl border border-border bg-card px-6 py-5">
+        <Link
+          href="/history"
+          className="block rounded-xl border border-border bg-card px-6 py-5 transition-colors hover:bg-muted/40"
+        >
           <p className="text-sm font-medium text-muted-foreground">
             เสร็จสิ้นแล้ว
           </p>
@@ -74,10 +90,13 @@ export async function DashboardTelemetry({
           <p className="mt-1 text-xs text-muted-foreground">
             {completionPct}% ของคำขอทั้งหมด
           </p>
-        </div>
+        </Link>
 
         {/* Total Card with thin ratio bar */}
-        <div className="flex flex-col justify-between rounded-xl border border-border bg-card px-6 py-5">
+        <Link
+          href="/requests"
+          className="flex flex-col justify-between rounded-xl border border-border bg-card px-6 py-5 transition-colors hover:bg-muted/40"
+        >
           <div>
             <p className="text-sm font-medium text-muted-foreground">
               คำขอทั้งหมด
@@ -104,15 +123,20 @@ export async function DashboardTelemetry({
               />
             )}
           </div>
-        </div>
+        </Link>
       </section>
 
       {/* Main 2-column area */}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <RecentRequestsTable
-          records={queueRecords}
-          pendingCount={stats.pending}
-        />
+        <div className="min-w-0 space-y-4">
+          <RecentRequestsTable
+            records={pendingRecords}
+            pendingCount={stats.pending}
+            totalCount={stats.total}
+            showSyncLink={isAdmin}
+          />
+          <DailyIntakeChart data={data.daily_intake} />
+        </div>
 
         <div className="space-y-4">
           <EntitlementMatrix
