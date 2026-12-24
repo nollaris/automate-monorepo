@@ -8,6 +8,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { LoadingButton } from "@/components/loading-button";
 import { StatusToast } from "@/components/status-toast";
 import { RefCheckAlert } from "./ref-check-alert";
+import { UrgentAdScriptPanel } from "./urgent-ad-script-panel";
 import { hospitalService } from "@/lib/api/hospitals";
 import { urgentService, type UrgentPdfParseResult } from "@/lib/api/urgent";
 import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
@@ -707,6 +708,20 @@ export default function UrgentUploadForm() {
                   </div>
                 </div>
               </div>
+
+              <UrgentAdScriptPanel
+                requestId={requestId}
+                nameTh={nameTh}
+                nameEn={nameEn}
+                employeeId={employeeId}
+                position={position}
+                department={department}
+                division={division}
+                hospitals={hospitals.filter((h) => hospitalIds.includes(h.id))}
+                accountCodes={accountCodes}
+                username={provisionedUsername}
+                password={initialPassword}
+              />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">

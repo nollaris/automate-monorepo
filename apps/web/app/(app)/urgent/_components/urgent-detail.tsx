@@ -12,6 +12,7 @@ import { formatThaiDateTime } from "@/lib/date";
 import { LoadingButton } from "@/components/loading-button";
 import { StatusToast } from "@/components/status-toast";
 import { RefCheckAlert } from "./ref-check-alert";
+import { UrgentAdScriptPanel } from "./urgent-ad-script-panel";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
@@ -1039,6 +1040,22 @@ export default function UrgentDetail() {
                 บันทึก
               </Button>
             </form>
+
+            <div className="pt-2">
+              <UrgentAdScriptPanel
+                requestId={item.request_id}
+                nameTh={item.name_th}
+                nameEn={item.name_en}
+                employeeId={item.employee_id}
+                position={item.position}
+                department={item.department}
+                division={item.division}
+                hospitals={item.hospitals}
+                accountCodes={item.accounts.map((a) => a.code)}
+                username={item.provisioned_username}
+                password={revealedPassword ?? newPassword}
+              />
+            </div>
           </div>
         )}
       </section>

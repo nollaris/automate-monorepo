@@ -11,6 +11,7 @@ import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
 import { LoadingButton } from "@/components/loading-button";
 import { StatusToast } from "@/components/status-toast";
 import { RefCheckAlert } from "./ref-check-alert";
+import { UrgentAdScriptPanel } from "./urgent-ad-script-panel";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
@@ -420,6 +421,20 @@ export default function UrgentNewForm() {
               </div>
             </div>
           </div>
+
+          <UrgentAdScriptPanel
+            requestId={requestId}
+            nameTh={nameTh}
+            nameEn={nameEn}
+            employeeId={employeeId}
+            position={position}
+            department={department}
+            division={division}
+            hospitals={hospitals.filter((h) => hospitalIds.includes(h.id))}
+            accountCodes={accountCodes}
+            username={provisionedUsername}
+            password={initialPassword}
+          />
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
