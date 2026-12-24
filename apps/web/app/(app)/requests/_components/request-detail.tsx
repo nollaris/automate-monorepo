@@ -819,43 +819,6 @@ export default function RequestDetailPage({
         </CardContent>
       </Card>
 
-      {/* Card 3: Collapsible Status History (Automate Audit Trails) */}
-      <Card className="gap-0 overflow-hidden py-0">
-        <button
-          type="button"
-          onClick={() => setIsStatusHistoryOpen((prev) => !prev)}
-          aria-expanded={isStatusHistoryOpen}
-          className="flex w-full items-center justify-between gap-2 px-5 py-4 text-left transition-colors hover:bg-muted/40"
-        >
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              ประวัติสถานะ
-            </h2>
-            {!auditTrailsLoading && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                {auditTrails.length}
-              </span>
-            )}
-          </div>
-          <ChevronDown
-            className={cn(
-              "size-4 text-muted-foreground transition-transform duration-200",
-              isStatusHistoryOpen && "rotate-180",
-            )}
-          />
-        </button>
-
-        {isStatusHistoryOpen && (
-          <CardContent className="border-t border-border p-5">
-            <AuditTrailCard
-              auditTrails={auditTrails}
-              isLoading={auditTrailsLoading}
-              embedded
-            />
-          </CardContent>
-        )}
-      </Card>
-
       {/* Bottom Section: Account Provisioning Credentials */}
 
       <Card>
@@ -1051,6 +1014,43 @@ export default function RequestDetailPage({
           </CardContent>
         </Card>
       </Tabs>
+
+      {/* Collapsible Status History (Automate Audit Trails) */}
+      <Card className="w-full gap-0 overflow-hidden py-0">
+        <button
+          type="button"
+          onClick={() => setIsStatusHistoryOpen((prev) => !prev)}
+          aria-expanded={isStatusHistoryOpen}
+          className="flex w-full items-center justify-between gap-2 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-semibold text-foreground">
+              ประวัติสถานะ
+            </h2>
+            {!auditTrailsLoading && (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                {auditTrails.length}
+              </span>
+            )}
+          </div>
+          <ChevronDown
+            className={cn(
+              "size-4 text-muted-foreground transition-transform duration-200",
+              isStatusHistoryOpen && "rotate-180",
+            )}
+          />
+        </button>
+
+        {isStatusHistoryOpen && (
+          <CardContent className="border-t border-border p-4 sm:p-5">
+            <AuditTrailCard
+              auditTrails={auditTrails}
+              isLoading={auditTrailsLoading}
+              embedded
+            />
+          </CardContent>
+        )}
+      </Card>
 
       <StatusConfirmModal
         record={record}
