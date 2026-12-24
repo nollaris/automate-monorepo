@@ -7,6 +7,10 @@ import {
   isMissingOrNoData,
   toPowerShellLiteral,
 } from "./adscript.ts";
+import {
+  generateAdScript as generateHistoryAdScript,
+  generateEmailScript as generateHistoryEmailScript,
+} from "../../history/_lib/adscript.ts";
 
 function resolveDepartment(record) {
   return (
@@ -226,6 +230,62 @@ describe("adscript generation and PowerShell escaping", () => {
       emailScript.includes(
         "$user.Put('description', 'จอห์น '' ; Remove-Item C:\\ -Force $(whoami)')",
       ),
+    );
+  });
+
+  it("tracks userCreated, failedGroups, PartialSuccess, and colored output in AD script", () => {
+    const { ad } = generateAll(baseRecord);
+
+    assert.match(ad, /\$userCreated = \$false/);
+    assert.match(ad, /\$failedGroups = @\(\)/);
+    assert.match(ad, /New-ADUser @userParams -ErrorAction Stop\n\s+\$userCreated = \$true/);
+    assert.match(ad, /if \(\$userCreated\)/);
+    assert.match(ad, /\$failedGroups \+= 'Proxy-General'/);
+    assert.match(ad, /\$result\.status = 'PartialSuccess'/);
+    assert.match(ad, /\$result\.status = 'Success'/);
+    assert.match(ad, /'Success'\s+\{\s*'Green'\s*\}/);
+    assert.match(ad, /'PartialSuccess'\s+\{\s*'Yellow'\s*\}/);
+    assert.match(ad, /default\s+\{\s*'Red'\s*\}/);
+    assert.match(
+      ad,
+      /Write-Host \(\$result \| ConvertTo-Json -Compress -Depth 3\) -ForegroundColor \$outputColor/,
+    );
+  });
+
+  it("fixes inverted status guard, resets searcher, and outputs colored status in Email script", () => {
+    const { email } = generateAll(baseRecord);
+
+    assert.ok(
+      !email.includes("$userCreated -and $result.status -ne 'Failed'"),
+      "Email script must not skip group assignment/Success when try succeeds",
+    );
+    assert.match(email, /\$configFailed = \$false/);
+    assert.match(email, /\$groupError = \$false/);
+    assert.match(email, /if \(\$userCreated\) \{\n\s+try \{\n\s+\$groupEntries = @\(/);
+    assert.match(email, /foreach \(\$entry in \$groupEntries\) \{\n\s+\$searcher = \$null/);
+    assert.match(email, /\$result\.status = 'Success'/);
+    assert.match(email, /'Success'\s+\{\s*'Green'\s*\}/);
+    assert.match(email, /'PartialSuccess'\s+\{\s*'Yellow'\s*\}/);
+    assert.match(email, /default\s+\{\s*'Red'\s*\}/);
+    assert.match(
+      email,
+      /Write-Host \(\$result \| ConvertTo-Json -Compress -Depth 3\) -ForegroundColor \$outputColor/,
+    );
+  });
+
+  it("keeps history and requests adscript generators in sync", () => {
+    const params = {
+      record: baseRecord,
+      username: "somchai_jai",
+      displayName: baseRecord["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
+      department: resolveDepartment(baseRecord),
+      password: "Password@1",
+    };
+
+    assert.equal(generateHistoryAdScript(params), generateAdScript(params));
+    assert.equal(
+      generateHistoryEmailScript(params),
+      generateEmailScript(params),
     );
   });
 });
