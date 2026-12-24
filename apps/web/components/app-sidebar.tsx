@@ -37,7 +37,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const navItems: NavItem[] = [
     {
-      title: "ภาพรวม",
+      title: "แดชบอร์ด",
       url: "/",
       icon: LayoutDashboard,
       exact: true,
