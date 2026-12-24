@@ -244,3 +244,46 @@ def test_post_sync_match_by_request_id_without_employee_id(isolated_postgres_db)
     data = get_res.json()["data"]
     assert data["match_status"] == "matched"
     assert data["matched_request_id"] == portal_req_id
+
+
+def test_create_urgent_with_email_and_initial_password(isolated_postgres_db):
+    client = TestClient(app)
+    headers = _login_admin(client)
+
+    create_res = client.post(
+        "/api/v1/urgent",
+        headers=headers,
+        json={
+            "req_type": "ขอ Username",
+            "name_th": "นายทดสอบ อีเมล",
+            "employee_id": "112233",
+            "provisioned_username": "test_email",
+            "provisioned_email": "test.email@phyathai.com",
+            "password": "InitPassword#2026",
+            "hospital_ids": [],
+            "account_codes": ["AD", "EMAIL"],
+        },
+    )
+    assert create_res.status_code == 200, create_res.text
+    created = create_res.json()["data"]
+    assert created["provisioned_username"] == "test_email"
+    assert created["provisioned_email"] == "test.email@phyathai.com"
+    assert created["has_password"] is True
+    assert created["password_expires_at"]
+    assert "password" not in created
+
+    urgent_id = created["id"]
+    reveal_res = client.post(
+        f"/api/v1/urgent/{urgent_id}/password/reveal",
+        headers=headers,
+    )
+    assert reveal_res.status_code == 200, reveal_res.text
+    assert reveal_res.json()["data"]["password"] == "InitPassword#2026"
+
+    patch_res = client.patch(
+        f"/api/v1/urgent/{urgent_id}",
+        headers=headers,
+        json={"provisioned_email": "updated.email@phyathai.com"},
+    )
+    assert patch_res.status_code == 200, patch_res.text
+    assert patch_res.json()["data"]["provisioned_email"] == "updated.email@phyathai.com"

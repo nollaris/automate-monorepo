@@ -255,6 +255,7 @@ def _hydrate_urgent_rows(
                 "division": r.get("division"),
                 "department": r.get("department"),
                 "provisioned_username": r.get("provisioned_username"),
+                "provisioned_email": r.get("provisioned_email"),
                 "additional_info": r.get("additional_info"),
                 "status": r["status"],
                 "match_status": r["match_status"],
@@ -292,7 +293,7 @@ def _base_select_columns() -> str:
     return """
         ur.id, ur.urgent_code, ur.request_id, ur.req_type, ur.name_th, ur.name_en,
         ur.employee_id, ur.position, ur.department_affil, ur.division, ur.department,
-        ur.provisioned_username, ur.additional_info, ur.status, ur.match_status,
+        ur.provisioned_username, ur.provisioned_email, ur.additional_info, ur.status, ur.match_status,
         ur.matched_request_id, ur.matched_at, ur.matched_by,
         ur.pdf_storage_key, ur.pdf_original_name, ur.pdf_size_bytes, ur.pdf_uploaded_at,
         (ur.password_ciphertext IS NOT NULL) AS has_password,
@@ -388,6 +389,7 @@ def create_urgent_request(
         division = _clean_text(normalize_thai_text(payload.get("division") or ""))
         department = _clean_text(normalize_thai_text(payload.get("department") or ""))
         provisioned_username = _clean_text(payload.get("provisioned_username"))
+        provisioned_email = _clean_text(payload.get("provisioned_email"))
         additional_info = _clean_text(
             normalize_thai_text(payload.get("additional_info") or "")
         )
@@ -403,14 +405,14 @@ def create_urgent_request(
             INSERT INTO public.urgent_requests (
                 urgent_code, request_id, req_type, name_th, name_en, employee_id, employee_id_norm,
                 position, department_affil, division, department,
-                provisioned_username, additional_info, status, match_status,
+                provisioned_username, provisioned_email, additional_info, status, match_status,
                 pdf_storage_key, pdf_original_name, pdf_size_bytes, pdf_sha256, pdf_uploaded_at,
                 created_by
             )
             VALUES (
                 %s, %s, %s, %s, %s, %s, %s,
                 %s, %s, %s, %s,
-                %s, %s, 'pending', 'unmatched',
+                %s, %s, %s, 'pending', 'unmatched',
                 %s, %s, %s, %s, %s,
                 %s
             )
@@ -429,6 +431,7 @@ def create_urgent_request(
                 division,
                 department,
                 provisioned_username,
+                provisioned_email,
                 additional_info,
                 pdf_storage_key,
                 pdf_original_name,
@@ -573,9 +576,10 @@ def list_urgent_requests(
                 "(ur.urgent_code ILIKE %s OR COALESCE(ur.request_id, '') ILIKE %s "
                 "OR COALESCE(ur.name_th, '') ILIKE %s "
                 "OR COALESCE(ur.name_en, '') ILIKE %s OR COALESCE(ur.employee_id, '') ILIKE %s "
-                "OR COALESCE(ur.provisioned_username, '') ILIKE %s)"
+                "OR COALESCE(ur.provisioned_username, '') ILIKE %s "
+                "OR COALESCE(ur.provisioned_email, '') ILIKE %s)"
             )
-            params.extend([term] * 6)
+            params.extend([term] * 7)
 
         if status_filter and status_filter != "all":
             conditions.append("ur.status = %s")
@@ -759,6 +763,9 @@ def update_urgent_request(
         if "provisioned_username" in payload:
             updates.append("provisioned_username = %s")
             params.append(_clean_text(payload["provisioned_username"]))
+        if "provisioned_email" in payload:
+            updates.append("provisioned_email = %s")
+            params.append(_clean_text(payload["provisioned_email"]))
         if "additional_info" in payload:
             updates.append("additional_info = %s")
             params.append(

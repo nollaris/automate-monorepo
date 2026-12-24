@@ -27,7 +27,10 @@ import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Eye,
+  EyeOff,
   FileText,
+  KeyRound,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -81,6 +84,9 @@ export default function UrgentUploadForm() {
   const [division, setDivision] = useState("");
   const [department, setDepartment] = useState("");
   const [provisionedUsername, setProvisionedUsername] = useState("");
+  const [provisionedEmail, setProvisionedEmail] = useState("");
+  const [initialPassword, setInitialPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [additionalInfo, setAdditionalInfo] = useState("");
   const [hospitalIds, setHospitalIds] = useState<number[]>([]);
   const [accountCodes, setAccountCodes] = useState<string[]>([]);
@@ -112,6 +118,9 @@ export default function UrgentUploadForm() {
     setDivision("");
     setDepartment("");
     setProvisionedUsername("");
+    setProvisionedEmail("");
+    setInitialPassword("");
+    setShowPassword(false);
     setAdditionalInfo("");
     setHospitalIds([]);
     setAccountCodes([]);
@@ -166,6 +175,8 @@ export default function UrgentUploadForm() {
         division: division.trim() || null,
         department: department.trim() || null,
         provisioned_username: provisionedUsername.trim() || null,
+        provisioned_email: provisionedEmail.trim() || null,
+        password: initialPassword.trim() ? initialPassword : null,
         additional_info: additionalInfo.trim() || null,
         hospital_ids: hospitalIds,
         account_codes: accountCodes,
@@ -561,17 +572,6 @@ export default function UrgentUploadForm() {
                   className="h-9 text-xs"
                 />
               </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="urgent-upload-username" className="text-xs">
-                  Username ที่สร้าง (ถ้ามี)
-                </Label>
-                <Input
-                  id="urgent-upload-username"
-                  value={provisionedUsername}
-                  onChange={(e) => setProvisionedUsername(e.target.value)}
-                  className="h-9 font-mono text-xs"
-                />
-              </div>
             </div>
 
             <div className="space-y-2">
@@ -638,6 +638,75 @@ export default function UrgentUploadForm() {
                 rows={3}
                 className="text-xs"
               />
+            </div>
+
+            <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+              <div className="space-y-0.5">
+                <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <KeyRound className="size-3.5 text-primary" />
+                  ข้อมูลบัญชีที่สร้าง (ถ้ามี)
+                </h2>
+                <p className="text-[11px] text-muted-foreground">
+                  รหัสผ่านจะถูกเข้ารหัสด้วย AES-256-GCM และลบอัตโนมัติตามกำหนดเวลา
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="urgent-upload-username" className="text-xs">
+                    Username ที่สร้าง
+                  </Label>
+                  <Input
+                    id="urgent-upload-username"
+                    value={provisionedUsername}
+                    onChange={(e) => setProvisionedUsername(e.target.value)}
+                    placeholder="เช่น somchai_j"
+                    className="h-9 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="urgent-upload-email" className="text-xs">
+                    Email ที่สร้าง
+                  </Label>
+                  <Input
+                    id="urgent-upload-email"
+                    type="email"
+                    value={provisionedEmail}
+                    onChange={(e) => setProvisionedEmail(e.target.value)}
+                    placeholder="e.g. somchai.j@phyathai.com"
+                    className="h-9 font-mono text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="urgent-upload-password" className="text-xs">
+                    Password (รหัสผ่านชั่วคราว)
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="urgent-upload-password"
+                      type={showPassword ? "text" : "password"}
+                      value={initialPassword}
+                      onChange={(e) => setInitialPassword(e.target.value)}
+                      placeholder="ระบุรหัสผ่านชั่วคราว (เว้นว่างได้)"
+                      autoComplete="new-password"
+                      className="h-9 pr-10 font-mono text-xs"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                      className="absolute top-1/2 right-1.5 -translate-y-1/2"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-3.5" />
+                      ) : (
+                        <Eye className="size-3.5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">

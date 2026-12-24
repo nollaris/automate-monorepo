@@ -139,7 +139,12 @@ def parse_pdf_draft(
     return result
 
 
-def create_urgent(payload: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
+def create_urgent(
+    payload: dict[str, Any],
+    user: dict[str, Any],
+    *,
+    initial_password: str | None = None,
+) -> dict[str, Any]:
     pdf_meta: dict[str, Any] | None = None
     temp_token = (payload.get("pdf_temp_token") or "").strip()
     if temp_token:
@@ -170,6 +175,8 @@ def create_urgent(payload: dict[str, Any], user: dict[str, Any]) -> dict[str, An
             "auto_matched": created.get("match_status") == "matched",
         },
     )
+    if initial_password and initial_password.strip():
+        created = set_password(created["id"], initial_password, user)
     return created
 
 

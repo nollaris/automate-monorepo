@@ -104,7 +104,14 @@ def create_urgent_request(
     payload: UrgentCreatePayload,
     current_user: dict[str, Any] = Depends(require_role("admin", "operator")),
 ):
-    item = urgent_service.create_urgent(payload.model_dump(), current_user)
+    raw_password = (
+        payload.password.get_secret_value() if payload.password is not None else None
+    )
+    item = urgent_service.create_urgent(
+        payload.model_dump(exclude={"password"}),
+        current_user,
+        initial_password=raw_password,
+    )
     return api_success(data=UrgentRequestItem(**item))
 
 

@@ -6660,6 +6660,31 @@
             ],
             "title": "Provisioned Username"
           },
+          "provisioned_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Email"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "format": "password",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
           "additional_info": {
             "anyOf": [
               {
@@ -7301,6 +7326,17 @@
             ],
             "title": "Provisioned Username"
           },
+          "provisioned_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Email"
+          },
           "additional_info": {
             "anyOf": [
               {
@@ -7663,6 +7699,17 @@
               }
             ],
             "title": "Provisioned Username"
+          },
+          "provisioned_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Email"
           },
           "additional_info": {
             "anyOf": [

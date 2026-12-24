@@ -703,6 +703,7 @@ def _init_db_locked(dsn: str) -> None:
                 division              TEXT,
                 department            TEXT,
                 provisioned_username  TEXT,
+                provisioned_email     TEXT,
                 additional_info       TEXT,
                 status                TEXT NOT NULL DEFAULT 'pending',
                 match_status          TEXT NOT NULL DEFAULT 'unmatched',
@@ -763,6 +764,9 @@ def _init_db_locked(dsn: str) -> None:
         )
         cursor.execute(
             "ALTER TABLE public.urgent_requests ADD COLUMN IF NOT EXISTS request_id TEXT"
+        )
+        cursor.execute(
+            "ALTER TABLE public.urgent_requests ADD COLUMN IF NOT EXISTS provisioned_email TEXT"
         )
         cursor.execute(
             """

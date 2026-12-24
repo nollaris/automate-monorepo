@@ -91,6 +91,7 @@ export default function UrgentDetail() {
   const [editDivision, setEditDivision] = useState("");
   const [editDepartment, setEditDepartment] = useState("");
   const [editProvisionedUsername, setEditProvisionedUsername] = useState("");
+  const [editProvisionedEmail, setEditProvisionedEmail] = useState("");
   const [editAdditionalInfo, setEditAdditionalInfo] = useState("");
   const [editHospitalIds, setEditHospitalIds] = useState<number[]>([]);
   const [editAccountCodes, setEditAccountCodes] = useState<string[]>([]);
@@ -115,6 +116,7 @@ export default function UrgentDetail() {
     setEditDivision(current.division || "");
     setEditDepartment(current.department || "");
     setEditProvisionedUsername(current.provisioned_username || "");
+    setEditProvisionedEmail(current.provisioned_email || "");
     setEditAdditionalInfo(current.additional_info || "");
     setEditHospitalIds(current.hospitals.map((h) => h.id));
     setEditAccountCodes(current.accounts.map((a) => a.code));
@@ -173,6 +175,7 @@ export default function UrgentDetail() {
         division: editDivision.trim() || null,
         department: editDepartment.trim() || null,
         provisioned_username: editProvisionedUsername.trim() || null,
+        provisioned_email: editProvisionedEmail.trim() || null,
         additional_info: editAdditionalInfo.trim() || null,
         hospital_ids: editHospitalIds,
         account_codes: editAccountCodes,
@@ -510,19 +513,6 @@ export default function UrgentDetail() {
                       className="h-9 text-xs"
                     />
                   </div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <Label htmlFor="urgent-edit-username" className="text-xs">
-                      Username ที่สร้าง
-                    </Label>
-                    <Input
-                      id="urgent-edit-username"
-                      value={editProvisionedUsername}
-                      onChange={(e) =>
-                        setEditProvisionedUsername(e.target.value)
-                      }
-                      className="h-9 font-mono text-xs"
-                    />
-                  </div>
                 </div>
 
                 <div className="space-y-2">
@@ -596,6 +586,46 @@ export default function UrgentDetail() {
                   />
                 </div>
 
+                <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <KeyRound className="size-3.5 text-primary" />
+                    ข้อมูลบัญชีที่สร้าง (ถ้ามี)
+                  </h3>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="urgent-edit-username" className="text-xs">
+                        Username ที่สร้าง
+                      </Label>
+                      <Input
+                        id="urgent-edit-username"
+                        value={editProvisionedUsername}
+                        onChange={(e) =>
+                          setEditProvisionedUsername(e.target.value)
+                        }
+                        className="h-9 font-mono text-xs"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="urgent-edit-email" className="text-xs">
+                        Email ที่สร้าง
+                      </Label>
+                      <Input
+                        id="urgent-edit-email"
+                        type="email"
+                        value={editProvisionedEmail}
+                        onChange={(e) =>
+                          setEditProvisionedEmail(e.target.value)
+                        }
+                        placeholder="e.g. somchai.j@phyathai.com"
+                        className="h-9 font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    รหัสผ่านชั่วคราวสามารถจัดการได้ที่ส่วนด้านล่างสุดของหน้านี้
+                  </p>
+                </div>
+
                 <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
                   <Button
                     type="button"
@@ -649,6 +679,12 @@ export default function UrgentDetail() {
                   <dt className="text-muted-foreground">Username ที่สร้าง</dt>
                   <dd className="mt-0.5 font-mono text-foreground">
                     {item.provisioned_username || "-"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Email ที่สร้าง</dt>
+                  <dd className="mt-0.5 font-mono text-foreground">
+                    {item.provisioned_email || "-"}
                   </dd>
                 </div>
                 <div>
@@ -874,117 +910,138 @@ export default function UrgentDetail() {
               </>
             )}
           </section>
-
-          <section className="space-y-3 rounded-xl border border-border bg-card p-5">
-            <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <KeyRound className="size-4 text-primary" />
-              รหัสผ่านชั่วคราว (AES-256-GCM)
-            </h2>
-
-            {!canEdit ? (
-              <p className="text-xs text-muted-foreground">
-                คุณไม่มีสิทธิ์เข้าถึงรหัสผ่านของงานเร่งด่วน
-              </p>
-            ) : (
-              <div className="space-y-3 text-xs">
-                {item.has_password ? (
-                  <>
-                    <div className="rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-sm">
-                      {revealedPassword ?? "••••••••••••"}
-                    </div>
-                    {item.password_expires_at && (
-                      <p className="text-[11px] text-muted-foreground">
-                        ลบอัตโนมัติ: {formatThaiDateTime(item.password_expires_at)}
-                      </p>
-                    )}
-                    <div className="flex flex-wrap gap-1.5">
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        disabled={revealPwMutation.isPending}
-                        onClick={() => {
-                          if (revealedPassword) {
-                            setRevealedPassword(null);
-                          } else {
-                            revealPwMutation.mutate();
-                          }
-                        }}
-                      >
-                        {revealedPassword ? (
-                          <>
-                            <EyeOff data-icon="inline-start" />
-                            ซ่อน
-                          </>
-                        ) : (
-                          <>
-                            <Eye data-icon="inline-start" />
-                            ดู
-                          </>
-                        )}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="outline"
-                        disabled={copyPwMutation.isPending}
-                        onClick={() => copyPwMutation.mutate()}
-                      >
-                        <Copy data-icon="inline-start" />
-                        คัดลอก
-                      </Button>
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="ghost"
-                        className="text-destructive hover:text-destructive"
-                        disabled={deletePwMutation.isPending}
-                        onClick={() => deletePwMutation.mutate()}
-                      >
-                        <Trash2 data-icon="inline-start" />
-                        ลบ
-                      </Button>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-muted-foreground">
-                    {item.password_purged_at
-                      ? `ลบรหัสผ่านแล้วเมื่อ ${formatThaiDateTime(item.password_purged_at)}`
-                      : "ยังไม่ได้ตั้งรหัสผ่าน"}
-                  </p>
-                )}
-
-                <form
-                  className="flex gap-1.5 border-t border-border pt-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    if (!newPassword.trim()) return;
-                    setPwMutation.mutate(newPassword);
-                  }}
-                >
-                  <Input
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder={
-                      item.has_password ? "ตั้งรหัสผ่านใหม่..." : "ระบุรหัสผ่านชั่วคราว..."
-                    }
-                    autoComplete="new-password"
-                    className="h-8 text-xs"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={!newPassword.trim() || setPwMutation.isPending}
-                  >
-                    บันทึก
-                  </Button>
-                </form>
-              </div>
-            )}
-          </section>
         </div>
       </div>
+
+      {/* Bottom section: Account Credentials (Username, Email, Encrypted Password) */}
+      <section className="space-y-4 rounded-xl border border-border bg-card p-5">
+        <div className="space-y-1">
+          <h2 className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+            <KeyRound className="size-4 text-primary" />
+            ข้อมูลบัญชีที่สร้างและรหัสผ่านชั่วคราว (AES-256-GCM)
+          </h2>
+          <p className="text-[11px] text-muted-foreground">
+            รหัสผ่านจะถูกเข้ารหัสด้วย AES-256-GCM และลบอัตโนมัติตามกำหนดเวลา
+          </p>
+        </div>
+
+        <dl className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground">Username ที่สร้าง</dt>
+            <dd className="mt-0.5 font-mono font-medium text-foreground">
+              {item.provisioned_username || "-"}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Email ที่สร้าง</dt>
+            <dd className="mt-0.5 font-mono font-medium text-foreground">
+              {item.provisioned_email || "-"}
+            </dd>
+          </div>
+        </dl>
+
+        {!canEdit ? (
+          <p className="text-xs text-muted-foreground">
+            คุณไม่มีสิทธิ์เข้าถึงรหัสผ่านของงานเร่งด่วน
+          </p>
+        ) : (
+          <div className="space-y-3 border-t border-border pt-4 text-xs">
+            {item.has_password ? (
+              <>
+                <div className="rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-sm">
+                  {revealedPassword ?? "••••••••••••"}
+                </div>
+                {item.password_expires_at && (
+                  <p className="text-[11px] text-muted-foreground">
+                    ลบอัตโนมัติ: {formatThaiDateTime(item.password_expires_at)}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={revealPwMutation.isPending}
+                    onClick={() => {
+                      if (revealedPassword) {
+                        setRevealedPassword(null);
+                      } else {
+                        revealPwMutation.mutate();
+                      }
+                    }}
+                  >
+                    {revealedPassword ? (
+                      <>
+                        <EyeOff data-icon="inline-start" />
+                        ซ่อน
+                      </>
+                    ) : (
+                      <>
+                        <Eye data-icon="inline-start" />
+                        ดู
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    disabled={copyPwMutation.isPending}
+                    onClick={() => copyPwMutation.mutate()}
+                  >
+                    <Copy data-icon="inline-start" />
+                    คัดลอก
+                  </Button>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="ghost"
+                    className="text-destructive hover:text-destructive"
+                    disabled={deletePwMutation.isPending}
+                    onClick={() => deletePwMutation.mutate()}
+                  >
+                    <Trash2 data-icon="inline-start" />
+                    ลบ
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <p className="text-muted-foreground">
+                {item.password_purged_at
+                  ? `ลบรหัสผ่านแล้วเมื่อ ${formatThaiDateTime(item.password_purged_at)}`
+                  : "ยังไม่ได้ตั้งรหัสผ่าน"}
+              </p>
+            )}
+
+            <form
+              className="flex gap-1.5 border-t border-border pt-3 sm:max-w-md"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newPassword.trim()) return;
+                setPwMutation.mutate(newPassword);
+              }}
+            >
+              <Input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder={
+                  item.has_password ? "ตั้งรหัสผ่านใหม่..." : "ระบุรหัสผ่านชั่วคราว..."
+                }
+                autoComplete="new-password"
+                className="h-8 text-xs"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                disabled={!newPassword.trim() || setPwMutation.isPending}
+              >
+                บันทึก
+              </Button>
+            </form>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

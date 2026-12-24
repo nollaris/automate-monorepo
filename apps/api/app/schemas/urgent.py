@@ -67,6 +67,7 @@ class UrgentRequestItem(BaseModel):
     division: str | None = None
     department: str | None = None
     provisioned_username: str | None = None
+    provisioned_email: str | None = None
     additional_info: str | None = None
     status: UrgentStatus
     match_status: UrgentMatchStatus
@@ -124,6 +125,8 @@ class UrgentCreatePayload(BaseModel):
     division: str | None = None
     department: str | None = None
     provisioned_username: str | None = None
+    provisioned_email: str | None = None
+    password: SecretStr | None = Field(default=None, max_length=256)
     additional_info: str | None = None
     hospital_ids: list[int] = Field(default_factory=list)
     account_codes: list[str] = Field(default_factory=list)
@@ -143,6 +146,7 @@ class UrgentUpdatePayload(BaseModel):
     division: str | None = None
     department: str | None = None
     provisioned_username: str | None = None
+    provisioned_email: str | None = None
     additional_info: str | None = None
     hospital_ids: list[int] | None = None
     account_codes: list[str] | None = None

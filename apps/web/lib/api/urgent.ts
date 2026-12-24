@@ -62,6 +62,7 @@ export interface UrgentRequestItem {
   division?: string | null;
   department?: string | null;
   provisioned_username?: string | null;
+  provisioned_email?: string | null;
   additional_info?: string | null;
   status: UrgentStatus;
   match_status: UrgentMatchStatus;
@@ -119,6 +120,8 @@ export interface UrgentCreatePayload {
   division?: string | null;
   department?: string | null;
   provisioned_username?: string | null;
+  provisioned_email?: string | null;
+  password?: string | null;
   additional_info?: string | null;
   hospital_ids: number[];
   account_codes: string[];
@@ -138,6 +141,7 @@ export interface UrgentUpdatePayload {
   division?: string | null;
   department?: string | null;
   provisioned_username?: string | null;
+  provisioned_email?: string | null;
   additional_info?: string | null;
   hospital_ids?: number[] | null;
   account_codes?: string[] | null;
