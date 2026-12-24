@@ -1,9 +1,9 @@
 """Request writes, assignments, status transitions, and audit trails."""
 
 import csv
-import hashlib
 import io
 import json
+import logging
 import re
 import uuid
 from collections.abc import Iterator
@@ -20,34 +20,14 @@ from .common import (
     _normalize_req_type,
 )
 from .connection import ensure_db_initialized, get_db_connection
+from .hospitals import (
+    _hospital_lookup_candidates,  # noqa: F401
+    match_hospital_ids_for_record,
+)
 from .request_queries import _hydrate_requests
 from .security import compute_citizen_id_hmac, encrypt_citizen_id
 
-
-def _infer_hospital_group(label: str) -> str:
-    low = label.lower()
-    if ("พญาไท" in label and "พหล" in label) or "ประสิทธิ" in label:
-        return "prasit"
-    if "พญาไท" in label or "phyathai" in low:
-        return "phyathai"
-    if "เปาโล" in label or "paolo" in low:
-        return "paolo"
-    return "other"
-
-
-def _hospital_lookup_candidates(label: str) -> list[str]:
-    """Returns normalized Thai hospital name variants (โรงพยาบาล <-> รพ.) for lookup."""
-    clean = label.strip()
-    candidates = [clean]
-    if clean.startswith("โรงพยาบาล"):
-        rest = clean.removeprefix("โรงพยาบาล").lstrip()
-        if rest:
-            candidates.extend([f"รพ. {rest}", f"รพ.{rest}"])
-    elif clean.startswith("รพ."):
-        rest = clean.removeprefix("รพ.").lstrip()
-        if rest:
-            candidates.extend([f"รพ. {rest}", f"โรงพยาบาล{rest}", f"โรงพยาบาล {rest}"])
-    return list(dict.fromkeys(candidates))
+logger = logging.getLogger(__name__)
 
 
 def _save_or_update_record_in_tx(
@@ -144,43 +124,27 @@ def _save_or_update_record_in_tx(
     req_row = cursor.fetchone()
     request_id = req_row["id"]
 
-    # Sync M:N hospitals
+    # Sync M:N hospitals (never auto-create unknown hospital sites)
     cursor.execute(
         "DELETE FROM public.request_hospitals WHERE request_id = %s", (request_id,)
     )
-    for label in dict.fromkeys(hosp_labels):
-        candidates = _hospital_lookup_candidates(label)
-        cursor.execute(
-            """
-            SELECT id FROM public.hospitals
-            WHERE name_th = ANY(%s) OR code = upper(%s)
-            LIMIT 1
-            """,
-            (candidates, label),
+    matched_hospitals, unmatched_labels = match_hospital_ids_for_record(
+        cursor, hosp_labels, ref_no=ref_no
+    )
+    if unmatched_labels:
+        logger.warning(
+            "Skipping unmatched hospital label(s) for ref_no=%s: %s",
+            ref_no,
+            unmatched_labels,
         )
-        hosp_row = cursor.fetchone()
-        if not hosp_row:
-            auto_code = (
-                "AUTO_" + hashlib.md5(label.encode("utf-8")).hexdigest()[:8].upper()
-            )
-            cursor.execute(
-                """
-                INSERT INTO public.hospitals (code, name_th, hospital_group)
-                VALUES (%s, %s, %s)
-                ON CONFLICT (name_th) DO UPDATE SET name_th = EXCLUDED.name_th
-                RETURNING id
-                """,
-                (auto_code, label, _infer_hospital_group(label)),
-            )
-            hosp_row = cursor.fetchone()
-
+    for hospital_id, raw_label in matched_hospitals:
         cursor.execute(
             """
             INSERT INTO public.request_hospitals (request_id, hospital_id, raw_label)
             VALUES (%s, %s, %s)
             ON CONFLICT (request_id, hospital_id) DO NOTHING
             """,
-            (request_id, hosp_row["id"], label),
+            (request_id, hospital_id, raw_label),
         )
 
     # Sync M:N requested accounts

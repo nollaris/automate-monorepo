@@ -64,6 +64,14 @@ export const userKeys = {
   detail: (id: number | string) => [...userKeys.details(), String(id)] as const,
 };
 
+export const hospitalKeys = {
+  all: ["hospitals"] as const,
+  list: () => [...hospitalKeys.all, "list"] as const,
+  details: () => [...hospitalKeys.all, "detail"] as const,
+  detail: (id: number | string) =>
+    [...hospitalKeys.details(), String(id)] as const,
+};
+
 export const settingsKeys = {
   all: ["settings"] as const,
   dbStats: () => [...settingsKeys.all, "db-stats"] as const,

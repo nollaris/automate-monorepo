@@ -3,6 +3,7 @@
 import * as React from "react";
 import {
   Archive,
+  Building2,
   History,
   Layers,
   LayoutDashboard,
@@ -65,6 +66,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             title: "ผู้ใช้งาน",
             url: "/users",
             icon: Users,
+          },
+          {
+            title: "โรงพยาบาล",
+            url: "/hospital",
+            icon: Building2,
           },
         ]
       : []),

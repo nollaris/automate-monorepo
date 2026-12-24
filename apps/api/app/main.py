@@ -13,6 +13,7 @@ from app.db.connection import close_db_pools
 from app.routers import (
     auth_router,
     export_router,
+    hospitals_router,
     logs_router,
     requests_router,
     settings_router,
@@ -123,6 +124,7 @@ def _register_routers(app: FastAPI) -> None:
     for router in (
         auth_router,
         users_router,
+        hospitals_router,
         requests_router,
         sync_router,
         upload_router,

@@ -54,6 +54,8 @@ def _init_db_locked(dsn: str) -> None:
                 name_th         TEXT NOT NULL,
                 name_en         TEXT,
                 hospital_group  TEXT NOT NULL,
+                name_patterns   TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
+                ref_no_patterns TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
                 is_active       BOOLEAN NOT NULL DEFAULT TRUE,
                 created_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -73,6 +75,13 @@ def _init_db_locked(dsn: str) -> None:
             BEFORE UPDATE ON public.hospitals
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
+            """
+        )
+        cursor.execute(
+            """
+            ALTER TABLE public.hospitals
+                ADD COLUMN IF NOT EXISTS name_patterns TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
+                ADD COLUMN IF NOT EXISTS ref_no_patterns TEXT[] NOT NULL DEFAULT '{}'::TEXT[]
             """
         )
 
@@ -714,30 +723,29 @@ def _init_db_locked(dsn: str) -> None:
             """
         )
 
-        cursor.execute(
-            """
-            INSERT INTO public.hospitals (id, code, name_th, name_en, hospital_group, is_active)
-            OVERRIDING SYSTEM VALUE
-            VALUES
-                (37,  'PTN', 'รพ. พญาไท นวมินทร์',    'Phyathai Nawamin Hospital',      'phyathai', TRUE),
-                (50,  'PLK', 'รพ. เปาโล เกษตร',       'Paolo Kaset Hospital',           'paolo',    TRUE),
-                (51,  'PLD', 'รพ. เปาโล พระประแดง',   'Paolo Phrapradaeng Hospital',    'paolo',    TRUE),
-                (52,  'PLS', 'รพ. เปาโล สมุทรปราการ', 'Paolo Samutprakarn Hospital',    'paolo',    TRUE),
-                (53,  'PLR', 'รพ. เปาโล รังสิต',      'Paolo Rangsit Hospital',         'paolo',    TRUE),
-                (54,  'PLC', 'รพ. เปาโล โชคชัยสี่',    'Paolo Chokchai 4 Hospital',      'paolo',    TRUE),
-                (115, 'PT2', 'รพ. พญาไท 2',           'Phyathai 2 Hospital',            'phyathai', TRUE),
-                (116, 'PTS', 'รพ. พญาไท ศรีราชา',    'Phyathai Sriracha Hospital',     'phyathai', TRUE),
-                (117, 'PTW', 'รพ. พญาไท บ่อวิน',      'Phyathai Bowin Hospital',        'phyathai', TRUE),
-                (118, 'PTP', 'รพ. พญาไท พหลโยธิน',    'Phyathai Phaholyothin Hospital', 'prasit',   TRUE),
-                (119, 'PT1', 'รพ. พญาไท 1',           'Phyathai 1 Hospital',            'phyathai', TRUE),
-                (120, 'PT3', 'รพ. พญาไท 3',           'Phyathai 3 Hospital',            'phyathai', TRUE)
-            ON CONFLICT (code) DO UPDATE SET
-                name_th        = EXCLUDED.name_th,
-                name_en        = EXCLUDED.name_en,
-                hospital_group = EXCLUDED.hospital_group,
-                is_active      = EXCLUDED.is_active
-            """
-        )
+        cursor.execute("SELECT COUNT(*) AS cnt FROM public.hospitals")
+        hospitals_count_row = cursor.fetchone()
+        if not hospitals_count_row or int(hospitals_count_row["cnt"]) == 0:
+            cursor.execute(
+                """
+                INSERT INTO public.hospitals (id, code, name_th, name_en, hospital_group, is_active)
+                OVERRIDING SYSTEM VALUE
+                VALUES
+                    (37,  'PTN', 'รพ. พญาไท นวมินทร์',    'Phyathai Nawamin Hospital',      'phyathai', TRUE),
+                    (50,  'PLK', 'รพ. เปาโล เกษตร',       'Paolo Kaset Hospital',           'paolo',    TRUE),
+                    (51,  'PLD', 'รพ. เปาโล พระประแดง',   'Paolo Phrapradaeng Hospital',    'paolo',    TRUE),
+                    (52,  'PLS', 'รพ. เปาโล สมุทรปราการ', 'Paolo Samutprakarn Hospital',    'paolo',    TRUE),
+                    (53,  'PLR', 'รพ. เปาโล รังสิต',      'Paolo Rangsit Hospital',         'paolo',    TRUE),
+                    (54,  'PLC', 'รพ. เปาโล โชคชัยสี่',    'Paolo Chokchai 4 Hospital',      'paolo',    TRUE),
+                    (115, 'PT2', 'รพ. พญาไท 2',           'Phyathai 2 Hospital',            'phyathai', TRUE),
+                    (116, 'PTS', 'รพ. พญาไท ศรีราชา',    'Phyathai Sriracha Hospital',     'phyathai', TRUE),
+                    (117, 'PTW', 'รพ. พญาไท บ่อวิน',      'Phyathai Bowin Hospital',        'phyathai', TRUE),
+                    (118, 'PTP', 'รพ. พญาไท พหลโยธิน',    'Phyathai Phaholyothin Hospital', 'prasit',   TRUE),
+                    (119, 'PT1', 'รพ. พญาไท 1',           'Phyathai 1 Hospital',            'phyathai', TRUE),
+                    (120, 'PT3', 'รพ. พญาไท 3',           'Phyathai 3 Hospital',            'phyathai', TRUE)
+                ON CONFLICT (code) DO NOTHING
+                """
+            )
         cursor.execute(
             """
             SELECT setval(
