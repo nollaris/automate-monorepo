@@ -47,7 +47,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { Spinner } from "@repo/ui/components/spinner";
-import { Inbox, RotateCcw, Search, Upload, X } from "lucide-react";
+import { Inbox, RotateCcw, Search, X } from "lucide-react";
 import { getRequestColumns, REQUEST_COLUMN_LABELS } from "./columns";
 
 interface RequestsTableProps {
@@ -60,7 +60,6 @@ interface RequestsTableProps {
   onToggleStatus: (ref_no: string) => void;
   onRequestStatusChange?: (record: RequestRecord) => void;
   onDeleteRecord: (ref_no: string) => void;
-  onOpenUpload: () => void;
   onOpenView?: (record: RequestRecord) => void;
   onRowClick?: (record: RequestRecord) => void;
   getViewHref?: (identifier: string | number) => string;
@@ -145,7 +144,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   isFetching = false,
   onToggleStatus,
   onRequestStatusChange,
-  onOpenUpload,
   onOpenView,
   onRowClick,
   canEdit,
@@ -600,8 +598,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                   : "ไม่มีคำขอที่รอดำเนินการในคิวขณะนี้"}
             </EmptyDescription>
           </EmptyHeader>
-          <EmptyContent>
-            {hasActiveFilters ? (
+          {hasActiveFilters && (
+            <EmptyContent>
               <Button
                 type="button"
                 variant="outline"
@@ -611,16 +609,8 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 <RotateCcw data-icon="inline-start" />
                 <span>ล้างตัวกรอง</span>
               </Button>
-            ) : (
-              mode !== "history" &&
-              canEdit && (
-                <Button type="button" size="sm" onClick={onOpenUpload}>
-                  <Upload data-icon="inline-start" />
-                  <span>นำเข้าไฟล์</span>
-                </Button>
-              )
-            )}
-          </EmptyContent>
+            </EmptyContent>
+          )}
         </Empty>
       }
       footer={() => (

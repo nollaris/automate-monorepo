@@ -85,7 +85,7 @@ export function RecentRequestsTable({
               <EmptyDescription>
                 {totalCount > 0
                   ? "ดำเนินการคำขอที่ค้างอยู่ครบแล้ว สามารถดูย้อนหลังได้ที่ประวัติคำขอ"
-                  : "นำเข้าไฟล์คำขอหรือสั่งซิงก์ข้อมูลเพื่อดึงคำขอใหม่เข้าระบบ"}
+                  : "สั่งซิงก์ข้อมูลเพื่อดึงคำขอใหม่เข้าระบบ"}
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent className="flex-row flex-wrap justify-center gap-2">
