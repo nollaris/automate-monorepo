@@ -214,7 +214,7 @@ Location: `apps/api/`
 - PyJWT
 - cryptography
 
-Python environment is managed using `uv` and `scripts/venv.mjs`.
+Python environment is managed using `uv` (`apps/api/pyproject.toml` and `apps/api/uv.lock`).
 
 ### 4.4 Database
 
