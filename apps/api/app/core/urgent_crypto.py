@@ -57,6 +57,11 @@ def _load_key_bytes(raw_key: str | None = None) -> bytes:
     )
 
 
+def validate_urgent_key(raw_key: str | None = None) -> None:
+    """Validates that URGENT_PASSWORD_KEY is configured and decodes to 32 bytes."""
+    _load_key_bytes(raw_key)
+
+
 def _build_aad(urgent_request_id: int, key_version: str = KEY_VERSION) -> bytes:
     return f"urgent:{urgent_request_id}:{key_version}".encode()
 

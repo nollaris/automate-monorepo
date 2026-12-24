@@ -161,6 +161,7 @@ pnpm --filter @repo/api worker
 | `DATABASE_URL`                | derived                 | Optional full PostgreSQL DSN, overrides the parts above |
 | `PORTAL_SECRET_KEY`             | fallback `SECRET_KEY`   | Dedicated key for portal sync credentials               |
 | `CITIZEN_ID_KEY`                | fallback `SECRET_KEY`   | Dedicated key for PDPA `citizen_id` encryption & HMAC   |
+| `URGENT_PASSWORD_KEY`           | none (required for urgent passwords) | Dedicated 32-byte AES-256-GCM key (hex64 or base64); no fallback to `SECRET_KEY` |
 | `RUN_DB_MIGRATIONS`             | `true`                  | Run schema DDL on startup (`false` to use `app.db.migrate`) |
 | `PAOLO_BASE_URL`                | `https://automate.paolohospital.com` | Paolo portal base URL                        |
 | `PAOLO_AUTH_URL`                | `https://automate-auth.phyathai.com` | OIDC SSO base URL                            |

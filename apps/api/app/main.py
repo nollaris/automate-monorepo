@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import database as db
 from app.core.config import Settings, get_settings
 from app.core.error_handlers import register_exception_handlers
+from app.core.urgent_crypto import UrgentCryptoConfigError, validate_urgent_key
 from app.db.connection import close_db_pools
 from app.routers import (
     auth_router,
@@ -47,6 +48,12 @@ async def lifespan(app: FastAPI):
     settings: Settings = app.state.settings
     if settings.RUN_DB_MIGRATIONS:
         db.init_db()
+    try:
+        validate_urgent_key(settings.URGENT_PASSWORD_KEY)
+    except UrgentCryptoConfigError as exc:
+        logging.getLogger(__name__).warning(
+            "Urgent password encryption disabled: %s", exc.message
+        )
     if settings.ENABLE_INPROCESS_SCHEDULERS:
         try:
             from app.queue import sync_queue
