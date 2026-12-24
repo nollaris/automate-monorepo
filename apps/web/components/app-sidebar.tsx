@@ -63,6 +63,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       title: "ระบบ",
       url: "/settings",
       icon: Settings,
+      defaultOpen: true,
       items: [
         ...(user?.role === "admin"
           ? [
