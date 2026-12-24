@@ -225,19 +225,30 @@ export function AuditTrailCard({
 
   const enrichedTrails = useMemo(() => {
     const latestIdx = chronologicalTrails.length - 1;
-    return chronologicalTrails.map((trail, idx) => {
-      const previous = idx > 0 ? chronologicalTrails[idx - 1] : undefined;
-      const leadTime = formatLeadTime(
-        trail.action_at,
-        previous?.action_at,
-        idx === 0,
-      );
-      return {
-        trail,
-        isLatest: idx === latestIdx,
-        leadTime,
-      };
-    });
+    return chronologicalTrails
+      .map((trail, idx) => {
+        const previous = idx > 0 ? chronologicalTrails[idx - 1] : undefined;
+        const leadTime = formatLeadTime(
+          trail.action_at,
+          previous?.action_at,
+          idx === 0,
+        );
+        return {
+          trail,
+          isLatest: idx === latestIdx,
+          leadTime,
+        };
+      })
+      .sort((a, b) => {
+        const aTime = parseActionTimestamp(a.trail.action_at);
+        const bTime = parseActionTimestamp(b.trail.action_at);
+        if (aTime !== null && bTime !== null && aTime !== bTime) {
+          return bTime - aTime;
+        }
+        if (aTime !== null && bTime === null) return -1;
+        if (aTime === null && bTime !== null) return 1;
+        return (a.trail.seq ?? 0) - (b.trail.seq ?? 0);
+      });
   }, [chronologicalTrails]);
 
   const latestSyncedAt = useMemo(() => {
