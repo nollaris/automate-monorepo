@@ -13,9 +13,10 @@ from urllib.parse import urljoin
 
 import httpx
 
-from ...config import PAOLO_SKIP_EXISTING
 from ...database import (
-    get_record_by_ref_no,
+    get_existing_request_statuses_by_ref_nos,
+    get_open_requests,
+    mark_requests_auto_closed,
     save_or_update_batch,
     save_request_audit_trails,
 )
@@ -30,9 +31,9 @@ from .html_parser import (
 )
 from .models import (
     BLOCK_MARKERS,
-    HOSPITAL_SCOPES,
     MAX_CONSECUTIVE_BLOCKS,
     REF_NO_RE,
+    SYNC_TARGETS,
     SyncBlockedError,
 )
 from .session import AutomateSession
@@ -50,11 +51,11 @@ class AutomateSyncService:
         self,
         username: str | None = None,
         password: str | None = None,
-        hospital_scope: str = "paolo",
+        hospital_scope: str = "all",
     ):
         self.username = username
         self.password = password
-        self.hospital_scope = hospital_scope.lower()
+        self.hospital_scope = "all"
         self.session = AutomateSession(username=self.username, password=self.password)
         self._cancel_event = threading.Event()
 
@@ -145,6 +146,50 @@ class AutomateSyncService:
             blocks = self._handle_block(q, blocks, progress)
         return None, blocks
 
+    def _reconcile_open_cases(
+        self,
+        q: queue.Queue,
+        source_ref_nos: set[str],
+        all_targets_complete: bool,
+        incomplete_reasons: list[str],
+    ) -> tuple[int, int, str | None]:
+        """Compares pending DB requests against synced ref_nos and auto-closes missing ones."""
+        if not all_targets_complete:
+            reason = "; ".join(incomplete_reasons) or "Incomplete sync data"
+            logger.warning("Skipping auto-close due to incomplete sync: %s", reason)
+            q.put(
+                {
+                    "step": "auto_close_skipped",
+                    "progress": 95,
+                    "message": f"Skipped auto-close: {reason}",
+                    "data": {"reason": reason},
+                }
+            )
+            return 0, 0, reason
+
+        open_cases = get_open_requests()
+        kept_open_count = 0
+        missing_ids: list[int] = []
+        for case in open_cases:
+            if case["ref_no"] in source_ref_nos:
+                kept_open_count += 1
+            else:
+                missing_ids.append(int(case["id"]))
+
+        auto_closed_count = 0
+        if missing_ids:
+            auto_closed_count = mark_requests_auto_closed(
+                missing_ids,
+                reason="ปิดเคสอัตโนมัติ",
+                note="ปิดเคสอัตโนมัติ",
+            )
+            logger.info(
+                "Auto-closed %d pending request(s) missing from sync source (kept %d open)",
+                auto_closed_count,
+                kept_open_count,
+            )
+        return kept_open_count, auto_closed_count, None
+
     def _process_row(
         self,
         q: queue.Queue,
@@ -155,12 +200,17 @@ class AutomateSyncService:
         denom: int,
         pct: int,
         blocks: int,
+        *,
+        existing_statuses: dict[str, str],
+        source_ref_nos: set[str],
     ) -> tuple[str, int]:
         """
-        Processes a single task row: filters non-ITU, skips existing, fetches `data-url`,
-        parses request + audit trails, and persists immediately.
+        Processes a single task row: filters non-ITU, skips completed cases,
+        re-fetches open (pending) cases to refresh data + audit trails, creates
+        new cases, and persists immediately.
         Returns (outcome, updated_blocks) where outcome is one of:
-        'saved', 'skipped_filtered', 'skipped_existing', 'error', 'cancelled'.
+        'saved', 'refreshed_open', 'processed', 'skipped_filtered',
+        'skipped_existing', 'error', 'cancelled'.
         """
         if self._cancel_event.is_set():
             return "cancelled", blocks
@@ -171,20 +221,19 @@ class AutomateSyncService:
         data_url = row["data_url"]
 
         ref_match = REF_NO_RE.search(row_text)
-        if ref_match and not is_allowed_ref_no(ref_match.group(0)):
+        row_ref_no = ref_match.group(0) if ref_match else ""
+        if row_ref_no and not is_allowed_ref_no(row_ref_no):
             logger.info(
                 "Skipping non-ITU document %s in %s",
-                ref_match.group(0),
+                row_ref_no,
                 hosp_name,
             )
             return "skipped_filtered", blocks
 
-        if (
-            PAOLO_SKIP_EXISTING
-            and ref_match
-            and get_record_by_ref_no(ref_match.group(0))
-        ):
-            return "skipped_existing", blocks
+        if row_ref_no:
+            source_ref_nos.add(row_ref_no)
+            if existing_statuses.get(row_ref_no) == "completed":
+                return "skipped_existing", blocks
 
         q.put(
             {
@@ -236,8 +285,8 @@ class AutomateSyncService:
         record = parse_printable_html(modal_html, hospital_hint=hosp_name)
         audit_trails = parse_audit_trails_from_html(modal_html)
 
-        if not record.get("Ref No") and ref_match:
-            record["Ref No"] = ref_match.group(0)
+        if not record.get("Ref No") and row_ref_no:
+            record["Ref No"] = row_ref_no
         if not record.get("ประเภทการขอ") or record.get("ประเภทการขอ") == "No Data":
             req_type_match = re.search(r"ประเภทการขอ:\s*([^\n]+)", raw_row_text)
             if req_type_match:
@@ -251,13 +300,26 @@ class AutomateSyncService:
                 if more_info_val and more_info_val != "-":
                     record["ข้อมูลเพิ่มเติม"] = more_info_val
 
-        if not is_allowed_ref_no(record.get("Ref No")):
+        parsed_ref_no = (record.get("Ref No") or "").strip()
+        if not is_allowed_ref_no(parsed_ref_no):
             logger.info(
                 "Skipping non-ITU document %s after detail parse in %s",
-                record.get("Ref No"),
+                parsed_ref_no,
                 hosp_name,
             )
             return "skipped_filtered", blocks
+
+        if parsed_ref_no:
+            source_ref_nos.add(parsed_ref_no)
+            if parsed_ref_no not in existing_statuses:
+                fetched = get_existing_request_statuses_by_ref_nos([parsed_ref_no])
+                existing_statuses.update(fetched)
+            existing_status = existing_statuses.get(parsed_ref_no)
+            if existing_status == "completed":
+                return "skipped_existing", blocks
+            is_existing_open = existing_status == "pending"
+        else:
+            is_existing_open = False
 
         if not (
             record.get("Ref No")
@@ -285,13 +347,15 @@ class AutomateSyncService:
         record["hospital"] = record.get("โรงพยาบาล") or hosp_name
 
         saved = save_or_update_batch([record])
-        if record.get("Ref No") and audit_trails:
+        if parsed_ref_no and not is_existing_open:
+            existing_statuses[parsed_ref_no] = "pending"
+        if parsed_ref_no and audit_trails:
             try:
-                save_request_audit_trails(record["Ref No"], audit_trails)
+                save_request_audit_trails(parsed_ref_no, audit_trails)
             except Exception as ate:
                 logger.warning(
                     "Could not save audit trails for %s: %s",
-                    record.get("Ref No"),
+                    parsed_ref_no,
                     ate,
                 )
 
@@ -299,10 +363,15 @@ class AutomateSyncService:
             {
                 "step": "item_success",
                 "progress": pct,
-                "message": f"Extracted item: {record.get('Ref No') or record.get('ชื่อผู้ขอ (ภาษาไทย)') or row_preview}",
+                "message": (
+                    f"{'Refreshed' if is_existing_open else 'Extracted'} item: "
+                    f"{parsed_ref_no or record.get('ชื่อผู้ขอ (ภาษาไทย)') or row_preview}"
+                ),
                 "data": {"record": record},
             }
         )
+        if is_existing_open:
+            return "refreshed_open", blocks
         return ("saved" if saved > 0 else "processed"), blocks
 
     def _run_sync_worker(self, q: queue.Queue) -> None:
@@ -336,16 +405,18 @@ class AutomateSyncService:
                 }
             )
 
-            scope_info = HOSPITAL_SCOPES.get(
-                self.hospital_scope, HOSPITAL_SCOPES["paolo"]
-            )
-            targets = scope_info["targets"]
+            targets = SYNC_TARGETS
 
             all_saved_count = 0
+            refreshed_open_count = 0
             all_discovered = 0
             skipped_total = 0
             skipped_filtered = 0
             blocks = 0
+            source_ref_nos: set[str] = set()
+            existing_statuses: dict[str, str] = {}
+            all_targets_complete = True
+            incomplete_reasons: list[str] = []
 
             for t_idx, (hosp_name, target_url) in enumerate(targets):
                 if self._cancel_event.is_set():
@@ -378,6 +449,20 @@ class AutomateSyncService:
                         }
                     )
                     return
+
+                if page_res.status_code >= 400:
+                    all_targets_complete = False
+                    incomplete_reasons.append(
+                        f"{hosp_name} returned HTTP {page_res.status_code}"
+                    )
+                    q.put(
+                        {
+                            "step": "item_error",
+                            "progress": 30,
+                            "message": f"Failed to fetch {hosp_name} queue (HTTP {page_res.status_code}).",
+                        }
+                    )
+                    continue
 
                 rows, total_rows, next_page_url = _extract_table_rows(
                     page_res.text, str(page_res.url)
@@ -476,6 +561,10 @@ class AutomateSyncService:
                 logger.info("Found %d valid rows in %s", total_rows, hosp_name)
 
                 if total_rows == 0 or not rows:
+                    all_targets_complete = False
+                    incomplete_reasons.append(
+                        f"{hosp_name} returned 0 rows (empty queue guard)"
+                    )
                     q.put(
                         {
                             "step": "no_rows",
@@ -500,6 +589,18 @@ class AutomateSyncService:
                 ajax_start = 0
 
                 while rows and page_num <= 200:
+                    page_refs = [
+                        m.group(0)
+                        for r in rows
+                        if (m := REF_NO_RE.search(r["row_text"]))
+                        and is_allowed_ref_no(m.group(0))
+                        and m.group(0) not in existing_statuses
+                    ]
+                    if page_refs:
+                        existing_statuses.update(
+                            get_existing_request_statuses_by_ref_nos(page_refs)
+                        )
+
                     for row in rows:
                         if self._cancel_event.is_set():
                             q.put(
@@ -524,6 +625,8 @@ class AutomateSyncService:
                             denom,
                             pct,
                             blocks,
+                            existing_statuses=existing_statuses,
+                            source_ref_nos=source_ref_nos,
                         )
                         if outcome == "cancelled":
                             q.put(
@@ -536,6 +639,8 @@ class AutomateSyncService:
                             return
                         if outcome == "saved":
                             all_saved_count += 1
+                        elif outcome == "refreshed_open":
+                            refreshed_open_count += 1
                         elif outcome == "skipped_filtered":
                             skipped_filtered += 1
                         elif outcome == "skipped_existing":
@@ -545,6 +650,12 @@ class AutomateSyncService:
                         if not load_more_cursor or len(rows) < load_more_count:
                             break
                         page_num += 1
+                        if page_num > 200:
+                            all_targets_complete = False
+                            incomplete_reasons.append(
+                                f"{hosp_name} exceeded max page limit (200)"
+                            )
+                            break
                         lm_res, blocks = self._fetch_with_block_retry(
                             q,
                             load_more_url,
@@ -570,6 +681,10 @@ class AutomateSyncService:
                             )
                             return
                         if lm_res.status_code >= 400 or not lm_res.text.strip():
+                            all_targets_complete = False
+                            incomplete_reasons.append(
+                                f"{hosp_name} LoadMore pagination failed (HTTP {lm_res.status_code})"
+                            )
                             break
                         rows, next_cursor = _extract_card_rows(lm_res.text)
                         if (
@@ -577,6 +692,13 @@ class AutomateSyncService:
                             or not next_cursor
                             or next_cursor == load_more_cursor
                         ):
+                            if len(rows) >= load_more_count and (
+                                not next_cursor or next_cursor == load_more_cursor
+                            ):
+                                all_targets_complete = False
+                                incomplete_reasons.append(
+                                    f"{hosp_name} LoadMore cursor stalled"
+                                )
                             break
                         load_more_cursor = next_cursor
                         total_rows += len(rows)
@@ -587,6 +709,12 @@ class AutomateSyncService:
                             break
                         ajax_url, ajax_method, ajax_extra = ajax_info
                         page_num += 1
+                        if page_num > 200:
+                            all_targets_complete = False
+                            incomplete_reasons.append(
+                                f"{hosp_name} exceeded max page limit (200)"
+                            )
+                            break
                         ajax_params = {
                             "draw": str(page_num),
                             "start": str(ajax_start),
@@ -613,14 +741,36 @@ class AutomateSyncService:
                                 }
                             )
                             return
+                        if next_res.status_code >= 400:
+                            all_targets_complete = False
+                            incomplete_reasons.append(
+                                f"{hosp_name} DataTables AJAX failed (HTTP {next_res.status_code})"
+                            )
+                            break
                         try:
                             rows, _ = _extract_rows_from_datatables_json(
                                 next_res.json()
                             )
                         except (ValueError, json.JSONDecodeError):
+                            all_targets_complete = False
+                            incomplete_reasons.append(
+                                f"{hosp_name} DataTables AJAX JSON parse error"
+                            )
+                            break
+                        if not rows and ajax_start < total_rows:
+                            all_targets_complete = False
+                            incomplete_reasons.append(
+                                f"{hosp_name} DataTables AJAX returned empty page early"
+                            )
                             break
                     elif next_page_url:
                         page_num += 1
+                        if page_num > 200:
+                            all_targets_complete = False
+                            incomplete_reasons.append(
+                                f"{hosp_name} exceeded max page limit (200)"
+                            )
+                            break
                         next_res, blocks = self._fetch_with_block_retry(
                             q, next_page_url, blocks, pct, referer=target_url
                         )
@@ -633,27 +783,50 @@ class AutomateSyncService:
                                 }
                             )
                             return
+                        if next_res.status_code >= 400:
+                            all_targets_complete = False
+                            incomplete_reasons.append(
+                                f"{hosp_name} pagination failed (HTTP {next_res.status_code})"
+                            )
+                            break
                         rows, _, next_page_url = _extract_table_rows(
                             next_res.text, str(next_res.url)
                         )
                     else:
                         break
 
-            skip_parts = [f"skipped {skipped_total} existing"]
+            kept_open_count, auto_closed_count, auto_close_skipped_reason = (
+                self._reconcile_open_cases(
+                    q, source_ref_nos, all_targets_complete, incomplete_reasons
+                )
+            )
+
+            detail_parts = [f"skipped {skipped_total} existing"]
+            if refreshed_open_count > 0:
+                detail_parts.append(f"refreshed {refreshed_open_count} open")
             if skipped_filtered > 0:
-                skip_parts.append(f"{skipped_filtered} non-ITU")
+                detail_parts.append(f"{skipped_filtered} non-ITU")
+            if auto_close_skipped_reason:
+                detail_parts.append("auto-close skipped")
+            else:
+                detail_parts.append(f"kept {kept_open_count} open")
+                detail_parts.append(f"auto-closed {auto_closed_count}")
             q.put(
                 {
                     "step": "completed",
                     "progress": 100,
-                    "message": f"Sync completed! Saved/updated {all_saved_count} records "
-                    f"({', '.join(skip_parts)}).",
+                    "message": f"Sync completed! Saved {all_saved_count} new records "
+                    f"({', '.join(detail_parts)}).",
                     "data": {
                         "saved_count": all_saved_count,
+                        "refreshed_open_count": refreshed_open_count,
                         "skipped_existing": skipped_total,
                         "skipped_filtered": skipped_filtered,
                         "total_discovered": all_discovered,
                         "scope": self.hospital_scope,
+                        "kept_open_count": kept_open_count,
+                        "auto_closed_count": auto_closed_count,
+                        "auto_close_skipped_reason": auto_close_skipped_reason,
                     },
                 }
             )
