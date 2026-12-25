@@ -21,12 +21,6 @@ import {
 } from "@repo/ui/components/dropdown-menu";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@repo/ui/components/tooltip";
-import {
   resolveBreadcrumbs,
   type ResolvedBreadcrumbItem,
 } from "@/config/navigation";
@@ -42,18 +36,11 @@ function TruncatedLabel({
   className?: string;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <span
-            className={`inline-block max-w-[160px] truncate whitespace-nowrap align-bottom ${className ?? ""}`}
-          >
-            {label}
-          </span>
-        }
-      />
-      <TooltipContent side="bottom">{label}</TooltipContent>
-    </Tooltip>
+    <span
+      className={`inline-block max-w-[160px] truncate whitespace-nowrap align-bottom ${className ?? ""}`}
+    >
+      {label}
+    </span>
   );
 }
 
@@ -78,17 +65,15 @@ export function HeaderBreadcrumb() {
 
   if (isTopLevel && lastItem) {
     return (
-      <TooltipProvider>
-        <Breadcrumb className="min-w-0">
-          <BreadcrumbList className="flex-nowrap">
-            <BreadcrumbItem className="min-w-0">
-              <BreadcrumbPage className="whitespace-nowrap">
-                <TruncatedLabel label={lastItem.label} />
-              </BreadcrumbPage>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-      </TooltipProvider>
+      <Breadcrumb className="min-w-0">
+        <BreadcrumbList className="flex-nowrap">
+          <BreadcrumbItem className="min-w-0">
+            <BreadcrumbPage className="whitespace-nowrap">
+              <TruncatedLabel label={lastItem.label} />
+            </BreadcrumbPage>
+          </BreadcrumbItem>
+        </BreadcrumbList>
+      </Breadcrumb>
     );
   }
 
@@ -128,14 +113,13 @@ export function HeaderBreadcrumb() {
   );
 
   return (
-    <TooltipProvider>
+    <>
       {/* Mobile: show only "← {parent page}" */}
       {parentItem && (
         <nav aria-label="breadcrumb" className="flex min-w-0 md:hidden">
           <Link
             href={parentItem.href}
             className="inline-flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-            title={parentItem.label}
           >
             <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="max-w-[180px] truncate whitespace-nowrap">
@@ -186,6 +170,6 @@ export function HeaderBreadcrumb() {
           ))}
         </BreadcrumbList>
       </Breadcrumb>
-    </TooltipProvider>
+    </>
   );
 }
