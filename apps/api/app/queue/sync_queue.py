@@ -103,9 +103,7 @@ def enqueue(
     """Enqueues a sync job in PostgreSQL and emits `NOTIFY sync_jobs`."""
     ensure_db_initialized(dsn)
     job_id = str(uuid.uuid4())
-    normalized_scope = (
-        scope if scope in ("all", "paolo", "phyathai", "prasit") else "all"
-    )
+    normalized_scope = "all"
     normalized_source = source if source in ("manual", "auto") else "manual"
     safe_actor = _clean_text(triggered_by)
     safe_portal_user = _clean_text(portal_username)

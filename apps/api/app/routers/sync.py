@@ -6,18 +6,10 @@ from fastapi import APIRouter, Depends, Query, status
 
 from ..dependencies import require_role
 from ..schemas.common import ApiResponse, api_success
-from ..schemas.sync import SyncQueueStatusData, SyncRequest, SyncScopeItem
+from ..schemas.sync import SyncQueueStatusData, SyncRequest
 from ..services import sync_service
 
 router = APIRouter(prefix="/api/v1/sync", tags=["sync"])
-
-
-@router.get("/scopes", response_model=ApiResponse[list[SyncScopeItem]])
-def get_sync_scopes(
-    user: dict[str, Any] = Depends(require_role("admin")),
-):
-    """Returns available hospital scopes for synchronization."""
-    return api_success(data=sync_service.list_sync_scopes())
 
 
 @router.post("/jobs", status_code=status.HTTP_202_ACCEPTED)
@@ -26,11 +18,11 @@ def start_sync_job(
     user: dict[str, Any] = Depends(require_role("admin")),
 ):
     """
-    Starts a background sync job and returns immediately. Poll
+    Starts a background sync job for all portals and returns immediately. Poll
     GET /api/v1/sync/jobs/{id}. Only one job may run at a time.
     """
     job_data = sync_service.start_sync_job(
-        scope=payload.hospital,
+        scope="all",
         username=payload.username,
         password=payload.password,
         actor=user,

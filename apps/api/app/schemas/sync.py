@@ -3,15 +3,10 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 
-class SyncScopeItem(BaseModel):
-    key: str
-    name: str
-
-
 class SyncRequest(BaseModel):
     hospital: str = Field(
         default="all",
-        description="Hospital scope: all, phyathai, paolo",
+        description="Deprecated: sync always runs all portals ('all').",
     )
     username: str = Field(
         ...,

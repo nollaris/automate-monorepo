@@ -18,26 +18,17 @@ class SyncBlockedError(RuntimeError):
     """Raised when Cloudflare keeps challenging/rate-limiting us."""
 
 
-# Hospital scope configurations mapping to their respective /th/Task/MyTask endpoints
+# All portal /th/Task/MyTask endpoints synced together on every run
+SYNC_TARGETS: list[tuple[str, str]] = [
+    ("Paolo", "https://automate.paolohospital.com/th/Task/MyTask"),
+    ("Phyathai", "https://automate.phyathai.com/th/Task/MyTask"),
+]
+
+# Retained for import compatibility; sync always runs all targets
 HOSPITAL_SCOPES = {
     "all": {
         "name": "All Hospitals (Paolo + Phyathai)",
-        "targets": [
-            ("Paolo", "https://automate.paolohospital.com/th/Task/MyTask"),
-            ("Phyathai", "https://automate.phyathai.com/th/Task/MyTask"),
-        ],
-    },
-    "paolo": {
-        "name": "Paolo Hospital Group",
-        "targets": [
-            ("Paolo", "https://automate.paolohospital.com/th/Task/MyTask"),
-        ],
-    },
-    "phyathai": {
-        "name": "Phyathai Hospital Group",
-        "targets": [
-            ("Phyathai", "https://automate.phyathai.com/th/Task/MyTask"),
-        ],
+        "targets": SYNC_TARGETS,
     },
 }
 

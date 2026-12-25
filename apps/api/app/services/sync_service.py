@@ -4,34 +4,23 @@ from typing import Any
 
 from .. import database as db
 from ..core.exceptions import NotFoundError, ValidationError
-from .automate_sync_service import HOSPITAL_SCOPES
 from .sync_jobs import job_manager
-
-
-def list_sync_scopes() -> list[dict[str, str]]:
-    """Returns available hospital scopes for synchronization."""
-    return [
-        {"key": "phyathai", "name": HOSPITAL_SCOPES["phyathai"]["name"]},
-        {"key": "paolo", "name": HOSPITAL_SCOPES["paolo"]["name"]},
-        {"key": "all", "name": HOSPITAL_SCOPES["all"]["name"]},
-    ]
 
 
 def start_sync_job(
     *,
-    scope: str,
+    scope: str = "all",
     username: str,
     password: str,
     actor: dict[str, Any],
 ) -> dict[str, Any]:
-    """Validates sync parameters, starts a background job, and logs the event."""
-    if scope not in HOSPITAL_SCOPES:
-        raise ValidationError("Unknown hospital scope")
+    """Validates sync parameters, starts a background job for all portals, and logs the event."""
     if not username.strip() or not password:
         raise ValidationError("Portal username and password are required")
 
+    effective_scope = "all"
     job = job_manager.start(
-        scope=scope,
+        scope=effective_scope,
         username=username.strip(),
         password=password,
         triggered_by=actor.get("username", ""),
@@ -43,7 +32,7 @@ def start_sync_job(
         role=actor.get("role", ""),
         target_type="sync_job",
         target_id=job.id,
-        details={"scope": scope},
+        details={"scope": effective_scope},
         status="success",
     )
     return job.to_dict()
