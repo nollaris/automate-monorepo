@@ -2,6 +2,11 @@ import React from "react";
 import type { SyncJob } from "@/lib/api/sync";
 import { cn } from "@repo/ui/lib/utils";
 import { Card, CardContent } from "@repo/ui/components/card";
+import {
+  Progress,
+  ProgressLabel,
+  ProgressValue,
+} from "@repo/ui/components/progress";
 import { Check, Loader2, XCircle } from "lucide-react";
 
 export const SYNC_STAGES = [
@@ -110,13 +115,34 @@ export function isAuthErrorMessage(message?: string | null): boolean {
 
 interface SyncStageStepperProps {
   stage: ResolvedSyncStage;
+  progress?: number;
+  message?: string;
 }
 
-export function SyncStageStepper({ stage }: SyncStageStepperProps) {
+export function SyncStageStepper({
+  stage,
+  progress,
+  message,
+}: SyncStageStepperProps) {
+  const clampedProgress =
+    typeof progress === "number"
+      ? Math.max(0, Math.min(100, Math.round(progress)))
+      : stage.isCompleted
+        ? 100
+        : undefined;
+
   return (
     <nav aria-label="ความคืบหน้าการซิงก์ข้อมูล">
       <Card size="sm">
-        <CardContent>
+        <CardContent className="space-y-3">
+          {clampedProgress !== undefined && (
+            <Progress value={clampedProgress} className="gap-1.5">
+              <ProgressLabel className="text-xs font-medium text-foreground">
+                {message || stage.activeLabel}
+              </ProgressLabel>
+              <ProgressValue className="font-mono text-xs tabular-nums" />
+            </Progress>
+          )}
           <ol className="grid grid-cols-1 gap-2 sm:grid-cols-5">
             {SYNC_STAGES.map((item, idx) => {
               const isDone =
