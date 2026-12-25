@@ -287,6 +287,16 @@ export default function EditHospital() {
             <Trash2 data-icon="inline-start" />
             <span>ลบโรงพยาบาล</span>
           </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={submitting}
+            nativeButton={false}
+            render={<Link href={backHref} />}
+          >
+            ยกเลิก
+          </Button>
           <Button type="submit" size="sm" disabled={submitting}>
             <Save data-icon="inline-start" />
             <span>
@@ -447,24 +457,6 @@ export default function EditHospital() {
               {formError}
             </p>
           )}
-
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={submitting}
-              nativeButton={false}
-              render={<Link href={backHref} />}
-            >
-              ยกเลิก
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              <Save data-icon="inline-start" />
-              <span>
-                {submitting ? "กำลังบันทึก..." : "บันทึกการเปลี่ยนแปลง"}
-              </span>
-            </Button>
-          </div>
         </div>
 
         {/* Sticky side panel */}
