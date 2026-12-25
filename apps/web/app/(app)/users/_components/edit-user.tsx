@@ -7,6 +7,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
+import { useBreadcrumbLabel } from "@/providers/breadcrumb-provider";
 import { requestService } from "@/lib/api/requests";
 import { userService } from "@/lib/api/users";
 import { requestKeys, userKeys } from "@/lib/query-keys";
@@ -77,6 +78,9 @@ export default function EditUserPage() {
 
   const hospitals = filtersQuery.data?.hospitals ?? [];
   const targetUser = userQuery.data;
+  useBreadcrumbLabel(targetUser?.username, {
+    isError: userQuery.isError || (!userQuery.isLoading && !targetUser),
+  });
 
   const {
     register,

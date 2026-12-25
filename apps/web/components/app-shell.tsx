@@ -7,6 +7,7 @@ import { AppShellSkeleton } from "./app-shell-skeleton";
 import { AppSidebar } from "./app-sidebar";
 import { ForceChangePasswordModal } from "@/components/force-change-password-modal";
 import { SiteHeader } from "./site-header";
+import { BreadcrumbProvider } from "@/providers/breadcrumb-provider";
 import { useAuth } from "@/providers/auth-provider";
 
 interface AppShellProps {
@@ -53,10 +54,12 @@ export function AppShell({ children }: AppShellProps) {
       >
         <AppSidebar />
         <SidebarInset className="min-w-0">
-          <SiteHeader />
-          <div className="flex flex-1 flex-col gap-4 p-4 min-w-0">
-            {children}
-          </div>
+          <BreadcrumbProvider>
+            <SiteHeader />
+            <div className="flex flex-1 flex-col gap-4 p-4 min-w-0">
+              {children}
+            </div>
+          </BreadcrumbProvider>
         </SidebarInset>
       </SidebarProvider>
       <ForceChangePasswordModal isOpen={mustChangePassword} />

@@ -15,6 +15,7 @@ import {
 import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types/domain";
 import { useAuth } from "@/providers/auth-provider";
+import { useBreadcrumbLabel } from "@/providers/breadcrumb-provider";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -315,6 +316,9 @@ export default function RequestDetailPage({
     ? recordOverride || initialRecord
     : (detailQuery.data?.record ?? null);
   const loading = !initialRecord && !!ref_no && detailQuery.isLoading;
+  useBreadcrumbLabel(record?.["Ref No"], {
+    isError: Boolean(!loading && !record),
+  });
   const targetAuditRef = record?.["Ref No"] || ref_no;
 
   const auditTrailsQuery = useQuery({

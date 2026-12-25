@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Layers, LayoutDashboard, Server, Settings } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
-import { APP_NAME } from "@/config/navigation";
+import { APP_NAME, NAV_LABELS } from "@/config/navigation";
 import {
   Sidebar,
   SidebarContent,
@@ -26,7 +26,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
 
   const navItems: NavItem[] = [
     {
-      title: "แดชบอร์ด",
+      title: NAV_LABELS.dashboard,
       url: "/",
       icon: LayoutDashboard,
       exact: true,
@@ -38,21 +38,21 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       defaultOpen: true,
       items: [
         {
-          title: "คิวคำขอ",
+          title: NAV_LABELS.requests,
           url: "/requests",
         },
         {
-          title: "งานเร่งด่วน",
+          title: NAV_LABELS.urgent,
           url: "/urgent",
         },
         {
-          title: "ประวัติคำขอ",
+          title: NAV_LABELS.history,
           url: "/history",
         },
         ...(user?.role === "admin"
           ? [
               {
-                title: "ซิงก์ข้อมูล",
+                title: NAV_LABELS.sync,
                 url: "/sync",
               },
             ]
@@ -68,11 +68,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ...(user?.role === "admin"
           ? [
               {
-                title: "ผู้ใช้งาน",
+                title: NAV_LABELS.users,
                 url: "/users",
               },
               {
-                title: "โรงพยาบาล",
+                title: NAV_LABELS.hospital,
                 url: "/hospital",
               },
             ]
@@ -80,13 +80,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ...(user?.role === "admin" || user?.role === "audit"
           ? [
               {
-                title: "บันทึกการใช้งาน",
+                title: NAV_LABELS.logs,
                 url: "/logs",
               },
             ]
           : []),
         {
-          title: "ตั้งค่า",
+          title: NAV_LABELS.settings,
           url: "/settings",
         },
       ],

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
+import { useBreadcrumbLabel } from "@/providers/breadcrumb-provider";
 import { hospitalService } from "@/lib/api/hospitals";
 import {
   urgentService,
@@ -37,7 +38,6 @@ import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 import {
   AlertTriangle,
-  ArrowLeft,
   Check,
   Copy,
   ExternalLink,
@@ -201,6 +201,10 @@ export default function UrgentDetail() {
     enabled: Number.isFinite(urgentId) && urgentId > 0,
   });
 
+  useBreadcrumbLabel(item?.urgent_code, {
+    isError: isError || (!isLoading && !item),
+  });
+
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: urgentKeys.detail(urgentId) });
     queryClient.invalidateQueries({ queryKey: urgentKeys.lists() });
@@ -328,13 +332,6 @@ export default function UrgentDetail() {
   if (isError || !item) {
     return (
       <div className="space-y-4">
-        <Link
-          href="/urgent"
-          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
-        >
-          <ArrowLeft className="size-3.5" />
-          กลับไปหน้างานเร่งด่วน
-        </Link>
         <StatusToast
           tone="error"
           message={

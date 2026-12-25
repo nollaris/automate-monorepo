@@ -19,6 +19,7 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { CopyButton } from "@/components/copy-button";
+import { BreadcrumbLabel } from "@/providers/breadcrumb-provider";
 import { AlertTriangle, ShieldAlert, Terminal } from "lucide-react";
 import { getServerSyncHistoryItem } from "../_lib/sync-server-service";
 import { sanitizeSyncLogLine } from "../_lib/sanitize-log";
@@ -47,21 +48,24 @@ export async function SyncDetail({ id }: { id: string }) {
 
   if (!canSync) {
     return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardContent>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                รายละเอียดการซิงก์ข้อมูลเปิดให้ดูได้เฉพาะผู้ดูแลระบบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardContent>
-      </Card>
+      <>
+        <BreadcrumbLabel label="ไม่มีสิทธิ์เข้าถึง" isError />
+        <Card className="mx-auto my-12 max-w-md">
+          <CardContent>
+            <Empty className="py-8">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <ShieldAlert />
+                </EmptyMedia>
+                <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
+                <EmptyDescription>
+                  รายละเอียดการซิงก์ข้อมูลเปิดให้ดูได้เฉพาะผู้ดูแลระบบเท่านั้น
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </CardContent>
+        </Card>
+      </>
     );
   }
 
@@ -69,13 +73,16 @@ export async function SyncDetail({ id }: { id: string }) {
 
   if (error || !item) {
     return (
-      <Alert variant="destructive">
-        <AlertTriangle />
-        <AlertTitle>ไม่สามารถโหลดรายละเอียดงานซิงก์ได้</AlertTitle>
-        <AlertDescription>
-          {error || "ไม่พบประวัติการทำงานซิงก์รายการนี้"}
-        </AlertDescription>
-      </Alert>
+      <>
+        <BreadcrumbLabel label={null} isError />
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertTitle>ไม่สามารถโหลดรายละเอียดงานซิงก์ได้</AlertTitle>
+          <AlertDescription>
+            {error || "ไม่พบประวัติการทำงานซิงก์รายการนี้"}
+          </AlertDescription>
+        </Alert>
+      </>
     );
   }
 
@@ -90,6 +97,7 @@ export async function SyncDetail({ id }: { id: string }) {
 
   return (
     <div className="w-full space-y-4">
+      <BreadcrumbLabel label={`งานซิงก์ #${item.id.slice(0, 8)}`} />
       <Card>
         <CardHeader className="border-b">
           <div className="flex flex-wrap items-center gap-2">

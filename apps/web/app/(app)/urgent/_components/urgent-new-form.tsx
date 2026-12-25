@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
@@ -28,7 +27,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { Textarea } from "@repo/ui/components/textarea";
-import { ArrowLeft, Eye, EyeOff, KeyRound } from "lucide-react";
+import { Eye, EyeOff, KeyRound } from "lucide-react";
 
 const REQ_TYPES = [
   "ขอ Username",
@@ -157,13 +156,6 @@ export default function UrgentNewForm() {
   if (!canEdit) {
     return (
       <div className="space-y-4">
-        <Link
-          href="/urgent"
-          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
-        >
-          <ArrowLeft className="size-3.5" />
-          กลับไปหน้างานเร่งด่วน
-        </Link>
         <StatusToast
           tone="error"
           message="คุณไม่มีสิทธิ์สร้างรายการงานเร่งด่วน"

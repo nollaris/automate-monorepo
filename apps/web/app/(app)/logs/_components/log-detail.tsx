@@ -20,6 +20,7 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { CopyButton } from "@/components/copy-button";
+import { BreadcrumbLabel } from "@/providers/breadcrumb-provider";
 import { AlertTriangle, ShieldAlert } from "lucide-react";
 import { getServerAuditLog } from "../_lib/log-server-service";
 
@@ -52,21 +53,24 @@ export async function LogDetail({ id }: { id: string }) {
 
   if (!canViewLogs) {
     return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardContent>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                บันทึกการใช้งานเปิดให้ดูได้เฉพาะผู้ดูแลระบบและผู้ตรวจสอบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardContent>
-      </Card>
+      <>
+        <BreadcrumbLabel label="ไม่มีสิทธิ์เข้าถึง" isError />
+        <Card className="mx-auto my-12 max-w-md">
+          <CardContent>
+            <Empty className="py-8">
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <ShieldAlert />
+                </EmptyMedia>
+                <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
+                <EmptyDescription>
+                  บันทึกการใช้งานเปิดให้ดูได้เฉพาะผู้ดูแลระบบและผู้ตรวจสอบเท่านั้น
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          </CardContent>
+        </Card>
+      </>
     );
   }
 
@@ -74,13 +78,16 @@ export async function LogDetail({ id }: { id: string }) {
 
   if (error || !log) {
     return (
-      <Alert variant="destructive">
-        <AlertTriangle />
-        <AlertTitle>ไม่สามารถโหลดรายละเอียดบันทึกการใช้งานได้</AlertTitle>
-        <AlertDescription>
-          {error || "ไม่พบบันทึกการใช้งานรายการนี้ในระบบ"}
-        </AlertDescription>
-      </Alert>
+      <>
+        <BreadcrumbLabel label={null} isError />
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertTitle>ไม่สามารถโหลดรายละเอียดบันทึกการใช้งานได้</AlertTitle>
+          <AlertDescription>
+            {error || "ไม่พบบันทึกการใช้งานรายการนี้ในระบบ"}
+          </AlertDescription>
+        </Alert>
+      </>
     );
   }
 
@@ -88,6 +95,7 @@ export async function LogDetail({ id }: { id: string }) {
 
   return (
     <div className="w-full space-y-4">
+      <BreadcrumbLabel label={`เหตุการณ์ #${log.id}`} />
       <Card>
         <CardHeader className="border-b">
           <div className="flex flex-wrap items-center gap-2">

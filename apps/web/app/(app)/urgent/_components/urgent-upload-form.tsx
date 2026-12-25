@@ -31,7 +31,6 @@ import {
 import { Textarea } from "@repo/ui/components/textarea";
 import {
   AlertTriangle,
-  ArrowLeft,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -268,13 +267,6 @@ export default function UrgentUploadForm() {
   if (!canEdit) {
     return (
       <div className="space-y-4">
-        <Link
-          href="/urgent"
-          className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline"
-        >
-          <ArrowLeft className="size-3.5" />
-          กลับไปหน้างานเร่งด่วน
-        </Link>
         <StatusToast
           tone="error"
           message="คุณไม่มีสิทธิ์อัปโหลดไฟล์งานเร่งด่วน"
