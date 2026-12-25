@@ -17,7 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 import { Switch } from "@repo/ui/components/switch";
-import { Eye, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { formatThaiDateTime } from "../_lib/hospital-meta";
 import { HospitalGroupBadge } from "./hospital-group-badge";
 import { HospitalStatusIndicator } from "./hospital-status-indicator";
@@ -73,7 +73,6 @@ function PatternListCell({
 
 interface GetHospitalColumnsOptions {
   togglingId: number | null;
-  onInspect: (hospital: HospitalSite) => void;
   onToggleActive: (hospital: HospitalSite, nextActive: boolean) => void;
   onBeforeNavigateEdit: () => void;
   onDelete: (hospital: HospitalSite) => void;
@@ -81,7 +80,6 @@ interface GetHospitalColumnsOptions {
 
 export function getHospitalColumns({
   togglingId,
-  onInspect,
   onToggleActive,
   onBeforeNavigateEdit,
   onDelete,
@@ -249,10 +247,6 @@ export function getHospitalColumns({
                 <MoreVertical />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => onInspect(hospital)}>
-                  <Eye data-icon="inline-start" />
-                  ดูรายละเอียด
-                </DropdownMenuItem>
                 <DropdownMenuItem
                   render={
                     <Link

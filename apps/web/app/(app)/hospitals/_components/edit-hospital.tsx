@@ -261,17 +261,7 @@ export default function EditHospital() {
     <form onSubmit={handleSubmit} className="w-full space-y-4">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            className="-ml-2 text-muted-foreground"
-            render={<Link href={backHref} />}
-          >
-            <ArrowLeft data-icon="inline-start" />
-            <span>กลับไปหน้ารายการ</span>
-          </Button>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="font-mono font-semibold">
               {code || hospital.code}

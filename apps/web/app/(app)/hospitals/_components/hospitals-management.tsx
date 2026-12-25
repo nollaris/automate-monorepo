@@ -57,7 +57,6 @@ import { Building2, Plus, Search, ShieldAlert, X } from "lucide-react";
 import { GROUP_OPTIONS, getGroupStyle } from "../_lib/hospital-meta";
 import { getHospitalColumns, HOSPITAL_COLUMN_LABELS } from "./columns";
 import { HospitalCreateDialog } from "./hospital-create-dialog";
-import { HospitalDetailSheet } from "./hospital-detail-sheet";
 import { OverviewStripSkeleton } from "./hospitals-skeleton";
 
 type GroupFilter = "all" | HospitalGroup;
@@ -72,9 +71,6 @@ export default function HospitalsManagement() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [selectedHospitalId, setSelectedHospitalId] = useState<number | null>(
-    null,
-  );
   const [deletingHospital, setDeletingHospital] = useState<HospitalSite | null>(
     null,
   );
@@ -93,11 +89,6 @@ export default function HospitalsManagement() {
     [hospitalsQuery.data?.hospitals],
   );
   const loading = hospitalsQuery.isLoading;
-
-  const selectedHospital = useMemo(
-    () => hospitals.find((h) => h.id === selectedHospitalId) ?? null,
-    [hospitals, selectedHospitalId],
-  );
 
   const stats = useMemo(() => {
     let active = 0;
@@ -243,9 +234,6 @@ export default function HospitalsManagement() {
     onSuccess: (_res, id) => {
       const targetCode = deletingHospital?.code;
       setDeletingHospital(null);
-      if (selectedHospitalId === id) {
-        setSelectedHospitalId(null);
-      }
       queryClient.setQueryData<{ hospitals: HospitalSite[] }>(
         hospitalKeys.list(),
         (prev) =>
@@ -268,10 +256,6 @@ export default function HospitalsManagement() {
     },
   });
 
-  const handleInspect = useCallback((hospital: HospitalSite) => {
-    setSelectedHospitalId(hospital.id);
-  }, []);
-
   const handleToggleActive = useCallback(
     (hospital: HospitalSite, nextActive: boolean) => {
       toggleActiveMutation.mutate({ hospital, nextActive });
@@ -291,18 +275,11 @@ export default function HospitalsManagement() {
     () =>
       getHospitalColumns({
         togglingId,
-        onInspect: handleInspect,
         onToggleActive: handleToggleActive,
         onBeforeNavigateEdit: rememberListUrl,
         onDelete: handleOpenDelete,
       }),
-    [
-      togglingId,
-      handleInspect,
-      handleToggleActive,
-      rememberListUrl,
-      handleOpenDelete,
-    ],
+    [togglingId, handleToggleActive, rememberListUrl, handleOpenDelete],
   );
 
   if (!isAdmin) {
@@ -452,13 +429,6 @@ export default function HospitalsManagement() {
         isLoading={loading}
         loadingRows={6}
         getRowId={(h) => String(h.id)}
-        onRowClick={(hospital) => setSelectedHospitalId(hospital.id)}
-        rowClassName={(hospital) =>
-          cn(
-            "cursor-pointer transition-colors",
-            selectedHospitalId === hospital.id && "bg-accent/60",
-          )
-        }
         columnFilters={columnFilters}
         initialColumnVisibility={{ updated_at: false }}
         initialPagination={{ pageIndex: 0, pageSize: 15 }}
@@ -585,20 +555,6 @@ export default function HospitalsManagement() {
             />
           ) : null
         }
-      />
-
-      <HospitalDetailSheet
-        hospital={selectedHospital}
-        open={selectedHospital !== null}
-        onOpenChange={(open) => {
-          if (!open) setSelectedHospitalId(null);
-        }}
-        toggling={
-          selectedHospital !== null && togglingId === selectedHospital.id
-        }
-        onToggleActive={handleToggleActive}
-        onBeforeNavigateEdit={rememberListUrl}
-        onDelete={handleOpenDelete}
       />
 
       <HospitalCreateDialog
