@@ -1,37 +1,34 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { useDebounce } from "use-debounce";
+import {
+  parsePositiveIntParam,
+  readSearchParam,
+  replaceUrlQuery,
+  writeSearchParam,
+} from "@/lib/url-state";
+import { saveListReturnUrl } from "@/lib/list-return-url";
 import { useAuth } from "@/providers/auth-provider";
+import { requestService } from "@/lib/api/requests";
 import {
   urgentService,
   type UrgentMatchStatus,
   type UrgentRequestItem,
   type UrgentStatus,
 } from "@/lib/api/urgent";
-import { urgentKeys } from "@/lib/query-keys";
-import { formatThaiDateTime } from "@/lib/date";
+import { requestKeys, urgentKeys } from "@/lib/query-keys";
+import { UrgentTable } from "./urgent-table";
 import { StatusToast } from "@/components/status-toast";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { Input } from "@repo/ui/components/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui/components/select";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,37 +40,130 @@ import {
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
 import { Spinner } from "@repo/ui/components/spinner";
-import { Inbox, Link2, Plus, RefreshCw, Search, Trash2, Upload } from "lucide-react";
+import { Plus, RefreshCw, Upload } from "lucide-react";
 
-const STATUS_LABEL: Record<UrgentStatus, string> = {
-  pending: "รอดำเนินการ",
-  in_progress: "กำลังดำเนินการ",
-  completed: "เสร็จสิ้น",
-  cancelled: "ยกเลิก",
-};
+const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
 
-const MATCH_LABEL: Record<UrgentMatchStatus, string> = {
-  unmatched: "ยังไม่จับคู่",
-  needs_review: "รอตรวจสอบจับคู่",
-  matched: "จับคู่แล้ว",
-};
+const VALID_URGENT_STATUSES: readonly UrgentStatus[] = [
+  "pending",
+  "in_progress",
+  "completed",
+  "cancelled",
+];
+
+const VALID_MATCH_STATUSES: readonly UrgentMatchStatus[] = [
+  "unmatched",
+  "needs_review",
+  "matched",
+];
+
+function buildUrgentSearchParams(options: {
+  page: number;
+  search: string;
+  statusFilter: "all" | UrgentStatus;
+  matchFilter: "all" | UrgentMatchStatus;
+  hospitalFilter: string;
+  assigneeFilter: string;
+}): URLSearchParams {
+  const params = new URLSearchParams();
+  if (options.page > 1) params.set("page", String(options.page));
+  writeSearchParam(params, options.search);
+  if (options.statusFilter !== "all") {
+    params.set("status", options.statusFilter);
+  }
+  if (options.matchFilter !== "all") {
+    params.set("match_status", options.matchFilter);
+  }
+  if (
+    options.hospitalFilter !== "all" &&
+    ASCII_CODE_PATTERN.test(options.hospitalFilter)
+  ) {
+    params.set("hospital", options.hospitalFilter);
+  }
+  if (
+    options.assigneeFilter !== "all" &&
+    ASCII_CODE_PATTERN.test(options.assigneeFilter)
+  ) {
+    params.set("assignee", options.assigneeFilter);
+  }
+  return params;
+}
 
 export default function UrgentQueue() {
   const { user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
   const isAdmin = user?.role === "admin";
+  const isOperator = user?.role === "operator";
 
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"all" | UrgentStatus>("all");
-  const [matchFilter, setMatchFilter] = useState<"all" | UrgentMatchStatus>("all");
+  const [page, setPage] = useState(() =>
+    parsePositiveIntParam(searchParams.get("page"), 1),
+  );
+  const [search, setSearch] = useState(() => readSearchParam(searchParams));
+  const [statusFilter, setStatusFilter] = useState<"all" | UrgentStatus>(() => {
+    const raw = searchParams.get("status");
+    return raw && (VALID_URGENT_STATUSES as readonly string[]).includes(raw)
+      ? (raw as UrgentStatus)
+      : "all";
+  });
+  const [matchFilter, setMatchFilter] = useState<"all" | UrgentMatchStatus>(
+    () => {
+      const raw = searchParams.get("match_status");
+      return raw && (VALID_MATCH_STATUSES as readonly string[]).includes(raw)
+        ? (raw as UrgentMatchStatus)
+        : "all";
+    },
+  );
+  const [hospitalFilter, setHospitalFilter] = useState(() => {
+    const raw = searchParams.get("hospital");
+    return raw && ASCII_CODE_PATTERN.test(raw) ? raw : "all";
+  });
+  const [assigneeFilter, setAssigneeFilter] = useState(() => {
+    const raw = searchParams.get("assignee");
+    return raw && ASCII_CODE_PATTERN.test(raw) ? raw : "all";
+  });
   const [notice, setNotice] = useState<string | null>(null);
-  const [deletingItem, setDeletingItem] = useState<UrgentRequestItem | null>(null);
+  const [deletingItem, setDeletingItem] = useState<UrgentRequestItem | null>(
+    null,
+  );
 
   const [debouncedSearch] = useDebounce(search, 300);
+
+  useEffect(() => {
+    const params = buildUrgentSearchParams({
+      page,
+      search: debouncedSearch,
+      statusFilter,
+      matchFilter,
+      hospitalFilter,
+      assigneeFilter: isOperator ? "all" : assigneeFilter,
+    });
+    replaceUrlQuery("/urgent", params);
+  }, [
+    page,
+    debouncedSearch,
+    statusFilter,
+    matchFilter,
+    hospitalFilter,
+    assigneeFilter,
+    isOperator,
+  ]);
+
+  const flushAndSaveReturnUrl = () => {
+    const params = buildUrgentSearchParams({
+      page,
+      search,
+      statusFilter,
+      matchFilter,
+      hospitalFilter,
+      assigneeFilter: isOperator ? "all" : assigneeFilter,
+    });
+    const currentListUrl = replaceUrlQuery("/urgent", params);
+    saveListReturnUrl("/urgent", currentListUrl);
+  };
 
   const queryParams = useMemo(
     () => ({
@@ -82,15 +172,35 @@ export default function UrgentQueue() {
       q: debouncedSearch,
       status: statusFilter,
       match_status: matchFilter,
+      hospital: hospitalFilter,
+      assignee: isOperator ? undefined : assigneeFilter,
     }),
-    [page, debouncedSearch, statusFilter, matchFilter],
+    [
+      page,
+      debouncedSearch,
+      statusFilter,
+      matchFilter,
+      hospitalFilter,
+      assigneeFilter,
+      isOperator,
+    ],
   );
 
-  const { data, isLoading, isError, error } = useQuery({
-    queryKey: urgentKeys.list(queryParams),
-    queryFn: ({ signal }) => urgentService.list({ ...queryParams, signal }),
-    placeholderData: keepPreviousData,
-    staleTime: 15_000,
+  const { data, isLoading, isFetching, isPlaceholderData, isError, error } =
+    useQuery({
+      queryKey: urgentKeys.list(queryParams),
+      queryFn: ({ signal }) => urgentService.list({ ...queryParams, signal }),
+      placeholderData: keepPreviousData,
+      staleTime: 20_000,
+      refetchOnWindowFocus: true,
+      refetchInterval: 45_000,
+      refetchIntervalInBackground: false,
+    });
+
+  const { data: filterOptions } = useQuery({
+    queryKey: requestKeys.filters(),
+    queryFn: ({ signal }) => requestService.getFilterOptions(signal),
+    staleTime: 5 * 60_000,
   });
 
   const runMatchMutation = useMutation({
@@ -119,16 +229,38 @@ export default function UrgentQueue() {
     },
   });
 
-  const records = data?.data ?? [];
+  const records = useMemo(() => data?.data ?? [], [data]);
   const meta = data?.meta ?? { page: 1, limit: 20, total: 0, total_pages: 1 };
+
+  useEffect(() => {
+    if (!isLoading && !isPlaceholderData && data && page > meta.total_pages) {
+      setPage(Math.max(1, meta.total_pages));
+    }
+  }, [isLoading, isPlaceholderData, data, page, meta.total_pages]);
+
+  const handleResetFilters = () => {
+    setSearch("");
+    setStatusFilter("all");
+    setMatchFilter("all");
+    setHospitalFilter("all");
+    setAssigneeFilter("all");
+    setPage(1);
+  };
+
+  const handleRowClick = (item: UrgentRequestItem) => {
+    flushAndSaveReturnUrl();
+    router.push(`/urgent/${item.id}`);
+  };
 
   return (
     <div className="w-full space-y-5">
+      {/* Workbench Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="text-lg font-semibold text-foreground">งานเร่งด่วน</h1>
           <p className="text-xs text-muted-foreground">
-            คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF และจับคู่ย้อนหลังหลังซิงก์ได้
+            คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF
+            และจับคู่ย้อนหลังหลังซิงก์ได้
           </p>
         </div>
 
@@ -155,7 +287,9 @@ export default function UrgentQueue() {
                 variant="outline"
                 size="sm"
                 nativeButton={false}
-                render={<Link href="/urgent/new" />}
+                render={
+                  <Link href="/urgent/new" onClick={flushAndSaveReturnUrl} />
+                }
               >
                 <Plus data-icon="inline-start" />
                 <span>กรอกเอง</span>
@@ -163,7 +297,9 @@ export default function UrgentQueue() {
               <Button
                 size="sm"
                 nativeButton={false}
-                render={<Link href="/urgent/upload" />}
+                render={
+                  <Link href="/urgent/upload" onClick={flushAndSaveReturnUrl} />
+                }
               >
                 <Upload data-icon="inline-start" />
                 <span>อัปโหลด PDF</span>
@@ -173,6 +309,7 @@ export default function UrgentQueue() {
         </div>
       </div>
 
+      {/* Feedback & Error Alerts */}
       {notice && (
         <StatusToast
           tone="success"
@@ -196,257 +333,52 @@ export default function UrgentQueue() {
         />
       )}
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-            placeholder="ค้นหารหัส, Request ID, ชื่อ, รหัสพนักงาน..."
-            className="h-8 pl-8 text-xs"
-          />
-        </div>
-
-        <Select
-          value={statusFilter}
-          onValueChange={(val) => {
-            if (val) {
-              setStatusFilter(val as "all" | UrgentStatus);
-              setPage(1);
-            }
+      {/* Queue Workbench Table */}
+      <div className="w-full">
+        <UrgentTable
+          records={records}
+          isLoading={isLoading || isPlaceholderData}
+          isFetching={isFetching}
+          isAdmin={isAdmin}
+          isOperator={isOperator}
+          page={meta.page}
+          totalPages={meta.total_pages}
+          totalRecords={meta.total}
+          onPageChange={setPage}
+          searchValue={search}
+          onSearchChange={(val) => {
+            setSearch(val);
+            setPage(1);
           }}
-        >
-          <SelectTrigger className="h-8 w-40 text-xs">
-            <SelectValue>
-              {statusFilter === "all" ? "สถานะทั้งหมด" : STATUS_LABEL[statusFilter]}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">สถานะทั้งหมด</SelectItem>
-            <SelectItem value="pending">รอดำเนินการ</SelectItem>
-            <SelectItem value="in_progress">กำลังดำเนินการ</SelectItem>
-            <SelectItem value="completed">เสร็จสิ้น</SelectItem>
-            <SelectItem value="cancelled">ยกเลิก</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={matchFilter}
-          onValueChange={(val) => {
-            if (val) {
-              setMatchFilter(val as "all" | UrgentMatchStatus);
-              setPage(1);
-            }
+          statusFilter={statusFilter}
+          onStatusFilterChange={(val) => {
+            setStatusFilter(val);
+            setPage(1);
           }}
-        >
-          <SelectTrigger className="h-8 w-44 text-xs">
-            <SelectValue>
-              {matchFilter === "all" ? "การจับคู่ทั้งหมด" : MATCH_LABEL[matchFilter]}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">การจับคู่ทั้งหมด</SelectItem>
-            <SelectItem value="unmatched">ยังไม่จับคู่</SelectItem>
-            <SelectItem value="needs_review">รอตรวจสอบจับคู่</SelectItem>
-            <SelectItem value="matched">จับคู่แล้ว</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Table */}
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        {isLoading ? (
-          <div className="flex items-center justify-center py-14 text-xs text-muted-foreground">
-            <Spinner className="mr-2 size-4" />
-            กำลังโหลดรายการงานเร่งด่วน...
-          </div>
-        ) : records.length === 0 ? (
-          <Empty className="py-14">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Inbox />
-              </EmptyMedia>
-              <EmptyTitle>ยังไม่มีงานเร่งด่วน</EmptyTitle>
-              <EmptyDescription>
-                กดปุ่ม &quot;อัปโหลด PDF&quot; หรือ &quot;กรอกเอง&quot; เพื่อสร้างรายการใหม่
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border bg-muted/40 text-muted-foreground">
-                  <th className="px-4 py-3 font-medium">รหัส / ชื่อ</th>
-                  <th className="px-4 py-3 font-medium">รหัสพนักงาน</th>
-                  <th className="px-4 py-3 font-medium">โรงพยาบาล</th>
-                  <th className="px-4 py-3 font-medium">สถานะ</th>
-                  <th className="px-4 py-3 font-medium">ผู้รับผิดชอบ</th>
-                  <th className="px-4 py-3 font-medium">วันที่</th>
-                  {isAdmin && (
-                    <th className="px-4 py-3 text-right font-medium">จัดการ</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {records.map((item) => (
-                  <tr
-                    key={item.id}
-                    onClick={() => router.push(`/urgent/${item.id}`)}
-                    className="cursor-pointer transition-colors hover:bg-muted/40"
-                  >
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="font-mono text-[11px] text-muted-foreground">
-                          {item.urgent_code}
-                        </p>
-                        {item.request_id && (
-                          <Badge
-                            variant="outline"
-                            className="font-mono text-[10px]"
-                          >
-                            {item.request_id}
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="font-semibold text-foreground">
-                        {item.name_th || item.name_en || "-"}
-                      </p>
-                      {item.name_th && item.name_en && (
-                        <p className="text-[11px] text-muted-foreground">
-                          {item.name_en}
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 font-mono text-foreground">
-                      {item.employee_id || "-"}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap gap-1">
-                        {item.hospitals.length > 0 ? (
-                          item.hospitals.map((h) => (
-                            <Badge key={h.id} variant="outline" className="text-[10px]">
-                              {h.code}
-                            </Badge>
-                          ))
-                        ) : (
-                          <span className="text-muted-foreground">-</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge
-                          variant={
-                            item.status === "completed"
-                              ? "default"
-                              : item.status === "cancelled"
-                                ? "secondary"
-                                : "outline"
-                          }
-                        >
-                          {STATUS_LABEL[item.status]}
-                        </Badge>
-                        {item.match_status === "matched" && (
-                          <Badge
-                            variant="outline"
-                            className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                          >
-                            <Link2 className="mr-1 size-3" />
-                            {MATCH_LABEL[item.match_status]}
-                          </Badge>
-                        )}
-                        {item.matched_request?.status === "completed" &&
-                          item.status !== "completed" && (
-                            <Badge
-                              variant="outline"
-                              className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-                            >
-                              ดำเนินการใน Portal แล้ว
-                            </Badge>
-                          )}
-                        {item.match_status === "needs_review" && (
-                          <Badge
-                            variant="outline"
-                            className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-                          >
-                            {MATCH_LABEL[item.match_status]}
-                          </Badge>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {item.assignees.length > 0
-                        ? item.assignees.map((a) => a.username).join(", ")
-                        : "ยังไม่มอบหมาย"}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap tabular-nums text-muted-foreground">
-                      {formatThaiDateTime(item.created_at)}
-                    </td>
-                    {isAdmin && (
-                      <td
-                        className="px-4 py-3 text-right"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          aria-label={`ลบรายการ ${item.urgent_code}`}
-                          title={`ลบรายการ ${item.urgent_code}`}
-                          disabled={
-                            deleteMutation.isPending &&
-                            deleteMutation.variables?.id === item.id
-                          }
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setDeletingItem(item);
-                          }}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      </td>
-                    )}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Pagination */}
-        {meta.total_pages > 1 && (
-          <div className="flex items-center justify-between border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-            <span>
-              ทั้งหมด {meta.total} รายการ (หน้า {meta.page}/{meta.total_pages})
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                ก่อนหน้า
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                disabled={page >= meta.total_pages}
-                onClick={() => setPage((p) => Math.min(meta.total_pages, p + 1))}
-              >
-                ถัดไป
-              </Button>
-            </div>
-          </div>
-        )}
+          matchFilter={matchFilter}
+          onMatchFilterChange={(val) => {
+            setMatchFilter(val);
+            setPage(1);
+          }}
+          hospitalFilter={hospitalFilter}
+          onHospitalFilterChange={(val) => {
+            setHospitalFilter(val);
+            setPage(1);
+          }}
+          hospitalOptions={filterOptions?.hospitals}
+          assigneeFilter={assigneeFilter}
+          onAssigneeFilterChange={(val) => {
+            setAssigneeFilter(val);
+            setPage(1);
+          }}
+          assigneeOptions={filterOptions?.assignees}
+          onResetFilters={handleResetFilters}
+          onRowClick={handleRowClick}
+          onDeleteClick={setDeletingItem}
+          deletingId={
+            deleteMutation.isPending ? (deleteMutation.variables?.id ?? null) : null
+          }
+        />
       </div>
 
       <AlertDialog
