@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import UrgentQueue from "./_components/urgent-queue";
+import { UrgentQueueSkeleton } from "./_components/urgent-skeleton";
 
 export const metadata: Metadata = {
   title: "งานเร่งด่วน",
@@ -8,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function UrgentPage() {
   return (
-    <Suspense fallback={<div className="py-10 text-xs text-muted-foreground">กำลังโหลด...</div>}>
+    <Suspense fallback={<UrgentQueueSkeleton />}>
       <UrgentQueue />
     </Suspense>
   );
