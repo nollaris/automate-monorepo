@@ -5,16 +5,21 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
 import { settingsService } from "@/lib/api/settings";
 import { syncService, type SyncJob } from "@/lib/api/sync";
-import { requestKeys, syncKeys } from "@/lib/query-keys";
-import { Badge } from "@repo/ui/components/badge";
+import { requestKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
+import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
+import { Button } from "@repo/ui/components/button";
+import { Spinner } from "@repo/ui/components/spinner";
 import { StatusToast } from "@/components/status-toast";
-import { AutoSyncCard } from "./auto-sync-card";
+import { AlertTriangle, Play, RefreshCw, Settings } from "lucide-react";
+import { getSyncErrorHint } from "../_lib/sync-status";
+import { SyncHistoryTable } from "./sync-history-table";
+import { SyncSettingsDialog } from "./sync-settings-dialog";
 import {
   SyncStageStepper,
   isAuthErrorMessage,
   resolveSyncStage,
 } from "./sync-stage-stepper";
-import { SyncHistoryTable } from "./sync-history-table";
+import { SyncSummaryCards } from "./sync-summary-cards";
 
 export default function SyncPage() {
   const { user } = useAuth();
@@ -24,9 +29,16 @@ export default function SyncPage() {
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [toastableJobId, setToastableJobId] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
-  const [autoSyncSuccess, setAutoSyncSuccess] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const lastTerminalStatusRef = useRef<string | null>(null);
+
+  const autoSyncQuery = useQuery({
+    queryKey: settingsKeys.autoSync(),
+    queryFn: () => settingsService.getAutoSyncSettings(),
+    enabled: canSync,
+  });
 
   const currentJobQuery = useQuery({
     queryKey: syncKeys.current(),
@@ -88,6 +100,7 @@ export default function SyncPage() {
     ) {
       lastTerminalStatusRef.current = jobKey;
       queryClient.invalidateQueries({ queryKey: syncKeys.history() });
+      queryClient.invalidateQueries({ queryKey: settingsKeys.autoSync() });
       if (status === "completed") {
         queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
         queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
@@ -99,6 +112,7 @@ export default function SyncPage() {
     mutationFn: () => settingsService.triggerAutoSync(),
     onSuccess: (job) => {
       setActionError("");
+      setActionSuccess("");
       setActiveJobId(job.id);
       setToastableJobId(job.id);
       queryClient.setQueryData(syncKeys.current(), job);
@@ -118,81 +132,167 @@ export default function SyncPage() {
     [currentJob, isStarting],
   );
 
+  const settings = autoSyncQuery.data;
+  const hasCredentials =
+    Boolean(settings?.portal_username?.trim()) &&
+    Boolean(settings?.has_password);
+  const showMissingAccountBanner =
+    !autoSyncQuery.isLoading && !autoSyncQuery.isError && !hasCredentials;
+
+  const latestRun = historyQuery.data?.[0] ?? null;
+
   const jobError =
     currentJob?.status === "error" && currentJob.id === toastableJobId
       ? currentJob.error
       : "";
   const rawError = actionError || jobError;
   const hasAuthError = isAuthErrorMessage(rawError);
-  const nonAuthError = !hasAuthError ? rawError : "";
+  const errorHint = rawError ? getSyncErrorHint(rawError) : "";
 
-  const statusBadgeVariant:
-    "default" | "secondary" | "destructive" | "outline" = isRunning
-    ? "default"
-    : currentJob?.status === "completed"
-      ? "secondary"
-      : currentJob?.status === "error"
-        ? "destructive"
-        : "outline";
+  const settingsLoadError = autoSyncQuery.isError
+    ? autoSyncQuery.error instanceof Error
+      ? autoSyncQuery.error.message
+      : "ไม่สามารถโหลดการตั้งค่าการซิงก์ได้"
+    : "";
+
+  const triggerDisabled =
+    autoSyncQuery.isLoading || !hasCredentials || isRunning || isStarting;
 
   return (
-    <div className="w-full space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <div className="w-full min-w-0 space-y-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
           <h1 className="text-lg font-semibold text-foreground">ซิงก์ข้อมูล</h1>
           <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
             ซิงก์รายการคำขอเปิดสิทธิ์ของพนักงานจากระบบพอร์ทัลโรงพยาบาล
           </p>
         </div>
 
-        {currentJob && (
-          <Badge variant={statusBadgeVariant} className="font-mono">
-            {currentJob.status}
-          </Badge>
-        )}
-      </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsSettingsOpen(true)}
+            disabled={autoSyncQuery.isLoading}
+          >
+            <Settings data-icon="inline-start" />
+            <span>ตั้งค่า</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => triggerSyncMutation.mutate()}
+            disabled={triggerDisabled}
+            title={
+              !hasCredentials
+                ? "กรุณาตั้งค่าชื่อผู้ใช้และรหัสผ่านพอร์ทัลก่อน"
+                : isRunning
+                  ? "กำลังซิงก์ข้อมูล กรุณารอสักครู่"
+                  : "สั่งซิงก์ข้อมูลทันที"
+            }
+          >
+            {isStarting ? (
+              <Spinner data-icon="inline-start" />
+            ) : isRunning ? (
+              <RefreshCw data-icon="inline-start" className="animate-spin" />
+            ) : (
+              <Play data-icon="inline-start" />
+            )}
+            <span>
+              {isStarting
+                ? "กำลังเริ่ม..."
+                : isRunning
+                  ? "กำลังซิงก์..."
+                  : "ซิงก์ทันที"}
+            </span>
+          </Button>
+        </div>
+      </header>
 
-      {activeStage && (isRunning || isStarting || activeJobId) && (
-        <SyncStageStepper stage={activeStage} />
+      {showMissingAccountBanner && (
+        <Alert>
+          <AlertTriangle />
+          <AlertTitle>ยังไม่ได้ตั้งค่าบัญชีพอร์ทัล</AlertTitle>
+          <AlertDescription className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              กรุณาระบุชื่อผู้ใช้และรหัสผ่านพอร์ทัลก่อนสั่งซิงก์ข้อมูลหรือเปิดซิงก์อัตโนมัติ
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => setIsSettingsOpen(true)}
+              className="shrink-0 self-start sm:self-auto"
+            >
+              <Settings data-icon="inline-start" />
+              <span>ตั้งค่าบัญชีพอร์ทัล</span>
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
 
-      {nonAuthError && (
+      {settingsLoadError && (
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertTitle>โหลดการตั้งค่าการซิงก์ไม่สำเร็จ</AlertTitle>
+          <AlertDescription className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              {settingsLoadError} — กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => autoSyncQuery.refetch()}
+              className="shrink-0 self-start sm:self-auto"
+            >
+              <RefreshCw data-icon="inline-start" />
+              <span>ลองใหม่</span>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {activeStage && (isRunning || isStarting || Boolean(activeJobId)) && (
+        <SyncStageStepper
+          stage={activeStage}
+          progress={isRunning ? currentJob?.progress : undefined}
+          message={isRunning ? currentJob?.message : undefined}
+        />
+      )}
+
+      {rawError && (
         <StatusToast
           tone="error"
-          message={nonAuthError}
+          title={hasAuthError ? "ยืนยันตัวตนไม่สำเร็จ" : "ซิงก์ข้อมูลไม่สำเร็จ"}
+          message={`${rawError} — ${errorHint}`}
           onClose={actionError ? () => setActionError("") : undefined}
         />
       )}
 
-      {autoSyncSuccess && (
+      {actionSuccess && (
         <StatusToast
           tone="success"
-          message={autoSyncSuccess}
-          onClose={() => setAutoSyncSuccess("")}
+          message={actionSuccess}
+          onClose={() => setActionSuccess("")}
         />
       )}
 
-      {hasAuthError && (
-        <StatusToast
-          tone="error"
-          title="ยืนยันตัวตนไม่สำเร็จ"
-          message={`${rawError} กรุณาตรวจสอบชื่อผู้ใช้และรหัสผ่านพอร์ทัล แล้วลองใหม่อีกครั้ง`}
-          onClose={actionError ? () => setActionError("") : undefined}
-        />
-      )}
-
-      <AutoSyncCard
-        onSuccess={(msg) => setAutoSyncSuccess(msg)}
-        onError={(msg) => setActionError(msg)}
-        onTriggerSync={() => triggerSyncMutation.mutate()}
-        isRunning={isRunning}
-        isTriggering={isStarting}
+      <SyncSummaryCards
+        settings={settings}
+        settingsLoading={autoSyncQuery.isLoading}
+        latestRun={latestRun}
+        historyLoading={historyQuery.isLoading}
+        isRunning={isRunning || isStarting}
       />
 
       <SyncHistoryTable
         items={historyQuery.data ?? []}
         isLoading={historyQuery.isLoading}
         isFetching={historyQuery.isFetching}
+        hasCredentials={hasCredentials || autoSyncQuery.isLoading}
+        onOpenSettings={() => setIsSettingsOpen(true)}
         errorMessage={
           historyQuery.isError
             ? historyQuery.error instanceof Error
@@ -201,6 +301,15 @@ export default function SyncPage() {
             : undefined
         }
         onRefresh={() => historyQuery.refetch()}
+      />
+
+      <SyncSettingsDialog
+        open={isSettingsOpen}
+        onOpenChange={setIsSettingsOpen}
+        settings={settings}
+        isRunning={isRunning || isStarting}
+        onSuccess={(msg) => setActionSuccess(msg)}
+        onError={(msg) => setActionError(msg)}
       />
     </div>
   );
