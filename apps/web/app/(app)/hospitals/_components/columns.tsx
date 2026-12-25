@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import type { HospitalSite } from "@/lib/api/hospitals";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -15,7 +16,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
-import { MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { Switch } from "@repo/ui/components/switch";
+import { Eye, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { formatThaiDateTime } from "../_lib/hospital-meta";
+import { HospitalGroupBadge } from "./hospital-group-badge";
+import { HospitalStatusIndicator } from "./hospital-status-indicator";
 
 export const HOSPITAL_COLUMN_LABELS: Record<string, string> = {
   index: "#",
@@ -25,15 +30,10 @@ export const HOSPITAL_COLUMN_LABELS: Record<string, string> = {
   name_patterns: "ชื่อเรียกอื่น",
   ref_no_patterns: "รูปแบบ Ref No",
   request_count: "คำขอ",
+  user_count: "ผู้ใช้งาน",
+  updated_at: "อัปเดตล่าสุด",
   is_active: "สถานะ",
   actions: "จัดการ",
-};
-
-export const GROUP_LABELS: Record<string, string> = {
-  phyathai: "Phyathai",
-  paolo: "Paolo",
-  prasit: "Prasit",
-  other: "อื่นๆ",
 };
 
 function PatternListCell({
@@ -72,12 +72,18 @@ function PatternListCell({
 }
 
 interface GetHospitalColumnsOptions {
-  onEdit: (hospital: HospitalSite) => void;
+  togglingId: number | null;
+  onInspect: (hospital: HospitalSite) => void;
+  onToggleActive: (hospital: HospitalSite, nextActive: boolean) => void;
+  onBeforeNavigateEdit: () => void;
   onDelete: (hospital: HospitalSite) => void;
 }
 
 export function getHospitalColumns({
-  onEdit,
+  togglingId,
+  onInspect,
+  onToggleActive,
+  onBeforeNavigateEdit,
   onDelete,
 }: GetHospitalColumnsOptions): ColumnDef<HospitalSite>[] {
   return [
@@ -131,10 +137,7 @@ export function getHospitalColumns({
       ),
       filterFn: (row, id, value) => row.getValue(id) === value,
       cell: ({ row }) => (
-        <Badge variant="secondary">
-          {GROUP_LABELS[row.original.hospital_group] ??
-            row.original.hospital_group}
-        </Badge>
+        <HospitalGroupBadge group={row.original.hospital_group} />
       ),
     },
     {
@@ -162,7 +165,29 @@ export function getHospitalColumns({
         headerClassName: "text-right",
         cellClassName: "text-right font-mono text-xs tabular-nums",
       },
-      cell: ({ row }) => row.original.request_count,
+      cell: ({ row }) => row.original.request_count.toLocaleString("th-TH"),
+    },
+    {
+      accessorKey: "user_count",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="ผู้ใช้งาน" />
+      ),
+      meta: {
+        headerClassName: "text-right",
+        cellClassName:
+          "text-right font-mono text-xs text-muted-foreground tabular-nums",
+      },
+      cell: ({ row }) => (row.original.user_count ?? 0).toLocaleString("th-TH"),
+    },
+    {
+      accessorKey: "updated_at",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="อัปเดตล่าสุด" />
+      ),
+      meta: {
+        cellClassName: "text-xs text-muted-foreground whitespace-nowrap",
+      },
+      cell: ({ row }) => formatThaiDateTime(row.original.updated_at),
     },
     {
       accessorKey: "is_active",
@@ -175,14 +200,28 @@ export function getHospitalColumns({
         if (value === "inactive") return !active;
         return true;
       },
-      cell: ({ row }) =>
-        row.original.is_active ? (
-          <Badge variant="default">ใช้งานอยู่</Badge>
-        ) : (
-          <Badge variant="outline" className="text-muted-foreground">
-            ปิดใช้งาน
-          </Badge>
-        ),
+      cell: ({ row }) => {
+        const hospital = row.original;
+        const isToggling = togglingId === hospital.id;
+        return (
+          <div
+            className="flex items-center gap-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Switch
+              size="sm"
+              checked={hospital.is_active}
+              disabled={isToggling}
+              aria-label={`สลับสถานะไซต์ ${hospital.code}`}
+              onCheckedChange={(checked) => onToggleActive(hospital, checked)}
+            />
+            <HospitalStatusIndicator
+              isActive={hospital.is_active}
+              className="hidden sm:inline-flex"
+            />
+          </div>
+        );
+      },
     },
     {
       id: "actions",
@@ -196,33 +235,46 @@ export function getHospitalColumns({
       cell: ({ row }) => {
         const hospital = row.original;
         return (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`จัดการไซต์ ${hospital.code}`}
-                />
-              }
-            >
-              <MoreVertical />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={() => onEdit(hospital)}>
-                <Pencil data-icon="inline-start" />
-                แก้ไขข้อมูล
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={() => onDelete(hospital)}
+          <div onClick={(e) => e.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`จัดการไซต์ ${hospital.code}`}
+                  />
+                }
               >
-                <Trash2 data-icon="inline-start" />
-                ลบโรงพยาบาล
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <MoreVertical />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onInspect(hospital)}>
+                  <Eye data-icon="inline-start" />
+                  ดูรายละเอียด
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  render={
+                    <Link
+                      href={`/hospitals/${hospital.id}`}
+                      onClick={onBeforeNavigateEdit}
+                    />
+                  }
+                >
+                  <Pencil data-icon="inline-start" />
+                  แก้ไขข้อมูล
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => onDelete(hospital)}
+                >
+                  <Trash2 data-icon="inline-start" />
+                  ลบโรงพยาบาล
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         );
       },
     },

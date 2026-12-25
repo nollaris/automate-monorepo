@@ -2,6 +2,7 @@
 
 import React, { useCallback, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useAuth } from "@/providers/auth-provider";
 import {
   hospitalService,
@@ -9,7 +10,9 @@ import {
   type HospitalPayload,
   type HospitalSite,
 } from "@/lib/api/hospitals";
+import { saveListReturnUrl } from "@/lib/list-return-url";
 import { hospitalKeys, requestKeys } from "@/lib/query-keys";
+import { cn } from "@repo/ui/lib/utils";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,13 +24,6 @@ import {
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
 import {
   DataTable,
   DataTablePagination,
@@ -56,22 +52,13 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { StatusToast } from "@/components/status-toast";
-import {
-  Building2,
-  CheckCircle2,
-  FileSearch,
-  Link2,
-  Plus,
-  Search,
-  ShieldAlert,
-  X,
-} from "lucide-react";
-import {
-  getHospitalColumns,
-  GROUP_LABELS,
-  HOSPITAL_COLUMN_LABELS,
-} from "./columns";
-import { HospitalFormDialog } from "./hospital-form-dialog";
+import Link from "next/link";
+import { Building2, Plus, Search, ShieldAlert, X } from "lucide-react";
+import { GROUP_OPTIONS, getGroupStyle } from "../_lib/hospital-meta";
+import { getHospitalColumns, HOSPITAL_COLUMN_LABELS } from "./columns";
+import { HospitalCreateDialog } from "./hospital-create-dialog";
+import { HospitalDetailSheet } from "./hospital-detail-sheet";
+import { OverviewStripSkeleton } from "./hospitals-skeleton";
 
 type GroupFilter = "all" | HospitalGroup;
 type StatusFilter = "all" | "active" | "inactive";
@@ -84,14 +71,14 @@ export default function HospitalsManagement() {
   const [groupFilter, setGroupFilter] = useState<GroupFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [editingHospital, setEditingHospital] = useState<HospitalSite | null>(
+  const [createOpen, setCreateOpen] = useState(false);
+  const [selectedHospitalId, setSelectedHospitalId] = useState<number | null>(
     null,
   );
   const [deletingHospital, setDeletingHospital] = useState<HospitalSite | null>(
     null,
   );
-  const [actionError, setActionError] = useState("");
+  const [togglingId, setTogglingId] = useState<number | null>(null);
 
   const isAdmin = currentUser?.role === "admin";
 
@@ -101,13 +88,29 @@ export default function HospitalsManagement() {
     enabled: isAdmin,
   });
 
-  const hospitals = hospitalsQuery.data?.hospitals ?? [];
+  const hospitals = useMemo(
+    () => hospitalsQuery.data?.hospitals ?? [],
+    [hospitalsQuery.data?.hospitals],
+  );
   const loading = hospitalsQuery.isLoading;
+
+  const selectedHospital = useMemo(
+    () => hospitals.find((h) => h.id === selectedHospitalId) ?? null,
+    [hospitals, selectedHospitalId],
+  );
 
   const stats = useMemo(() => {
     let active = 0;
     let withPatterns = 0;
     let totalRequests = 0;
+    let totalUsers = 0;
+    const byGroup: Record<HospitalGroup, number> = {
+      phyathai: 0,
+      paolo: 0,
+      prasit: 0,
+      other: 0,
+    };
+
     for (const h of hospitals) {
       if (h.is_active) active += 1;
       if (
@@ -117,12 +120,17 @@ export default function HospitalsManagement() {
         withPatterns += 1;
       }
       totalRequests += h.request_count || 0;
+      totalUsers += h.user_count || 0;
+      byGroup[h.hospital_group] = (byGroup[h.hospital_group] ?? 0) + 1;
     }
+
     return {
       total: hospitals.length,
       active,
       withPatterns,
       totalRequests,
+      totalUsers,
+      byGroup,
     };
   }, [hospitals]);
 
@@ -162,38 +170,82 @@ export default function HospitalsManagement() {
     setStatusFilter("all");
   };
 
-  const invalidateHospitalCaches = () => {
+  const rememberListUrl = useCallback(() => {
+    saveListReturnUrl("/hospitals", "/hospitals");
+  }, []);
+
+  const invalidateHospitalCaches = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: hospitalKeys.all });
     queryClient.invalidateQueries({ queryKey: requestKeys.filters() });
-  };
+  }, [queryClient]);
 
   const createMutation = useMutation({
     mutationFn: (payload: HospitalPayload) =>
       hospitalService.createHospital(payload),
-    onSuccess: () => {
-      setFormOpen(false);
-      setEditingHospital(null);
-      setActionError("");
+    onSuccess: (created) => {
+      setCreateOpen(false);
+      toast.success(`เพิ่มไซต์โรงพยาบาล ${created.code} เรียบร้อยแล้ว`);
       invalidateHospitalCaches();
     },
   });
 
-  const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: HospitalPayload }) =>
-      hospitalService.updateHospital(id, payload),
-    onSuccess: () => {
-      setFormOpen(false);
-      setEditingHospital(null);
-      setActionError("");
+  const toggleActiveMutation = useMutation({
+    mutationFn: ({
+      hospital,
+      nextActive,
+    }: {
+      hospital: HospitalSite;
+      nextActive: boolean;
+    }) =>
+      hospitalService.updateHospital(hospital.id, {
+        code: hospital.code,
+        name_th: hospital.name_th,
+        name_en: hospital.name_en ?? null,
+        hospital_group: hospital.hospital_group,
+        name_patterns: hospital.name_patterns ?? [],
+        ref_no_patterns: hospital.ref_no_patterns ?? [],
+        is_active: nextActive,
+      }),
+    onMutate: ({ hospital }) => {
+      setTogglingId(hospital.id);
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData<{ hospitals: HospitalSite[] }>(
+        hospitalKeys.list(),
+        (prev) =>
+          prev
+            ? {
+                hospitals: prev.hospitals.map((h) =>
+                  h.id === updated.id ? { ...h, ...updated } : h,
+                ),
+              }
+            : prev,
+      );
+      toast.success(
+        updated.is_active
+          ? `เปิดใช้งานไซต์ ${updated.code} แล้ว`
+          : `ปิดใช้งานไซต์ ${updated.code} แล้ว`,
+      );
       invalidateHospitalCaches();
+    },
+    onError: (err: unknown) => {
+      toast.error(
+        err instanceof Error ? err.message : "ไม่สามารถเปลี่ยนสถานะไซต์ได้",
+      );
+    },
+    onSettled: () => {
+      setTogglingId(null);
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => hospitalService.deleteHospital(id),
     onSuccess: (_res, id) => {
+      const targetCode = deletingHospital?.code;
       setDeletingHospital(null);
-      setActionError("");
+      if (selectedHospitalId === id) {
+        setSelectedHospitalId(null);
+      }
       queryClient.setQueryData<{ hospitals: HospitalSite[] }>(
         hospitalKeys.list(),
         (prev) =>
@@ -201,48 +253,56 @@ export default function HospitalsManagement() {
             ? { hospitals: prev.hospitals.filter((h) => h.id !== id) }
             : prev,
       );
+      toast.success(
+        targetCode
+          ? `ลบไซต์โรงพยาบาล ${targetCode} แล้ว`
+          : "ลบไซต์โรงพยาบาลเรียบร้อยแล้ว",
+      );
       invalidateHospitalCaches();
     },
     onError: (err: unknown) => {
-      setActionError(
+      toast.error(
         err instanceof Error ? err.message : "ไม่สามารถลบข้อมูลโรงพยาบาลได้",
       );
       setDeletingHospital(null);
     },
   });
 
-  const handleOpenCreate = () => {
-    setActionError("");
-    setEditingHospital(null);
-    setFormOpen(true);
-  };
-
-  const handleOpenEdit = useCallback((hospital: HospitalSite) => {
-    setActionError("");
-    setEditingHospital(hospital);
-    setFormOpen(true);
+  const handleInspect = useCallback((hospital: HospitalSite) => {
+    setSelectedHospitalId(hospital.id);
   }, []);
 
+  const handleToggleActive = useCallback(
+    (hospital: HospitalSite, nextActive: boolean) => {
+      toggleActiveMutation.mutate({ hospital, nextActive });
+    },
+    [toggleActiveMutation],
+  );
+
   const handleOpenDelete = useCallback((hospital: HospitalSite) => {
-    setActionError("");
     setDeletingHospital(hospital);
   }, []);
 
-  const handleFormSubmit = async (payload: HospitalPayload) => {
-    if (editingHospital) {
-      await updateMutation.mutateAsync({ id: editingHospital.id, payload });
-    } else {
-      await createMutation.mutateAsync(payload);
-    }
+  const handleCreateSubmit = async (payload: HospitalPayload) => {
+    await createMutation.mutateAsync(payload);
   };
 
   const columns = useMemo(
     () =>
       getHospitalColumns({
-        onEdit: handleOpenEdit,
+        togglingId,
+        onInspect: handleInspect,
+        onToggleActive: handleToggleActive,
+        onBeforeNavigateEdit: rememberListUrl,
         onDelete: handleOpenDelete,
       }),
-    [handleOpenEdit, handleOpenDelete],
+    [
+      togglingId,
+      handleInspect,
+      handleToggleActive,
+      rememberListUrl,
+      handleOpenDelete,
+    ],
   );
 
   if (!isAdmin) {
@@ -271,78 +331,118 @@ export default function HospitalsManagement() {
             ไซต์โรงพยาบาล
           </h1>
           <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-            จัดการชื่อโรงพยาบาลและรูปแบบการจับคู่เอกสาร (ชื่อเรียกอื่นและกฎ Ref
-            No) โดยปิดการสร้างไซต์อัตโนมัติ
+            จัดการชื่อโรงพยาบาลและรูปแบบการจับคู่เอกสารสำหรับอ่านไฟล์ PDF
+            และซิงก์พอร์ทัล
           </p>
         </div>
-        <Button size="sm" onClick={handleOpenCreate} className="shrink-0">
+        <Button
+          size="sm"
+          onClick={() => setCreateOpen(true)}
+          className="shrink-0"
+        >
           <Plus data-icon="inline-start" />
           <span>เพิ่มโรงพยาบาล</span>
         </Button>
       </div>
 
-      {!loading && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription>ไซต์ทั้งหมด</CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums">
-                {stats.total}
-              </CardTitle>
-              <CardAction>
-                <Building2 className="size-4 text-muted-foreground" />
-              </CardAction>
-            </CardHeader>
-          </Card>
+      {/* Compact Hospital Network Overview & Group Filter Strip */}
+      {loading ? (
+        <OverviewStripSkeleton />
+      ) : (
+        <div className="overflow-hidden rounded-lg border bg-card">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-b px-4 py-3 text-xs">
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-muted-foreground">ไซต์ทั้งหมด</span>
+              <span className="text-base font-semibold tabular-nums text-foreground">
+                {stats.total.toLocaleString("th-TH")}
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-muted-foreground">ใช้งานอยู่</span>
+              <span className="text-base font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">
+                {stats.active.toLocaleString("th-TH")}
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-muted-foreground">ตั้งค่ารูปแบบแล้ว</span>
+              <span className="text-base font-semibold tabular-nums text-foreground">
+                {stats.withPatterns.toLocaleString("th-TH")}
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-muted-foreground">คำขอที่เชื่อมโยง</span>
+              <span className="text-base font-semibold tabular-nums text-foreground">
+                {stats.totalRequests.toLocaleString("th-TH")}
+              </span>
+            </div>
+            <div className="flex items-baseline gap-1.5">
+              <span className="text-muted-foreground">ผู้ใช้งาน</span>
+              <span className="text-base font-semibold tabular-nums text-foreground">
+                {stats.totalUsers.toLocaleString("th-TH")}
+              </span>
+            </div>
+          </div>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription>ใช้งานอยู่</CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums">
-                {stats.active}
-              </CardTitle>
-              <CardAction>
-                <CheckCircle2 className="size-4 text-muted-foreground" />
-              </CardAction>
-            </CardHeader>
-          </Card>
+          <div
+            className="flex flex-wrap items-center gap-1.5 px-4 py-2.5"
+            role="tablist"
+            aria-label="กรองตามกลุ่มโรงพยาบาล"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={groupFilter === "all"}
+              onClick={() => setGroupFilter("all")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                groupFilter === "all"
+                  ? "border-primary/40 bg-primary/10 text-primary"
+                  : "border-transparent bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
+            >
+              <span>ทั้งหมด</span>
+              <span className="tabular-nums opacity-75">{stats.total}</span>
+            </button>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription>ตั้งค่ารูปแบบแล้ว</CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums">
-                {stats.withPatterns}
-              </CardTitle>
-              <CardAction>
-                <FileSearch className="size-4 text-muted-foreground" />
-              </CardAction>
-            </CardHeader>
-          </Card>
-
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription>คำขอที่เชื่อมโยง</CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums">
-                {stats.totalRequests}
-              </CardTitle>
-              <CardAction>
-                <Link2 className="size-4 text-muted-foreground" />
-              </CardAction>
-            </CardHeader>
-          </Card>
+            {GROUP_OPTIONS.map((opt) => {
+              const style = getGroupStyle(opt.value);
+              const selected = groupFilter === opt.value;
+              const count = stats.byGroup[opt.value] ?? 0;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setGroupFilter(opt.value)}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                    selected
+                      ? style.activeChip
+                      : "border-transparent bg-muted/50 text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn("size-1.5 rounded-full", style.dot)}
+                  />
+                  <span>{opt.label}</span>
+                  <span className="tabular-nums opacity-75">{count}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
-      {(hospitalsQuery.isError || actionError) && (
+      {hospitalsQuery.isError && (
         <StatusToast
           tone="error"
           message={
-            actionError ||
-            (hospitalsQuery.error instanceof Error
+            hospitalsQuery.error instanceof Error
               ? hospitalsQuery.error.message
-              : "ไม่สามารถโหลดข้อมูลโรงพยาบาลได้")
+              : "ไม่สามารถโหลดข้อมูลโรงพยาบาลได้"
           }
-          onClose={actionError ? () => setActionError("") : undefined}
         />
       )}
 
@@ -352,7 +452,15 @@ export default function HospitalsManagement() {
         isLoading={loading}
         loadingRows={6}
         getRowId={(h) => String(h.id)}
+        onRowClick={(hospital) => setSelectedHospitalId(hospital.id)}
+        rowClassName={(hospital) =>
+          cn(
+            "cursor-pointer transition-colors",
+            selectedHospitalId === hospital.id && "bg-accent/60",
+          )
+        }
         columnFilters={columnFilters}
+        initialColumnVisibility={{ updated_at: false }}
         initialPagination={{ pageIndex: 0, pageSize: 15 }}
         features={{
           enableSorting: true,
@@ -395,26 +503,6 @@ export default function HospitalsManagement() {
             </InputGroup>
 
             <Select
-              value={groupFilter}
-              onValueChange={(val) => setGroupFilter(val as GroupFilter)}
-            >
-              <SelectTrigger aria-label="กรองตามกลุ่ม" className="min-w-36">
-                <SelectValue>
-                  {groupFilter === "all"
-                    ? "กลุ่มทั้งหมด"
-                    : (GROUP_LABELS[groupFilter] ?? groupFilter)}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">กลุ่มทั้งหมด</SelectItem>
-                <SelectItem value="phyathai">Phyathai</SelectItem>
-                <SelectItem value="paolo">Paolo</SelectItem>
-                <SelectItem value="prasit">Prasit</SelectItem>
-                <SelectItem value="other">อื่นๆ</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select
               value={statusFilter}
               onValueChange={(val) => setStatusFilter(val as StatusFilter)}
             >
@@ -433,6 +521,18 @@ export default function HospitalsManagement() {
                 <SelectItem value="inactive">ปิดใช้งาน</SelectItem>
               </SelectContent>
             </Select>
+
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+              >
+                <X data-icon="inline-start" />
+                ล้างตัวกรอง
+              </Button>
+            )}
           </DataTableToolbar>
         )}
         emptyState={
@@ -447,7 +547,7 @@ export default function HospitalsManagement() {
                   เพิ่มไซต์โรงพยาบาลและตั้งค่ารูปแบบเอกสารเพื่อเปิดใช้งานการจับคู่คำขอ
                 </EmptyDescription>
               </EmptyHeader>
-              <Button size="sm" onClick={handleOpenCreate}>
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
                 <Plus data-icon="inline-start" />
                 <span>เพิ่มโรงพยาบาล</span>
               </Button>
@@ -487,12 +587,25 @@ export default function HospitalsManagement() {
         }
       />
 
-      <HospitalFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        hospital={editingHospital}
-        submitting={createMutation.isPending || updateMutation.isPending}
-        onSubmit={handleFormSubmit}
+      <HospitalDetailSheet
+        hospital={selectedHospital}
+        open={selectedHospital !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedHospitalId(null);
+        }}
+        toggling={
+          selectedHospital !== null && togglingId === selectedHospital.id
+        }
+        onToggleActive={handleToggleActive}
+        onBeforeNavigateEdit={rememberListUrl}
+        onDelete={handleOpenDelete}
+      />
+
+      <HospitalCreateDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        submitting={createMutation.isPending}
+        onSubmit={handleCreateSubmit}
       />
 
       <AlertDialog
@@ -514,7 +627,7 @@ export default function HospitalsManagement() {
                 <span className="font-semibold text-foreground">
                   {deletingHospital.request_count}
                 </span>{" "}
-                รายการ กรุณาแก้ไขข้อมูลและเปลี่ยนสถานะเป็น{" "}
+                รายการ กรุณาเปลี่ยนสถานะเป็น{" "}
                 <span className="font-semibold text-foreground">ปิดใช้งาน</span>{" "}
                 แทน
               </AlertDialogDescription>
@@ -535,14 +648,17 @@ export default function HospitalsManagement() {
             </AlertDialogCancel>
             {deletingHospital && deletingHospital.request_count > 0 ? (
               <Button
-                type="button"
-                onClick={() => {
-                  const target = deletingHospital;
-                  setDeletingHospital(null);
-                  handleOpenEdit(target);
-                }}
+                render={
+                  <Link
+                    href={`/hospitals/${deletingHospital.id}`}
+                    onClick={() => {
+                      rememberListUrl();
+                      setDeletingHospital(null);
+                    }}
+                  />
+                }
               >
-                แก้ไขข้อมูล
+                ไปหน้าแก้ไข
               </Button>
             ) : (
               <AlertDialogAction

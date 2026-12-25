@@ -5,6 +5,6 @@ export const metadata: Metadata = {
   title: "โรงพยาบาล",
 };
 
-export default function HospitalPage() {
+export default function HospitalsPage() {
   return <HospitalsManagement />;
 }

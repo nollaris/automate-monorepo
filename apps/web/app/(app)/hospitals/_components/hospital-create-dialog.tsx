@@ -1,11 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import type {
-  HospitalGroup,
-  HospitalPayload,
-  HospitalSite,
-} from "@/lib/api/hospitals";
+import type { HospitalGroup, HospitalPayload } from "@/lib/api/hospitals";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
@@ -25,47 +21,25 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { Switch } from "@repo/ui/components/switch";
+import { ChevronDown, ChevronUp, FlaskConical } from "lucide-react";
+import { GROUP_OPTIONS, getGroupLabel } from "../_lib/hospital-meta";
+import { validateRefPattern } from "../_lib/hospital-patterns";
+import { HospitalPatternTester } from "./hospital-pattern-tester";
 import { PatternTagInput } from "./pattern-tag-input";
 
-const GROUP_OPTIONS: { value: HospitalGroup; label: string }[] = [
-  { value: "phyathai", label: "Phyathai" },
-  { value: "paolo", label: "Paolo" },
-  { value: "prasit", label: "Prasit" },
-  { value: "other", label: "อื่นๆ" },
-];
-
-const REGEX_META_RE = /[\^\$\.\*\+\?\[\]\(\)\|\\]/;
-
-function validateRefPattern(pattern: string): string | null {
-  if (REGEX_META_RE.test(pattern)) {
-    try {
-      new RegExp(pattern, "i");
-    } catch (err) {
-      return err instanceof Error
-        ? `รูปแบบ regex ไม่ถูกต้อง "${pattern}": ${err.message}`
-        : `รูปแบบ regex ไม่ถูกต้อง "${pattern}"`;
-    }
-  }
-  return null;
-}
-
-interface HospitalFormDialogProps {
+interface HospitalCreateDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  hospital: HospitalSite | null;
   submitting: boolean;
   onSubmit: (payload: HospitalPayload) => Promise<void>;
 }
 
-export function HospitalFormDialog({
+export function HospitalCreateDialog({
   open,
   onOpenChange,
-  hospital,
   submitting,
   onSubmit,
-}: HospitalFormDialogProps) {
-  const isEditing = hospital !== null;
-
+}: HospitalCreateDialogProps) {
   const [code, setCode] = useState("");
   const [nameTh, setNameTh] = useState("");
   const [nameEn, setNameEn] = useState("");
@@ -73,29 +47,21 @@ export function HospitalFormDialog({
   const [namePatterns, setNamePatterns] = useState<string[]>([]);
   const [refNoPatterns, setRefNoPatterns] = useState<string[]>([]);
   const [isActive, setIsActive] = useState(true);
+  const [showTester, setShowTester] = useState(false);
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
     if (!open) return;
     setFormError("");
-    if (hospital) {
-      setCode(hospital.code);
-      setNameTh(hospital.name_th);
-      setNameEn(hospital.name_en ?? "");
-      setGroup(hospital.hospital_group);
-      setNamePatterns(hospital.name_patterns ?? []);
-      setRefNoPatterns(hospital.ref_no_patterns ?? []);
-      setIsActive(hospital.is_active);
-    } else {
-      setCode("");
-      setNameTh("");
-      setNameEn("");
-      setGroup("phyathai");
-      setNamePatterns([]);
-      setRefNoPatterns([]);
-      setIsActive(true);
-    }
-  }, [open, hospital]);
+    setCode("");
+    setNameTh("");
+    setNameEn("");
+    setGroup("phyathai");
+    setNamePatterns([]);
+    setRefNoPatterns([]);
+    setIsActive(true);
+    setShowTester(false);
+  }, [open]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,7 +97,7 @@ export function HospitalFormDialog({
       });
     } catch (err) {
       setFormError(
-        err instanceof Error ? err.message : "ไม่สามารถบันทึกข้อมูลโรงพยาบาลได้",
+        err instanceof Error ? err.message : "ไม่สามารถเพิ่มข้อมูลโรงพยาบาลได้",
       );
     }
   };
@@ -145,9 +111,7 @@ export function HospitalFormDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>
-            {isEditing ? "แก้ไขข้อมูลโรงพยาบาล" : "เพิ่มไซต์โรงพยาบาล"}
-          </DialogTitle>
+          <DialogTitle>เพิ่มไซต์โรงพยาบาล</DialogTitle>
           <DialogDescription>
             ตั้งค่าชื่อโรงพยาบาลและรูปแบบการจับคู่เอกสารสำหรับใช้อ่านไฟล์ PDF
             และซิงก์ข้อมูลจากพอร์ทัล
@@ -157,9 +121,9 @@ export function HospitalFormDialog({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="hospital-code">รหัสไซต์ *</Label>
+              <Label htmlFor="hospital-create-code">รหัสไซต์ *</Label>
               <Input
-                id="hospital-code"
+                id="hospital-create-code"
                 value={code}
                 onChange={(e) => setCode(e.target.value.toUpperCase())}
                 placeholder="เช่น PT2, PLK"
@@ -171,17 +135,14 @@ export function HospitalFormDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="hospital-group">กลุ่มโรงพยาบาล *</Label>
+              <Label htmlFor="hospital-create-group">กลุ่มโรงพยาบาล *</Label>
               <Select
                 value={group}
                 onValueChange={(val) => setGroup(val as HospitalGroup)}
                 disabled={submitting}
               >
-                <SelectTrigger id="hospital-group" className="w-full">
-                  <SelectValue>
-                    {GROUP_OPTIONS.find((g) => g.value === group)?.label ??
-                      group}
-                  </SelectValue>
+                <SelectTrigger id="hospital-create-group" className="w-full">
+                  <SelectValue>{getGroupLabel(group)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {GROUP_OPTIONS.map((opt) => (
@@ -195,9 +156,11 @@ export function HospitalFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="hospital-name-th">ชื่อโรงพยาบาล (ภาษาไทย) *</Label>
+            <Label htmlFor="hospital-create-name-th">
+              ชื่อโรงพยาบาล (ภาษาไทย) *
+            </Label>
             <Input
-              id="hospital-name-th"
+              id="hospital-create-name-th"
               value={nameTh}
               onChange={(e) => setNameTh(e.target.value)}
               placeholder="เช่น รพ. พญาไท 2"
@@ -207,11 +170,11 @@ export function HospitalFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="hospital-name-en">
+            <Label htmlFor="hospital-create-name-en">
               ชื่อโรงพยาบาล (ภาษาอังกฤษ)
             </Label>
             <Input
-              id="hospital-name-en"
+              id="hospital-create-name-en"
               value={nameEn}
               onChange={(e) => setNameEn(e.target.value)}
               placeholder="เช่น Phyathai 2 Hospital"
@@ -220,7 +183,7 @@ export function HospitalFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="hospital-name-patterns">
+            <Label htmlFor="hospital-create-name-patterns">
               ชื่อเรียกอื่นในเอกสาร
             </Label>
             <p className="text-[11px] text-muted-foreground">
@@ -228,7 +191,7 @@ export function HospitalFormDialog({
               โรงพยาบาลพญาไท 2, Phyathai 2)
             </p>
             <PatternTagInput
-              id="hospital-name-patterns"
+              id="hospital-create-name-patterns"
               values={namePatterns}
               onChange={setNamePatterns}
               placeholder="เพิ่มชื่อเรียกอื่นแล้วกด Enter..."
@@ -237,7 +200,7 @@ export function HospitalFormDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="hospital-ref-patterns">
+            <Label htmlFor="hospital-create-ref-patterns">
               รูปแบบ / คำนำหน้า Ref No ในเอกสาร
             </Label>
             <p className="text-[11px] text-muted-foreground">
@@ -246,19 +209,53 @@ export function HospitalFormDialog({
               สำหรับจับคู่กรณีไม่พบชื่อโรงพยาบาลที่ตรงกัน
             </p>
             <PatternTagInput
-              id="hospital-ref-patterns"
+              id="hospital-create-ref-patterns"
               values={refNoPatterns}
               onChange={setRefNoPatterns}
               placeholder="เพิ่มคำนำหน้าหรือ regex แล้วกด Enter..."
               mono
+              showRuleType
               disabled={submitting}
               validateItem={validateRefPattern}
             />
           </div>
 
+          {/* Collapsible Pattern & Regex Tester */}
+          <div className="rounded-md border bg-muted/20">
+            <button
+              type="button"
+              onClick={() => setShowTester((prev) => !prev)}
+              className="flex w-full items-center justify-between px-3 py-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/40"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <FlaskConical className="size-3.5 text-muted-foreground" />
+                <span>ทดสอบรูปแบบการจับคู่ก่อนบันทึก</span>
+              </span>
+              {showTester ? (
+                <ChevronUp className="size-4 text-muted-foreground" />
+              ) : (
+                <ChevronDown className="size-4 text-muted-foreground" />
+              )}
+            </button>
+            {showTester && (
+              <div className="border-t px-3 py-3">
+                <HospitalPatternTester
+                  idPrefix="create-dialog-tester"
+                  nameTh={nameTh}
+                  nameEn={nameEn}
+                  namePatterns={namePatterns}
+                  refNoPatterns={refNoPatterns}
+                />
+              </div>
+            )}
+          </div>
+
           <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
             <div className="space-y-0.5">
-              <Label htmlFor="hospital-active" className="text-sm font-medium">
+              <Label
+                htmlFor="hospital-create-active"
+                className="text-sm font-medium"
+              >
                 เปิดใช้งานไซต์
               </Label>
               <p className="text-[11px] text-muted-foreground">
@@ -266,7 +263,7 @@ export function HospitalFormDialog({
               </p>
             </div>
             <Switch
-              id="hospital-active"
+              id="hospital-create-active"
               checked={isActive}
               onCheckedChange={setIsActive}
               disabled={submitting}
@@ -289,11 +286,7 @@ export function HospitalFormDialog({
               ยกเลิก
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting
-                ? "กำลังบันทึก..."
-                : isEditing
-                  ? "บันทึกการเปลี่ยนแปลง"
-                  : "เพิ่มโรงพยาบาล"}
+              {submitting ? "กำลังบันทึก..." : "เพิ่มโรงพยาบาล"}
             </Button>
           </DialogFooter>
         </form>

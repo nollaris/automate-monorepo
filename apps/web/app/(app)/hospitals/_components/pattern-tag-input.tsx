@@ -5,6 +5,7 @@ import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
 import { Plus, X } from "lucide-react";
+import { getRefPatternRuleType } from "../_lib/hospital-patterns";
 
 interface PatternTagInputProps {
   id: string;
@@ -12,6 +13,7 @@ interface PatternTagInputProps {
   onChange: (next: string[]) => void;
   placeholder?: string;
   mono?: boolean;
+  showRuleType?: boolean;
   disabled?: boolean;
   validateItem?: (value: string) => string | null;
 }
@@ -22,6 +24,7 @@ export function PatternTagInput({
   onChange,
   placeholder,
   mono = false,
+  showRuleType = false,
   disabled = false,
   validateItem,
 }: PatternTagInputProps) {
@@ -112,24 +115,38 @@ export function PatternTagInput({
 
       {values.length > 0 ? (
         <div className="flex flex-wrap gap-1.5 rounded-md border bg-muted/30 p-2">
-          {values.map((val) => (
-            <Badge
-              key={val}
-              variant="secondary"
-              className={mono ? "gap-1 pr-1 font-mono" : "gap-1 pr-1"}
-            >
-              <span>{val}</span>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => removeValue(val)}
-                aria-label={`ลบ ${val}`}
-                className="rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none"
+          {values.map((val) => {
+            const ruleType = showRuleType ? getRefPatternRuleType(val) : null;
+            return (
+              <Badge
+                key={val}
+                variant="secondary"
+                className={mono ? "gap-1.5 pr-1 font-mono" : "gap-1.5 pr-1"}
               >
-                <X className="size-3" />
-              </button>
-            </Badge>
-          ))}
+                {ruleType && (
+                  <span
+                    className={
+                      ruleType === "regex"
+                        ? "rounded px-1 py-0 text-[10px] font-sans font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                        : "rounded px-1 py-0 text-[10px] font-sans font-medium bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                    }
+                  >
+                    {ruleType === "regex" ? "Regex" : "Prefix"}
+                  </span>
+                )}
+                <span>{val}</span>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => removeValue(val)}
+                  aria-label={`ลบ ${val}`}
+                  className="rounded-sm p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none"
+                >
+                  <X className="size-3" />
+                </button>
+              </Badge>
+            );
+          })}
         </div>
       ) : (
         <p className="text-[11px] text-muted-foreground">

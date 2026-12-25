@@ -35,7 +35,7 @@ export const ROUTE_CONFIG: readonly RouteBreadcrumbConfig[] = [
   { pattern: "/history", label: NAV_LABELS.history },
   { pattern: "/sync", label: NAV_LABELS.sync },
   { pattern: "/users", label: NAV_LABELS.users },
-  { pattern: "/hospital", label: NAV_LABELS.hospital },
+  { pattern: "/hospitals", label: NAV_LABELS.hospital },
   { pattern: "/logs", label: NAV_LABELS.logs },
   { pattern: "/settings", label: NAV_LABELS.settings },
 
@@ -85,6 +85,12 @@ export const ROUTE_CONFIG: readonly RouteBreadcrumbConfig[] = [
     parent: "/users",
     dynamic: true,
   },
+  {
+    pattern: "/hospitals/[id]",
+    label: NAV_LABELS.hospital,
+    parent: "/hospitals",
+    dynamic: true,
+  },
 ];
 
 const ROUTE_MAP = new Map<string, RouteBreadcrumbConfig>(
@@ -118,7 +124,10 @@ function findRouteConfig(pathname: string): RouteBreadcrumbConfig | null {
   if (exact) return exact;
 
   for (const route of ROUTE_CONFIG) {
-    if (route.pattern.includes("[") && matchPattern(route.pattern, normalized)) {
+    if (
+      route.pattern.includes("[") &&
+      matchPattern(route.pattern, normalized)
+    ) {
       return route;
     }
   }

@@ -73,7 +73,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               },
               {
                 title: NAV_LABELS.hospital,
-                url: "/hospital",
+                url: "/hospitals",
               },
             ]
           : []),
