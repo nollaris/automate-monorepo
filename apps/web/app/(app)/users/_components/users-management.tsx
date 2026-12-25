@@ -1,8 +1,17 @@
 "use client";
 
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useDebounce } from "use-debounce";
+import {
+  parsePositiveIntParam,
+  readSearchParam,
+  replaceUrlQuery,
+  writeSearchParam,
+} from "@/lib/url-state";
+import { saveListReturnUrl } from "@/lib/list-return-url";
 import { useAuth } from "@/providers/auth-provider";
 import { userService } from "@/lib/api/users";
 import { userKeys } from "@/lib/query-keys";
@@ -31,6 +40,7 @@ import {
   DataTableToolbar,
   DataTableViewOptions,
   type ColumnFiltersState,
+  type PaginationState,
 } from "@repo/ui/components/data-table";
 import {
   Empty,
@@ -68,13 +78,100 @@ import {
 type RoleFilter = "all" | "admin" | "operator" | "audit";
 type StatusFilter = "all" | "active" | "disabled";
 
+const VALID_ROLE_FILTERS: readonly RoleFilter[] = [
+  "all",
+  "admin",
+  "operator",
+  "audit",
+];
+const VALID_STATUS_FILTERS: readonly StatusFilter[] = [
+  "all",
+  "active",
+  "disabled",
+];
+const VALID_USER_LIMITS = [10, 20, 50] as const;
+
+function buildUsersSearchParams(options: {
+  pageIndex: number;
+  pageSize: number;
+  search: string;
+  roleFilter: RoleFilter;
+  statusFilter: StatusFilter;
+}): URLSearchParams {
+  const params = new URLSearchParams();
+  if (options.pageIndex > 0) params.set("page", String(options.pageIndex + 1));
+  if (options.pageSize !== 10) params.set("limit", String(options.pageSize));
+  writeSearchParam(params, options.search);
+  if (options.roleFilter !== "all") params.set("role", options.roleFilter);
+  if (options.statusFilter !== "all") params.set("status", options.statusFilter);
+  return params;
+}
+
 export default function UsersPage() {
   const { user: currentUser } = useAuth();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [search, setSearch] = useState(() => readSearchParam(searchParams));
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>(() => {
+    const raw = searchParams.get("role");
+    return raw && (VALID_ROLE_FILTERS as readonly string[]).includes(raw)
+      ? (raw as RoleFilter)
+      : "all";
+  });
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
+    const raw = searchParams.get("status");
+    return raw && (VALID_STATUS_FILTERS as readonly string[]).includes(raw)
+      ? (raw as StatusFilter)
+      : "all";
+  });
+  const [pagination, setPagination] = useState<PaginationState>(() => {
+    const urlPage = parsePositiveIntParam(searchParams.get("page"), 1);
+    const parsedLimit = Number(searchParams.get("limit"));
+    const pageSize = (VALID_USER_LIMITS as readonly number[]).includes(
+      parsedLimit,
+    )
+      ? parsedLimit
+      : 10;
+    return { pageIndex: urlPage - 1, pageSize };
+  });
+
+  const [debouncedSearch] = useDebounce(search, 300);
+
+  useEffect(() => {
+    const params = buildUsersSearchParams({
+      pageIndex: pagination.pageIndex,
+      pageSize: pagination.pageSize,
+      search: debouncedSearch,
+      roleFilter,
+      statusFilter,
+    });
+    replaceUrlQuery("/users", params);
+  }, [
+    pagination.pageIndex,
+    pagination.pageSize,
+    debouncedSearch,
+    roleFilter,
+    statusFilter,
+  ]);
+
+  const flushAndSaveReturnUrl = useCallback(() => {
+    const params = buildUsersSearchParams({
+      pageIndex: pagination.pageIndex,
+      pageSize: pagination.pageSize,
+      search,
+      roleFilter,
+      statusFilter,
+    });
+    const currentListUrl = replaceUrlQuery("/users", params);
+    saveListReturnUrl("/users", currentListUrl);
+  }, [
+    pagination.pageIndex,
+    pagination.pageSize,
+    search,
+    roleFilter,
+    statusFilter,
+  ]);
 
   const [resettingUser, setResettingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
@@ -123,6 +220,7 @@ export default function UsersPage() {
     setSearch("");
     setRoleFilter("all");
     setStatusFilter("all");
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   };
 
   const resetPasswordMutation = useMutation({
@@ -204,7 +302,7 @@ export default function UsersPage() {
         <Button
           size="sm"
           nativeButton={false}
-          render={<Link href="/users/new" />}
+          render={<Link href="/users/new" onClick={flushAndSaveReturnUrl} />}
           className="shrink-0"
         >
           <UserPlus data-icon="inline-start" />
@@ -281,6 +379,14 @@ export default function UsersPage() {
         />
       )}
 
+      <div
+        onClickCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest("a[href^='/users/']")) {
+            flushAndSaveReturnUrl();
+          }
+        }}
+      >
       <DataTable
         columns={columns}
         data={users}
@@ -288,9 +394,14 @@ export default function UsersPage() {
         loadingRows={5}
         getRowId={(u) => String(u.id)}
         globalFilter={search}
-        onGlobalFilterChange={setSearch}
+        onGlobalFilterChange={(next) => {
+          setSearch(next);
+          setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+        }}
         columnFilters={columnFilters}
-        initialPagination={{ pageIndex: 0, pageSize: 10 }}
+        pagination={pagination}
+        onPaginationChange={setPagination}
+        autoResetPageIndex={false}
         features={{
           enableSorting: true,
           enableFiltering: true,
@@ -313,7 +424,10 @@ export default function UsersPage() {
               <InputGroupInput
                 type="search"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                }}
                 placeholder="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล..."
                 aria-label="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล"
               />
@@ -321,7 +435,10 @@ export default function UsersPage() {
                 <InputGroupAddon align="inline-end">
                   <InputGroupButton
                     size="icon-xs"
-                    onClick={() => setSearch("")}
+                    onClick={() => {
+                      setSearch("");
+                      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                    }}
                     aria-label="ล้างคำค้นหา"
                   >
                     <X />
@@ -332,7 +449,10 @@ export default function UsersPage() {
 
             <Select
               value={statusFilter}
-              onValueChange={(val) => setStatusFilter(val as StatusFilter)}
+              onValueChange={(val) => {
+                setStatusFilter(val as StatusFilter);
+                setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+              }}
             >
               <SelectTrigger aria-label="กรองตามสถานะบัญชี" className="w-35">
                 <SelectValue>
@@ -367,7 +487,9 @@ export default function UsersPage() {
               <Button
                 size="sm"
                 nativeButton={false}
-                render={<Link href="/users/new" />}
+                render={
+                  <Link href="/users/new" onClick={flushAndSaveReturnUrl} />
+                }
               >
                 <UserPlus data-icon="inline-start" />
                 <span>เพิ่มผู้ใช้งาน</span>
@@ -407,6 +529,7 @@ export default function UsersPage() {
           ) : null
         }
       />
+      </div>
 
       <ResetPasswordModal
         isOpen={!!resettingUser}

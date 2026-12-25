@@ -115,6 +115,7 @@ export interface DataTableProps<TData, TValue> {
   manualSorting?: boolean;
   manualFiltering?: boolean;
   manualPagination?: boolean;
+  autoResetPageIndex?: boolean;
   isLoading?: boolean;
   loadingRows?: number;
   toolbar?: (table: TanStackTable<TData>) => React.ReactNode;
@@ -155,6 +156,7 @@ export function DataTable<TData, TValue>({
   manualSorting,
   manualFiltering,
   manualPagination,
+  autoResetPageIndex,
   isLoading = false,
   loadingRows = 5,
   toolbar,
@@ -216,6 +218,7 @@ export function DataTable<TData, TValue>({
     manualSorting: resolvedFeatures.manualSorting,
     manualFiltering: resolvedFeatures.manualFiltering,
     manualPagination: resolvedFeatures.manualPagination,
+    autoResetPageIndex,
     pageCount,
     rowCount,
     getCoreRowModel: getCoreRowModel(),

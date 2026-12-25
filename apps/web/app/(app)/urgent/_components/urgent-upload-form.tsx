@@ -16,6 +16,7 @@ import {
 import { hospitalService } from "@/lib/api/hospitals";
 import { urgentService, type UrgentPdfParseResult } from "@/lib/api/urgent";
 import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
+import { getListReturnUrl } from "@/lib/list-return-url";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { Input } from "@repo/ui/components/input";
@@ -285,13 +286,6 @@ export default function UrgentUploadForm() {
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <Link
-          href="/urgent"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          งานเร่งด่วน
-        </Link>
         <h1 className="text-lg font-semibold text-foreground">
           {step === "upload"
             ? "อัปโหลด PDF งานเร่งด่วน"
@@ -403,7 +397,7 @@ export default function UrgentUploadForm() {
                 variant="secondary"
                 size="sm"
                 disabled={isBusy}
-                onClick={() => router.push("/urgent")}
+                onClick={() => router.replace(getListReturnUrl("/urgent"))}
               >
                 ยกเลิก
               </Button>
@@ -815,7 +809,7 @@ export default function UrgentUploadForm() {
                   variant="secondary"
                   size="sm"
                   disabled={isBusy}
-                  onClick={() => router.push("/urgent")}
+                  onClick={() => router.replace(getListReturnUrl("/urgent"))}
                 >
                   ยกเลิก
                 </Button>

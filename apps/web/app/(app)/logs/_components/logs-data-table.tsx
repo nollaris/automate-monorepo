@@ -7,11 +7,18 @@ import React, {
   useRef,
   useCallback,
 } from "react";
+import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
 import { auditService } from "@/lib/api/audit";
 import { logKeys } from "@/lib/query-keys";
 import { useDebounce } from "use-debounce";
+import {
+  parsePositiveIntParam,
+  readSearchParam,
+  replaceUrlQuery,
+  writeSearchParam,
+} from "@/lib/url-state";
 import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent } from "@repo/ui/components/card";
@@ -46,70 +53,61 @@ import { Logs, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
 
 const VALID_LIMITS = [20, 50, 100] as const;
 
-function buildLogsQueryString(options: {
+function buildLogsSearchParams(options: {
   page: number;
   limit: number;
   search: string;
   selectedAction: string;
-}): string {
+}): URLSearchParams {
   const params = new URLSearchParams();
   if (options.page > 1) params.set("page", String(options.page));
   if (options.limit !== 20) params.set("limit", String(options.limit));
-  if (options.search) params.set("q", options.search);
+  writeSearchParam(params, options.search);
   if (options.selectedAction) params.set("action", options.selectedAction);
-  const qs = params.toString();
-  return qs ? `/logs?${qs}` : "/logs";
+  return params;
 }
 
 export function LogsDataTable() {
   const { user } = useAuth();
+  const searchParams = useSearchParams();
   const canViewLogs = user?.role === "admin" || user?.role === "audit";
 
-  const [page, setPage] = useState(1);
-  const [limit, setLimit] = useState(20);
+  const [page, setPage] = useState(() =>
+    parsePositiveIntParam(searchParams.get("page"), 1),
+  );
+  const [limit, setLimit] = useState(() => {
+    const parsed = Number(searchParams.get("limit"));
+    return (VALID_LIMITS as readonly number[]).includes(parsed) ? parsed : 20;
+  });
 
-  const [search, setSearch] = useState("");
-  const [selectedAction, setSelectedAction] = useState("");
+  const [search, setSearch] = useState(() => readSearchParam(searchParams));
+  const [selectedAction, setSelectedAction] = useState(
+    () => searchParams.get("action") ?? "",
+  );
 
-  const hasInitializedUrlRef = useRef(false);
   const [debouncedSearch] = useDebounce(search, 300);
 
   const tableContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const urlPage = Number(params.get("page"));
-    if (Number.isInteger(urlPage) && urlPage >= 1) {
-      setPage(urlPage);
-    }
-    const urlLimit = Number(params.get("limit"));
-    if ((VALID_LIMITS as readonly number[]).includes(urlLimit)) {
-      setLimit(urlLimit);
-    }
-    const urlQ = params.get("q");
-    if (urlQ !== null) {
-      setSearch(urlQ);
-    }
-    const urlAction = params.get("action");
-    if (urlAction !== null) {
-      setSelectedAction(urlAction);
-    }
-    hasInitializedUrlRef.current = true;
-  }, []);
-
-  useEffect(() => {
-    if (!hasInitializedUrlRef.current) return;
-    const targetUrl = buildLogsQueryString({
+    const params = buildLogsSearchParams({
       page,
       limit,
       search: debouncedSearch,
       selectedAction,
     });
-    const currentUrl = `${window.location.pathname}${window.location.search}`;
-    if (currentUrl !== targetUrl) {
-      window.history.replaceState(null, "", targetUrl);
-    }
+    replaceUrlQuery("/logs", params);
   }, [page, limit, debouncedSearch, selectedAction]);
+
+  const flushSearchToUrl = useCallback(() => {
+    const params = buildLogsSearchParams({
+      page,
+      limit,
+      search,
+      selectedAction,
+    });
+    replaceUrlQuery("/logs", params);
+  }, [page, limit, search, selectedAction]);
 
   const queryParams = useMemo(
     () => ({
@@ -193,7 +191,15 @@ export function LogsDataTable() {
         />
       )}
 
-      <div ref={tableContainerRef}>
+      <div
+        ref={tableContainerRef}
+        onClickCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest("a[href^='/logs/']")) {
+            flushSearchToUrl();
+          }
+        }}
+      >
         <DataTable
           columns={columns}
           data={logs}

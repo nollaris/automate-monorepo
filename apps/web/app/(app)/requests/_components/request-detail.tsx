@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { requestService, type UpdateRequesterPayload } from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
+import { getListReturnUrl } from "@/lib/list-return-url";
 import { generateRandomPassword } from "@/lib/password";
 import {
   generateUsernameCandidates,
@@ -477,7 +478,7 @@ export default function RequestDetailPage({
           } catch {
             // Ignore storage restrictions
           }
-          router.push("/requests");
+          router.replace(getListReturnUrl("/requests"));
           router.refresh();
         }
       } else {

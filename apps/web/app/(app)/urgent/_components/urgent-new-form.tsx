@@ -8,6 +8,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { hospitalService } from "@/lib/api/hospitals";
 import { urgentService } from "@/lib/api/urgent";
 import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
+import { getListReturnUrl } from "@/lib/list-return-url";
 import { LoadingButton } from "@/components/loading-button";
 import { StatusToast } from "@/components/status-toast";
 import { RefCheckAlert } from "./ref-check-alert";
@@ -174,13 +175,6 @@ export default function UrgentNewForm() {
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <Link
-          href="/urgent"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          <ArrowLeft className="size-3.5" />
-          งานเร่งด่วน
-        </Link>
         <h1 className="text-lg font-semibold text-foreground">
           สร้างงานเร่งด่วน (กรอกข้อมูลเอง)
         </h1>
@@ -514,7 +508,7 @@ export default function UrgentNewForm() {
             variant="secondary"
             size="sm"
             disabled={createMutation.isPending}
-            onClick={() => router.push("/urgent")}
+            onClick={() => router.replace(getListReturnUrl("/urgent"))}
           >
             ยกเลิก
           </Button>

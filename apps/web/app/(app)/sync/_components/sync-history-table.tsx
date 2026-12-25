@@ -1,7 +1,9 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import type { SyncHistoryItem } from "@/lib/api/sync";
+import { parsePositiveIntParam, replaceUrlQuery } from "@/lib/url-state";
 import { cn } from "@repo/ui/lib/utils";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -9,6 +11,7 @@ import { Card, CardContent } from "@repo/ui/components/card";
 import {
   DataTable,
   DataTableToolbar,
+  type PaginationState,
 } from "@repo/ui/components/data-table";
 import {
   Empty,
@@ -35,6 +38,8 @@ interface SyncHistoryTableProps {
   onRefresh: () => void;
 }
 
+const VALID_SYNC_LIMITS = [10, 20, 50] as const;
+
 export function SyncHistoryTable({
   items,
   isLoading,
@@ -44,7 +49,27 @@ export function SyncHistoryTable({
   onOpenSettings,
   onRefresh,
 }: SyncHistoryTableProps) {
+  const searchParams = useSearchParams();
   const columns = useMemo(() => getSyncHistoryColumns(), []);
+  const [pagination, setPagination] = useState<PaginationState>(() => {
+    const urlPage = parsePositiveIntParam(searchParams.get("page"), 1);
+    const parsedLimit = Number(searchParams.get("limit"));
+    const pageSize = (VALID_SYNC_LIMITS as readonly number[]).includes(
+      parsedLimit,
+    )
+      ? parsedLimit
+      : 10;
+    return { pageIndex: urlPage - 1, pageSize };
+  });
+
+  useEffect(() => {
+    const params = new URLSearchParams();
+    if (pagination.pageIndex > 0)
+      params.set("page", String(pagination.pageIndex + 1));
+    if (pagination.pageSize !== 10)
+      params.set("limit", String(pagination.pageSize));
+    replaceUrlQuery("/sync", params);
+  }, [pagination.pageIndex, pagination.pageSize]);
 
   return (
     <section
@@ -89,7 +114,9 @@ export function SyncHistoryTable({
           isLoading={isLoading}
           loadingRows={5}
           getRowId={(item) => item.id}
-          initialPagination={{ pageIndex: 0, pageSize: 10 }}
+          pagination={pagination}
+          onPaginationChange={setPagination}
+          autoResetPageIndex={false}
           features={{
             enableSorting: true,
             enableHiding: true,

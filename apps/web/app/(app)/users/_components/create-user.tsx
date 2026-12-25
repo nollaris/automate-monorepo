@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
@@ -10,6 +10,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { requestService } from "@/lib/api/requests";
 import { userService } from "@/lib/api/users";
 import { requestKeys, userKeys } from "@/lib/query-keys";
+import { getListReturnUrl } from "@/lib/list-return-url";
 import { generateRandomPassword } from "@/lib/password";
 import { copyToClipboard } from "@/lib/clipboard";
 import { createUserSchema, type CreateUserFormValues } from "../_lib/user";
@@ -68,6 +69,11 @@ export default function CreateUserPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [cancelHref, setCancelHref] = useState("/users");
+
+  useEffect(() => {
+    setCancelHref(getListReturnUrl("/users"));
+  }, []);
 
   const filtersQuery = useQuery({
     queryKey: requestKeys.filters(),
@@ -104,7 +110,7 @@ export default function CreateUserPage() {
       userService.createUser(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: userKeys.all });
-      router.push("/users");
+      router.replace(getListReturnUrl("/users"));
     },
     onError: (err: unknown) => {
       setServerError(
@@ -382,7 +388,7 @@ export default function CreateUserPage() {
               <Button
                 variant="outline"
                 nativeButton={false}
-                render={<Link href="/users" />}
+                render={<Link href={cancelHref} />}
               >
                 ยกเลิก
               </Button>

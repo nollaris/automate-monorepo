@@ -4,10 +4,9 @@ import React, {
   useState,
   useMemo,
   useEffect,
-  useRef,
   useCallback,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   keepPreviousData,
   useMutation,
@@ -18,6 +17,13 @@ import { useAuth } from "@/providers/auth-provider";
 import { requestService } from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
 import { useDebounce } from "use-debounce";
+import {
+  parsePositiveIntParam,
+  readSearchParam,
+  replaceUrlQuery,
+  writeSearchParam,
+} from "@/lib/url-state";
+import { saveListReturnUrl } from "@/lib/list-return-url";
 import type { RequestRecord } from "@/types/domain";
 import { RequestsTable } from "./requests-table";
 import {
@@ -44,32 +50,6 @@ import {
 import { FileSpreadsheet, Upload, UserCheck } from "lucide-react";
 
 const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
-const ASCII_PRINTABLE_PATTERN = /^[\x20-\x7E]+$/;
-
-function encodeBase64Url(value: string): string {
-  const bytes = new TextEncoder().encode(value);
-  let binary = "";
-  bytes.forEach((b) => {
-    binary += String.fromCharCode(b);
-  });
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function decodeBase64Url(encoded: string): string | null {
-  try {
-    const padded =
-      encoded.replace(/-/g, "+").replace(/_/g, "/") +
-      "=".repeat((4 - (encoded.length % 4)) % 4);
-    const binary = atob(padded);
-    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
-    return new TextDecoder().decode(bytes);
-  } catch {
-    return null;
-  }
-}
 
 function parseSortOption(sortOption: RequestSortOption): {
   sortBy: string;
@@ -88,24 +68,17 @@ function parseSortOption(sortOption: RequestSortOption): {
   }
 }
 
-function buildRequestsQueryString(options: {
-  basePath: string;
+function buildRequestsSearchParams(options: {
   page: number;
   search: string;
   scopeFilter: RequestScopeFilter;
   hospitalFilter: string;
   assigneeFilter?: string;
   sortOption: RequestSortOption;
-}): string {
+}): URLSearchParams {
   const params = new URLSearchParams();
   if (options.page > 1) params.set("page", String(options.page));
-  if (options.search) {
-    if (ASCII_PRINTABLE_PATTERN.test(options.search)) {
-      params.set("q", options.search);
-    } else {
-      params.set("qb", encodeBase64Url(options.search));
-    }
-  }
+  writeSearchParam(params, options.search);
   if (options.scopeFilter !== "all") {
     params.set("scope", options.scopeFilter);
   }
@@ -125,8 +98,7 @@ function buildRequestsQueryString(options: {
   if (options.sortOption !== "ref_no_asc") {
     params.set("sort", options.sortOption);
   }
-  const qs = params.toString();
-  return qs ? `${options.basePath}?${qs}` : options.basePath;
+  return params;
 }
 
 export interface RequestsQueueProps {
@@ -144,21 +116,39 @@ export default function RequestsPage({
 
   const { user } = useAuth();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [scopeFilter, setScopeFilter] = useState<RequestScopeFilter>("all");
-  const [hospitalFilter, setHospitalFilter] = useState("all");
-  const [assigneeFilter, setAssigneeFilter] = useState("all");
-  const [sortOption, setSortOption] = useState<RequestSortOption>("ref_no_asc");
+  const [page, setPage] = useState(() =>
+    parsePositiveIntParam(searchParams.get("page"), 1),
+  );
+  const [search, setSearch] = useState(() => readSearchParam(searchParams));
+  const [scopeFilter, setScopeFilter] = useState<RequestScopeFilter>(() => {
+    const raw = searchParams.get("scope");
+    return raw && (VALID_SCOPES as readonly string[]).includes(raw)
+      ? (raw as RequestScopeFilter)
+      : "all";
+  });
+  const [hospitalFilter, setHospitalFilter] = useState(() => {
+    const raw = searchParams.get("hospital");
+    return raw && ASCII_CODE_PATTERN.test(raw) ? raw : "all";
+  });
+  const [assigneeFilter, setAssigneeFilter] = useState(() => {
+    const raw = searchParams.get("assignee");
+    return raw && ASCII_CODE_PATTERN.test(raw) ? raw : "all";
+  });
+  const [sortOption, setSortOption] = useState<RequestSortOption>(() => {
+    const raw = searchParams.get("sort");
+    return raw && (VALID_SORTS as readonly string[]).includes(raw)
+      ? (raw as RequestSortOption)
+      : "ref_no_asc";
+  });
   const [pendingStatusRecord, setPendingStatusRecord] =
     useState<RequestRecord | null>(null);
   const [isSubmittingStatus, setIsSubmittingStatus] = useState(false);
   const [statusError, setStatusError] = useState("");
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
-  const hasInitializedUrlRef = useRef(false);
   const [debouncedSearch] = useDebounce(search, 300);
 
   useEffect(() => {
@@ -174,42 +164,7 @@ export default function RequestsPage({
   }, []);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const urlPage = Number(params.get("page"));
-    if (Number.isInteger(urlPage) && urlPage >= 1) {
-      setPage(urlPage);
-    }
-    const urlQb = params.get("qb");
-    const urlQ = params.get("q");
-    if (urlQb) {
-      const decoded = decodeBase64Url(urlQb);
-      if (decoded !== null) setSearch(decoded);
-    } else if (urlQ !== null) {
-      setSearch(urlQ);
-    }
-    const urlScope = params.get("scope");
-    if (urlScope && (VALID_SCOPES as readonly string[]).includes(urlScope)) {
-      setScopeFilter(urlScope as RequestScopeFilter);
-    }
-    const urlHospital = params.get("hospital");
-    if (urlHospital && ASCII_CODE_PATTERN.test(urlHospital)) {
-      setHospitalFilter(urlHospital);
-    }
-    const urlAssignee = params.get("assignee");
-    if (urlAssignee && ASCII_CODE_PATTERN.test(urlAssignee)) {
-      setAssigneeFilter(urlAssignee);
-    }
-    const urlSort = params.get("sort");
-    if (urlSort && (VALID_SORTS as readonly string[]).includes(urlSort)) {
-      setSortOption(urlSort as RequestSortOption);
-    }
-    hasInitializedUrlRef.current = true;
-  }, []);
-
-  useEffect(() => {
-    if (!hasInitializedUrlRef.current) return;
-    const targetUrl = buildRequestsQueryString({
-      basePath,
+    const params = buildRequestsSearchParams({
       page,
       search: debouncedSearch,
       scopeFilter,
@@ -217,10 +172,7 @@ export default function RequestsPage({
       assigneeFilter,
       sortOption,
     });
-    const currentUrl = `${window.location.pathname}${window.location.search}`;
-    if (currentUrl !== targetUrl) {
-      window.history.replaceState(null, "", targetUrl);
-    }
+    replaceUrlQuery(basePath, params);
   }, [
     basePath,
     page,
@@ -350,6 +302,12 @@ export default function RequestsPage({
     Math.max(1, Math.ceil((data?.total || records.length) / 20));
   const totalRecords = data?.meta?.total ?? data?.total ?? records.length;
 
+  useEffect(() => {
+    if (!isLoading && !isPlaceholderData && data && page > totalPages) {
+      setPage(Math.max(1, totalPages));
+    }
+  }, [isLoading, isPlaceholderData, data, page, totalPages]);
+
   const handlePageChange = (newPage: number) => {
     setPage(newPage);
   };
@@ -430,6 +388,16 @@ export default function RequestsPage({
   const handleRowClick = (record: RequestRecord) => {
     const targetKey = record.id ?? record["Ref No"];
     if (targetKey !== undefined && targetKey !== "") {
+      const currentParams = buildRequestsSearchParams({
+        page,
+        search,
+        scopeFilter,
+        hospitalFilter,
+        assigneeFilter,
+        sortOption,
+      });
+      const currentListUrl = replaceUrlQuery(basePath, currentParams);
+      saveListReturnUrl(basePath, currentListUrl);
       router.push(getViewHref(targetKey));
     }
   };

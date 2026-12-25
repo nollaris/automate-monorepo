@@ -10,6 +10,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { requestService } from "@/lib/api/requests";
 import { userService } from "@/lib/api/users";
 import { requestKeys, userKeys } from "@/lib/query-keys";
+import { getListReturnUrl } from "@/lib/list-return-url";
 import { updateUserSchema, type UpdateUserFormValues } from "../_lib/user";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -53,6 +54,11 @@ export default function EditUserPage() {
   const isAdmin = currentUser?.role === "admin";
 
   const [serverError, setServerError] = useState("");
+  const [cancelHref, setCancelHref] = useState("/users");
+
+  useEffect(() => {
+    setCancelHref(getListReturnUrl("/users"));
+  }, []);
 
   const userQuery = useQuery({
     queryKey: userKeys.detail(id),
@@ -109,7 +115,7 @@ export default function EditUserPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: userKeys.all });
       queryClient.invalidateQueries({ queryKey: requestKeys.all });
-      router.push("/users");
+      router.replace(getListReturnUrl("/users"));
     },
     onError: (err: unknown) => {
       setServerError(
@@ -325,7 +331,7 @@ export default function EditUserPage() {
                 <Button
                   variant="outline"
                   nativeButton={false}
-                  render={<Link href="/users" />}
+                  render={<Link href={cancelHref} />}
                 >
                   ยกเลิก
                 </Button>

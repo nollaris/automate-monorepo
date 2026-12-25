@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import type { User } from "@/types/domain";
 import { authService } from "@/lib/api/auth";
+import { clearAllListReturnUrls } from "@/lib/list-return-url";
 
 interface AuthContextType {
   user: User | null;
@@ -55,6 +56,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
     // Listen to session expiry events triggered by failed refresh in authFetch
     const handleAuthExpired = () => {
+      clearAllListReturnUrls();
       setUser(null);
       if (typeof window !== "undefined") {
         const currentPath = window.location.pathname;
@@ -99,6 +101,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     try {
       await authService.logout();
     } finally {
+      clearAllListReturnUrls();
       setUser(null);
     }
   };

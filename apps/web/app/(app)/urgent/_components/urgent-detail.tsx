@@ -335,13 +335,6 @@ export default function UrgentDetail() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
-          <Link
-            href="/urgent"
-            className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="size-3.5" />
-            งานเร่งด่วน
-          </Link>
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-mono text-lg font-semibold text-foreground">
               {item.urgent_code}
