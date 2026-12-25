@@ -1001,7 +1001,9 @@ def test_sync_refreshes_open_case_and_auto_closes_missing():
     def fake_fetch(url, **kwargs):
         fetched_urls.append(url)
         if "/th/Task/MyTask" in url:
-            return httpx.Response(200, text=table_html, request=httpx.Request("GET", url))
+            return httpx.Response(
+                200, text=table_html, request=httpx.Request("GET", url)
+            )
         if url.endswith("/1"):
             return httpx.Response(
                 200,
@@ -1047,8 +1049,12 @@ def test_sync_refreshes_open_case_and_auto_closes_missing():
             "app.services.sync.runner.parse_audit_trails_from_html",
             return_value=[{"seq": 1, "action": "Updated Step", "status": "Pending"}],
         ),
-        patch("app.services.sync.runner.save_or_update_batch", return_value=1) as mock_save,
-        patch("app.services.sync.runner.save_request_audit_trails", return_value=1) as mock_trails,
+        patch(
+            "app.services.sync.runner.save_or_update_batch", return_value=1
+        ) as mock_save,
+        patch(
+            "app.services.sync.runner.save_request_audit_trails", return_value=1
+        ) as mock_trails,
     ):
         service._run_sync_worker(q)
 
@@ -1100,8 +1106,12 @@ def test_sync_open_case_refetch_failure_keeps_open_and_audit_trails():
 
     def fake_fetch(url, **kwargs):
         if "/th/Task/MyTask" in url:
-            return httpx.Response(200, text=table_html, request=httpx.Request("GET", url))
-        return httpx.Response(500, text="server error", request=httpx.Request("GET", url))
+            return httpx.Response(
+                200, text=table_html, request=httpx.Request("GET", url)
+            )
+        return httpx.Response(
+            500, text="server error", request=httpx.Request("GET", url)
+        )
 
     service = AutomateSyncService(username="u", password="p")
     q: queue.Queue = queue.Queue()
@@ -1119,7 +1129,9 @@ def test_sync_open_case_refetch_failure_keeps_open_and_audit_trails():
         ),
         patch(
             "app.services.sync.runner.get_open_requests",
-            return_value=[{"id": 101, "ref_no": "ITUPTP-26-00001", "status": "pending"}],
+            return_value=[
+                {"id": 101, "ref_no": "ITUPTP-26-00001", "status": "pending"}
+            ],
         ),
         patch("app.services.sync.runner.mark_requests_auto_closed") as mock_auto_close,
         patch("app.services.sync.runner.save_or_update_batch") as mock_save,
@@ -1155,7 +1167,9 @@ def test_sync_closed_case_found_only_after_detail_parse_skips_save():
 
     def fake_fetch(url, **kwargs):
         if "/th/Task/MyTask" in url:
-            return httpx.Response(200, text=table_html, request=httpx.Request("GET", url))
+            return httpx.Response(
+                200, text=table_html, request=httpx.Request("GET", url)
+            )
         return httpx.Response(200, text=form_html, request=httpx.Request("GET", url))
 
     service = AutomateSyncService(username="u", password="p")
@@ -1191,7 +1205,9 @@ def test_sync_skips_auto_close_on_initial_http_error():
     import httpx
 
     def fake_fetch(url, **kwargs):
-        return httpx.Response(500, text="Internal Error", request=httpx.Request("GET", url))
+        return httpx.Response(
+            500, text="Internal Error", request=httpx.Request("GET", url)
+        )
 
     service = AutomateSyncService(username="u", password="p")
     q: queue.Queue = queue.Queue()
@@ -1221,7 +1237,9 @@ def test_sync_skips_auto_close_on_empty_queue_guard():
 
     import httpx
 
-    empty_html = "<html><body><table id='table-primary'><tbody></tbody></table></body></html>"
+    empty_html = (
+        "<html><body><table id='table-primary'><tbody></tbody></table></body></html>"
+    )
 
     def fake_fetch(url, **kwargs):
         return httpx.Response(200, text=empty_html, request=httpx.Request("GET", url))
@@ -1262,12 +1280,18 @@ def test_sync_skips_auto_close_on_load_more_error():
 
     def fake_fetch(url, **kwargs):
         if "/th/Task/MyTask" in url:
-            return httpx.Response(200, text=empty_table_html, request=httpx.Request("GET", url))
+            return httpx.Response(
+                200, text=empty_table_html, request=httpx.Request("GET", url)
+            )
         if "/th/Task/LoadMore" in url:
             mod = (kwargs.get("params") or {}).get("modified")
             if mod == "2100-01-01T00:00:00":
-                return httpx.Response(200, text=card_page_1, request=httpx.Request("GET", url))
-            return httpx.Response(503, text="timeout", request=httpx.Request("GET", url))
+                return httpx.Response(
+                    200, text=card_page_1, request=httpx.Request("GET", url)
+                )
+            return httpx.Response(
+                503, text="timeout", request=httpx.Request("GET", url)
+            )
         return httpx.Response(
             200,
             text='<form class="json-form"><input name="requestnoData" value="ITUPTP-26-10000" /></form>',
@@ -1321,7 +1345,9 @@ def test_sync_skips_auto_close_on_datatables_ajax_error():
 
     def fake_fetch(url, **kwargs):
         if "/th/Task/MyTask" in url:
-            return httpx.Response(200, text=page_html, request=httpx.Request("GET", url))
+            return httpx.Response(
+                200, text=page_html, request=httpx.Request("GET", url)
+            )
         if "/th/Task/GetMyTask" in url:
             draw = (kwargs.get("data") or {}).get("draw")
             if draw == "1":

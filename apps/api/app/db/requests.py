@@ -694,7 +694,9 @@ def get_existing_request_statuses_by_ref_nos(
             """,
             (clean_refs,),
         )
-        return {row["ref_no"]: str(row["status"] or "pending") for row in cursor.fetchall()}
+        return {
+            row["ref_no"]: str(row["status"] or "pending") for row in cursor.fetchall()
+        }
     finally:
         conn.close()
 

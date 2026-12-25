@@ -1733,40 +1733,13 @@
         }
       }
     },
-    "/api/v1/sync/scopes": {
-      "get": {
-        "tags": [
-          "sync"
-        ],
-        "summary": "Get Sync Scopes",
-        "description": "Returns available hospital scopes for synchronization.",
-        "operationId": "get_sync_scopes_api_v1_sync_scopes_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_list_SyncScopeItem__"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/sync/jobs": {
       "post": {
         "tags": [
           "sync"
         ],
         "summary": "Start Sync Job",
-        "description": "Starts a background sync job and returns immediately. Poll\nGET /api/v1/sync/jobs/{id}. Only one job may run at a time.",
+        "description": "Starts a background sync job for all portals and returns immediately. Poll\nGET /api/v1/sync/jobs/{id}. Only one job may run at a time.",
         "operationId": "start_sync_job_api_v1_sync_jobs_post",
         "requestBody": {
           "content": {
@@ -5076,41 +5049,6 @@
         "type": "object",
         "title": "ApiResponse[list[HospitalResponse]]"
       },
-      "ApiResponse_list_SyncScopeItem__": {
-        "properties": {
-          "success": {
-            "type": "boolean",
-            "title": "Success",
-            "default": true
-          },
-          "data": {
-            "anyOf": [
-              {
-                "items": {
-                  "$ref": "#/components/schemas/SyncScopeItem"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Data"
-          },
-          "meta": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ApiMeta"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "title": "ApiResponse[list[SyncScopeItem]]"
-      },
       "ApiResponse_list_UrgentRequestItem__": {
         "properties": {
           "success": {
@@ -6411,7 +6349,7 @@
           "hospital": {
             "type": "string",
             "title": "Hospital",
-            "description": "Hospital scope: all, phyathai, paolo",
+            "description": "Deprecated: sync always runs all portals ('all').",
             "default": "all"
           },
           "username": {
@@ -6433,24 +6371,6 @@
           "password"
         ],
         "title": "SyncRequest"
-      },
-      "SyncScopeItem": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "title": "Key"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "name"
-        ],
-        "title": "SyncScopeItem"
       },
       "TokenData": {
         "properties": {
