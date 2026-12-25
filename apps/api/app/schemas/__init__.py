@@ -40,7 +40,6 @@ from .sync import (
     SyncHistoryItem,
     SyncHistoryListData,
     SyncRequest,
-    SyncScopeItem,
 )
 from .upload import UploadResultData
 from .user import (
@@ -93,7 +92,6 @@ __all__ = [
     "StatusUpdateData",
     "RequestRecord",
     "UploadResultData",
-    "SyncScopeItem",
     "SyncRequest",
     "SyncEventData",
 ]

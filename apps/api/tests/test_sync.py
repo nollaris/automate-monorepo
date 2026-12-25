@@ -22,21 +22,9 @@ def auth_headers():
     return {"Authorization": f"Bearer {token}"}
 
 
-def test_get_sync_scopes_unauthorized():
-    res = client.get("/api/v1/sync/scopes")
-    assert res.status_code == 401
-
-
-def test_get_sync_scopes_success(auth_headers):
+def test_get_sync_scopes_removed(auth_headers):
     res = client.get("/api/v1/sync/scopes", headers=auth_headers)
-    assert res.status_code == 200
-    data = res.json()["data"]
-    assert len(data) == 3
-    keys = [item["key"] for item in data]
-    assert "phyathai" in keys
-    assert "paolo" in keys
-    assert "prasit" not in keys
-    assert "all" in keys
+    assert res.status_code == 404
 
 
 def test_parse_printable_html():
@@ -217,14 +205,14 @@ def test_sync_job_error_keeps_last_progress(auth_headers):
 
 
 def test_sync_job_unknown_scope_and_unknown_id(auth_headers):
-    assert (
-        client.post(
-            "/api/v1/sync/jobs",
-            json={"hospital": "nope", "username": "u", "password": "p"},
-            headers=auth_headers,
-        ).status_code
-        == 400
+    # Deprecated `hospital` field is ignored and normalized to "all"
+    res = client.post(
+        "/api/v1/sync/jobs",
+        json={"hospital": "nope", "username": "u", "password": "p"},
+        headers=auth_headers,
     )
+    assert res.status_code == 202
+    assert res.json()["data"]["scope"] == "all"
     assert (
         client.post(
             "/api/v1/sync/jobs",
@@ -639,13 +627,21 @@ def test_paolo_sync_worker_filters_non_itu_rows():
         ]
     )
 
-    service = AutomateSyncService(username="u", password="p", hospital_scope="paolo")
+    service = AutomateSyncService(username="u", password="p")
     q: queue.Queue = queue.Queue()
 
     with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
         patch.object(service.session, "login", return_value=(True, "ok")),
         patch.object(service.session, "fetch_html", side_effect=fake_fetch),
-        patch("app.services.sync.runner.get_record_by_ref_no", return_value=None),
+        patch(
+            "app.services.sync.runner.get_existing_request_statuses_by_ref_nos",
+            return_value={},
+        ),
+        patch("app.services.sync.runner.get_open_requests", return_value=[]),
         patch(
             "app.services.sync.runner.parse_printable_html",
             side_effect=lambda *a, **kw: next(parse_results),
@@ -765,13 +761,21 @@ def test_discover_datatables_ajax_and_pagination():
             )
         return httpx.Response(200, text=detail_html, request=httpx.Request("GET", url))
 
-    service = AutomateSyncService(username="u", password="p", hospital_scope="paolo")
+    service = AutomateSyncService(username="u", password="p")
     q: queue.Queue = queue.Queue()
 
     with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
         patch.object(service.session, "login", return_value=(True, "ok")),
         patch.object(service.session, "fetch_html", side_effect=fake_fetch),
-        patch("app.services.sync.runner.get_record_by_ref_no", return_value=None),
+        patch(
+            "app.services.sync.runner.get_existing_request_statuses_by_ref_nos",
+            return_value={},
+        ),
+        patch("app.services.sync.runner.get_open_requests", return_value=[]),
         patch(
             "app.services.sync.runner.save_or_update_batch", return_value=1
         ) as mock_save,
@@ -930,13 +934,21 @@ def test_load_more_fallback_cursor_pagination():
         )
         return httpx.Response(200, text=form_html, request=httpx.Request("GET", url))
 
-    service = AutomateSyncService(username="u", password="p", hospital_scope="paolo")
+    service = AutomateSyncService(username="u", password="p")
     q: queue.Queue = queue.Queue()
 
     with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
         patch.object(service.session, "login", return_value=(True, "ok")),
         patch.object(service.session, "fetch_html", side_effect=fake_fetch),
-        patch("app.services.sync.runner.get_record_by_ref_no", return_value=None),
+        patch(
+            "app.services.sync.runner.get_existing_request_statuses_by_ref_nos",
+            return_value={},
+        ),
+        patch("app.services.sync.runner.get_open_requests", return_value=[]),
         patch(
             "app.services.sync.runner.save_or_update_batch", return_value=1
         ) as mock_save,
@@ -954,3 +966,400 @@ def test_load_more_fallback_cursor_pagination():
     assert completed[0]["data"]["saved_count"] == 51
     assert completed[0]["data"]["total_discovered"] == 51
     assert mock_save.call_count == 51
+
+
+# ---------------------------------------------------------------- auto-close & refresh
+
+
+def _collect_sync_events(q) -> list[dict]:
+    events = []
+    while not q.empty():
+        ev = q.get()
+        if ev is not None:
+            events.append(ev)
+    return events
+
+
+def test_sync_refreshes_open_case_and_auto_closes_missing():
+    import queue
+
+    import httpx
+
+    table_html = """
+    <html><body>
+      <table id="table-primary">
+        <tbody>
+          <tr class="form-card" data-url="/th/Task/Form/1"><td>ITUPTP-26-00001 Open Case</td></tr>
+          <tr class="form-card" data-url="/th/Task/Form/2"><td>ITUPTP-26-00002 Closed Case</td></tr>
+          <tr class="form-card" data-url="/th/Task/Form/3"><td>ITUPTP-26-00003 New Case</td></tr>
+        </tbody>
+      </table>
+    </body></html>
+    """
+    fetched_urls: list[str] = []
+
+    def fake_fetch(url, **kwargs):
+        fetched_urls.append(url)
+        if "/th/Task/MyTask" in url:
+            return httpx.Response(200, text=table_html, request=httpx.Request("GET", url))
+        if url.endswith("/1"):
+            return httpx.Response(
+                200,
+                text='<form class="json-form"><input name="requestnoData" value="ITUPTP-26-00001" /><input name="EmpName" value="Updated Open" /></form>',
+                request=httpx.Request("GET", url),
+            )
+        if url.endswith("/3"):
+            return httpx.Response(
+                200,
+                text='<form class="json-form"><input name="requestnoData" value="ITUPTP-26-00003" /><input name="EmpName" value="Brand New" /></form>',
+                request=httpx.Request("GET", url),
+            )
+        raise AssertionError(f"Closed case should not be re-fetched: {url}")
+
+    service = AutomateSyncService(username="u", password="p")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch(
+            "app.services.sync.runner.get_existing_request_statuses_by_ref_nos",
+            return_value={
+                "ITUPTP-26-00001": "pending",
+                "ITUPTP-26-00002": "completed",
+            },
+        ),
+        patch(
+            "app.services.sync.runner.get_open_requests",
+            return_value=[
+                {"id": 101, "ref_no": "ITUPTP-26-00001", "status": "pending"},
+                {"id": 104, "ref_no": "ITUPTP-26-00004", "status": "pending"},
+            ],
+        ),
+        patch(
+            "app.services.sync.runner.mark_requests_auto_closed", return_value=1
+        ) as mock_auto_close,
+        patch(
+            "app.services.sync.runner.parse_audit_trails_from_html",
+            return_value=[{"seq": 1, "action": "Updated Step", "status": "Pending"}],
+        ),
+        patch("app.services.sync.runner.save_or_update_batch", return_value=1) as mock_save,
+        patch("app.services.sync.runner.save_request_audit_trails", return_value=1) as mock_trails,
+    ):
+        service._run_sync_worker(q)
+
+    events = _collect_sync_events(q)
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    data = completed[0]["data"]
+    assert data["scope"] == "all"
+    assert data["saved_count"] == 1
+    assert data["refreshed_open_count"] == 1
+    assert data["skipped_existing"] == 1
+    assert data["kept_open_count"] == 1
+    assert data["auto_closed_count"] == 1
+    assert data["auto_close_skipped_reason"] is None
+
+    # Closed case detail URL (/2) was never fetched; Open (/1) and New (/3) were fetched
+    assert any(u.endswith("/1") for u in fetched_urls)
+    assert any(u.endswith("/3") for u in fetched_urls)
+    assert not any(u.endswith("/2") for u in fetched_urls)
+
+    # save_or_update_batch + audit trails called for Open (/1) and New (/3)
+    saved_refs = [c[0][0][0]["Ref No"] for c in mock_save.call_args_list]
+    assert saved_refs == ["ITUPTP-26-00001", "ITUPTP-26-00003"]
+    trail_refs = [c[0][0] for c in mock_trails.call_args_list]
+    assert trail_refs == ["ITUPTP-26-00001", "ITUPTP-26-00003"]
+
+    # Missing open case (id=104) auto-closed with Thai reason & note
+    mock_auto_close.assert_called_once_with(
+        [104],
+        reason="ปิดเคสอัตโนมัติ",
+        note="ปิดเคสอัตโนมัติ",
+    )
+
+
+def test_sync_open_case_refetch_failure_keeps_open_and_audit_trails():
+    import queue
+
+    import httpx
+
+    table_html = """
+    <html><body>
+      <table id="table-primary">
+        <tbody>
+          <tr class="form-card" data-url="/th/Task/Form/1"><td>ITUPTP-26-00001 Open Case</td></tr>
+        </tbody>
+      </table>
+    </body></html>
+    """
+
+    def fake_fetch(url, **kwargs):
+        if "/th/Task/MyTask" in url:
+            return httpx.Response(200, text=table_html, request=httpx.Request("GET", url))
+        return httpx.Response(500, text="server error", request=httpx.Request("GET", url))
+
+    service = AutomateSyncService(username="u", password="p")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch(
+            "app.services.sync.runner.get_existing_request_statuses_by_ref_nos",
+            return_value={"ITUPTP-26-00001": "pending"},
+        ),
+        patch(
+            "app.services.sync.runner.get_open_requests",
+            return_value=[{"id": 101, "ref_no": "ITUPTP-26-00001", "status": "pending"}],
+        ),
+        patch("app.services.sync.runner.mark_requests_auto_closed") as mock_auto_close,
+        patch("app.services.sync.runner.save_or_update_batch") as mock_save,
+        patch("app.services.sync.runner.save_request_audit_trails") as mock_trails,
+    ):
+        service._run_sync_worker(q)
+
+    events = _collect_sync_events(q)
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    assert completed[0]["data"]["kept_open_count"] == 1
+    assert completed[0]["data"]["auto_closed_count"] == 0
+    mock_auto_close.assert_not_called()
+    mock_save.assert_not_called()
+    mock_trails.assert_not_called()
+
+
+def test_sync_closed_case_found_only_after_detail_parse_skips_save():
+    import queue
+
+    import httpx
+
+    table_html = """
+    <html><body>
+      <table id="table-primary">
+        <tbody>
+          <tr class="form-card" data-url="/th/Task/Form/9"><td>No Ref Visible</td></tr>
+        </tbody>
+      </table>
+    </body></html>
+    """
+    form_html = '<form class="json-form"><input name="requestnoData" value="ITUPTP-26-00009" /></form>'
+
+    def fake_fetch(url, **kwargs):
+        if "/th/Task/MyTask" in url:
+            return httpx.Response(200, text=table_html, request=httpx.Request("GET", url))
+        return httpx.Response(200, text=form_html, request=httpx.Request("GET", url))
+
+    service = AutomateSyncService(username="u", password="p")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch(
+            "app.services.sync.runner.get_existing_request_statuses_by_ref_nos",
+            return_value={"ITUPTP-26-00009": "completed"},
+        ),
+        patch("app.services.sync.runner.get_open_requests", return_value=[]),
+        patch("app.services.sync.runner.save_or_update_batch") as mock_save,
+    ):
+        service._run_sync_worker(q)
+
+    events = _collect_sync_events(q)
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    assert completed[0]["data"]["skipped_existing"] == 1
+    assert completed[0]["data"]["saved_count"] == 0
+    mock_save.assert_not_called()
+
+
+def test_sync_skips_auto_close_on_initial_http_error():
+    import queue
+
+    import httpx
+
+    def fake_fetch(url, **kwargs):
+        return httpx.Response(500, text="Internal Error", request=httpx.Request("GET", url))
+
+    service = AutomateSyncService(username="u", password="p")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch("app.services.sync.runner.mark_requests_auto_closed") as mock_auto_close,
+    ):
+        service._run_sync_worker(q)
+
+    events = _collect_sync_events(q)
+    assert any(e.get("step") == "auto_close_skipped" for e in events)
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    assert completed[0]["data"]["auto_closed_count"] == 0
+    assert "HTTP 500" in completed[0]["data"]["auto_close_skipped_reason"]
+    mock_auto_close.assert_not_called()
+
+
+def test_sync_skips_auto_close_on_empty_queue_guard():
+    import queue
+
+    import httpx
+
+    empty_html = "<html><body><table id='table-primary'><tbody></tbody></table></body></html>"
+
+    def fake_fetch(url, **kwargs):
+        return httpx.Response(200, text=empty_html, request=httpx.Request("GET", url))
+
+    service = AutomateSyncService(username="u", password="p")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch("app.services.sync.runner.mark_requests_auto_closed") as mock_auto_close,
+    ):
+        service._run_sync_worker(q)
+
+    events = _collect_sync_events(q)
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    assert completed[0]["data"]["auto_closed_count"] == 0
+    assert "empty queue guard" in completed[0]["data"]["auto_close_skipped_reason"]
+    mock_auto_close.assert_not_called()
+
+
+def test_sync_skips_auto_close_on_load_more_error():
+    import queue
+
+    import httpx
+
+    empty_table_html = "<html><body><table id='table-primary'></table></body></html>"
+    card_page_1 = "".join(
+        f'<div class="form-card" data-url="/th/Forms/JsonForm/Form/{i}" '
+        f'data-modified="2026-12-01T00:00:00">ITUPTP-26-{10000 + i}</div>'
+        for i in range(50)
+    )
+
+    def fake_fetch(url, **kwargs):
+        if "/th/Task/MyTask" in url:
+            return httpx.Response(200, text=empty_table_html, request=httpx.Request("GET", url))
+        if "/th/Task/LoadMore" in url:
+            mod = (kwargs.get("params") or {}).get("modified")
+            if mod == "2100-01-01T00:00:00":
+                return httpx.Response(200, text=card_page_1, request=httpx.Request("GET", url))
+            return httpx.Response(503, text="timeout", request=httpx.Request("GET", url))
+        return httpx.Response(
+            200,
+            text='<form class="json-form"><input name="requestnoData" value="ITUPTP-26-10000" /></form>',
+            request=httpx.Request("GET", url),
+        )
+
+    service = AutomateSyncService(username="u", password="p")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch(
+            "app.services.sync.runner.get_existing_request_statuses_by_ref_nos",
+            return_value={f"ITUPTP-26-{10000 + i}": "completed" for i in range(50)},
+        ) as mock_batch_lookup,
+        patch("app.services.sync.runner.mark_requests_auto_closed") as mock_auto_close,
+    ):
+        service._run_sync_worker(q)
+
+    events = _collect_sync_events(q)
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    assert completed[0]["data"]["auto_closed_count"] == 0
+    assert "LoadMore" in completed[0]["data"]["auto_close_skipped_reason"]
+    mock_auto_close.assert_not_called()
+    # Verified batch lookup used once for all 50 rows on the page (no N+1)
+    assert mock_batch_lookup.call_count == 1
+    assert len(mock_batch_lookup.call_args[0][0]) == 50
+
+
+def test_sync_skips_auto_close_on_datatables_ajax_error():
+    import queue
+
+    import httpx
+
+    page_html = """
+    <html><body>
+      <table id="table-primary"><tbody></tbody></table>
+      <script>
+        $('#table-primary').DataTable({
+          ajax: { url: '/th/Task/GetMyTask', type: 'POST' }
+        });
+      </script>
+    </body></html>
+    """
+
+    def fake_fetch(url, **kwargs):
+        if "/th/Task/MyTask" in url:
+            return httpx.Response(200, text=page_html, request=httpx.Request("GET", url))
+        if "/th/Task/GetMyTask" in url:
+            draw = (kwargs.get("data") or {}).get("draw")
+            if draw == "1":
+                return httpx.Response(
+                    200,
+                    json={
+                        "recordsTotal": 2,
+                        "recordsFiltered": 2,
+                        "data": [
+                            {"dataUrl": "/th/Task/Form/1", "refNo": "ITUPTP-26-20001"}
+                        ],
+                    },
+                    request=httpx.Request("POST", url),
+                )
+            return httpx.Response(500, text="boom", request=httpx.Request("POST", url))
+        return httpx.Response(200, text="", request=httpx.Request("GET", url))
+
+    service = AutomateSyncService(username="u", password="p")
+    q: queue.Queue = queue.Queue()
+
+    with (
+        patch(
+            "app.services.sync.runner.SYNC_TARGETS",
+            [("Paolo", "https://automate.paolohospital.com/th/Task/MyTask")],
+        ),
+        patch.object(service.session, "login", return_value=(True, "ok")),
+        patch.object(service.session, "fetch_html", side_effect=fake_fetch),
+        patch(
+            "app.services.sync.runner.get_existing_request_statuses_by_ref_nos",
+            return_value={"ITUPTP-26-20001": "completed"},
+        ),
+        patch("app.services.sync.runner.mark_requests_auto_closed") as mock_auto_close,
+    ):
+        service._run_sync_worker(q)
+
+    events = _collect_sync_events(q)
+    completed = [e for e in events if e.get("step") == "completed"]
+    assert len(completed) == 1
+    assert completed[0]["data"]["auto_closed_count"] == 0
+    assert "DataTables AJAX" in completed[0]["data"]["auto_close_skipped_reason"]
+    mock_auto_close.assert_not_called()
