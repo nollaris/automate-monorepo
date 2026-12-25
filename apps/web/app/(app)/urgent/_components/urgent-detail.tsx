@@ -520,6 +520,31 @@ export default function UrgentDetail() {
             onDeletePassword={() => deletePwMutation.mutate()}
           />
 
+          {canEdit && (
+            <UrgentAdScriptPanel
+              requestId={item.request_id}
+              nameTh={item.name_th}
+              nameEn={item.name_en}
+              employeeId={item.employee_id}
+              position={item.position}
+              department={item.department}
+              division={item.division}
+              hospitals={item.hospitals}
+              accountCodes={item.accounts.map((a) => a.code)}
+              username={item.provisioned_username}
+              password={revealedPassword ?? newPassword}
+            />
+          )}
+        </div>
+
+        <aside className="space-y-4 lg:col-span-4 lg:sticky lg:top-4 lg:self-start">
+          <UrgentSidebar
+            item={item}
+            canEdit={canEdit}
+            isUploadingPdf={uploadPdfMutation.isPending}
+            onUploadPdf={(file) => uploadPdfMutation.mutate(file)}
+          />
+
           <UrgentMatchingCard
             item={item}
             canEdit={canEdit}
@@ -530,34 +555,8 @@ export default function UrgentDetail() {
             onRejectMatch={(reqId) => rejectMatchMutation.mutate(reqId)}
             onUnlinkMatch={() => unlinkMatchMutation.mutate()}
           />
-        </div>
-
-        <aside className="lg:col-span-4">
-          <UrgentSidebar
-            item={item}
-            canEdit={canEdit}
-            isUploadingPdf={uploadPdfMutation.isPending}
-            onUploadPdf={(file) => uploadPdfMutation.mutate(file)}
-          />
         </aside>
       </div>
-
-      {/* Full-width script workbench */}
-      {canEdit && (
-        <UrgentAdScriptPanel
-          requestId={item.request_id}
-          nameTh={item.name_th}
-          nameEn={item.name_en}
-          employeeId={item.employee_id}
-          position={item.position}
-          department={item.department}
-          division={item.division}
-          hospitals={item.hospitals}
-          accountCodes={item.accounts.map((a) => a.code)}
-          username={item.provisioned_username}
-          password={revealedPassword ?? newPassword}
-        />
-      )}
     </div>
   );
 }

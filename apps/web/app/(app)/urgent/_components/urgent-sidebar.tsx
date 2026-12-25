@@ -54,7 +54,7 @@ export function UrgentSidebar({
   const statusMeta = URGENT_STATUS_META[item.status];
 
   return (
-    <div className="space-y-4 lg:sticky lg:top-4">
+    <div className="space-y-4">
       <Card>
         <CardHeader className="border-b border-border">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">

@@ -103,14 +103,7 @@ export function UrgentDetailSkeleton() {
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader className="border-b border-border">
-              <Skeleton className="h-5 w-44" />
-            </CardHeader>
-            <CardContent>
-              <Skeleton className="h-16 w-full" />
-            </CardContent>
-          </Card>
+          <Skeleton className="h-48 w-full rounded-xl" />
         </div>
 
         <div className="space-y-4 lg:col-span-4">
@@ -137,10 +130,17 @@ export function UrgentDetailSkeleton() {
               <Skeleton className="h-8 w-full" />
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader className="border-b border-border">
+              <Skeleton className="h-5 w-40" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-16 w-full" />
+            </CardContent>
+          </Card>
         </div>
       </div>
-
-      <Skeleton className="h-48 w-full rounded-xl" />
     </div>
   );
 }
