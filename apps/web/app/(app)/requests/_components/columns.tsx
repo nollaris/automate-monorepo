@@ -1,15 +1,30 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import type { RequestRecord } from "@/types/domain";
 import { formatThaiDateTime } from "@/lib/date";
 import { Badge } from "@repo/ui/components/badge";
+import { Button } from "@repo/ui/components/button";
 import {
   DataTableColumnHeader,
   type ColumnDef,
 } from "@repo/ui/components/data-table";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@repo/ui/components/dropdown-menu";
 import { ScopeBadgesList } from "@/components/scope-badges";
-import { CheckCircle2, Clock } from "lucide-react";
+import {
+  CheckCircle2,
+  Eye,
+  MoreVertical,
+  RotateCcw,
+  Trash2,
+} from "lucide-react";
 
 export const REQUEST_COLUMN_LABELS: Record<string, string> = {
   "Ref No": "เลขที่คำขอ",
@@ -21,22 +36,33 @@ export const REQUEST_COLUMN_LABELS: Record<string, string> = {
   completed_by_username: "ปิดงานโดย",
   completed_at: "วันที่ปิดงาน",
   created_at: "วันที่สร้าง",
+  actions: "จัดการ",
 };
 
 interface GetRequestColumnsOptions {
   canEdit: boolean;
   canReopen?: boolean;
+  isAdmin?: boolean;
   mode?: "pending" | "history";
   onToggleStatus: (refNo: string) => void;
   onRequestStatusChange?: (record: RequestRecord) => void;
+  onOpenView?: (record: RequestRecord) => void;
+  onDeleteRecord?: (refNo: string) => void;
+  getViewHref?: (identifier: string | number) => string;
+  onBeforeNavigate?: () => void;
 }
 
 export function getRequestColumns({
   canEdit,
   canReopen = false,
+  isAdmin = false,
   mode = "pending",
   onToggleStatus,
   onRequestStatusChange,
+  onOpenView,
+  onDeleteRecord,
+  getViewHref,
+  onBeforeNavigate,
 }: GetRequestColumnsOptions): ColumnDef<RequestRecord>[] {
   return [
     {
@@ -46,7 +72,7 @@ export function getRequestColumns({
         <DataTableColumnHeader column={column} title="เลขที่คำขอ" />
       ),
       cell: ({ row }) => (
-        <span className="font-mono text-xs font-semibold text-foreground whitespace-nowrap group-hover:text-primary transition-colors">
+        <span className="font-mono text-xs font-semibold text-foreground whitespace-nowrap">
           {row.original["Ref No"]}
         </span>
       ),
@@ -188,6 +214,132 @@ export function getRequestColumns({
           {formatThaiDateTime(row.original.created_at)}
         </span>
       ),
+    },
+    {
+      id: "actions",
+      enableSorting: false,
+      enableHiding: false,
+      header: "จัดการ",
+      meta: {
+        headerClassName: "w-16 text-right",
+        cellClassName: "text-right whitespace-nowrap",
+      },
+      cell: ({ row }) => {
+        const record = row.original;
+        const refNo = record["Ref No"];
+        const targetKey = record.id ?? refNo;
+        const viewHref =
+          getViewHref && targetKey !== undefined && targetKey !== ""
+            ? getViewHref(targetKey)
+            : null;
+        const canComplete = mode === "pending" && canEdit;
+        const canReopenRecord = mode === "history" && canReopen;
+        const canChangeStatus = canComplete || canReopenRecord;
+        const canDelete = Boolean(isAdmin && onDeleteRecord && refNo);
+        const actionCount =
+          1 + (canChangeStatus ? 1 : 0) + (canDelete ? 1 : 0);
+
+        const handleStatusAction = () => {
+          if (onRequestStatusChange) {
+            onRequestStatusChange(record);
+          } else if (refNo) {
+            onToggleStatus(refNo);
+          }
+        };
+
+        if (actionCount === 1) {
+          if (viewHref) {
+            return (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                nativeButton={false}
+                render={<Link href={viewHref} onClick={onBeforeNavigate} />}
+                aria-label={`ดูรายละเอียดคำขอ ${refNo}`}
+                title="ดูรายละเอียด"
+              >
+                <Eye />
+              </Button>
+            );
+          }
+          return (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onOpenView?.(record)}
+              aria-label={`ดูรายละเอียดคำขอ ${refNo}`}
+              title="ดูรายละเอียด"
+            >
+              <Eye />
+            </Button>
+          );
+        }
+
+        return (
+          <div onClick={(e) => e.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`จัดการคำขอ ${refNo}`}
+                  />
+                }
+              >
+                <MoreVertical />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                {viewHref ? (
+                  <DropdownMenuItem
+                    render={
+                      <Link
+                        href={viewHref}
+                        onClick={onBeforeNavigate}
+                        className="w-full"
+                      />
+                    }
+                  >
+                    <Eye />
+                    <span>ดูรายละเอียด</span>
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem onClick={() => onOpenView?.(record)}>
+                    <Eye />
+                    <span>ดูรายละเอียด</span>
+                  </DropdownMenuItem>
+                )}
+                {canComplete && (
+                  <DropdownMenuItem onClick={handleStatusAction}>
+                    <CheckCircle2 />
+                    <span>ปิดงาน / เสร็จสิ้น</span>
+                  </DropdownMenuItem>
+                )}
+                {canReopenRecord && (
+                  <DropdownMenuItem onClick={handleStatusAction}>
+                    <RotateCcw />
+                    <span>เปิดงานอีกครั้ง</span>
+                  </DropdownMenuItem>
+                )}
+                {canDelete && (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => onDeleteRecord?.(refNo)}
+                    >
+                      <Trash2 />
+                      <span>ลบคำขอ</span>
+                    </DropdownMenuItem>
+                  </>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        );
+      },
     },
   ];
 }

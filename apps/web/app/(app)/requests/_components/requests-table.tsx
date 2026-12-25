@@ -61,8 +61,8 @@ interface RequestsTableProps {
   onRequestStatusChange?: (record: RequestRecord) => void;
   onDeleteRecord: (ref_no: string) => void;
   onOpenView?: (record: RequestRecord) => void;
-  onRowClick?: (record: RequestRecord) => void;
   getViewHref?: (identifier: string | number) => string;
+  onBeforeNavigate?: () => void;
   canEdit: boolean;
   canReopen?: boolean;
   mode?: "pending" | "history";
@@ -144,12 +144,15 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   isFetching = false,
   onToggleStatus,
   onRequestStatusChange,
+  onDeleteRecord,
   onOpenView,
-  onRowClick,
+  getViewHref,
+  onBeforeNavigate,
   canEdit,
   canReopen,
   mode = "pending",
   hideStatusFilter = false,
+  isAdmin,
   page = 1,
   totalPages = 1,
   totalRecords,
@@ -344,27 +347,32 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
     onHospitalFilterChange,
   ]);
 
-  const handleRowClickAction = useCallback(
-    (record: RequestRecord) => {
-      if (onRowClick) {
-        onRowClick(record);
-      } else if (onOpenView) {
-        onOpenView(record);
-      }
-    },
-    [onRowClick, onOpenView],
-  );
-
   const columns = useMemo(
     () =>
       getRequestColumns({
         canEdit,
         canReopen,
+        isAdmin,
         mode,
         onToggleStatus,
         onRequestStatusChange,
+        onOpenView,
+        onDeleteRecord,
+        getViewHref,
+        onBeforeNavigate,
       }),
-    [canEdit, canReopen, mode, onRequestStatusChange, onToggleStatus],
+    [
+      canEdit,
+      canReopen,
+      isAdmin,
+      mode,
+      onRequestStatusChange,
+      onToggleStatus,
+      onOpenView,
+      onDeleteRecord,
+      getViewHref,
+      onBeforeNavigate,
+    ],
   );
 
   const hasActiveFilters =
@@ -420,8 +428,6 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
         manualSorting: true,
         enableHiding: true,
       }}
-      onRowClick={handleRowClickAction}
-      rowClassName={() => "group transition-colors"}
       toolbar={(table) => (
         <DataTableToolbar
           actions={

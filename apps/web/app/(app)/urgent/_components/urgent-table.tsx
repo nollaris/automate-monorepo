@@ -70,7 +70,7 @@ interface UrgentTableProps {
   onAssigneeFilterChange: (assignee: string) => void;
   assigneeOptions?: RequestAssigneeFilterOption[];
   onResetFilters: () => void;
-  onRowClick: (item: UrgentRequestItem) => void;
+  onBeforeNavigate?: () => void;
   onDeleteClick?: (item: UrgentRequestItem) => void;
   deletingId?: number | null;
 }
@@ -98,7 +98,7 @@ export const UrgentTable: React.FC<UrgentTableProps> = ({
   onAssigneeFilterChange,
   assigneeOptions = [],
   onResetFilters,
-  onRowClick,
+  onBeforeNavigate,
   onDeleteClick,
   deletingId = null,
 }) => {
@@ -145,8 +145,9 @@ export const UrgentTable: React.FC<UrgentTableProps> = ({
         isAdmin,
         deletingId,
         onDeleteClick,
+        onBeforeNavigate,
       }),
-    [isAdmin, deletingId, onDeleteClick],
+    [isAdmin, deletingId, onDeleteClick, onBeforeNavigate],
   );
 
   const hasActiveFilters =
@@ -167,8 +168,6 @@ export const UrgentTable: React.FC<UrgentTableProps> = ({
         enableSorting: false,
         enableHiding: true,
       }}
-      onRowClick={onRowClick}
-      rowClassName={() => "group transition-colors"}
       toolbar={(table) => (
         <DataTableToolbar
           actions={

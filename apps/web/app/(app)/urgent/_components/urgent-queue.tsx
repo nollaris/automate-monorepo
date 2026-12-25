@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   keepPreviousData,
   useMutation,
@@ -91,7 +91,6 @@ function buildUrgentSearchParams(options: {
 
 export default function UrgentQueue() {
   const { user } = useAuth();
-  const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
@@ -247,11 +246,6 @@ export default function UrgentQueue() {
     setPage(1);
   };
 
-  const handleRowClick = (item: UrgentRequestItem) => {
-    flushAndSaveReturnUrl();
-    router.push(`/urgent/${item.id}`);
-  };
-
   return (
     <div className="w-full space-y-5">
       {/* Workbench Header */}
@@ -373,7 +367,7 @@ export default function UrgentQueue() {
           }}
           assigneeOptions={filterOptions?.assignees}
           onResetFilters={handleResetFilters}
-          onRowClick={handleRowClick}
+          onBeforeNavigate={flushAndSaveReturnUrl}
           onDeleteClick={setDeletingItem}
           deletingId={
             deleteMutation.isPending ? (deleteMutation.variables?.id ?? null) : null

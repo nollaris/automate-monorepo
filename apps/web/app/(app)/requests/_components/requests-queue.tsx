@@ -383,22 +383,37 @@ export default function RequestsPage({
     [basePath],
   );
 
-  const handleRowClick = (record: RequestRecord) => {
-    const targetKey = record.id ?? record["Ref No"];
-    if (targetKey !== undefined && targetKey !== "") {
-      const currentParams = buildRequestsSearchParams({
-        page,
-        search,
-        scopeFilter,
-        hospitalFilter,
-        assigneeFilter,
-        sortOption,
-      });
-      const currentListUrl = replaceUrlQuery(basePath, currentParams);
-      saveListReturnUrl(basePath, currentListUrl);
-      router.push(getViewHref(targetKey));
-    }
-  };
+  const saveCurrentListReturnUrl = useCallback(() => {
+    const currentParams = buildRequestsSearchParams({
+      page,
+      search,
+      scopeFilter,
+      hospitalFilter,
+      assigneeFilter,
+      sortOption,
+    });
+    const currentListUrl = replaceUrlQuery(basePath, currentParams);
+    saveListReturnUrl(basePath, currentListUrl);
+  }, [
+    page,
+    search,
+    scopeFilter,
+    hospitalFilter,
+    assigneeFilter,
+    sortOption,
+    basePath,
+  ]);
+
+  const handleOpenView = useCallback(
+    (record: RequestRecord) => {
+      const targetKey = record.id ?? record["Ref No"];
+      if (targetKey !== undefined && targetKey !== "") {
+        saveCurrentListReturnUrl();
+        router.push(getViewHref(targetKey));
+      }
+    },
+    [saveCurrentListReturnUrl, router, getViewHref],
+  );
 
   const exportUrl = requestService.getExportUrl();
 
@@ -501,9 +516,9 @@ export default function RequestsPage({
           onToggleStatus={handleToggleStatus}
           onRequestStatusChange={(record) => setPendingStatusRecord(record)}
           onDeleteRecord={handleDeleteRecord}
-          onOpenView={handleRowClick}
-          onRowClick={handleRowClick}
+          onOpenView={handleOpenView}
           getViewHref={getViewHref}
+          onBeforeNavigate={saveCurrentListReturnUrl}
           canEdit={canEdit}
           canReopen={user?.role === "admin"}
           mode={mode}

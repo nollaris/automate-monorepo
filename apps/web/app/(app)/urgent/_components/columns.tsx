@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Link from "next/link";
 import type {
   UrgentMatchStatus,
   UrgentRequestItem,
@@ -11,7 +12,14 @@ import { ENTITLEMENT_SCOPES } from "@/components/scope-badges";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import type { ColumnDef } from "@repo/ui/components/data-table";
-import { Link2, Trash2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@repo/ui/components/dropdown-menu";
+import { Eye, Link2, MoreVertical, Trash2 } from "lucide-react";
 
 export const URGENT_STATUS_LABEL: Record<UrgentStatus, string> = {
   pending: "รอดำเนินการ",
@@ -46,12 +54,14 @@ interface GetUrgentColumnsOptions {
   isAdmin: boolean;
   deletingId?: number | null;
   onDeleteClick?: (item: UrgentRequestItem) => void;
+  onBeforeNavigate?: () => void;
 }
 
 export function getUrgentColumns({
   isAdmin,
   deletingId = null,
   onDeleteClick,
+  onBeforeNavigate,
 }: GetUrgentColumnsOptions): ColumnDef<UrgentRequestItem>[] {
   return [
     {
@@ -62,7 +72,7 @@ export function getUrgentColumns({
         const item = row.original;
         return (
           <div className="space-y-1 whitespace-nowrap">
-            <span className="block font-mono text-xs font-semibold text-foreground transition-colors group-hover:text-primary">
+            <span className="block font-mono text-xs font-semibold text-foreground">
               {item.urgent_code}
             </span>
             {item.request_id && (
@@ -254,40 +264,77 @@ export function getUrgentColumns({
         </span>
       ),
     },
-    ...(isAdmin
-      ? ([
-          {
-            id: "actions",
-            enableHiding: false,
-            header: "จัดการ",
-            meta: {
-              headerClassName: "text-right",
-              cellClassName: "text-right",
-            },
-            cell: ({ row }) => {
-              const item = row.original;
-              return (
-                <div onClick={(e) => e.stopPropagation()}>
+    {
+      id: "actions",
+      enableSorting: false,
+      enableHiding: false,
+      header: "จัดการ",
+      meta: {
+        headerClassName: "w-16 text-right",
+        cellClassName: "text-right whitespace-nowrap",
+      },
+      cell: ({ row }) => {
+        const item = row.original;
+        const viewHref = `/urgent/${item.id}`;
+        const canDelete = Boolean(isAdmin && onDeleteClick);
+
+        if (!canDelete) {
+          return (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              nativeButton={false}
+              render={<Link href={viewHref} onClick={onBeforeNavigate} />}
+              aria-label={`ดูรายละเอียดงานเร่งด่วน ${item.urgent_code}`}
+              title="ดูรายละเอียด"
+            >
+              <Eye />
+            </Button>
+          );
+        }
+
+        return (
+          <div onClick={(e) => e.stopPropagation()}>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    aria-label={`ลบรายการ ${item.urgent_code}`}
-                    title={`ลบรายการ ${item.urgent_code}`}
-                    disabled={deletingId === item.id}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onDeleteClick?.(item);
-                    }}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              );
-            },
-          },
-        ] satisfies ColumnDef<UrgentRequestItem>[])
-      : []),
+                    aria-label={`จัดการงานเร่งด่วน ${item.urgent_code}`}
+                  />
+                }
+              >
+                <MoreVertical />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem
+                  render={
+                    <Link
+                      href={viewHref}
+                      onClick={onBeforeNavigate}
+                      className="w-full"
+                    />
+                  }
+                >
+                  <Eye />
+                  <span>ดูรายละเอียด</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={deletingId === item.id}
+                  onClick={() => onDeleteClick?.(item)}
+                >
+                  <Trash2 />
+                  <span>ลบรายการ</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        );
+      },
+    },
   ];
 }
