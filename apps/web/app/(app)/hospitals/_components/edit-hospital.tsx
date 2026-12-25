@@ -245,6 +245,7 @@ export default function EditHospital() {
           <Button
             variant="outline"
             size="sm"
+            nativeButton={false}
             render={<Link href="/hospitals" />}
           >
             <ArrowLeft data-icon="inline-start" />
@@ -452,6 +453,7 @@ export default function EditHospital() {
               type="button"
               variant="outline"
               disabled={submitting}
+              nativeButton={false}
               render={<Link href={backHref} />}
             >
               ยกเลิก

@@ -160,6 +160,7 @@ export default function CreateHospital() {
             variant="outline"
             size="sm"
             disabled={submitting}
+            nativeButton={false}
             render={<Link href={backHref} />}
           >
             ยกเลิก
@@ -327,6 +328,7 @@ export default function CreateHospital() {
               type="button"
               variant="outline"
               disabled={submitting}
+              nativeButton={false}
               render={<Link href={backHref} />}
             >
               ยกเลิก

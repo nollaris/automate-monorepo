@@ -298,6 +298,7 @@ export default function HospitalsManagement() {
         <Button
           size="sm"
           className="shrink-0"
+          nativeButton={false}
           render={<Link href="/hospitals/new" onClick={rememberListUrl} />}
         >
           <Plus data-icon="inline-start" />
@@ -502,6 +503,7 @@ export default function HospitalsManagement() {
               </EmptyHeader>
               <Button
                 size="sm"
+                nativeButton={false}
                 render={
                   <Link href="/hospitals/new" onClick={rememberListUrl} />
                 }
@@ -585,6 +587,7 @@ export default function HospitalsManagement() {
             </AlertDialogCancel>
             {deletingHospital && deletingHospital.request_count > 0 ? (
               <Button
+                nativeButton={false}
                 render={
                   <Link
                     href={`/hospitals/${deletingHospital.id}`}
