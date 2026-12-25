@@ -165,6 +165,9 @@ def _hydrate_requests(
             "completed_by": row.get("completed_by"),
             "completed_by_username": row.get("completed_by_username"),
             "completed_at": row.get("completed_at"),
+            "auto_closed": bool(row.get("auto_closed", False)),
+            "auto_closed_at": row.get("auto_closed_at"),
+            "auto_closed_reason": row.get("auto_closed_reason") or "",
             "manually_edited_fields": list(row.get("manually_edited_fields") or []),
         }
         if include_history:

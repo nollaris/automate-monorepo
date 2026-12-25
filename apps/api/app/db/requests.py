@@ -673,6 +673,106 @@ def get_record_by_ref_no(ref_no: str, dsn: str | None = None) -> dict[str, Any] 
         conn.close()
 
 
+def get_existing_request_statuses_by_ref_nos(
+    ref_nos: list[str], dsn: str | None = None
+) -> dict[str, str]:
+    """Batch-fetches {ref_no: status} for the given ref_nos in a single query."""
+    clean_refs = list(
+        dict.fromkeys(r.strip() for r in ref_nos if isinstance(r, str) and r.strip())
+    )
+    if not clean_refs:
+        return {}
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT ref_no, status
+            FROM public.user_requests
+            WHERE ref_no = ANY(%s)
+            """,
+            (clean_refs,),
+        )
+        return {row["ref_no"]: str(row["status"] or "pending") for row in cursor.fetchall()}
+    finally:
+        conn.close()
+
+
+def get_open_requests(dsn: str | None = None) -> list[dict[str, Any]]:
+    """Returns all open (pending) requests with id, ref_no, and status."""
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT id, ref_no, status
+            FROM public.user_requests
+            WHERE status = 'pending'
+            ORDER BY id ASC
+            """
+        )
+        return [dict(row) for row in cursor.fetchall()]
+    finally:
+        conn.close()
+
+
+def mark_requests_auto_closed(
+    request_ids: list[int],
+    reason: str = "ปิดเคสอัตโนมัติ",
+    note: str = "ปิดเคสอัตโนมัติ",
+    dsn: str | None = None,
+) -> int:
+    """Marks pending requests as completed with auto_closed=TRUE and logs status history."""
+    clean_ids = list(dict.fromkeys(int(rid) for rid in request_ids))
+    if not clean_ids:
+        return 0
+    ensure_db_initialized(dsn)
+    conn = get_db_connection(dsn)
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT set_config('app.current_user_id', '', TRUE)")
+        cursor.execute(
+            "SELECT set_config('app.current_username', 'system:auto_close', TRUE)"
+        )
+        cursor.execute(
+            """
+            UPDATE public.user_requests
+            SET status = 'completed',
+                completed_by = NULL,
+                completed_at = CURRENT_TIMESTAMP,
+                auto_closed = TRUE,
+                auto_closed_at = CURRENT_TIMESTAMP,
+                auto_closed_reason = %s
+            WHERE id = ANY(%s)
+              AND status = 'pending'
+            RETURNING id
+            """,
+            (reason, clean_ids),
+        )
+        updated_ids = [int(row["id"]) for row in cursor.fetchall()]
+        if updated_ids and note:
+            cursor.execute(
+                """
+                UPDATE public.request_status_history
+                SET note = %s
+                WHERE request_id = ANY(%s)
+                  AND to_status = 'completed'
+                  AND changed_by_username = 'system:auto_close'
+                  AND note IS NULL
+                """,
+                (note, updated_ids),
+            )
+        conn.commit()
+        return len(updated_ids)
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
 # ==========================================
 # Authentication & User Management (RBAC)
 # ==========================================

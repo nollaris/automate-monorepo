@@ -183,7 +183,7 @@ def _init_db_locked(dsn: str) -> None:
                     req_type IN ('ขอ Username', 'ขอ Reset Password', 'ขอเพิ่ม/เปลี่ยนสิทธิ์', 'ขอยกเลิกผู้ใช้', 'ไม่ระบุ')
                 ),
                 CONSTRAINT chk_user_requests_status CHECK (
-                    status IN ('pending', 'in_progress', 'completed', 'rejected', 'cancelled')
+                    status IN ('pending', 'completed')
                 ),
                 CONSTRAINT chk_user_requests_citizen_hash_hex CHECK (
                     citizen_id_hash IS NULL OR citizen_id_hash ~ '^[0-9a-f]{64}$'
@@ -222,6 +222,42 @@ def _init_db_locked(dsn: str) -> None:
         )
         cursor.execute(
             "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS manually_edited_fields TEXT[] NOT NULL DEFAULT '{}'::TEXT[]"
+        )
+        cursor.execute(
+            """
+            ALTER TABLE public.user_requests
+                ADD COLUMN IF NOT EXISTS auto_closed BOOLEAN NOT NULL DEFAULT FALSE,
+                ADD COLUMN IF NOT EXISTS auto_closed_at TIMESTAMPTZ,
+                ADD COLUMN IF NOT EXISTS auto_closed_reason TEXT
+            """
+        )
+        cursor.execute(
+            """
+            UPDATE public.user_requests
+            SET status = 'pending'
+            WHERE status = 'in_progress'
+            """
+        )
+        cursor.execute(
+            """
+            UPDATE public.user_requests
+            SET status = 'completed',
+                completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP)
+            WHERE status IN ('rejected', 'cancelled')
+            """
+        )
+        cursor.execute(
+            """
+            ALTER TABLE public.user_requests
+                DROP CONSTRAINT IF EXISTS chk_user_requests_status
+            """
+        )
+        cursor.execute(
+            """
+            ALTER TABLE public.user_requests
+                ADD CONSTRAINT chk_user_requests_status
+                CHECK (status IN ('pending', 'completed'))
+            """
         )
         cursor.execute(
             """
@@ -985,6 +1021,9 @@ def _init_db_locked(dsn: str) -> None:
         )
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_id ON public.user_requests (status, created_at DESC, id DESC)"
+        )
+        cursor.execute(
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_open_pending ON public.user_requests (status) WHERE status = 'pending'"
         )
         cursor.execute(
             "CREATE INDEX IF NOT EXISTS idx_user_requests_citizen_hash ON public.user_requests (citizen_id_hash) WHERE citizen_id_hash IS NOT NULL"
