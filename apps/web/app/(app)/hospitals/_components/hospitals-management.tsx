@@ -7,7 +7,6 @@ import { useAuth } from "@/providers/auth-provider";
 import {
   hospitalService,
   type HospitalGroup,
-  type HospitalPayload,
   type HospitalSite,
 } from "@/lib/api/hospitals";
 import { saveListReturnUrl } from "@/lib/list-return-url";
@@ -56,7 +55,6 @@ import Link from "next/link";
 import { Building2, Plus, Search, ShieldAlert, X } from "lucide-react";
 import { GROUP_OPTIONS, getGroupStyle } from "../_lib/hospital-meta";
 import { getHospitalColumns, HOSPITAL_COLUMN_LABELS } from "./columns";
-import { HospitalCreateDialog } from "./hospital-create-dialog";
 import { OverviewStripSkeleton } from "./hospitals-skeleton";
 
 type GroupFilter = "all" | HospitalGroup;
@@ -70,7 +68,6 @@ export default function HospitalsManagement() {
   const [groupFilter, setGroupFilter] = useState<GroupFilter>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
-  const [createOpen, setCreateOpen] = useState(false);
   const [deletingHospital, setDeletingHospital] = useState<HospitalSite | null>(
     null,
   );
@@ -170,16 +167,6 @@ export default function HospitalsManagement() {
     queryClient.invalidateQueries({ queryKey: requestKeys.filters() });
   }, [queryClient]);
 
-  const createMutation = useMutation({
-    mutationFn: (payload: HospitalPayload) =>
-      hospitalService.createHospital(payload),
-    onSuccess: (created) => {
-      setCreateOpen(false);
-      toast.success(`เพิ่มไซต์โรงพยาบาล ${created.code} เรียบร้อยแล้ว`);
-      invalidateHospitalCaches();
-    },
-  });
-
   const toggleActiveMutation = useMutation({
     mutationFn: ({
       hospital,
@@ -267,10 +254,6 @@ export default function HospitalsManagement() {
     setDeletingHospital(hospital);
   }, []);
 
-  const handleCreateSubmit = async (payload: HospitalPayload) => {
-    await createMutation.mutateAsync(payload);
-  };
-
   const columns = useMemo(
     () =>
       getHospitalColumns({
@@ -314,8 +297,8 @@ export default function HospitalsManagement() {
         </div>
         <Button
           size="sm"
-          onClick={() => setCreateOpen(true)}
           className="shrink-0"
+          render={<Link href="/hospitals/new" onClick={rememberListUrl} />}
         >
           <Plus data-icon="inline-start" />
           <span>เพิ่มโรงพยาบาล</span>
@@ -517,7 +500,12 @@ export default function HospitalsManagement() {
                   เพิ่มไซต์โรงพยาบาลและตั้งค่ารูปแบบเอกสารเพื่อเปิดใช้งานการจับคู่คำขอ
                 </EmptyDescription>
               </EmptyHeader>
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Button
+                size="sm"
+                render={
+                  <Link href="/hospitals/new" onClick={rememberListUrl} />
+                }
+              >
                 <Plus data-icon="inline-start" />
                 <span>เพิ่มโรงพยาบาล</span>
               </Button>
@@ -555,13 +543,6 @@ export default function HospitalsManagement() {
             />
           ) : null
         }
-      />
-
-      <HospitalCreateDialog
-        open={createOpen}
-        onOpenChange={setCreateOpen}
-        submitting={createMutation.isPending}
-        onSubmit={handleCreateSubmit}
       />
 
       <AlertDialog

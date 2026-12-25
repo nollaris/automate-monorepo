@@ -12,6 +12,7 @@ export const NAV_LABELS = {
   users: "ผู้ใช้งาน",
   usersNew: "เพิ่มผู้ใช้งาน",
   hospital: "โรงพยาบาล",
+  hospitalsNew: "เพิ่มโรงพยาบาล",
   logs: "บันทึกการใช้งาน",
   settings: "ตั้งค่า",
 } as const;
@@ -47,6 +48,11 @@ export const ROUTE_CONFIG: readonly RouteBreadcrumbConfig[] = [
     parent: "/urgent",
   },
   { pattern: "/users/new", label: NAV_LABELS.usersNew, parent: "/users" },
+  {
+    pattern: "/hospitals/new",
+    label: NAV_LABELS.hospitalsNew,
+    parent: "/hospitals",
+  },
 
   // Dynamic detail pages (label loaded via BreadcrumbProvider)
   {
