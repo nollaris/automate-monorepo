@@ -8,25 +8,30 @@ import { Button } from "@repo/ui/components/button";
 import { Card, CardContent } from "@repo/ui/components/card";
 import {
   DataTable,
-  DataTablePagination,
   DataTableToolbar,
-  DataTableViewOptions,
 } from "@repo/ui/components/data-table";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
+import { AlertTriangle, History, RefreshCw, Settings } from "lucide-react";
 import { getSyncHistoryColumns, SYNC_COLUMN_LABELS } from "./columns";
-import { History, RefreshCw } from "lucide-react";
+import {
+  SyncTablePagination,
+  SyncTableViewOptions,
+} from "./sync-table-controls";
 
 interface SyncHistoryTableProps {
   items: SyncHistoryItem[];
   isLoading: boolean;
   isFetching: boolean;
   errorMessage?: string;
+  hasCredentials?: boolean;
+  onOpenSettings?: () => void;
   onRefresh: () => void;
 }
 
@@ -35,16 +40,46 @@ export function SyncHistoryTable({
   isLoading,
   isFetching,
   errorMessage,
+  hasCredentials = true,
+  onOpenSettings,
   onRefresh,
 }: SyncHistoryTableProps) {
   const columns = useMemo(() => getSyncHistoryColumns(), []);
 
   return (
-    <section aria-labelledby="sync-history-heading" className="space-y-3">
+    <section
+      aria-labelledby="sync-history-heading"
+      className="min-w-0 space-y-3"
+    >
       {errorMessage ? (
         <Card>
-          <CardContent className="py-6 text-center text-xs text-destructive">
-            {errorMessage}
+          <CardContent className="py-8">
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <AlertTriangle className="text-destructive" />
+                </EmptyMedia>
+                <EmptyTitle>โหลดประวัติการซิงก์ไม่สำเร็จ</EmptyTitle>
+                <EmptyDescription>
+                  {errorMessage} — กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง
+                </EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onRefresh}
+                  disabled={isFetching}
+                >
+                  <RefreshCw
+                    data-icon="inline-start"
+                    className={cn(isFetching && "animate-spin")}
+                  />
+                  <span>ลองใหม่อีกครั้ง</span>
+                </Button>
+              </EmptyContent>
+            </Empty>
           </CardContent>
         </Card>
       ) : (
@@ -64,7 +99,7 @@ export function SyncHistoryTable({
             <DataTableToolbar
               actions={
                 <>
-                  <DataTableViewOptions
+                  <SyncTableViewOptions
                     table={table}
                     columnLabels={SYNC_COLUMN_LABELS}
                   />
@@ -72,6 +107,7 @@ export function SyncHistoryTable({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="h-8"
                     onClick={onRefresh}
                     disabled={isFetching}
                   >
@@ -86,7 +122,10 @@ export function SyncHistoryTable({
             >
               <div className="flex min-w-0 items-center gap-2">
                 <History className="size-4 shrink-0 text-muted-foreground" />
-                <h2 id="sync-history-heading" className="text-sm font-semibold">
+                <h2
+                  id="sync-history-heading"
+                  className="truncate text-sm font-semibold"
+                >
                   ประวัติการซิงก์ข้อมูล
                 </h2>
                 {!isLoading && (
@@ -98,21 +137,36 @@ export function SyncHistoryTable({
             </DataTableToolbar>
           )}
           emptyState={
-            <Empty className="py-8">
+            <Empty className="py-10">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
                   <History />
                 </EmptyMedia>
                 <EmptyTitle>ยังไม่มีประวัติการซิงก์ข้อมูล</EmptyTitle>
                 <EmptyDescription>
-                  กดปุ่ม ซิงก์ข้อมูลทันที ด้านบนเพื่อเริ่มทำงานครั้งแรก
+                  {hasCredentials
+                    ? "กดปุ่ม “ซิงก์ทันที” ด้านบนเพื่อเริ่มดึงข้อมูลครั้งแรก"
+                    : "กรุณาตั้งค่าชื่อผู้ใช้และรหัสผ่านพอร์ทัลก่อนเริ่มซิงก์ข้อมูล"}
                 </EmptyDescription>
               </EmptyHeader>
+              {!hasCredentials && onOpenSettings && (
+                <EmptyContent>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onOpenSettings}
+                  >
+                    <Settings data-icon="inline-start" />
+                    <span>ตั้งค่าบัญชีพอร์ทัล</span>
+                  </Button>
+                </EmptyContent>
+              )}
             </Empty>
           }
           footer={(table) =>
             items.length > 0 ? (
-              <DataTablePagination
+              <SyncTablePagination
                 table={table}
                 pageSizeOptions={[10, 20, 50]}
                 itemLabel="รายการ"
