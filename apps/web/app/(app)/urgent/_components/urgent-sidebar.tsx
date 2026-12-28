@@ -131,9 +131,9 @@ export function UrgentSidebar({
               <div className="min-w-0 space-y-0.5">
                 <p
                   className="truncate font-medium text-foreground"
-                  title={item.pdf_original_name || "document.pdf"}
+                  title={item.pdf_original_name || "เอกสาร.pdf"}
                 >
-                  {item.pdf_original_name || "document.pdf"}
+                  {item.pdf_original_name || "เอกสาร.pdf"}
                 </p>
                 <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
                   {formatFileSize(item.pdf_size_bytes)} •{" "}

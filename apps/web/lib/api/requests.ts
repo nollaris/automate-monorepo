@@ -1,6 +1,12 @@
 import type { components } from "@repo/api-client";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types/domain";
-import { API_BASE, apiClient, authFetch, extractErrorMessage } from "./client";
+import {
+  API_BASE,
+  ApiHttpError,
+  apiClient,
+  authFetch,
+  extractErrorMessage,
+} from "./client";
 
 export interface GetRequestsQueryOptions {
   page?: number;
@@ -130,12 +136,15 @@ export const requestService = {
       signal = optionsOrQ.signal;
     }
 
-    const { data, error } = await apiClient.GET("/api/v1/requests", {
+    const { data, error, response } = await apiClient.GET("/api/v1/requests", {
       params: { query },
       signal,
     });
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to fetch data"));
+      throw new ApiHttpError(
+        extractErrorMessage(error, "โหลดข้อมูลไม่สำเร็จ"),
+        response.status,
+      );
     }
 
     const records = (data.data || []) as unknown as RequestRecord[];
@@ -189,13 +198,17 @@ export const requestService = {
       signal = optionsOrSignal.signal;
     }
 
-    const { data, error } = await apiClient.GET("/api/v1/requests/summary", {
-      params: { query },
-      signal,
-    });
+    const { data, error, response } = await apiClient.GET(
+      "/api/v1/requests/summary",
+      {
+        params: { query },
+        signal,
+      },
+    );
     if (error || !data?.data) {
-      throw new Error(
-        extractErrorMessage(error, "Failed to fetch requests summary"),
+      throw new ApiHttpError(
+        extractErrorMessage(error, "โหลดสรุปคำขอไม่สำเร็จ"),
+        response.status,
       );
     }
     return data.data as unknown as RequestsSummaryResponse;
@@ -204,12 +217,16 @@ export const requestService = {
   async getFilterOptions(
     signal?: AbortSignal,
   ): Promise<RequestFilterOptionsResponse> {
-    const { data, error } = await apiClient.GET("/api/v1/requests/filters", {
-      signal,
-    });
+    const { data, error, response } = await apiClient.GET(
+      "/api/v1/requests/filters",
+      {
+        signal,
+      },
+    );
     if (error || !data?.data) {
-      throw new Error(
-        extractErrorMessage(error, "Failed to fetch request filter options"),
+      throw new ApiHttpError(
+        extractErrorMessage(error, "โหลดตัวเลือกตัวกรองไม่สำเร็จ"),
+        response.status,
       );
     }
     return data.data as unknown as RequestFilterOptionsResponse;
@@ -224,7 +241,7 @@ export const requestService = {
     );
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to auto-assign unassigned requests"),
+        extractErrorMessage(error, "มอบหมายงานอัตโนมัติไม่สำเร็จ"),
       );
     }
     return data.data;
@@ -234,12 +251,18 @@ export const requestService = {
     ref_no: string,
     signal?: AbortSignal,
   ): Promise<{ record: RequestRecord; columns: string[] }> {
-    const { data, error } = await apiClient.GET("/api/v1/requests/{ref_no}", {
-      params: { path: { ref_no } },
-      signal,
-    });
+    const { data, error, response } = await apiClient.GET(
+      "/api/v1/requests/{ref_no}",
+      {
+        params: { path: { ref_no } },
+        signal,
+      },
+    );
     if (error || !data?.data) {
-      throw new Error(extractErrorMessage(error, "Request record not found"));
+      throw new ApiHttpError(
+        extractErrorMessage(error, "ไม่พบคำขอนี้"),
+        response.status,
+      );
     }
     const payload = data.data as {
       record?: RequestRecord;
@@ -255,7 +278,7 @@ export const requestService = {
     ref_no: string,
     signal?: AbortSignal,
   ): Promise<RequestAuditTrailItem[]> {
-    const { data, error } = await apiClient.GET(
+    const { data, error, response } = await apiClient.GET(
       "/api/v1/requests/{ref_no}/audit-trails",
       {
         params: { path: { ref_no } },
@@ -263,8 +286,9 @@ export const requestService = {
       },
     );
     if (error || !data) {
-      throw new Error(
-        extractErrorMessage(error, "Failed to fetch audit trails"),
+      throw new ApiHttpError(
+        extractErrorMessage(error, "โหลดประวัติการดำเนินการไม่สำเร็จ"),
+        response.status,
       );
     }
     const payload = data as {
@@ -343,7 +367,7 @@ export const requestService = {
       },
     );
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to delete request"));
+      throw new Error(extractErrorMessage(error, "ลบคำขอไม่สำเร็จ"));
     }
     return data;
   },
@@ -351,7 +375,7 @@ export const requestService = {
   async clearAll() {
     const { data, error } = await apiClient.DELETE("/api/v1/requests");
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to clear database"));
+      throw new Error(extractErrorMessage(error, "ล้างฐานข้อมูลไม่สำเร็จ"));
     }
     return data;
   },
@@ -374,13 +398,13 @@ export const requestService = {
         })
       | null;
     if (!res.ok || !data) {
-      throw new Error(extractErrorMessage(data, "Failed to upload files"));
+      throw new Error(extractErrorMessage(data, "อัปโหลดไฟล์ไม่สำเร็จ"));
     }
     return {
       ...data,
       message:
         data.message ||
-        `Imported ${data.data?.saved_count ?? 0} request(s) successfully`,
+        `นำเข้าคำขอ ${data.data?.saved_count ?? 0} รายการสำเร็จ`,
     };
   },
 

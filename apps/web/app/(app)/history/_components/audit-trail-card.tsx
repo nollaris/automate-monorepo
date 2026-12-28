@@ -133,7 +133,7 @@ function hasMeaningfulComment(comment?: string | null): boolean {
 
 function getInitials(name?: string | null): string {
   const trimmed = (name || "").trim();
-  if (!trimmed) return "S";
+  if (!trimmed) return "ร";
   const parts = trimmed.split(/\s+/);
   if (parts.length >= 2) {
     return `${parts[0]?.slice(0, 1) ?? ""}${parts[1]?.slice(0, 1) ?? ""}`.toUpperCase();
@@ -335,8 +335,8 @@ export function AuditTrailCard({
           const outcome = classifyAuditOutcome(trail);
           const styles = OUTCOME_STYLES[outcome];
           const OutcomeIcon = getOutcomeIcon(outcome, isLatest);
-          const stepTitle = trail.status || trail.action || "Updated";
-          const actionLabel = trail.action || trail.status || "Updated";
+          const stepTitle = trail.status || trail.action || "อัปเดตแล้ว";
+          const actionLabel = trail.action || trail.status || "อัปเดตแล้ว";
           const actorRole = getActorRole(trail.raw_data);
           const showComment = hasMeaningfulComment(trail.comment);
 
@@ -419,7 +419,7 @@ export function AuditTrailCard({
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-foreground">
-                      {trail.action_by || "System"}
+                      {trail.action_by || "ระบบ"}
                     </p>
                     {actorRole && (
                       <p
@@ -480,7 +480,7 @@ export function AuditTrailCard({
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <CardTitle className="text-sm font-semibold">
-                Automate Audit Trails
+                ประวัติการดำเนินการ
               </CardTitle>
               {latestStatusPill}
             </div>

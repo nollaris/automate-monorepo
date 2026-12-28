@@ -93,8 +93,8 @@ export function EntitlementMatrix({
         </h2>
         <p className="text-[11px] text-muted-foreground">
           {usingPending
-            ? `จากคำขอค้าง ${(pending ?? 0).toLocaleString()} รายการ · คลิกเพื่อกรองคิว`
-            : `จากคำขอทั้งหมด ${total.toLocaleString()} รายการ · คลิกเพื่อดูคิวค้าง`}
+            ? `จากคำขอค้าง ${(pending ?? 0).toLocaleString("th-TH")} รายการ · คลิกเพื่อกรองคิว`
+            : `จากคำขอทั้งหมด ${total.toLocaleString("th-TH")} รายการ · คลิกเพื่อดูคิวค้าง`}
         </p>
       </div>
 
@@ -120,7 +120,7 @@ export function EntitlementMatrix({
                 </span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
                   <span className="font-medium text-foreground">
-                    {count.toLocaleString()}
+                    {count.toLocaleString("th-TH")}
                   </span>{" "}
                   ({pct}%)
                 </span>

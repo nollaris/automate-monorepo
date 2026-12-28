@@ -6,7 +6,7 @@ export function LogsTableSkeleton() {
     <div
       className="w-full space-y-4"
       aria-busy="true"
-      aria-label="Loading audit logs"
+      aria-label="กำลังโหลดบันทึกการใช้งาน"
     >
       <Card>
         <CardHeader className="border-b">
@@ -41,7 +41,7 @@ export function LogDetailSkeleton({
     <div
       className="w-full space-y-4"
       aria-busy="true"
-      aria-label="Loading audit log details"
+      aria-label="กำลังโหลดรายละเอียดบันทึกการใช้งาน"
     >
       {showHeader && (
         <div className="flex items-center justify-between gap-3">

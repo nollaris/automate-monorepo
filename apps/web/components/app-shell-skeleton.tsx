@@ -8,7 +8,7 @@ export function AppShellSkeleton({
   return (
     <div
       aria-busy="true"
-      aria-label="Verifying session"
+      aria-label="กำลังตรวจสอบเซสชัน"
       className="flex min-h-dvh w-full bg-background"
     >
       <div

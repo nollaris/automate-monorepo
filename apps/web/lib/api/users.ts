@@ -6,7 +6,7 @@ export const userService = {
     const { data, error } = await apiClient.GET("/api/v1/users");
     if (error || !data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to retrieve user list"),
+        extractErrorMessage(error, "โหลดรายชื่อผู้ใช้งานไม่สำเร็จ"),
       );
     }
     return { users: (data.data || []) as unknown as User[] };
@@ -17,7 +17,7 @@ export const userService = {
       params: { path: { user_id: Number(userId) } },
     });
     if (error || !data?.data) {
-      throw new Error(extractErrorMessage(error, "Failed to retrieve user"));
+      throw new Error(extractErrorMessage(error, "โหลดข้อมูลผู้ใช้งานไม่สำเร็จ"));
     }
     return data.data as unknown as User;
   },
@@ -41,7 +41,7 @@ export const userService = {
       },
     });
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to create user"));
+      throw new Error(extractErrorMessage(error, "เพิ่มผู้ใช้งานไม่สำเร็จ"));
     }
     return data;
   },
@@ -65,7 +65,7 @@ export const userService = {
       },
     });
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to update user"));
+      throw new Error(extractErrorMessage(error, "แก้ไขผู้ใช้งานไม่สำเร็จ"));
     }
     return data;
   },
@@ -85,7 +85,7 @@ export const userService = {
       },
     );
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to reset password"));
+      throw new Error(extractErrorMessage(error, "รีเซ็ตรหัสผ่านไม่สำเร็จ"));
     }
     return data;
   },
@@ -95,7 +95,7 @@ export const userService = {
       params: { path: { user_id: userId } },
     });
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to delete user"));
+      throw new Error(extractErrorMessage(error, "ลบผู้ใช้งานไม่สำเร็จ"));
     }
     return data;
   },

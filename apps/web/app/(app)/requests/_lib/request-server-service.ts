@@ -117,7 +117,7 @@ export async function getServerRequestDetail(refNo: string): Promise<{
       record: null,
       columns: [],
       auditTrail: null,
-      error: "Invalid request reference.",
+      error: "เลขที่คำขอไม่ถูกต้อง",
     };
   }
   const encoded = encodeURIComponent(refNo);

@@ -127,7 +127,7 @@ export async function serverApiFetchEnvelope<T, M = Record<string, unknown>>(
       return {
         data: null,
         meta: null,
-        error: extractErrorMessage(payload, `Request failed (${res.status})`),
+        error: extractErrorMessage(payload, `ส่งคำขอไม่สำเร็จ (${res.status})`),
         status: res.status,
       };
     }
@@ -152,7 +152,10 @@ export async function serverApiFetchEnvelope<T, M = Record<string, unknown>>(
     return {
       data: null,
       meta: null,
-      error: err instanceof Error ? err.message : "Upstream API unavailable",
+      error:
+        err instanceof Error
+          ? err.message
+          : "ไม่สามารถเชื่อมต่อ API ได้ กรุณาลองใหม่อีกครั้ง",
       status: 502,
     };
   }

@@ -415,21 +415,21 @@ export function assertValidSamAccountName(username: string): void {
   if (!value) {
     throw new ProvisioningError(
       "INVALID_USERNAME",
-      "Username must not be empty.",
+      "กรุณากรอก Username",
     );
   }
 
   if (value.length > SAM_ACCOUNT_NAME_MAX_LENGTH) {
     throw new ProvisioningError(
       "INVALID_USERNAME",
-      `Username "${value}" exceeds ${SAM_ACCOUNT_NAME_MAX_LENGTH} characters (sAMAccountName limit).`,
+      `Username "${value}" ยาวเกิน ${SAM_ACCOUNT_NAME_MAX_LENGTH} ตัวอักษร`,
     );
   }
 
   if (SAM_ACCOUNT_NAME_FORBIDDEN.test(value) || value.endsWith(".")) {
     throw new ProvisioningError(
       "INVALID_USERNAME",
-      `Username "${value}" contains characters that are not allowed in sAMAccountName.`,
+      `Username "${value}" มีอักขระที่ระบบไม่รองรับ`,
     );
   }
 }
@@ -561,7 +561,7 @@ function resolveItuppclBranch(
     if (!branch) {
       throw new ProvisioningError(
         "UNKNOWN_BRANCH",
-        `Cannot resolve branch for ITUPPCL single hospital (Ref No: "${refNo ?? ""}", office: "${officeFallback ?? ""}", hospital code: "${only.code || "-"}").`,
+        `ไม่สามารถระบุสาขาสำหรับโรงพยาบาล ITUPPCL ได้ (เลขที่คำขอ: "${refNo ?? ""}", สังกัด: "${officeFallback ?? ""}", รหัสโรงพยาบาล: "${only.code || "-"}")`,
       );
     }
     return branch;
@@ -611,7 +611,7 @@ export function resolveBranchMetadata(
   if (!branch) {
     throw new ProvisioningError(
       "UNKNOWN_BRANCH",
-      `Cannot resolve branch (Ref No: "${refNo ?? ""}", office: "${officeFallback ?? ""}", resolved code: "${officeCode || "-"}").`,
+      `ไม่สามารถระบุสาขาได้ (เลขที่คำขอ: "${refNo ?? ""}", สังกัด: "${officeFallback ?? ""}", รหัสที่ใช้จับคู่: "${officeCode || "-"}")`,
     );
   }
   return branch;
@@ -687,7 +687,7 @@ function buildUserAttributes(
   if (!password) {
     throw new ProvisioningError(
       "INVALID_PASSWORD",
-      "Initial password must not be empty.",
+      "กรุณากรอกรหัสผ่านเริ่มต้น",
     );
   }
 
@@ -698,7 +698,7 @@ function buildUserAttributes(
   if (!fullName) {
     throw new ProvisioningError(
       "INVALID_DISPLAY_NAME",
-      "Display name is empty after cleaning.",
+      "ไม่พบชื่อแสดงผลที่ใช้สร้างบัญชีได้",
     );
   }
   const { firstName, lastName } = splitFirstLastName(fullName);

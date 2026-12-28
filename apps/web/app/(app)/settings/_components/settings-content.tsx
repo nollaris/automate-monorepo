@@ -9,6 +9,7 @@ import {
   type LogRetentionSettings,
 } from "@/lib/api/settings";
 import { logKeys, requestKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
+import { getRoleLabel } from "@/lib/display-labels";
 import { cn } from "@repo/ui/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Badge } from "@repo/ui/components/badge";
@@ -201,8 +202,8 @@ export default function SettingsPage({
             </div>
             <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
               <span className="block text-muted-foreground">บทบาท</span>
-              <Badge variant="secondary" className="font-mono uppercase">
-                {user?.role || "—"}
+              <Badge variant="secondary">
+                {user?.role ? getRoleLabel(user.role) : "—"}
               </Badge>
             </div>
           </CardContent>
@@ -230,8 +231,8 @@ export default function SettingsPage({
                 ล้างข้อมูลและรีเซ็ตฐานข้อมูลของระบบ
               </CardDescription>
               <CardAction>
-                <Badge variant="outline" className="font-mono">
-                  Admin
+                <Badge variant="outline">
+                  ผู้ดูแลระบบ
                 </Badge>
               </CardAction>
             </CardHeader>
@@ -255,7 +256,7 @@ export default function SettingsPage({
                 >
                   <Trash2 data-icon="inline-start" />
                   <span>
-                    ล้างข้อมูล ({stats?.requests_count.toLocaleString() ?? 0})
+                    ล้างข้อมูล ({stats?.requests_count.toLocaleString("th-TH") ?? 0})
                   </span>
                 </Button>
               </div>
@@ -277,7 +278,7 @@ export default function SettingsPage({
                 >
                   <Calendar data-icon="inline-start" />
                   <span>
-                    ล้างประวัติ ({stats?.logs_count.toLocaleString() ?? 0})
+                    ล้างประวัติ ({stats?.logs_count.toLocaleString("th-TH") ?? 0})
                   </span>
                 </Button>
               </div>
@@ -299,7 +300,7 @@ export default function SettingsPage({
                   <RefreshCw data-icon="inline-start" />
                   <span>
                     ล้างประวัติ (
-                    {stats?.sync_history_count.toLocaleString() ?? 0})
+                    {stats?.sync_history_count.toLocaleString("th-TH") ?? 0})
                   </span>
                 </Button>
               </div>
@@ -352,7 +353,7 @@ export default function SettingsPage({
                 <AlertTriangle />
                 <AlertTitle>
                   ต้องการลบคำขอทั้งหมด{" "}
-                  {stats?.requests_count.toLocaleString() ?? 0} รายการหรือไม่?
+                  {stats?.requests_count.toLocaleString("th-TH") ?? 0} รายการหรือไม่?
                 </AlertTitle>
                 <AlertDescription>
                   การดำเนินการนี้ไม่สามารถย้อนกลับได้
@@ -409,7 +410,7 @@ export default function SettingsPage({
                   },
                   {
                     days: null,
-                    label: `ลบบันทึกทั้งหมด (${stats?.logs_count.toLocaleString() ?? 0} รายการ)`,
+                    label: `ลบบันทึกทั้งหมด (${stats?.logs_count.toLocaleString("th-TH") ?? 0} รายการ)`,
                     desc: "ล้างบันทึกการใช้งานทั้งหมด",
                   },
                 ].map((opt, idx) => {
@@ -484,7 +485,7 @@ export default function SettingsPage({
                 <DialogTitle>ล้างประวัติการซิงก์</DialogTitle>
                 <DialogDescription>
                   ต้องการล้างประวัติการซิงก์ข้อมูลทั้งหมด{" "}
-                  {stats?.sync_history_count.toLocaleString() ?? 0}{" "}
+                  {stats?.sync_history_count.toLocaleString("th-TH") ?? 0}{" "}
                   รายการหรือไม่ ข้อมูลคำขอที่มีอยู่จะไม่ถูกลบ
                 </DialogDescription>
               </DialogHeader>

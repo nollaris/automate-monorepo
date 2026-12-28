@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronsUpDown, KeyRound, LogOut } from "lucide-react";
 import { useAuth } from "@/providers/auth-provider";
+import { getRoleInitial, getRoleLabel } from "@/lib/display-labels";
 import { Avatar, AvatarFallback } from "@repo/ui/components/avatar";
 import {
   DropdownMenu,
@@ -27,10 +28,10 @@ export function NavUser() {
   const router = useRouter();
 
   const displayName = user?.full_name || user?.username || "บัญชีผู้ใช้";
-  const displayRole = user?.role || "operator";
+  const displayRole = getRoleLabel(user?.role);
   const initials = user?.username
     ? user.username.substring(0, 2).toUpperCase()
-    : "OP";
+    : getRoleInitial(user?.role);
 
   const handleLogout = async () => {
     setOpenMobile(false);

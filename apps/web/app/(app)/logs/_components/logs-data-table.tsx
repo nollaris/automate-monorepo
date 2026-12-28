@@ -12,6 +12,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
 import { auditService, type AuditLogResponse } from "@/lib/api/audit";
 import { logKeys } from "@/lib/query-keys";
+import { getAuditActionLabel } from "@/lib/display-labels";
 import { useDebounce } from "use-debounce";
 import {
   parsePositiveIntParam,
@@ -283,41 +284,49 @@ export function LogsDataTable({
                   aria-label="กรองตามกิจกรรม"
                 >
                   <SelectValue placeholder="กิจกรรมทั้งหมด">
-                    {selectedAction || "กิจกรรมทั้งหมด"}
+                    {selectedAction
+                      ? getAuditActionLabel(selectedAction)
+                      : "กิจกรรมทั้งหมด"}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="__all__">กิจกรรมทั้งหมด</SelectItem>
-                  <SelectItem value="AUTH_LOGIN">AUTH_LOGIN</SelectItem>
+                  <SelectItem value="AUTH_LOGIN">เข้าสู่ระบบ</SelectItem>
                   <SelectItem value="AUTH_LOGIN_FAILED">
-                    AUTH_LOGIN_FAILED
+                    เข้าสู่ระบบไม่สำเร็จ
                   </SelectItem>
-                  <SelectItem value="AUTH_LOGOUT">AUTH_LOGOUT</SelectItem>
+                  <SelectItem value="AUTH_LOGOUT">ออกจากระบบ</SelectItem>
                   <SelectItem value="AUTH_CHANGE_PASSWORD">
-                    AUTH_CHANGE_PASSWORD
+                    เปลี่ยนรหัสผ่าน
                   </SelectItem>
-                  <SelectItem value="USER_CREATE">USER_CREATE</SelectItem>
-                  <SelectItem value="USER_UPDATE">USER_UPDATE</SelectItem>
+                  <SelectItem value="USER_CREATE">สร้างผู้ใช้งาน</SelectItem>
+                  <SelectItem value="USER_UPDATE">แก้ไขผู้ใช้งาน</SelectItem>
                   <SelectItem value="USER_RESET_PASSWORD">
-                    USER_RESET_PASSWORD
+                    รีเซ็ตรหัสผ่านผู้ใช้งาน
                   </SelectItem>
-                  <SelectItem value="USER_DELETE">USER_DELETE</SelectItem>
+                  <SelectItem value="USER_DELETE">ลบผู้ใช้งาน</SelectItem>
                   <SelectItem value="REQUEST_STATUS_UPDATE">
-                    REQUEST_STATUS_UPDATE
+                    อัปเดตสถานะคำขอ
                   </SelectItem>
-                  <SelectItem value="REQUEST_DELETE">REQUEST_DELETE</SelectItem>
+                  <SelectItem value="REQUEST_DELETE">ลบคำขอ</SelectItem>
                   <SelectItem value="DB_CLEAR_REQUESTS">
-                    DB_CLEAR_REQUESTS
+                    ล้างคำขอทั้งหมด
                   </SelectItem>
-                  <SelectItem value="DB_CLEAR_LOGS">DB_CLEAR_LOGS</SelectItem>
+                  <SelectItem value="DB_CLEAR_LOGS">
+                    ล้างบันทึกการใช้งาน
+                  </SelectItem>
                   <SelectItem value="DB_CLEAR_SYNC_HISTORY">
-                    DB_CLEAR_SYNC_HISTORY
+                    ล้างประวัติการซิงก์
                   </SelectItem>
-                  <SelectItem value="DB_RESET">DB_RESET</SelectItem>
-                  <SelectItem value="SYNC_STARTED">SYNC_STARTED</SelectItem>
-                  <SelectItem value="SYNC_COMPLETED">SYNC_COMPLETED</SelectItem>
-                  <SelectItem value="SYNC_FAILED">SYNC_FAILED</SelectItem>
-                  <SelectItem value="SYNC_CANCELLED">SYNC_CANCELLED</SelectItem>
+                  <SelectItem value="DB_RESET">รีเซ็ตฐานข้อมูล</SelectItem>
+                  <SelectItem value="SYNC_STARTED">เริ่มซิงก์ข้อมูล</SelectItem>
+                  <SelectItem value="SYNC_COMPLETED">
+                    ซิงก์ข้อมูลสำเร็จ
+                  </SelectItem>
+                  <SelectItem value="SYNC_FAILED">ซิงก์ข้อมูลล้มเหลว</SelectItem>
+                  <SelectItem value="SYNC_CANCELLED">
+                    ยกเลิกการซิงก์ข้อมูล
+                  </SelectItem>
                 </SelectContent>
               </Select>
 

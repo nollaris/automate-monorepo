@@ -1,4 +1,4 @@
-import { apiClient, extractErrorMessage } from "./client";
+import { ApiHttpError, apiClient, extractErrorMessage } from "./client";
 
 export interface AuditLog {
   id: number;
@@ -36,7 +36,7 @@ export const auditService = {
     } = {},
     signal?: AbortSignal,
   ): Promise<AuditLogResponse> {
-    const { data, error } = await apiClient.GET("/api/v1/logs", {
+    const { data, error, response } = await apiClient.GET("/api/v1/logs", {
       params: {
         query: {
           page: params.page,
@@ -51,7 +51,10 @@ export const auditService = {
       signal,
     });
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to fetch audit logs"));
+      throw new ApiHttpError(
+        extractErrorMessage(error, "โหลดบันทึกการใช้งานไม่สำเร็จ"),
+        response.status,
+      );
     }
     return {
       logs: (data.data?.logs || []) as unknown as AuditLog[],
@@ -60,22 +63,31 @@ export const auditService = {
   },
 
   async getLog(id: number | string, signal?: AbortSignal): Promise<AuditLog> {
-    const { data, error } = await apiClient.GET("/api/v1/logs/{log_id}", {
-      params: { path: { log_id: Number(id) } },
-      signal,
-    });
+    const { data, error, response } = await apiClient.GET(
+      "/api/v1/logs/{log_id}",
+      {
+        params: { path: { log_id: Number(id) } },
+        signal,
+      },
+    );
     if (error || !data?.data) {
-      throw new Error(extractErrorMessage(error, "Failed to fetch audit log"));
+      throw new ApiHttpError(
+        extractErrorMessage(error, "โหลดรายละเอียดบันทึกการใช้งานไม่สำเร็จ"),
+        response.status,
+      );
     }
     return data.data as unknown as AuditLog;
   },
 
   async clearLogs(olderThanDays?: number): Promise<{ message: string }> {
-    const { data, error } = await apiClient.DELETE("/api/v1/logs", {
+    const { data, error, response } = await apiClient.DELETE("/api/v1/logs", {
       params: { query: { older_than_days: olderThanDays } },
     });
     if (error || !data?.data) {
-      throw new Error(extractErrorMessage(error, "Failed to clear audit logs"));
+      throw new ApiHttpError(
+        extractErrorMessage(error, "ล้างบันทึกการใช้งานไม่สำเร็จ"),
+        response.status,
+      );
     }
     return data.data;
   },

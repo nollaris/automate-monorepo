@@ -2,7 +2,6 @@ import React from "react";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { badgeVariants } from "@repo/ui/components/badge";
-import { cn } from "@repo/ui/lib/utils";
 import {
   Card,
   CardAction,
@@ -23,11 +22,13 @@ import { BreadcrumbLabel } from "@/providers/breadcrumb-provider";
 import { AlertTriangle, ShieldAlert, Terminal } from "lucide-react";
 import { getServerSyncHistoryItem } from "../_lib/sync-server-service";
 import { sanitizeSyncLogLine } from "../_lib/sanitize-log";
+import { getSyncScopeLabel } from "@/lib/display-labels";
 import {
   formatSyncTimestamp,
   getStatusLabel,
   getStatusVariant,
   getSuccessFailureCounts,
+  getSyncSourceLabel,
 } from "../_lib/sync-status";
 
 function formatDuration(startedAt?: string | null, finishedAt?: string | null) {
@@ -36,10 +37,10 @@ function formatDuration(startedAt?: string | null, finishedAt?: string | null) {
   const end = new Date(finishedAt).getTime();
   if (Number.isNaN(start) || Number.isNaN(end) || end < start) return "-";
   const totalSeconds = Math.round((end - start) / 1000);
-  if (totalSeconds < 60) return `${totalSeconds}s`;
+  if (totalSeconds < 60) return `${totalSeconds} วินาที`;
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
-  return `${minutes}m ${seconds}s`;
+  return `${minutes} นาที ${seconds} วินาที`;
 }
 
 export async function SyncDetail({ id }: { id: string }) {
@@ -106,9 +107,9 @@ export async function SyncDetail({ id }: { id: string }) {
             </CardTitle>
             <span
               data-slot="badge"
-              className={cn(badgeVariants({ variant: "outline" }), "font-mono")}
+              className={badgeVariants({ variant: "outline" })}
             >
-              {item.scope || "-"}
+              {getSyncScopeLabel(item.scope)}
             </span>
             <span
               data-slot="badge"
@@ -172,7 +173,7 @@ export async function SyncDetail({ id }: { id: string }) {
             <span className="block text-xs text-muted-foreground">
               แหล่งที่มา
             </span>
-            <span className="font-mono">{item.source || "-"}</span>
+            <span>{getSyncSourceLabel(item)}</span>
           </div>
           <div className="space-y-1">
             <span className="block text-xs text-muted-foreground">

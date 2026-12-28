@@ -17,7 +17,7 @@ export async function getServerHospital(id: string) {
   if (!id || !Number.isInteger(numericId) || numericId <= 0) {
     return {
       data: null,
-      error: "Invalid hospital identifier.",
+      error: "รหัสโรงพยาบาลไม่ถูกต้อง",
       status: 400,
     };
   }

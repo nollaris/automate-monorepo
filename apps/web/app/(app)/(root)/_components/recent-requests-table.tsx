@@ -59,8 +59,8 @@ export function RecentRequestsTable({
           </h2>
           {pendingCount > records.length && records.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              แสดง {records.length.toLocaleString()}{" "}
-              รายการล่าสุดจากคิวค้างทั้งหมด {pendingCount.toLocaleString()}{" "}
+              แสดง {records.length.toLocaleString("th-TH")}{" "}
+              รายการล่าสุดจากคิวค้างทั้งหมด {pendingCount.toLocaleString("th-TH")}{" "}
               รายการ
             </p>
           )}
@@ -69,7 +69,7 @@ export function RecentRequestsTable({
           href="/requests"
           className="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
         >
-          ดูทั้งหมด {pendingCount.toLocaleString()} รายการ
+          ดูทั้งหมด {pendingCount.toLocaleString("th-TH")} รายการ
         </Link>
       </div>
 

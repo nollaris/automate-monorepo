@@ -40,7 +40,7 @@ export const syncService = {
       signal,
     });
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to read sync job"));
+      throw new Error(extractErrorMessage(error, "โหลดสถานะงานซิงก์ไม่สำเร็จ"));
     }
     return (data as { data: SyncJob }).data;
   },
@@ -50,7 +50,7 @@ export const syncService = {
       signal,
     });
     if (error) {
-      throw new Error(extractErrorMessage(error, "Failed to read sync job"));
+      throw new Error(extractErrorMessage(error, "โหลดสถานะงานซิงก์ไม่สำเร็จ"));
     }
     return (data as { data?: SyncJob | null } | undefined)?.data ?? null;
   },
@@ -61,7 +61,7 @@ export const syncService = {
     });
     if (error || !data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to fetch sync history"),
+        extractErrorMessage(error, "โหลดประวัติการซิงก์ไม่สำเร็จ"),
       );
     }
     return (data.data || []) as unknown as SyncHistoryItem[];

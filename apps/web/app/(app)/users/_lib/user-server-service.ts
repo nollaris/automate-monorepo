@@ -18,7 +18,7 @@ export async function getServerUser(id: string) {
   if (!id || !Number.isInteger(numericId) || numericId <= 0) {
     return {
       data: null,
-      error: "Invalid user identifier.",
+      error: "รหัสผู้ใช้งานไม่ถูกต้อง",
       status: 400,
     };
   }

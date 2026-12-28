@@ -131,7 +131,7 @@ export function PatternTagInput({
                         : "rounded px-1 py-0 text-[10px] font-sans font-medium bg-blue-500/15 text-blue-700 dark:text-blue-300"
                     }
                   >
-                    {ruleType === "regex" ? "Regex" : "Prefix"}
+                    {ruleType === "regex" ? "Regex" : "คำนำหน้า"}
                   </span>
                 )}
                 <span>{val}</span>

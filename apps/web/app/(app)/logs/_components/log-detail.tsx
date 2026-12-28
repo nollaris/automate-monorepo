@@ -1,6 +1,11 @@
 import React from "react";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { formatThaiDateTime } from "@/lib/date";
+import {
+  getAuditActionLabel,
+  getLogStatusLabel,
+  getRoleLabel,
+} from "@/lib/display-labels";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { badgeVariants } from "@repo/ui/components/badge";
 import { cn } from "@repo/ui/lib/utils";
@@ -104,9 +109,9 @@ export async function LogDetail({ id }: { id: string }) {
             </CardTitle>
             <span
               data-slot="badge"
-              className={cn(badgeVariants({ variant: "outline" }), "font-mono")}
+              className={badgeVariants({ variant: "outline" })}
             >
-              {log.action}
+              {getAuditActionLabel(log.action)}
             </span>
             <span
               data-slot="badge"
@@ -114,7 +119,7 @@ export async function LogDetail({ id }: { id: string }) {
                 variant: log.status === "success" ? "secondary" : "destructive",
               })}
             >
-              {log.status.toUpperCase()}
+              {getLogStatusLabel(log.status)}
             </span>
           </div>
           <CardDescription className="font-mono text-xs">
@@ -130,21 +135,24 @@ export async function LogDetail({ id }: { id: string }) {
           </div>
           <div className="space-y-1">
             <span className="block text-xs text-muted-foreground">
+              รหัสกิจกรรม
+            </span>
+            <span className="font-mono font-medium">{log.action}</span>
+          </div>
+          <div className="space-y-1">
+            <span className="block text-xs text-muted-foreground">
               ผู้ดำเนินการ
             </span>
             <div className="flex items-center gap-1.5">
               <span className="font-mono font-medium">
-                {log.username || "System"}
+                {log.username || "ระบบ"}
               </span>
               {log.role && (
                 <span
                   data-slot="badge"
-                  className={cn(
-                    badgeVariants({ variant: "secondary" }),
-                    "font-mono uppercase",
-                  )}
+                  className={cn(badgeVariants({ variant: "secondary" }))}
                 >
-                  {log.role}
+                  {getRoleLabel(log.role)}
                 </span>
               )}
             </div>

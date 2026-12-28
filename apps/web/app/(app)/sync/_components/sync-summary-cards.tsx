@@ -135,10 +135,10 @@ export function SyncSummaryCards({
     ? "กำลังประมวลผลรายการคำขอ"
     : latestRun
       ? isLastDone
-        ? `ดึงข้อมูล ${(latestRun.records_count ?? 0).toLocaleString()} รายการ`
+        ? `ดึงข้อมูล ${(latestRun.records_count ?? 0).toLocaleString("th-TH")} รายการ`
         : isLastFailed
           ? latestRun.message || "เกิดข้อผิดพลาดในการซิงก์"
-          : `${(latestRun.records_count ?? 0).toLocaleString()} รายการ`
+          : `${(latestRun.records_count ?? 0).toLocaleString("th-TH")} รายการ`
       : "ยังไม่มีผลลัพธ์";
 
   return (

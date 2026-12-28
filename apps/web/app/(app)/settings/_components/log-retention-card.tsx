@@ -118,7 +118,7 @@ export function LogRetentionCard({
       queryClient.invalidateQueries({ queryKey: syncKeys.all });
       onError("");
       onSuccess(
-        `ล้างข้อมูลเสร็จสิ้น ลบแล้ว ${res.total_deleted.toLocaleString()} รายการ`,
+        `ล้างข้อมูลเสร็จสิ้น ลบแล้ว ${res.total_deleted.toLocaleString("th-TH")} รายการ`,
       );
     },
     onError: (err: unknown) => {
@@ -259,12 +259,12 @@ export function LogRetentionCard({
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-semibold">บันทึกการใช้งาน</h3>
                 <Badge variant="outline" className="font-mono text-xs">
-                  {stats?.logs_count.toLocaleString() ?? 0} รายการ
+                  {stats?.logs_count.toLocaleString("th-TH") ?? 0} รายการ
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
                 เก็บได้สูงสุด {auditDaysRange.max} วัน และไม่เกิน{" "}
-                {auditMaxRange.max.toLocaleString()} รายการ
+                {auditMaxRange.max.toLocaleString("th-TH")} รายการ
               </p>
             </div>
 
@@ -296,7 +296,7 @@ export function LogRetentionCard({
 
             <div className="space-y-1">
               <Label htmlFor="audit-max-records" className="text-xs">
-                จำนวนสูงสุด (สูงสุด {auditMaxRange.max.toLocaleString()})
+                จำนวนสูงสุด (สูงสุด {auditMaxRange.max.toLocaleString("th-TH")})
               </Label>
               <Input
                 id="audit-max-records"
@@ -327,12 +327,12 @@ export function LogRetentionCard({
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-semibold">ประวัติการซิงก์</h3>
                 <Badge variant="outline" className="font-mono text-xs">
-                  {stats?.sync_history_count.toLocaleString() ?? 0} รายการ
+                  {stats?.sync_history_count.toLocaleString("th-TH") ?? 0} รายการ
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
                 เก็บได้สูงสุด {syncDaysRange.max} วัน และไม่เกิน{" "}
-                {syncMaxRange.max.toLocaleString()} รอบ (ไม่ลบงานที่กำลังทำงาน)
+                {syncMaxRange.max.toLocaleString("th-TH")} รอบ (ไม่ลบงานที่กำลังทำงาน)
               </p>
             </div>
 
@@ -364,7 +364,7 @@ export function LogRetentionCard({
 
             <div className="space-y-1">
               <Label htmlFor="sync-max-records" className="text-xs">
-                จำนวนสูงสุด (สูงสุด {syncMaxRange.max.toLocaleString()})
+                จำนวนสูงสุด (สูงสุด {syncMaxRange.max.toLocaleString("th-TH")})
               </Label>
               <Input
                 id="sync-max-records"
@@ -397,7 +397,7 @@ export function LogRetentionCard({
                   เซสชันที่หมดอายุหรือถูกยกเลิก
                 </h3>
                 <Badge variant="outline" className="font-mono text-xs">
-                  {stats?.sessions_count.toLocaleString() ?? 0} รายการ
+                  {stats?.sessions_count.toLocaleString("th-TH") ?? 0} รายการ
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
@@ -445,7 +445,7 @@ export function LogRetentionCard({
                     : "ยังไม่เคยทำงาน"}
                 </strong>
                 {cfg?.last_clear_summary &&
-                  ` (ลบออก ${cfg.last_clear_summary.total_deleted.toLocaleString()} รายการ)`}
+                  ` (ลบออก ${cfg.last_clear_summary.total_deleted.toLocaleString("th-TH")} รายการ)`}
               </span>
             </div>
 

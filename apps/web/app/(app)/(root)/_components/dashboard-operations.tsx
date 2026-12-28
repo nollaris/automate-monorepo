@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { formatThaiDateTime } from "@/lib/date";
+import { getSyncScopeLabel } from "@/lib/display-labels";
 import { cn } from "@repo/ui/lib/utils";
 import { getDashboardSyncOverview } from "../_lib/dashboard-service";
 
@@ -78,11 +79,11 @@ export async function DashboardOperations() {
             <span className="tabular-nums text-muted-foreground">
               กำลังทำ{" "}
               <span className="font-medium text-foreground">
-                {queue.active.toLocaleString()}
+                {queue.active.toLocaleString("th-TH")}
               </span>{" "}
               · รอ{" "}
               <span className="font-medium text-foreground">
-                {queue.waiting.toLocaleString()}
+                {queue.waiting.toLocaleString("th-TH")}
               </span>
             </span>
           </div>
@@ -110,7 +111,7 @@ export async function DashboardOperations() {
               const syncTime = formatThaiDateTime(
                 item.finished_at || item.started_at,
               );
-              const countText = (item.records_count ?? 0).toLocaleString();
+              const countText = (item.records_count ?? 0).toLocaleString("th-TH");
 
               return (
                 <li key={item.id} className="py-2.5 first:pt-1 last:pb-0">
@@ -131,7 +132,7 @@ export async function DashboardOperations() {
                           {label}
                         </span>
                         <span className="truncate text-muted-foreground">
-                          {item.scope || "all"}
+                          {getSyncScopeLabel(item.scope)}
                         </span>
                       </span>
                       <span className="shrink-0 tabular-nums text-foreground">

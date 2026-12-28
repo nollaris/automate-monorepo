@@ -77,7 +77,7 @@ export async function DashboardTelemetry({
             รอดำเนินการ
           </p>
           <p className="mt-2 text-3xl font-bold tabular-nums text-amber-700 dark:text-amber-200">
-            {stats.pending.toLocaleString()}
+            {stats.pending.toLocaleString("th-TH")}
           </p>
           <p className="mt-1 text-xs text-amber-700/80 dark:text-amber-300/80">
             คำขอที่ต้องจัดการ
@@ -92,12 +92,12 @@ export async function DashboardTelemetry({
             <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-amber-800 dark:text-amber-200">
               {unassignedPending > 0 && (
                 <span className="tabular-nums">
-                  ยังไม่มอบหมาย {unassignedPending.toLocaleString()}
+                  ยังไม่มอบหมาย {unassignedPending.toLocaleString("th-TH")}
                 </span>
               )}
               {proxyWarningCount > 0 && (
                 <span className="tabular-nums text-destructive">
-                  ต้องตรวจข้อมูล {proxyWarningCount.toLocaleString()}
+                  ต้องตรวจข้อมูล {proxyWarningCount.toLocaleString("th-TH")}
                 </span>
               )}
             </div>
@@ -113,7 +113,7 @@ export async function DashboardTelemetry({
             เสร็จสิ้นแล้ว
           </p>
           <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">
-            {stats.completed.toLocaleString()}
+            {stats.completed.toLocaleString("th-TH")}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {completionPct}% ของคำขอทั้งหมด
@@ -130,7 +130,7 @@ export async function DashboardTelemetry({
               คำขอทั้งหมด
             </p>
             <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">
-              {stats.total.toLocaleString()}
+              {stats.total.toLocaleString("th-TH")}
             </p>
           </div>
           <div

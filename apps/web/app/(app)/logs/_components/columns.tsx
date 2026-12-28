@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import type { AuditLog } from "@/lib/api/audit";
 import { formatThaiDateTime } from "@/lib/date";
+import { getAuditActionLabel, getLogStatusLabel } from "@/lib/display-labels";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -51,8 +52,8 @@ export function getLogColumns(
         <DataTableColumnHeader column={column} title="กิจกรรม" />
       ),
       cell: ({ row }) => (
-        <span className="font-mono text-xs font-medium text-foreground whitespace-nowrap">
-          {row.original.action}
+        <span className="text-xs font-medium text-foreground whitespace-nowrap">
+          {getAuditActionLabel(row.original.action)}
         </span>
       ),
     },
@@ -63,7 +64,7 @@ export function getLogColumns(
       ),
       cell: ({ row }) => (
         <span className="font-mono font-medium text-foreground whitespace-nowrap">
-          {row.original.username || "System"}
+          {row.original.username || "ระบบ"}
         </span>
       ),
     },
@@ -96,7 +97,7 @@ export function getLogColumns(
         const isSuccess = status === "success";
         return (
           <Badge variant={isSuccess ? "secondary" : "destructive"}>
-            {status}
+            {getLogStatusLabel(status)}
           </Badge>
         );
       },

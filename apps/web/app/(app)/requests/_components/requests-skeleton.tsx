@@ -13,7 +13,7 @@ export function RequestsQueueSkeleton({
       className="w-full space-y-5"
       aria-busy="true"
       aria-label={
-        isHistory ? "Loading requests history" : "Loading requests queue"
+        isHistory ? "กำลังโหลดประวัติคำขอ" : "กำลังโหลดคิวคำขอ"
       }
     >
       <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
@@ -86,7 +86,7 @@ export function RequestDetailSkeleton({
     <div
       className="w-full space-y-4"
       aria-busy="true"
-      aria-label="Loading provisioning profile"
+      aria-label="กำลังโหลดรายละเอียดคำขอ"
     >
       {showHeader && (
         <div className="flex items-center justify-between gap-3">

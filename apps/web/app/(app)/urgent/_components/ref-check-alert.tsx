@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { useDebounce } from "use-debounce";
 import { urgentService } from "@/lib/api/urgent";
+import { getRequestStatusLabel } from "@/lib/display-labels";
 import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
 
 interface RefCheckAlertProps {
@@ -71,7 +72,7 @@ export function RefCheckAlert({ refNo, excludeUrgentId }: RefCheckAlertProps) {
             </Link>{" "}
             ถูกจับคู่กับงานเร่งด่วน {data.already_matched_urgent_code} ไปแล้ว
           </p>
-          <p>สถานะใน Portal: {req.status || "-"}</p>
+          <p>สถานะใน Portal: {getRequestStatusLabel(req.status)}</p>
         </div>
       </div>
     );
@@ -89,7 +90,7 @@ export function RefCheckAlert({ refNo, excludeUrgentId }: RefCheckAlertProps) {
           >
             {req.ref_no}
           </Link>{" "}
-          ใน Portal แล้ว (สถานะ: {req.status || "-"})
+          ใน Portal แล้ว (สถานะ: {getRequestStatusLabel(req.status)})
         </p>
         <p className="inline-flex items-center gap-1">
           <Info className="size-3 shrink-0" />

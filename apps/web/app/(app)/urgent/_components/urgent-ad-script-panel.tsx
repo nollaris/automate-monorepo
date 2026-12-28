@@ -112,6 +112,7 @@ export function UrgentAdScriptPanel({
   }
 
   let standardScript = "";
+  let standardScriptError = "";
   if (adRequested) {
     if (!trimmedUsername) {
       standardScript = "# กรอก Username ด้านบนเพื่อสร้างคำสั่ง AD";
@@ -128,14 +129,15 @@ export function UrgentAdScriptPanel({
           password: effectivePassword,
         });
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        standardScript = `# Unable to generate AD script: ${msg}`;
+        standardScriptError = err instanceof Error ? err.message : String(err);
       }
     }
   }
 
   let emailScript = "";
+  let emailScriptError = "";
   let exchangeHybridScript = "";
+  let exchangeHybridScriptError = "";
   if (emailRequested) {
     if (!trimmedUsername) {
       emailScript = "# กรอก Username ด้านบนเพื่อสร้างคำสั่ง Mailbox";
@@ -155,8 +157,7 @@ export function UrgentAdScriptPanel({
             password: effectivePassword,
           });
         } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          emailScript = `# Unable to generate Email script: ${msg}`;
+          emailScriptError = err instanceof Error ? err.message : String(err);
         }
       }
 
@@ -164,21 +165,41 @@ export function UrgentAdScriptPanel({
         try {
           exchangeHybridScript = generateExchangeHybridScript(trimmedUsername);
         } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          exchangeHybridScript = `# Unable to generate Exchange Hybrid command: ${msg}`;
+          exchangeHybridScriptError =
+            err instanceof Error ? err.message : String(err);
         }
       }
     }
   }
 
+  const activeScriptError =
+    activeTab === "ad"
+      ? standardScriptError
+      : activeTab === "email"
+        ? emailScriptError
+        : exchangeHybridScriptError;
+  const activeScriptText =
+    activeTab === "ad"
+      ? standardScript
+      : activeTab === "email"
+        ? emailScript
+        : exchangeHybridScript;
+  const canCopyActive = Boolean(!activeScriptError && activeScriptText);
+
   const handleCopy = (tab: "ad" | "email" | "exchange") => {
+    const err =
+      tab === "ad"
+        ? standardScriptError
+        : tab === "email"
+          ? emailScriptError
+          : exchangeHybridScriptError;
     const target =
       tab === "ad"
         ? standardScript
         : tab === "email"
           ? emailScript
           : exchangeHybridScript;
-    if (!target) return;
+    if (err || !target) return;
     navigator.clipboard.writeText(target);
     setCopiedTab(tab);
     setTimeout(() => setCopiedTab(null), 2000);
@@ -221,7 +242,7 @@ export function UrgentAdScriptPanel({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <TabsList>
-              {adRequested && <TabsTrigger value="ad">AD account</TabsTrigger>}
+              {adRequested && <TabsTrigger value="ad">บัญชี AD</TabsTrigger>}
               {emailRequested && (
                 <>
                   <TabsTrigger value="email">Mailbox</TabsTrigger>
@@ -234,6 +255,12 @@ export function UrgentAdScriptPanel({
             <Button
               type="button"
               size="xs"
+              disabled={!canCopyActive}
+              title={
+                activeScriptError
+                  ? "ไม่สามารถคัดลอกได้เนื่องจากสร้างคำสั่งไม่สำเร็จ"
+                  : "คัดลอกคำสั่ง"
+              }
               onClick={() => handleCopy(activeTab)}
             >
               {copiedTab === activeTab ? (
@@ -248,22 +275,35 @@ export function UrgentAdScriptPanel({
           </div>
         </div>
 
+        {activeScriptError && (
+          <div className="border-b border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs text-destructive">
+            ไม่สามารถสร้างคำสั่งได้: {activeScriptError}
+          </div>
+        )}
+
         <div className="min-h-36 max-h-80 w-full overflow-x-auto bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-100 selection:bg-primary/30">
           <TabsContent value="ad" className="mt-0 w-full">
-            <pre className="w-full whitespace-pre">
-              {standardScript || "# No Active Directory assignment requested."}
-            </pre>
+            {standardScriptError ? null : (
+              <pre className="w-full whitespace-pre">
+                {standardScript ||
+                  "# No Active Directory assignment requested."}
+              </pre>
+            )}
           </TabsContent>
           <TabsContent value="email" className="mt-0 w-full">
-            <pre className="w-full whitespace-pre">
-              {emailScript || "# No Exchange email assignment requested."}
-            </pre>
+            {emailScriptError ? null : (
+              <pre className="w-full whitespace-pre">
+                {emailScript || "# No Exchange email assignment requested."}
+              </pre>
+            )}
           </TabsContent>
           <TabsContent value="exchange" className="mt-0 w-full">
-            <pre className="w-full whitespace-pre">
-              {exchangeHybridScript ||
-                "# No Exchange Hybrid command requested."}
-            </pre>
+            {exchangeHybridScriptError ? null : (
+              <pre className="w-full whitespace-pre">
+                {exchangeHybridScript ||
+                  "# No Exchange Hybrid command requested."}
+              </pre>
+            )}
           </TabsContent>
         </div>
       </div>

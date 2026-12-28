@@ -30,7 +30,7 @@ export async function getServerSyncHistoryItem(id: string) {
   if (!id) {
     return {
       data: null,
-      error: "Invalid sync execution identifier.",
+      error: "รหัสการซิงก์ไม่ถูกต้อง",
       status: 400,
     };
   }

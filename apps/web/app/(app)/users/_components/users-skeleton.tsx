@@ -6,7 +6,7 @@ export function UsersManagementSkeleton() {
     <div
       className="w-full space-y-4"
       aria-busy="true"
-      aria-label="Loading users"
+      aria-label="กำลังโหลดรายชื่อผู้ใช้งาน"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1.5">
@@ -64,7 +64,7 @@ export function CreateUserSkeleton() {
     <div
       className="w-full space-y-4"
       aria-busy="true"
-      aria-label="Loading create user form"
+      aria-label="กำลังโหลดฟอร์มเพิ่มผู้ใช้งาน"
     >
       <Skeleton className="h-8 w-32" />
 
@@ -99,7 +99,7 @@ export function EditUserSkeleton({
     <div
       className="w-full space-y-4"
       aria-busy="true"
-      aria-label="Loading edit user form"
+      aria-label="กำลังโหลดฟอร์มแก้ไขผู้ใช้งาน"
     >
       {showHeader && <Skeleton className="h-8 w-32" />}
 

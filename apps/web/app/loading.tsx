@@ -6,7 +6,7 @@ export default function Loading() {
     <div
       role="status"
       aria-busy="true"
-      aria-label="Loading page"
+      aria-label="กำลังโหลดหน้าเว็บ"
       className="flex min-h-svh w-full flex-col gap-6 bg-background p-6"
     >
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

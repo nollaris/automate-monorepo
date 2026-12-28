@@ -55,7 +55,7 @@ export function DailyIntakeChart({ data = [] }: DailyIntakeChartProps) {
             />
             เสร็จสิ้น{" "}
             <span className="font-medium text-foreground tabular-nums">
-              {sumCompleted.toLocaleString()}
+              {sumCompleted.toLocaleString("th-TH")}
             </span>
           </span>
           <span className="inline-flex items-center gap-1.5">
@@ -65,7 +65,7 @@ export function DailyIntakeChart({ data = [] }: DailyIntakeChartProps) {
             />
             รอดำเนินการ{" "}
             <span className="font-medium text-foreground tabular-nums">
-              {sumPending.toLocaleString()}
+              {sumPending.toLocaleString("th-TH")}
             </span>
           </span>
         </div>
@@ -92,10 +92,10 @@ export function DailyIntakeChart({ data = [] }: DailyIntakeChartProps) {
             <div
               key={bucket.date_key}
               className="flex min-w-0 flex-col items-center gap-1.5"
-              title={`${shortDate}: ทั้งหมด ${bucket.total.toLocaleString()} (เสร็จสิ้น ${bucket.completed.toLocaleString()}, รอดำเนินการ ${bucket.pending.toLocaleString()})`}
+              title={`${shortDate}: ทั้งหมด ${bucket.total.toLocaleString("th-TH")} (เสร็จสิ้น ${bucket.completed.toLocaleString("th-TH")}, รอดำเนินการ ${bucket.pending.toLocaleString("th-TH")})`}
             >
               <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
-                {bucket.total.toLocaleString()}
+                {bucket.total.toLocaleString("th-TH")}
               </span>
               <div className="flex h-32 w-full max-w-12 items-end justify-center overflow-hidden rounded-t-md bg-muted/50">
                 {bucket.total > 0 && (

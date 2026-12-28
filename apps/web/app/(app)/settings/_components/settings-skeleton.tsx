@@ -6,7 +6,7 @@ export function SettingsSkeleton() {
     <div
       className="w-full space-y-4"
       aria-busy="true"
-      aria-label="Loading settings"
+      aria-label="กำลังโหลดการตั้งค่า"
     >
       <div className="space-y-1.5">
         <Skeleton className="h-5 w-28" />

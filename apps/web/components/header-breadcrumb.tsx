@@ -118,7 +118,7 @@ export function HeaderBreadcrumb() {
     <>
       {/* Mobile: show only "← {parent page}" */}
       {parentItem && (
-        <nav aria-label="breadcrumb" className="flex min-w-0 md:hidden">
+        <nav aria-label="เส้นทางนำทาง" className="flex min-w-0 md:hidden">
           <Link
             href={parentItem.href}
             className="inline-flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"

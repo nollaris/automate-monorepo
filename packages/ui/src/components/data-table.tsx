@@ -333,7 +333,7 @@ export function DataTable<TData, TValue>({
                     colSpan={visibleColumnCount}
                     className="h-24 text-center text-muted-foreground"
                   >
-                    No results.
+                    ไม่พบข้อมูล
                   </TableCell>
                 </TableRow>
               )}
@@ -391,18 +391,18 @@ export function DataTableColumnHeader<TData, TValue>({
         <DropdownMenuContent align="start">
           <DropdownMenuItem onClick={() => column.toggleSorting(false)}>
             <ArrowUp className="text-muted-foreground" />
-            <span>Asc</span>
+            <span>น้อยไปมาก</span>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => column.toggleSorting(true)}>
             <ArrowDown className="text-muted-foreground" />
-            <span>Desc</span>
+            <span>มากไปน้อย</span>
           </DropdownMenuItem>
           {canHide && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => column.toggleVisibility(false)}>
                 <EyeOff className="text-muted-foreground" />
-                <span>Hide</span>
+                <span>ซ่อนคอลัมน์</span>
               </DropdownMenuItem>
             </>
           )}
@@ -421,7 +421,7 @@ export interface DataTableViewOptionsProps<TData> {
 export function DataTableViewOptions<TData>({
   table,
   columnLabels,
-  label = "View",
+  label = "คอลัมน์",
 }: DataTableViewOptionsProps<TData>) {
   const hideableColumns = table
     .getAllColumns()
@@ -437,7 +437,7 @@ export function DataTableViewOptions<TData>({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Toggle columns"
+        aria-label="เลือกคอลัมน์ที่แสดง"
         render={<Button variant="outline" size="sm" className="ml-auto h-8" />}
       >
         <SlidersHorizontal data-icon="inline-start" />
@@ -445,7 +445,7 @@ export function DataTableViewOptions<TData>({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-40">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+          <DropdownMenuLabel>เลือกคอลัมน์ที่แสดง</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {hideableColumns.map((column) => {
             const displayLabel =
@@ -543,7 +543,7 @@ export function DataTableFacetedFilter({
                 className="justify-center text-center"
                 onClick={() => onChange([])}
               >
-                Clear filters
+                ล้างตัวกรอง
               </DropdownMenuItem>
             </>
           )}
@@ -608,7 +608,7 @@ export function DataTablePagination<TData = unknown>({
   onPageChange,
   onPageSizeChange,
   isLoading = false,
-  itemLabel = "items",
+  itemLabel = "รายการ",
   showRowSelection = false,
   className,
 }: DataTablePaginationProps<TData>) {
@@ -673,17 +673,19 @@ export function DataTablePagination<TData = unknown>({
       <div className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums text-muted-foreground">
         {showRowSelection && table ? (
           <span>
-            {table.getFilteredSelectedRowModel().rows.length} of{" "}
-            {table.getFilteredRowModel().rows.length} row(s) selected
+            เลือกแล้ว {table.getFilteredSelectedRowModel().rows.length} จาก{" "}
+            {table.getFilteredRowModel().rows.length} รายการ
           </span>
         ) : visibleCount > 0 ? (
           <span>
-            Showing {startItem.toLocaleString()}–{endItem.toLocaleString()} of{" "}
-            {total.toLocaleString()} {itemLabel} (Page {page} of {totalPages})
+            แสดง {startItem.toLocaleString("th-TH")}–
+            {endItem.toLocaleString("th-TH")} จาก{" "}
+            {total.toLocaleString("th-TH")} {itemLabel} (หน้า {page}/
+            {totalPages})
           </span>
         ) : (
           <span>
-            Showing 0 of {total.toLocaleString()} {itemLabel} (Page {page} of{" "}
+            แสดง 0 จาก {total.toLocaleString("th-TH")} {itemLabel} (หน้า {page}/
             {totalPages})
           </span>
         )}
@@ -692,7 +694,7 @@ export function DataTablePagination<TData = unknown>({
       <div className="flex flex-wrap items-center gap-3 self-end sm:self-auto">
         {showPageSizeSelect && pageSizeOptions && (
           <div className="flex items-center gap-1.5">
-            <span className="text-xs text-muted-foreground">Rows per page</span>
+            <span className="text-xs text-muted-foreground">แถวต่อหน้า</span>
             <Select
               value={`${effectivePageSize}`}
               onValueChange={(val) => {
@@ -700,7 +702,7 @@ export function DataTablePagination<TData = unknown>({
               }}
             >
               <SelectTrigger
-                aria-label="Rows per page"
+                aria-label="แถวต่อหน้า"
                 size="sm"
                 className="w-16 text-xs"
               >
@@ -725,8 +727,8 @@ export function DataTablePagination<TData = unknown>({
             className="hidden lg:inline-flex"
             disabled={!canPrevious || isLoading}
             onClick={() => goToPage(1)}
-            aria-label="Go to first page"
-            title="First page"
+            aria-label="ไปหน้าแรก"
+            title="หน้าแรก"
           >
             <ChevronsLeft />
           </Button>
@@ -736,11 +738,11 @@ export function DataTablePagination<TData = unknown>({
             size="xs"
             disabled={!canPrevious || isLoading}
             onClick={() => goToPage(page - 1)}
-            aria-label="Previous page"
-            title="Previous page"
+            aria-label="หน้าก่อนหน้า"
+            title="หน้าก่อนหน้า"
           >
             <ChevronLeft data-icon="inline-start" />
-            <span>Previous</span>
+            <span>ก่อนหน้า</span>
           </Button>
           <span className="px-2 font-mono text-xs tabular-nums text-foreground">
             {page} / {totalPages}
@@ -751,10 +753,10 @@ export function DataTablePagination<TData = unknown>({
             size="xs"
             disabled={!canNext || isLoading}
             onClick={() => goToPage(page + 1)}
-            aria-label="Next page"
-            title="Next page"
+            aria-label="หน้าถัดไป"
+            title="หน้าถัดไป"
           >
-            <span>Next</span>
+            <span>ถัดไป</span>
             <ChevronRight data-icon="inline-end" />
           </Button>
           <Button
@@ -764,8 +766,8 @@ export function DataTablePagination<TData = unknown>({
             className="hidden lg:inline-flex"
             disabled={!canNext || isLoading}
             onClick={() => goToPage(totalPages)}
-            aria-label="Go to last page"
-            title="Last page"
+            aria-label="ไปหน้าสุดท้าย"
+            title="หน้าสุดท้าย"
           >
             <ChevronsRight />
           </Button>

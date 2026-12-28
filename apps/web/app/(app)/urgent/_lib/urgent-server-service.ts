@@ -72,7 +72,7 @@ export async function getServerUrgentDetail(id: string): Promise<{
 }> {
   const numericId = Number(id);
   if (!id || !Number.isInteger(numericId) || numericId <= 0) {
-    return { item: null, error: "Invalid urgent request identifier." };
+    return { item: null, error: "รหัสงานเร่งด่วนไม่ถูกต้อง" };
   }
   const res = await serverApiFetch<UrgentRequestItem>(
     `/api/v1/urgent/${numericId}`,

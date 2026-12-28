@@ -44,7 +44,7 @@ export async function getServerAuditLog(id: string) {
   if (!id || Number.isNaN(numericId)) {
     return {
       data: null,
-      error: "Invalid audit log identifier.",
+      error: "รหัสบันทึกการใช้งานไม่ถูกต้อง",
       status: 400,
     };
   }

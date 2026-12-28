@@ -406,7 +406,7 @@ export default function RequestDetailPage({
               <EmptyDescription className="font-mono">
                 {detailQuery.error instanceof Error
                   ? detailQuery.error.message
-                  : `Ref No: ${ref_no}`}
+                  : `เลขที่คำขอ: ${ref_no}`}
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -544,6 +544,7 @@ export default function RequestDetailPage({
   );
 
   let standardScript = "";
+  let standardScriptError = "";
   if (adRequested) {
     if (!username) {
       standardScript =
@@ -558,14 +559,15 @@ export default function RequestDetailPage({
           password,
         });
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        standardScript = `# Unable to generate AD script: ${msg}`;
+        standardScriptError = err instanceof Error ? err.message : String(err);
       }
     }
   }
 
   let emailScript = "";
+  let emailScriptError = "";
   let exchangeHybridScript = "";
+  let exchangeHybridScriptError = "";
   if (emailRequested) {
     if (!username) {
       emailScript =
@@ -582,20 +584,35 @@ export default function RequestDetailPage({
           password,
         });
       } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        emailScript = `# Unable to generate Email script: ${msg}`;
+        emailScriptError = err instanceof Error ? err.message : String(err);
       }
 
       if (exchangeHybridRequested) {
         try {
           exchangeHybridScript = generateExchangeHybridScript(username);
         } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          exchangeHybridScript = `# Unable to generate Exchange Hybrid command: ${msg}`;
+          exchangeHybridScriptError =
+            err instanceof Error ? err.message : String(err);
         }
       }
     }
   }
+
+  const activeScriptError =
+    activeScriptTab === "ad"
+      ? standardScriptError
+      : activeScriptTab === "email"
+        ? emailScriptError
+        : exchangeHybridScriptError;
+  const activeScriptText =
+    activeScriptTab === "ad"
+      ? standardScript
+      : activeScriptTab === "email"
+        ? emailScript
+        : exchangeHybridScript;
+  const canCopyActiveScript = Boolean(
+    !isEditingRequester && !activeScriptError && activeScriptText,
+  );
 
   const handleRegeneratePassword = () => {
     const newPass = generateRandomPassword(8);
@@ -1322,7 +1339,7 @@ export default function RequestDetailPage({
             <CardAction className="flex flex-wrap items-center gap-2">
               <TabsList>
                 {adRequested && (
-                  <TabsTrigger value="ad">AD account</TabsTrigger>
+                  <TabsTrigger value="ad">บัญชี AD</TabsTrigger>
                 )}
                 {emailRequested && (
                   <>
@@ -1337,20 +1354,17 @@ export default function RequestDetailPage({
               </TabsList>
               <Button
                 size="sm"
-                disabled={isEditingRequester}
+                disabled={!canCopyActiveScript}
                 title={
                   isEditingRequester
                     ? "กรุณาบันทึกหรือยกเลิกการแก้ไขข้อมูลผู้ขอก่อนคัดลอกคำสั่ง"
-                    : "คัดลอกคำสั่ง"
+                    : activeScriptError
+                      ? "ไม่สามารถคัดลอกได้เนื่องจากสร้างคำสั่งไม่สำเร็จ"
+                      : "คัดลอกคำสั่ง"
                 }
                 onClick={() => {
-                  const targetScript =
-                    activeScriptTab === "ad"
-                      ? standardScript
-                      : activeScriptTab === "email"
-                        ? emailScript
-                        : exchangeHybridScript;
-                  copyToClipboard(targetScript, activeScriptTab);
+                  if (!canCopyActiveScript) return;
+                  copyToClipboard(activeScriptText, activeScriptTab);
                 }}
               >
                 {copiedField === activeScriptTab ? (
@@ -1367,23 +1381,35 @@ export default function RequestDetailPage({
             </CardAction>
           </CardHeader>
 
+          {activeScriptError && (
+            <div className="border-b border-destructive/30 bg-destructive/10 px-4 py-2.5 text-xs text-destructive">
+              ไม่สามารถสร้างคำสั่งได้: {activeScriptError}
+            </div>
+          )}
+
           <CardContent className="w-full bg-zinc-950 p-4 font-mono text-xs leading-6 text-zinc-100 overflow-x-auto min-h-50 max-h-95 selection:bg-primary/30">
             <TabsContent value="ad" className="mt-0 w-full">
-              <pre className="w-full whitespace-pre">
-                {standardScript ||
-                  "# No Active Directory assignment requested."}
-              </pre>
+              {standardScriptError ? null : (
+                <pre className="w-full whitespace-pre">
+                  {standardScript ||
+                    "# No Active Directory assignment requested."}
+                </pre>
+              )}
             </TabsContent>
             <TabsContent value="email" className="mt-0 w-full">
-              <pre className="w-full whitespace-pre">
-                {emailScript || "# No Exchange email assignment requested."}
-              </pre>
+              {emailScriptError ? null : (
+                <pre className="w-full whitespace-pre">
+                  {emailScript || "# No Exchange email assignment requested."}
+                </pre>
+              )}
             </TabsContent>
             <TabsContent value="exchange" className="mt-0 w-full">
-              <pre className="w-full whitespace-pre">
-                {exchangeHybridScript ||
-                  "# No Exchange Hybrid command requested."}
-              </pre>
+              {exchangeHybridScriptError ? null : (
+                <pre className="w-full whitespace-pre">
+                  {exchangeHybridScript ||
+                    "# No Exchange Hybrid command requested."}
+                </pre>
+              )}
             </TabsContent>
           </CardContent>
         </Card>

@@ -6,7 +6,7 @@ export function UrgentQueueSkeleton() {
     <div
       className="w-full space-y-5"
       aria-busy="true"
-      aria-label="Loading urgent queue"
+      aria-label="กำลังโหลดรายการงานเร่งด่วน"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1.5">
@@ -57,7 +57,7 @@ export function UrgentDetailSkeleton() {
     <div
       className="w-full space-y-5"
       aria-busy="true"
-      aria-label="Loading urgent detail"
+      aria-label="กำลังโหลดรายละเอียดงานเร่งด่วน"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-2">

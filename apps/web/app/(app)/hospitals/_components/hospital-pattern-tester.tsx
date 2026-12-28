@@ -53,7 +53,7 @@ export function HospitalPatternTester({
     <div className="space-y-3">
       <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <FlaskConical className="size-3.5 shrink-0" />
-        <span>ทดสอบการจับคู่เอกสารแบบจำลองฝั่ง Client (ไม่บันทึกข้อมูล)</span>
+        <span>ทดสอบการจับคู่เอกสารจำลองบนหน้านี้</span>
       </div>
 
       <div className="space-y-1.5">
@@ -125,7 +125,7 @@ export function HospitalPatternTester({
                 <span>
                   ตรงกับกฎ{" "}
                   <span className="rounded px-1 py-0.5 text-[10px] font-medium bg-background/70">
-                    {refResult.ruleType === "regex" ? "Regex" : "Prefix"}
+                    {refResult.ruleType === "regex" ? "Regex" : "คำนำหน้า"}
                   </span>{" "}
                   <span className="font-mono font-medium">
                     {refResult.matchedPattern}

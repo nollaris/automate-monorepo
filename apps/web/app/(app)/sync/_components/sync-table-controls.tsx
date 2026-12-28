@@ -124,12 +124,12 @@ export function SyncTablePagination<TData>({
       <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
         {visibleCount > 0 ? (
           <span>
-            แสดง {startItem.toLocaleString()}–{endItem.toLocaleString()} จาก{" "}
-            {total.toLocaleString()} {itemLabel} (หน้า {page} จาก {totalPages})
+            แสดง {startItem.toLocaleString("th-TH")}–{endItem.toLocaleString("th-TH")} จาก{" "}
+            {total.toLocaleString("th-TH")} {itemLabel} (หน้า {page} จาก {totalPages})
           </span>
         ) : (
           <span>
-            แสดง 0 จาก {total.toLocaleString()} {itemLabel} (หน้า {page} จาก{" "}
+            แสดง 0 จาก {total.toLocaleString("th-TH")} {itemLabel} (หน้า {page} จาก{" "}
             {totalPages})
           </span>
         )}

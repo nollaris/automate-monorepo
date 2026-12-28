@@ -187,7 +187,7 @@ export function UrgentInfoCard({
             <div className="space-y-2">
               <div className="space-y-1.5 sm:max-w-sm">
                 <Label htmlFor="urgent-edit-request-id" className="text-xs">
-                  Request ID / เลขที่คำขอ (Ref No)
+                  เลขที่คำขอ
                 </Label>
                 <Input
                   id="urgent-edit-request-id"
@@ -454,7 +454,7 @@ export function UrgentInfoCard({
                         provisionedEmail: e.target.value,
                       })
                     }
-                    placeholder="e.g. somchai.j@phyathai.com"
+                    placeholder="เช่น somchai.j@phyathai.com"
                     className="h-9 font-mono text-xs"
                   />
                 </div>
@@ -484,7 +484,7 @@ export function UrgentInfoCard({
           <div className="space-y-5">
             <dl className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
               <DetailField
-                label="Request ID / เลขที่คำขอ"
+                label="เลขที่คำขอ"
                 value={item.request_id}
                 mono
                 copyKey="request_id"

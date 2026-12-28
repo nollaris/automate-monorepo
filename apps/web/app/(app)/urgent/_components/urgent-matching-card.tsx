@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import type { UrgentRequestItem } from "@/lib/api/urgent";
+import { getRequestStatusLabel } from "@/lib/display-labels";
 import { URGENT_MATCH_META } from "./urgent-detail-helpers";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -66,7 +67,7 @@ export function UrgentMatchingCard({
                 </Link>
                 {item.matched_request.status && (
                   <Badge variant="outline" className="text-[10px]">
-                    สถานะ Portal: {item.matched_request.status}
+                    สถานะ Portal: {getRequestStatusLabel(item.matched_request.status)}
                   </Badge>
                 )}
               </div>
@@ -118,7 +119,7 @@ export function UrgentMatchingCard({
                     </Badge>
                     {c.request_status && (
                       <Badge variant="outline" className="text-[10px]">
-                        {c.request_status}
+                        {getRequestStatusLabel(c.request_status)}
                       </Badge>
                     )}
                   </div>

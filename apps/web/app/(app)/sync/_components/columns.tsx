@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import type { SyncHistoryItem } from "@/lib/api/sync";
 import { formatThaiDateTime } from "@/lib/date";
+import { getSyncScopeLabel } from "@/lib/display-labels";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -70,8 +71,8 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
         const triggeredBy = row.original.triggered_by?.trim();
         return (
           <div className="flex items-center gap-1.5">
-            <Badge variant="outline" className="font-mono">
-              {row.original.scope || "all"}
+            <Badge variant="outline">
+              {getSyncScopeLabel(row.original.scope)}
             </Badge>
             <span
               className="text-xs text-muted-foreground"
@@ -126,7 +127,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
       },
       cell: ({ row }) => (
         <span className="font-mono text-xs font-medium tabular-nums text-foreground">
-          {(row.original.records_count ?? 0).toLocaleString()}
+          {(row.original.records_count ?? 0).toLocaleString("th-TH")}
         </span>
       ),
     },
@@ -143,7 +144,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
         return (
           <span className="font-mono text-xs tabular-nums">
             <span className="font-medium text-foreground">
-              {success.toLocaleString()}
+              {success.toLocaleString("th-TH")}
             </span>
             <span className="mx-1 text-muted-foreground">/</span>
             <span
@@ -153,7 +154,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
                   : "text-muted-foreground"
               }
             >
-              {failure.toLocaleString()}
+              {failure.toLocaleString("th-TH")}
             </span>
           </span>
         );

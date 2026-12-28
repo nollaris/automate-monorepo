@@ -3,6 +3,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronRight } from "lucide-react";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { formatThaiDateTime } from "@/lib/date";
+import { getAuditActionLabel } from "@/lib/display-labels";
 import { cn } from "@repo/ui/lib/utils";
 import { getDashboardRecentLogs } from "../_lib/dashboard-service";
 
@@ -73,7 +74,7 @@ export async function RecentAuditLogs() {
                   />
                   <div className="min-w-0 flex-1 space-y-0.5">
                     <p className="truncate font-medium text-foreground">
-                      {log.action}
+                      {getAuditActionLabel(log.action)}
                       {log.target_id ? (
                         <span className="font-normal text-muted-foreground">
                           {" "}

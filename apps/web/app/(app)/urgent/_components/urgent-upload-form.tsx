@@ -485,7 +485,7 @@ export default function UrgentUploadForm({
             <div className="space-y-2">
               <div className="space-y-1.5 sm:max-w-sm">
                 <Label htmlFor="urgent-upload-request-id" className="text-xs">
-                  Request ID / เลขที่คำขอ (Ref No)
+                  เลขที่คำขอ
                 </Label>
                 <Input
                   id="urgent-upload-request-id"
@@ -521,7 +521,7 @@ export default function UrgentUploadForm({
                   id="urgent-upload-name-en"
                   value={nameEn}
                   onChange={(e) => setNameEn(e.target.value)}
-                  placeholder="e.g. Somchai Jaidee"
+                  placeholder="เช่น Somchai Jaidee"
                   className="h-9 text-xs"
                 />
               </div>
@@ -742,13 +742,13 @@ export default function UrgentUploadForm({
                       setIsEmailCustomized(true);
                       setProvisionedEmail(e.target.value);
                     }}
-                    placeholder="e.g. somchai.j@phyathai.com"
+                    placeholder="เช่น somchai.j@phyathai.com"
                     className="h-9 font-mono text-xs"
                   />
                 </div>
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="urgent-upload-password" className="text-xs">
-                    Password (รหัสผ่านชั่วคราว)
+                    รหัสผ่านชั่วคราว
                   </Label>
                   <div className="relative">
                     <Input

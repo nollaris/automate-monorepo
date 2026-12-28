@@ -37,7 +37,7 @@ export function LoadingButton({
       {isLoading ? (
         <>
           <Spinner className="size-3.5" />
-          <span>{loadingText || "Processing..."}</span>
+          <span>{loadingText || "กำลังดำเนินการ..."}</span>
         </>
       ) : (
         children

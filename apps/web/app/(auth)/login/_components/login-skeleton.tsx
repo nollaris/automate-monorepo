@@ -6,7 +6,7 @@ export function LoginSkeleton() {
     <div
       className="flex flex-col gap-6"
       aria-busy="true"
-      aria-label="Loading sign in form"
+      aria-label="กำลังโหลดฟอร์มเข้าสู่ระบบ"
     >
       <div className="flex items-center gap-2 self-center">
         <Skeleton className="size-6 rounded-md" />
