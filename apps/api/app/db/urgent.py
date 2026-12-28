@@ -215,7 +215,9 @@ def _hydrate_urgent_rows(
         )
 
     # Matched request info
-    matched_ids = [int(r["matched_request_id"]) for r in rows if r.get("matched_request_id")]
+    matched_ids = [
+        int(r["matched_request_id"]) for r in rows if r.get("matched_request_id")
+    ]
     matched_map: dict[int, dict[str, Any]] = {}
     if matched_ids:
         cursor.execute(
@@ -1201,8 +1203,7 @@ def run_urgent_match_pass(*, dsn: str | None = None) -> dict[str, int]:
             exact = [
                 c
                 for c in candidates
-                if req_type != "ไม่ระบุ"
-                and str(c.get("req_type") or "") == req_type
+                if req_type != "ไม่ระบุ" and str(c.get("req_type") or "") == req_type
             ]
 
             if len(exact) == 1 and len(candidates) == 1:
@@ -1241,8 +1242,7 @@ def run_urgent_match_pass(*, dsn: str | None = None) -> dict[str, int]:
                 for c in target_list[:10]:
                     req_id = int(c["id"])
                     is_exact = (
-                        req_type != "ไม่ระบุ"
-                        and str(c.get("req_type") or "") == req_type
+                        req_type != "ไม่ระบุ" and str(c.get("req_type") or "") == req_type
                     )
                     reason = (
                         "emp_id+hospital+req_type" if is_exact else "emp_id+hospital"
@@ -1299,7 +1299,9 @@ def confirm_urgent_match(
             (request_id, urgent_id),
         )
         if cursor.fetchone():
-            raise ValueError("This portal request is already matched to another urgent request")
+            raise ValueError(
+                "This portal request is already matched to another urgent request"
+            )
 
         cursor.execute(
             """

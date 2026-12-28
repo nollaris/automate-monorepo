@@ -29,7 +29,9 @@ class UrgentCryptoConfigError(AppError):
 
 def _load_key_bytes(raw_key: str | None = None) -> bytes:
     """Decodes a 32-byte AES-256 key from base64 or hex. Never falls back to SECRET_KEY."""
-    value = (raw_key if raw_key is not None else get_settings().URGENT_PASSWORD_KEY).strip()
+    value = (
+        raw_key if raw_key is not None else get_settings().URGENT_PASSWORD_KEY
+    ).strip()
     if not value:
         raise UrgentCryptoConfigError()
 
@@ -46,7 +48,11 @@ def _load_key_bytes(raw_key: str | None = None) -> bytes:
     padded = value + "=" * (-len(value) % 4)
     for decoder in (base64.b64decode, base64.urlsafe_b64decode):
         try:
-            decoded = decoder(padded, validate=True) if decoder is base64.b64decode else decoder(padded)
+            decoded = (
+                decoder(padded, validate=True)
+                if decoder is base64.b64decode
+                else decoder(padded)
+            )
             if len(decoded) == _KEY_SIZE:
                 return decoded
         except (binascii.Error, ValueError):
@@ -98,7 +104,9 @@ def decrypt_urgent_password(
     Raises InvalidTag if ciphertext, nonce, or AAD (urgent_request_id) was tampered with.
     """
     if key_version != KEY_VERSION:
-        raise UrgentCryptoConfigError(f"Unsupported urgent password key version: {key_version}")
+        raise UrgentCryptoConfigError(
+            f"Unsupported urgent password key version: {key_version}"
+        )
     data = bytes(blob)
     if len(data) <= _NONCE_SIZE + 16:
         raise ValueError("Invalid encrypted password payload length")

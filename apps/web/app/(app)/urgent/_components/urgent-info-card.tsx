@@ -180,7 +180,8 @@ export function UrgentInfoCard({
           >
             <p className="text-[11px] text-muted-foreground">
               <span className="font-semibold text-destructive">*</span>{" "}
-              จำเป็นต้องกรอกอย่างน้อย 1 ช่อง (ชื่อภาษาไทย, ชื่อภาษาอังกฤษ หรือรหัสพนักงาน)
+              จำเป็นต้องกรอกอย่างน้อย 1 ช่อง (ชื่อภาษาไทย, ชื่อภาษาอังกฤษ
+              หรือรหัสพนักงาน)
             </p>
 
             <div className="space-y-2">
@@ -205,8 +206,7 @@ export function UrgentInfoCard({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="urgent-edit-name-th" className="text-xs">
-                  ชื่อ-นามสกุล (ไทย){" "}
-                  <span className="text-destructive">*</span>
+                  ชื่อ-นามสกุล (ไทย) <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   id="urgent-edit-name-th"
@@ -387,10 +387,7 @@ export function UrgentInfoCard({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <Label
-                      htmlFor="urgent-edit-username"
-                      className="text-xs"
-                    >
+                    <Label htmlFor="urgent-edit-username" className="text-xs">
                       Username ที่สร้าง
                     </Label>
                     {form.isUsernameCustomized && (
@@ -463,7 +460,8 @@ export function UrgentInfoCard({
                 </div>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                รหัสผ่านชั่วคราวจัดการได้ที่ส่วน &ldquo;บัญชีที่สร้างและรหัสผ่านชั่วคราว&rdquo; ด้านล่าง
+                รหัสผ่านชั่วคราวจัดการได้ที่ส่วน
+                &ldquo;บัญชีที่สร้างและรหัสผ่านชั่วคราว&rdquo; ด้านล่าง
               </p>
             </div>
 
@@ -535,7 +533,9 @@ export function UrgentInfoCard({
                         variant="outline"
                         title={h.name_th || h.code}
                       >
-                        <span className="font-mono font-semibold">{h.code}</span>
+                        <span className="font-mono font-semibold">
+                          {h.code}
+                        </span>
                         {h.name_th && (
                           <span className="font-normal text-muted-foreground">
                             {h.name_th}

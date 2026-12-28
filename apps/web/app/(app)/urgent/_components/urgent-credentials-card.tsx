@@ -25,15 +25,7 @@ import {
 } from "@repo/ui/components/card";
 import { Input } from "@repo/ui/components/input";
 import { cn } from "@repo/ui/lib/utils";
-import {
-  Check,
-  Copy,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Lock,
-  Trash2,
-} from "lucide-react";
+import { Check, Copy, Eye, EyeOff, KeyRound, Lock, Trash2 } from "lucide-react";
 
 interface UrgentCredentialsCardProps {
   item: UrgentRequestItem;
@@ -76,7 +68,9 @@ function CredentialCopyBox({
         <span
           className={cn(
             "min-w-0 truncate font-mono text-xs",
-            displayValue ? "font-medium text-foreground" : "text-muted-foreground/70",
+            displayValue
+              ? "font-medium text-foreground"
+              : "text-muted-foreground/70",
           )}
         >
           {displayValue || "-"}
@@ -227,7 +221,8 @@ export function UrgentCredentialsCard({
                   </div>
                   {item.password_expires_at && (
                     <p className="text-[11px] text-muted-foreground">
-                      ลบอัตโนมัติ: {formatThaiDateTime(item.password_expires_at)}
+                      ลบอัตโนมัติ:{" "}
+                      {formatThaiDateTime(item.password_expires_at)}
                     </p>
                   )}
                 </>
@@ -288,10 +283,7 @@ export function UrgentCredentialsCard({
         )}
       </CardContent>
 
-      <AlertDialog
-        open={confirmDeleteOpen}
-        onOpenChange={setConfirmDeleteOpen}
-      >
+      <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
             <AlertDialogTitle>ยืนยันการลบรหัสผ่าน</AlertDialogTitle>

@@ -80,10 +80,16 @@ export function getSyncErrorHint(message?: string | null): string {
   ) {
     return "กรุณาตรวจสอบชื่อผู้ใช้และรหัสผ่านพอร์ทัลในหน้าตั้งค่า แล้วลองใหม่อีกครั้ง";
   }
-  if (/(timeout|timed out|connection|network|econn|unreachable|502|503|504)/.test(lower)) {
+  if (
+    /(timeout|timed out|connection|network|econn|unreachable|502|503|504)/.test(
+      lower,
+    )
+  ) {
     return "ระบบเชื่อมต่อพอร์ทัลไม่ได้ชั่วคราว กรุณารอสักครู่แล้วลองใหม่อีกครั้ง";
   }
-  if (/(duplicate|already running|already queued|in progress|409)/.test(lower)) {
+  if (
+    /(duplicate|already running|already queued|in progress|409)/.test(lower)
+  ) {
     return "มีงานซิงก์กำลังทำงานอยู่แล้ว กรุณารอให้งานปัจจุบันเสร็จสิ้นก่อน";
   }
   return "กรุณาตรวจสอบรายละเอียดงานซิงก์ หรือลองกดซิงก์ใหม่อีกครั้ง";

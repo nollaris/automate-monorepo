@@ -105,7 +105,9 @@ export function HeaderBreadcrumb() {
         <BreadcrumbPage className="whitespace-nowrap">
           <TruncatedLabel
             label={resolveCurrentLabel(item)}
-            className={item.isDynamic && override?.label ? "font-mono" : undefined}
+            className={
+              item.isDynamic && override?.label ? "font-mono" : undefined
+            }
           />
         </BreadcrumbPage>
       )}

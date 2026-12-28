@@ -66,9 +66,7 @@ export const hospitalService = {
       },
     });
     if (error || !data?.data) {
-      throw new Error(
-        extractErrorMessage(error, "ไม่สามารถเพิ่มโรงพยาบาลได้"),
-      );
+      throw new Error(extractErrorMessage(error, "ไม่สามารถเพิ่มโรงพยาบาลได้"));
     }
     return data.data as unknown as HospitalSite;
   },

@@ -95,5 +95,6 @@ export const urgentKeys = {
   list: (params: UrgentListQueryParams) =>
     [...urgentKeys.lists(), params] as const,
   details: () => [...urgentKeys.all, "detail"] as const,
-  detail: (id: number | string) => [...urgentKeys.details(), String(id)] as const,
+  detail: (id: number | string) =>
+    [...urgentKeys.details(), String(id)] as const,
 };

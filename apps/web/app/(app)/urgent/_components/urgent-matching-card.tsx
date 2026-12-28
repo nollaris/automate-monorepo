@@ -110,7 +110,10 @@ export function UrgentMatchingCard({
                       {c.ref_no}
                       <ExternalLink className="size-3" />
                     </Link>
-                    <Badge variant="secondary" className="font-mono text-[10px]">
+                    <Badge
+                      variant="secondary"
+                      className="font-mono text-[10px]"
+                    >
                       คะแนน {c.match_score}
                     </Badge>
                     {c.request_status && (
@@ -164,7 +167,8 @@ export function UrgentMatchingCard({
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">
-            ยังไม่มีคำขอใน Portal ที่ตรงเงื่อนไข ระบบจะจับคู่อัตโนมัติหลังการซิงก์รอบถัดไป
+            ยังไม่มีคำขอใน Portal ที่ตรงเงื่อนไข
+            ระบบจะจับคู่อัตโนมัติหลังการซิงก์รอบถัดไป
           </p>
         )}
       </CardContent>

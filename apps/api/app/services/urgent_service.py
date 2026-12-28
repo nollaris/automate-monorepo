@@ -31,13 +31,17 @@ def _ensure_access(urgent_id: int, user: dict[str, Any]) -> None:
     if not urgent_db.user_can_access_urgent_request(
         urgent_id, int(user["id"]), str(user.get("role", ""))
     ):
-        raise AuthorizationError("You do not have permission to access this urgent request")
+        raise AuthorizationError(
+            "You do not have permission to access this urgent request"
+        )
 
 
 def _ensure_write_access(urgent_id: int, user: dict[str, Any]) -> None:
     role = str(user.get("role", ""))
     if role not in ("admin", "operator"):
-        raise AuthorizationError("You do not have permission to modify this urgent request")
+        raise AuthorizationError(
+            "You do not have permission to modify this urgent request"
+        )
     _ensure_access(urgent_id, user)
 
 
@@ -93,14 +97,19 @@ def parse_pdf_draft(
 
     raw_hospital = _clean_text(record.get("โรงพยาบาล")) or ""
     hospital_labels = [
-        lbl.strip() for lbl in raw_hospital.split(",") if lbl.strip() and lbl.strip() != "No Data"
+        lbl.strip()
+        for lbl in raw_hospital.split(",")
+        if lbl.strip() and lbl.strip() != "No Data"
     ]
     hospital_ids: list[int] = []
     if hospital_labels:
         try:
             hospital_ids = match_hospital_ids_by_labels(hospital_labels)
         except Exception:
-            logger.warning("Failed to auto-match hospitals for urgent PDF (labels=%s)", hospital_labels)
+            logger.warning(
+                "Failed to auto-match hospitals for urgent PDF (labels=%s)",
+                hospital_labels,
+            )
             warnings.append("ไม่สามารถจับคู่ชื่อโรงพยาบาลอัตโนมัติได้ กรุณาเลือกโรงพยาบาลเอง")
 
     account_codes: list[str] = []
@@ -134,7 +143,11 @@ def parse_pdf_draft(
         "URGENT_PDF_PARSE",
         user,
         token,
-        {"original_name": info.original_name, "parsed_ok": parsed_ok, "size_bytes": info.size_bytes},
+        {
+            "original_name": info.original_name,
+            "parsed_ok": parsed_ok,
+            "size_bytes": info.size_bytes,
+        },
     )
     return result
 
@@ -250,7 +263,9 @@ def change_status(
 
     if existing["status"] == "completed" and new_status != "completed":
         if str(user.get("role", "")) != "admin":
-            raise AuthorizationError("Only administrators can reopen a completed urgent request")
+            raise AuthorizationError(
+                "Only administrators can reopen a completed urgent request"
+            )
 
     updated, old_status = urgent_db.update_urgent_status(
         urgent_id, new_status, int(user["id"]) if user.get("id") is not None else None
@@ -358,7 +373,9 @@ def set_password(
         if existing["status"] == "completed"
         else settings.URGENT_PASSWORD_RETENTION_DAYS
     )
-    days = max(1, min(retention_days if retention_days is not None else default_days, 90))
+    days = max(
+        1, min(retention_days if retention_days is not None else default_days, 90)
+    )
     expires_at = datetime.now(UTC) + timedelta(days=days)
 
     ciphertext, key_version = encrypt_urgent_password(plaintext, urgent_id)
@@ -404,7 +421,12 @@ def reveal_password(
             exp_dt = exp_dt.replace(tzinfo=UTC)
         if exp_dt <= datetime.now(UTC):
             urgent_db.purge_urgent_password(urgent_id)
-            _audit("URGENT_PASSWORD_AUTO_PURGED", user, urgent_id, {"reason": "expired_on_read"})
+            _audit(
+                "URGENT_PASSWORD_AUTO_PURGED",
+                user,
+                urgent_id,
+                {"reason": "expired_on_read"},
+            )
             raise NotFoundError("Stored password has expired and was purged")
 
     try:
@@ -414,7 +436,9 @@ def reveal_password(
             key_version=str(row.get("password_key_version") or "v1"),
         )
     except InvalidTag:
-        logger.error("Integrity check failed decrypting urgent password (id=%s)", urgent_id)
+        logger.error(
+            "Integrity check failed decrypting urgent password (id=%s)", urgent_id
+        )
         raise ValidationError("Unable to decrypt stored password")
 
     action = "URGENT_PASSWORD_COPY" if purpose == "copy" else "URGENT_PASSWORD_VIEW"
@@ -426,7 +450,9 @@ def reveal_password(
     )
     return {
         "password": plaintext,
-        "expires_at": exp.isoformat() if hasattr(exp, "isoformat") else (str(exp) if exp else None),
+        "expires_at": exp.isoformat()
+        if hasattr(exp, "isoformat")
+        else (str(exp) if exp else None),
     }
 
 
@@ -459,7 +485,9 @@ def confirm_match(
 
     try:
         updated = urgent_db.confirm_urgent_match(
-            urgent_id, request_id, int(user["id"]) if user.get("id") is not None else None
+            urgent_id,
+            request_id,
+            int(user["id"]) if user.get("id") is not None else None,
         )
     except ValueError as exc:
         raise ConflictError(str(exc))

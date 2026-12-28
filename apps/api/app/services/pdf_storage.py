@@ -109,13 +109,17 @@ def write_validated_pdf_stream(
     return safe_name, total_bytes, hasher.hexdigest()
 
 
-def save_temp_pdf(stream: BinaryIO, raw_filename: str | None) -> tuple[str, StoredPdfInfo]:
+def save_temp_pdf(
+    stream: BinaryIO, raw_filename: str | None
+) -> tuple[str, StoredPdfInfo]:
     """Saves a validated PDF into the temporary staging area and returns (temp_token, info)."""
     cleanup_expired_temp_pdfs()
     token = uuid.uuid4().hex
     temp_root = _get_temp_root()
     dest = _assert_contained(temp_root, temp_root / f"{token}.pdf")
-    safe_name, size_bytes, sha256 = write_validated_pdf_stream(stream, dest, raw_filename)
+    safe_name, size_bytes, sha256 = write_validated_pdf_stream(
+        stream, dest, raw_filename
+    )
     return token, StoredPdfInfo(
         storage_key=f"{token}.pdf",
         original_name=safe_name,
@@ -134,7 +138,9 @@ def get_temp_pdf_path(temp_token: str) -> Path:
     return path
 
 
-def promote_temp_pdf(temp_token: str, original_name: str | None = None) -> StoredPdfInfo:
+def promote_temp_pdf(
+    temp_token: str, original_name: str | None = None
+) -> StoredPdfInfo:
     """Moves a validated temp PDF into permanent private storage under a fresh UUID key."""
     src = get_temp_pdf_path(temp_token)
     storage_root = _get_storage_root()
@@ -162,7 +168,9 @@ def store_pdf_upload(stream: BinaryIO, raw_filename: str | None) -> StoredPdfInf
     storage_root = _get_storage_root()
     storage_key = f"{uuid.uuid4().hex}.pdf"
     dest = _assert_contained(storage_root, storage_root / storage_key)
-    safe_name, size_bytes, sha256 = write_validated_pdf_stream(stream, dest, raw_filename)
+    safe_name, size_bytes, sha256 = write_validated_pdf_stream(
+        stream, dest, raw_filename
+    )
     return StoredPdfInfo(
         storage_key=storage_key,
         original_name=safe_name,

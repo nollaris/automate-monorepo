@@ -4,7 +4,10 @@ import React, { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { requestService, type UpdateRequesterPayload } from "@/lib/api/requests";
+import {
+  requestService,
+  type UpdateRequesterPayload,
+} from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
 import { getListReturnUrl } from "@/lib/list-return-url";
 import { generateRandomPassword } from "@/lib/password";
@@ -444,7 +447,9 @@ export default function RequestDetailPage({
           record: RequestRecord;
           columns: string[];
         }>(requestKeys.detail(cacheKey), (prev) =>
-          prev?.record ? { ...prev, record: applyConfirmed(prev.record) } : prev,
+          prev?.record
+            ? { ...prev, record: applyConfirmed(prev.record) }
+            : prev,
         );
       }
       if (initialRecord) {

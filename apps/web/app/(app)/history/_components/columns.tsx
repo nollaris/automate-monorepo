@@ -236,8 +236,7 @@ export function getRequestColumns({
         const canReopenRecord = mode === "history" && canReopen;
         const canChangeStatus = canComplete || canReopenRecord;
         const canDelete = Boolean(isAdmin && onDeleteRecord && refNo);
-        const actionCount =
-          1 + (canChangeStatus ? 1 : 0) + (canDelete ? 1 : 0);
+        const actionCount = 1 + (canChangeStatus ? 1 : 0) + (canDelete ? 1 : 0);
 
         const handleStatusAction = () => {
           if (onRequestStatusChange) {

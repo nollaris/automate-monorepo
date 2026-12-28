@@ -370,7 +370,9 @@ export default function UrgentQueue() {
           onBeforeNavigate={flushAndSaveReturnUrl}
           onDeleteClick={setDeletingItem}
           deletingId={
-            deleteMutation.isPending ? (deleteMutation.variables?.id ?? null) : null
+            deleteMutation.isPending
+              ? (deleteMutation.variables?.id ?? null)
+              : null
           }
         />
       </div>

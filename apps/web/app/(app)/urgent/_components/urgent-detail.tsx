@@ -21,14 +21,8 @@ import {
   deriveUrgentUsername,
 } from "./urgent-account-helpers";
 import { UrgentCredentialsCard } from "./urgent-credentials-card";
-import {
-  URGENT_MATCH_META,
-  URGENT_STATUS_META,
-} from "./urgent-detail-helpers";
-import {
-  UrgentInfoCard,
-  type UrgentEditFormState,
-} from "./urgent-info-card";
+import { URGENT_MATCH_META, URGENT_STATUS_META } from "./urgent-detail-helpers";
+import { UrgentInfoCard, type UrgentEditFormState } from "./urgent-info-card";
 import { UrgentMatchingCard } from "./urgent-matching-card";
 import { UrgentSidebar } from "./urgent-sidebar";
 import { UrgentDetailSkeleton } from "./urgent-skeleton";
@@ -36,12 +30,7 @@ import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
-import {
-  AlertTriangle,
-  Check,
-  Copy,
-  ExternalLink,
-} from "lucide-react";
+import { AlertTriangle, Check, Copy, ExternalLink } from "lucide-react";
 
 const INITIAL_EDIT_FORM: UrgentEditFormState = {
   requestId: "",
@@ -350,7 +339,9 @@ export default function UrgentDetail() {
   const summaryParts = [
     item.name_th || item.name_en,
     item.request_id,
-    item.created_at ? `สร้างเมื่อ ${formatThaiDateTime(item.created_at)}` : null,
+    item.created_at
+      ? `สร้างเมื่อ ${formatThaiDateTime(item.created_at)}`
+      : null,
   ].filter(Boolean);
 
   return (
@@ -460,7 +451,8 @@ export default function UrgentDetail() {
               {item.matched_request.ref_no}
               <ExternalLink className="size-3" />
             </Link>{" "}
-            ถูกปิดงานใน Portal แล้ว กรุณาตรวจสอบและปิดงานเร่งด่วนนี้หากเรียบร้อยแล้ว
+            ถูกปิดงานใน Portal แล้ว
+            กรุณาตรวจสอบและปิดงานเร่งด่วนนี้หากเรียบร้อยแล้ว
           </AlertDescription>
         </Alert>
       )}

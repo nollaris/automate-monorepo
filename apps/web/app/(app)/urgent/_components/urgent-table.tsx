@@ -352,7 +352,9 @@ export const UrgentTable: React.FC<UrgentTableProps> = ({
               <Inbox />
             </EmptyMedia>
             <EmptyTitle>
-              {hasActiveFilters ? "ไม่พบรายการงานเร่งด่วน" : "ยังไม่มีงานเร่งด่วน"}
+              {hasActiveFilters
+                ? "ไม่พบรายการงานเร่งด่วน"
+                : "ยังไม่มีงานเร่งด่วน"}
             </EmptyTitle>
             <EmptyDescription>
               {hasActiveFilters

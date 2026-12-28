@@ -30,8 +30,7 @@ export const URGENT_STATUS_META: Record<
 > = {
   pending: {
     label: "รอดำเนินการ",
-    badgeClass:
-      "border-border bg-muted/60 text-foreground dark:bg-muted/40",
+    badgeClass: "border-border bg-muted/60 text-foreground dark:bg-muted/40",
     dotClass: "bg-muted-foreground",
   },
   in_progress: {
@@ -48,8 +47,7 @@ export const URGENT_STATUS_META: Record<
   },
   cancelled: {
     label: "ยกเลิก",
-    badgeClass:
-      "border-border bg-secondary text-muted-foreground",
+    badgeClass: "border-border bg-secondary text-muted-foreground",
     dotClass: "bg-muted-foreground/60",
   },
 };

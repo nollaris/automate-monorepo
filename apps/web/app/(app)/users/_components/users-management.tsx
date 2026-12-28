@@ -103,7 +103,8 @@ function buildUsersSearchParams(options: {
   if (options.pageSize !== 10) params.set("limit", String(options.pageSize));
   writeSearchParam(params, options.search);
   if (options.roleFilter !== "all") params.set("role", options.roleFilter);
-  if (options.statusFilter !== "all") params.set("status", options.statusFilter);
+  if (options.statusFilter !== "all")
+    params.set("status", options.statusFilter);
   return params;
 }
 
@@ -387,148 +388,148 @@ export default function UsersPage() {
           }
         }}
       >
-      <DataTable
-        columns={columns}
-        data={users}
-        isLoading={loading}
-        loadingRows={5}
-        getRowId={(u) => String(u.id)}
-        globalFilter={search}
-        onGlobalFilterChange={(next) => {
-          setSearch(next);
-          setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-        }}
-        columnFilters={columnFilters}
-        pagination={pagination}
-        onPaginationChange={setPagination}
-        autoResetPageIndex={false}
-        features={{
-          enableSorting: true,
-          enableFiltering: true,
-          enableHiding: true,
-          enablePagination: true,
-        }}
-        toolbar={(table) => (
-          <DataTableToolbar
-            actions={
-              <DataTableViewOptions
-                table={table}
-                columnLabels={USER_COLUMN_LABELS}
-              />
-            }
-          >
-            <InputGroup className="w-full sm:w-72">
-              <InputGroupAddon>
-                <Search />
-              </InputGroupAddon>
-              <InputGroupInput
-                type="search"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
+        <DataTable
+          columns={columns}
+          data={users}
+          isLoading={loading}
+          loadingRows={5}
+          getRowId={(u) => String(u.id)}
+          globalFilter={search}
+          onGlobalFilterChange={(next) => {
+            setSearch(next);
+            setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+          }}
+          columnFilters={columnFilters}
+          pagination={pagination}
+          onPaginationChange={setPagination}
+          autoResetPageIndex={false}
+          features={{
+            enableSorting: true,
+            enableFiltering: true,
+            enableHiding: true,
+            enablePagination: true,
+          }}
+          toolbar={(table) => (
+            <DataTableToolbar
+              actions={
+                <DataTableViewOptions
+                  table={table}
+                  columnLabels={USER_COLUMN_LABELS}
+                />
+              }
+            >
+              <InputGroup className="w-full sm:w-72">
+                <InputGroupAddon>
+                  <Search />
+                </InputGroupAddon>
+                <InputGroupInput
+                  type="search"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                  }}
+                  placeholder="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล..."
+                  aria-label="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล"
+                />
+                {search && (
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      onClick={() => {
+                        setSearch("");
+                        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                      }}
+                      aria-label="ล้างคำค้นหา"
+                    >
+                      <X />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
+
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  setStatusFilter(val as StatusFilter);
                   setPagination((prev) => ({ ...prev, pageIndex: 0 }));
                 }}
-                placeholder="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล..."
-                aria-label="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล"
-              />
-              {search && (
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    onClick={() => {
-                      setSearch("");
-                      setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-                    }}
-                    aria-label="ล้างคำค้นหา"
-                  >
-                    <X />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              )}
-            </InputGroup>
-
-            <Select
-              value={statusFilter}
-              onValueChange={(val) => {
-                setStatusFilter(val as StatusFilter);
-                setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-              }}
-            >
-              <SelectTrigger aria-label="กรองตามสถานะบัญชี" className="w-35">
-                <SelectValue>
-                  {statusFilter === "all"
-                    ? "สถานะทั้งหมด"
-                    : statusFilter === "active"
-                      ? "ใช้งานอยู่"
-                      : "ปิดใช้งาน"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">สถานะทั้งหมด</SelectItem>
-                <SelectItem value="active">ใช้งานอยู่</SelectItem>
-                <SelectItem value="disabled">ปิดใช้งาน</SelectItem>
-              </SelectContent>
-            </Select>
-          </DataTableToolbar>
-        )}
-        emptyState={
-          users.length === 0 ? (
-            <Empty className="py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Users />
-                </EmptyMedia>
-                <EmptyTitle>ยังไม่มีบัญชีผู้ใช้งาน</EmptyTitle>
-                <EmptyDescription>
-                  สร้างบัญชีเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ หรือผู้ดูแลระบบ
-                  เพื่อกำหนดสิทธิ์เข้าใช้งาน
-                </EmptyDescription>
-              </EmptyHeader>
-              <Button
-                size="sm"
-                nativeButton={false}
-                render={
-                  <Link href="/users/new" onClick={flushAndSaveReturnUrl} />
-                }
               >
-                <UserPlus data-icon="inline-start" />
-                <span>เพิ่มผู้ใช้งาน</span>
-              </Button>
-            </Empty>
-          ) : (
-            <Empty className="py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Search />
-                </EmptyMedia>
-                <EmptyTitle>ไม่พบบัญชีที่ตรงเงื่อนไข</EmptyTitle>
-                <EmptyDescription>
-                  ลองปรับคำค้นหาหรือตัวกรองสถานะเพื่อดูรายการผู้ใช้งาน
-                </EmptyDescription>
-              </EmptyHeader>
-              {hasActiveFilters && (
+                <SelectTrigger aria-label="กรองตามสถานะบัญชี" className="w-35">
+                  <SelectValue>
+                    {statusFilter === "all"
+                      ? "สถานะทั้งหมด"
+                      : statusFilter === "active"
+                        ? "ใช้งานอยู่"
+                        : "ปิดใช้งาน"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">สถานะทั้งหมด</SelectItem>
+                  <SelectItem value="active">ใช้งานอยู่</SelectItem>
+                  <SelectItem value="disabled">ปิดใช้งาน</SelectItem>
+                </SelectContent>
+              </Select>
+            </DataTableToolbar>
+          )}
+          emptyState={
+            users.length === 0 ? (
+              <Empty className="py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Users />
+                  </EmptyMedia>
+                  <EmptyTitle>ยังไม่มีบัญชีผู้ใช้งาน</EmptyTitle>
+                  <EmptyDescription>
+                    สร้างบัญชีเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ หรือผู้ดูแลระบบ
+                    เพื่อกำหนดสิทธิ์เข้าใช้งาน
+                  </EmptyDescription>
+                </EmptyHeader>
                 <Button
-                  type="button"
-                  variant="outline"
                   size="sm"
-                  onClick={clearFilters}
+                  nativeButton={false}
+                  render={
+                    <Link href="/users/new" onClick={flushAndSaveReturnUrl} />
+                  }
                 >
-                  ล้างตัวกรอง
+                  <UserPlus data-icon="inline-start" />
+                  <span>เพิ่มผู้ใช้งาน</span>
                 </Button>
-              )}
-            </Empty>
-          )
-        }
-        footer={(table) =>
-          table.getFilteredRowModel().rows.length > 0 ? (
-            <DataTablePagination
-              table={table}
-              pageSizeOptions={[10, 20, 50]}
-              itemLabel="บัญชี"
-            />
-          ) : null
-        }
-      />
+              </Empty>
+            ) : (
+              <Empty className="py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Search />
+                  </EmptyMedia>
+                  <EmptyTitle>ไม่พบบัญชีที่ตรงเงื่อนไข</EmptyTitle>
+                  <EmptyDescription>
+                    ลองปรับคำค้นหาหรือตัวกรองสถานะเพื่อดูรายการผู้ใช้งาน
+                  </EmptyDescription>
+                </EmptyHeader>
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={clearFilters}
+                  >
+                    ล้างตัวกรอง
+                  </Button>
+                )}
+              </Empty>
+            )
+          }
+          footer={(table) =>
+            table.getFilteredRowModel().rows.length > 0 ? (
+              <DataTablePagination
+                table={table}
+                pageSizeOptions={[10, 20, 50]}
+                itemLabel="บัญชี"
+              />
+            ) : null
+          }
+        />
       </div>
 
       <ResetPasswordModal

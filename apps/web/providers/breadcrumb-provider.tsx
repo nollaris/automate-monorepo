@@ -28,8 +28,9 @@ export function BreadcrumbProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [override, setOverrideState] =
-    useState<BreadcrumbOverrideState | null>(null);
+  const [override, setOverrideState] = useState<BreadcrumbOverrideState | null>(
+    null,
+  );
 
   const setOverride = useCallback((next: BreadcrumbOverrideState | null) => {
     setOverrideState((prev) => {

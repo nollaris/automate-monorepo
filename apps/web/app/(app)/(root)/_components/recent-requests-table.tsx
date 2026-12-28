@@ -59,8 +59,9 @@ export function RecentRequestsTable({
           </h2>
           {pendingCount > records.length && records.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              แสดง {records.length.toLocaleString()} รายการล่าสุดจากคิวค้างทั้งหมด{" "}
-              {pendingCount.toLocaleString()} รายการ
+              แสดง {records.length.toLocaleString()}{" "}
+              รายการล่าสุดจากคิวค้างทั้งหมด {pendingCount.toLocaleString()}{" "}
+              รายการ
             </p>
           )}
         </div>
@@ -104,7 +105,9 @@ export function RecentRequestsTable({
                 <Link
                   href="/sync"
                   className={cn(
-                    buttonVariants({ variant: totalCount > 0 ? "ghost" : "outline" }),
+                    buttonVariants({
+                      variant: totalCount > 0 ? "ghost" : "outline",
+                    }),
                     "min-h-10",
                   )}
                 >
@@ -221,7 +224,9 @@ export function RecentRequestsTable({
                 {records.map((record, idx) => {
                   const refNo = record["Ref No"];
                   const targetKey = record.id ?? encodeURIComponent(refNo);
-                  const enName = (record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || "").trim();
+                  const enName = (
+                    record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] || ""
+                  ).trim();
                   const thName = (record["ชื่อผู้ขอ (ภาษาไทย)"] || "").trim();
                   const hospitalLabel = getHospitalLabel(record);
                   const unassigned = isUnassigned(record);

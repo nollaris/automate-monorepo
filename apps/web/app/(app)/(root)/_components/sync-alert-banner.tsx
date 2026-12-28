@@ -21,8 +21,7 @@ export async function SyncAlertBanner() {
 
   const latestHistory = overview.history[0] ?? null;
   const latestStatus = (latestHistory?.status || "").toLowerCase();
-  const latestFailed =
-    latestStatus === "error" || latestStatus === "failed";
+  const latestFailed = latestStatus === "error" || latestStatus === "failed";
   const currentJobFailed =
     (overview.queue?.current_job?.status || "").toLowerCase() === "error";
 

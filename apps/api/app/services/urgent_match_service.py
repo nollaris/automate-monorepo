@@ -53,5 +53,7 @@ def purge_expired_passwords_job(*, dsn: str | None = None) -> int:
                 dsn=dsn,
             )
         except Exception:
-            logger.exception("Failed to record audit log for expired urgent password purge")
+            logger.exception(
+                "Failed to record audit log for expired urgent password purge"
+            )
     return purged

@@ -13,14 +13,7 @@ import {
   CardTitle,
 } from "@repo/ui/components/card";
 import { cn } from "@repo/ui/lib/utils";
-import {
-  Clock,
-  Download,
-  Eye,
-  FileText,
-  Upload,
-  Users,
-} from "lucide-react";
+import { Clock, Download, Eye, FileText, Upload, Users } from "lucide-react";
 
 interface UrgentSidebarProps {
   item: UrgentRequestItem;
@@ -169,7 +162,9 @@ export function UrgentSidebar({
                     variant="outline"
                     nativeButton={false}
                     render={
-                      <a href={urgentService.getPdfUrl(item.id, "attachment")} />
+                      <a
+                        href={urgentService.getPdfUrl(item.id, "attachment")}
+                      />
                     }
                   >
                     <Download data-icon="inline-start" />

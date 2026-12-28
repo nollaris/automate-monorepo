@@ -344,7 +344,8 @@ export function SyncSettingsDialog({
             <AlertDialogTitle>ยืนยันการล้างข้อมูลบัญชีพอร์ทัล</AlertDialogTitle>
             <AlertDialogDescription>
               ระบบจะลบชื่อผู้ใช้และรหัสผ่านพอร์ทัลที่บันทึกไว้ทั้งหมด
-              และปิดการทำงานซิงก์อัตโนมัติทันที การดำเนินการนี้ไม่สามารถย้อนกลับได้
+              และปิดการทำงานซิงก์อัตโนมัติทันที
+              การดำเนินการนี้ไม่สามารถย้อนกลับได้
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

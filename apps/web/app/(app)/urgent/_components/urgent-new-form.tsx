@@ -191,7 +191,8 @@ export default function UrgentNewForm() {
       >
         <p className="text-[11px] text-muted-foreground">
           <span className="font-semibold text-destructive">*</span>{" "}
-          จำเป็นต้องกรอกอย่างน้อย 1 ช่อง (ชื่อภาษาไทย, ชื่อภาษาอังกฤษ หรือรหัสพนักงาน) ส่วนฟิลด์อื่นเว้นว่างและแก้ไขย้อนหลังได้
+          จำเป็นต้องกรอกอย่างน้อย 1 ช่อง (ชื่อภาษาไทย, ชื่อภาษาอังกฤษ
+          หรือรหัสพนักงาน) ส่วนฟิลด์อื่นเว้นว่างและแก้ไขย้อนหลังได้
         </p>
 
         <div className="space-y-2">
@@ -213,8 +214,7 @@ export default function UrgentNewForm() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label htmlFor="urgent-new-name-th" className="text-xs">
-              ชื่อ-นามสกุล (ภาษาไทย){" "}
-              <span className="text-destructive">*</span>
+              ชื่อ-นามสกุล (ภาษาไทย) <span className="text-destructive">*</span>
             </Label>
             <Input
               id="urgent-new-name-th"

@@ -346,7 +346,8 @@ export default function UrgentUploadForm() {
               ลากไฟล์ PDF มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              รองรับไฟล์ .pdf ขนาดไม่เกิน 10 MB ระบบจะดึงข้อมูลลงฟอร์มให้ตรวจสอบก่อนบันทึก
+              รองรับไฟล์ .pdf ขนาดไม่เกิน 10 MB
+              ระบบจะดึงข้อมูลลงฟอร์มให้ตรวจสอบก่อนบันทึก
             </p>
           </div>
 
@@ -472,7 +473,8 @@ export default function UrgentUploadForm() {
           >
             <p className="text-[11px] text-muted-foreground">
               <span className="font-semibold text-destructive">*</span>{" "}
-              จำเป็นต้องกรอกอย่างน้อย 1 ช่อง (ชื่อภาษาไทย, ชื่อภาษาอังกฤษ หรือรหัสพนักงาน) ส่วนฟิลด์อื่นเว้นว่างและแก้ไขย้อนหลังได้
+              จำเป็นต้องกรอกอย่างน้อย 1 ช่อง (ชื่อภาษาไทย, ชื่อภาษาอังกฤษ
+              หรือรหัสพนักงาน) ส่วนฟิลด์อื่นเว้นว่างและแก้ไขย้อนหลังได้
             </p>
 
             <div className="space-y-2">
@@ -667,7 +669,8 @@ export default function UrgentUploadForm() {
                   ข้อมูลบัญชีที่สร้าง (ถ้ามี)
                 </h2>
                 <p className="text-[11px] text-muted-foreground">
-                  รหัสผ่านจะถูกเข้ารหัสด้วย AES-256-GCM และลบอัตโนมัติตามกำหนดเวลา
+                  รหัสผ่านจะถูกเข้ารหัสด้วย AES-256-GCM
+                  และลบอัตโนมัติตามกำหนดเวลา
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -757,7 +760,9 @@ export default function UrgentUploadForm() {
                       variant="ghost"
                       size="icon-xs"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                      aria-label={
+                        showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"
+                      }
                       className="absolute top-1/2 right-1.5 -translate-y-1/2"
                     >
                       {showPassword ? (

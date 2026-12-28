@@ -147,16 +147,13 @@ describe("adscript generation and PowerShell escaping", () => {
       ad,
       /UserPrincipalName\s+=\s+'somchai_jai@paolohospital\.local'/,
     );
-    assert.match(
-      ad,
-      /Path\s+=\s+'OU=PAOLOHOSPITAL,DC=paolohospital,DC=local'/,
-    );
+    assert.match(ad, /Path\s+=\s+'OU=PAOLOHOSPITAL,DC=paolohospital,DC=local'/);
+    assert.match(email, /\$user\.Put\('physicalDeliveryOfficeName', 'PLR'\)/);
+    assert.match(email, /\$user\.Put\('company', 'paolohospital\.com'\)/);
     assert.match(
       email,
-      /\$user\.Put\('physicalDeliveryOfficeName', 'PLR'\)/,
+      /\$ouDn\s+=\s+'OU=PLR,OU=PAOLOHOSPITAL,DC=g5,DC=local'/,
     );
-    assert.match(email, /\$user\.Put\('company', 'paolohospital\.com'\)/);
-    assert.match(email, /\$ouDn\s+=\s+'OU=PLR,OU=PAOLOHOSPITAL,DC=g5,DC=local'/);
   });
 
   it("updates username references across AD, Email, and Exchange Hybrid scripts", () => {
@@ -234,7 +231,10 @@ describe("adscript generation and PowerShell escaping", () => {
 
     assert.match(ad, /\$userCreated = \$false/);
     assert.match(ad, /\$failedGroups = @\(\)/);
-    assert.match(ad, /New-ADUser @userParams -ErrorAction Stop\n\s+\$userCreated = \$true/);
+    assert.match(
+      ad,
+      /New-ADUser @userParams -ErrorAction Stop\n\s+\$userCreated = \$true/,
+    );
     assert.match(ad, /if \(\$userCreated\)/);
     assert.match(ad, /\$failedGroups \+= 'Proxy-General'/);
     assert.match(ad, /\$result\.status = 'PartialSuccess'/);
@@ -257,8 +257,14 @@ describe("adscript generation and PowerShell escaping", () => {
     );
     assert.match(email, /\$configFailed = \$false/);
     assert.match(email, /\$groupError = \$false/);
-    assert.match(email, /if \(\$userCreated\) \{\n\s+try \{\n\s+\$groupEntries = @\(/);
-    assert.match(email, /foreach \(\$entry in \$groupEntries\) \{\n\s+\$searcher = \$null/);
+    assert.match(
+      email,
+      /if \(\$userCreated\) \{\n\s+try \{\n\s+\$groupEntries = @\(/,
+    );
+    assert.match(
+      email,
+      /foreach \(\$entry in \$groupEntries\) \{\n\s+\$searcher = \$null/,
+    );
     assert.match(email, /\$result\.status = 'Success'/);
     assert.match(email, /'Success'\s+\{\s*'Green'\s*\}/);
     assert.match(email, /'PartialSuccess'\s+\{\s*'Yellow'\s*\}/);

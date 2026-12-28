@@ -151,7 +151,9 @@ def test_parse_pdf_draft_maps_accounts_hospitals_and_cleans_no_data(
     monkeypatch.setattr(urgent_service, "_audit", lambda *args, **kwargs: None)
 
     result = urgent_service.parse_pdf_draft(
-        io.BytesIO(b"%PDF-1.7\n"), "form.pdf", {"id": 1, "username": "admin", "role": "admin"}
+        io.BytesIO(b"%PDF-1.7\n"),
+        "form.pdf",
+        {"id": 1, "username": "admin", "role": "admin"},
     )
 
     assert result["parsed_ok"] is True
@@ -216,7 +218,9 @@ def test_parse_pdf_draft_treats_all_no_data_as_unparsed(
     monkeypatch.setattr(urgent_service, "_audit", lambda *args, **kwargs: None)
 
     result = urgent_service.parse_pdf_draft(
-        io.BytesIO(b"%PDF-1.7\n"), "blank.pdf", {"id": 1, "username": "admin", "role": "admin"}
+        io.BytesIO(b"%PDF-1.7\n"),
+        "blank.pdf",
+        {"id": 1, "username": "admin", "role": "admin"},
     )
 
     assert result["parsed_ok"] is False

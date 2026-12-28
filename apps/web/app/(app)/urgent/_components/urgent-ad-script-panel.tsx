@@ -56,7 +56,8 @@ export function UrgentAdScriptPanel({
   );
 
   const record = useMemo<AdUserRecord>(() => {
-    const officeFallback = hospitals.length === 1 ? hospitals[0]?.code || "" : "";
+    const officeFallback =
+      hospitals.length === 1 ? hospitals[0]?.code || "" : "";
     return {
       "Ref No": (requestId || "").trim(),
       "ชื่อผู้ขอ (ภาษาไทย)": (nameTh || "").trim(),
@@ -186,7 +187,8 @@ export function UrgentAdScriptPanel({
   if (!adRequested && !emailRequested) {
     return (
       <div className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
-        เลือกสิทธิ์ที่ขอ (AD, Internet, External Web App, Email หรือ VPN) เพื่อสร้างชุดคำสั่งจัดการบัญชีอัตโนมัติ
+        เลือกสิทธิ์ที่ขอ (AD, Internet, External Web App, Email หรือ VPN)
+        เพื่อสร้างชุดคำสั่งจัดการบัญชีอัตโนมัติ
       </div>
     );
   }

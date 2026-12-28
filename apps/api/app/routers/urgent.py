@@ -58,9 +58,9 @@ def list_urgent_requests(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=200),
     q: str = Query(default=""),
-    status_filter: Literal["all", "pending", "in_progress", "completed", "cancelled"] = Query(
-        default="all", alias="status"
-    ),
+    status_filter: Literal[
+        "all", "pending", "in_progress", "completed", "cancelled"
+    ] = Query(default="all", alias="status"),
     match_status: Literal["all", "unmatched", "needs_review", "matched"] = Query(
         default="all"
     ),
@@ -140,9 +140,7 @@ def check_urgent_ref_no(
     exclude_urgent_id: int | None = Query(default=None, ge=1),
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
-    data = urgent_service.check_ref_no(
-        ref_no, exclude_urgent_id=exclude_urgent_id
-    )
+    data = urgent_service.check_ref_no(ref_no, exclude_urgent_id=exclude_urgent_id)
     return api_success(data=UrgentRefCheckResult(**data))
 
 
