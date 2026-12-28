@@ -23,3 +23,4 @@ export async function getServerHospital(id: string) {
   }
   return serverApiFetch<HospitalSite>(`/api/v1/hospitals/${numericId}`);
 }
+

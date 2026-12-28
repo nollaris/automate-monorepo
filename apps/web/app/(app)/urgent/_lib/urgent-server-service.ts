@@ -86,3 +86,4 @@ export async function getServerUrgentHospitals(): Promise<
   const res = await serverApiFetch<HospitalSite[]>("/api/v1/hospitals");
   return res.data;
 }
+

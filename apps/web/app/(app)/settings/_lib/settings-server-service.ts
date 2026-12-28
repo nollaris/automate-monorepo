@@ -17,3 +17,4 @@ export async function getServerSettingsOverview(): Promise<ServerSettingsOvervie
     retention: retentionRes.data,
   };
 }
+
