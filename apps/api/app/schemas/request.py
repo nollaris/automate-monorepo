@@ -73,8 +73,8 @@ class RequesterUpdatePayload(BaseModel):
         if not trimmed:
             return ""
         if "•" in trimmed:
-            raise ValueError("Masked citizen ID cannot be saved")
+            raise ValueError("ไม่สามารถบันทึกเลขบัตรประชาชนที่ถูกปิดบังได้")
         digits = re.sub(r"\D", "", trimmed)
         if len(digits) != 13:
-            raise ValueError("Citizen ID must contain exactly 13 digits")
+            raise ValueError("เลขบัตรประชาชนต้องเป็นตัวเลข 13 หลัก")
         return digits

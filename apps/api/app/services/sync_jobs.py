@@ -37,7 +37,7 @@ class SyncJob:
     status: SyncJobStatus = SyncJobStatus.QUEUED
     step: str = "queued"
     progress: int = 0
-    message: str = "Queued, waiting for worker..."
+    message: str = "อยู่ในคิว กำลังรอเริ่มซิงก์..."
     logs: list[str] = field(default_factory=list)
     log_total: int = 0
     result: dict[str, Any] | None = None

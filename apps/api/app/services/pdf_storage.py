@@ -54,7 +54,7 @@ def _assert_contained(root: Path, candidate: Path) -> Path:
     resolved_root = root.resolve()
     resolved = candidate.resolve()
     if not resolved.is_relative_to(resolved_root):
-        raise ValidationError("Invalid file path")
+        raise ValidationError("เส้นทางไฟล์ไม่ถูกต้อง")
     return resolved
 
 
@@ -72,7 +72,7 @@ def write_validated_pdf_stream(
     limit = max_bytes if max_bytes is not None else get_settings().URGENT_PDF_MAX_BYTES
     safe_name = sanitize_pdf_filename(raw_filename)
     if not safe_name.lower().endswith(".pdf"):
-        raise ValidationError(f"{safe_name}: Only PDF files (.pdf) are allowed")
+        raise ValidationError(f"{safe_name}: รองรับเฉพาะไฟล์ .pdf")
 
     total_bytes = 0
     header_checked = False
@@ -88,13 +88,13 @@ def write_validated_pdf_stream(
                     header_checked = True
                     if not chunk.startswith(_PDF_MAGIC):
                         raise ValidationError(
-                            f"{safe_name}: Invalid PDF file signature"
+                            f"{safe_name}: ไฟล์ PDF ไม่ถูกต้องหรือเสียหาย"
                         )
                 total_bytes += len(chunk)
                 if total_bytes > limit:
                     max_mb = max(1, limit // (1024 * 1024))
                     raise ValidationError(
-                        f"{safe_name}: File exceeds maximum size limit ({max_mb} MB)"
+                        f"{safe_name}: ขนาดไฟล์เกิน {max_mb} MB"
                     )
                 hasher.update(chunk)
                 out.write(chunk)
@@ -104,7 +104,7 @@ def write_validated_pdf_stream(
 
     if total_bytes == 0:
         dest_path.unlink(missing_ok=True)
-        raise ValidationError(f"{safe_name}: Empty file")
+        raise ValidationError(f"{safe_name}: ไฟล์ว่างเปล่า")
 
     return safe_name, total_bytes, hasher.hexdigest()
 
@@ -130,11 +130,11 @@ def save_temp_pdf(
 
 def get_temp_pdf_path(temp_token: str) -> Path:
     if not _TEMP_TOKEN_RE.match(temp_token or ""):
-        raise ValidationError("Invalid PDF upload token")
+        raise ValidationError("โทเคนอัปโหลด PDF ไม่ถูกต้อง")
     temp_root = _get_temp_root()
     path = _assert_contained(temp_root, temp_root / f"{temp_token}.pdf")
     if not path.is_file():
-        raise NotFoundError("Uploaded PDF draft has expired or was not found")
+        raise NotFoundError("ไฟล์ PDF ที่อัปโหลดไว้หมดอายุหรือไม่พบ")
     return path
 
 
@@ -181,11 +181,11 @@ def store_pdf_upload(stream: BinaryIO, raw_filename: str | None) -> StoredPdfInf
 
 def resolve_stored_pdf_path(storage_key: str) -> Path:
     if not _STORAGE_KEY_RE.match(storage_key or ""):
-        raise NotFoundError("PDF file not found")
+        raise NotFoundError("ไม่พบไฟล์ PDF")
     storage_root = _get_storage_root()
     path = _assert_contained(storage_root, storage_root / storage_key)
     if not path.is_file():
-        raise NotFoundError("PDF file not found on storage")
+        raise NotFoundError("ไม่พบไฟล์ PDF ในพื้นที่จัดเก็บ")
     return path
 
 

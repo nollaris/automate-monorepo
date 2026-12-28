@@ -116,14 +116,14 @@ def ensure_operator_can_access(ref_no: str, current_user: dict[str, Any]) -> Non
         db.is_user_assigned_to_request(ref_no, user_id)
         or request_queries.does_user_cover_request_hospital(ref_no, user_id)
     ):
-        raise AuthorizationError("You are not assigned to this request")
+        raise AuthorizationError("คุณไม่ได้รับมอบหมายให้ดูแลคำขอนี้")
 
 
 def get_authorized_request(ref_no: str, current_user: dict[str, Any]) -> dict[str, Any]:
     """Fetches a request by Ref No and enforces operator assignment access."""
     record = db.get_record_by_ref_no(ref_no)
     if not record:
-        raise NotFoundError(f"Request record not found for Ref No: {ref_no}")
+        raise NotFoundError(f"ไม่พบคำขอ {ref_no}")
     ensure_operator_can_access(ref_no, current_user)
     return record
 
@@ -153,7 +153,7 @@ def update_requester_info(
     """Updates allowlisted requester fields with RBAC, completed-case protection, and masked audit logging."""
     record = get_authorized_request(ref_no, actor)
     if record.get("status") == "completed" and actor.get("role") != "admin":
-        raise AuthorizationError("Only admins can edit a completed request")
+        raise AuthorizationError("เฉพาะผู้ดูแลระบบเท่านั้นที่แก้ไขคำขอที่เสร็จสิ้นแล้วได้")
 
     updates = {
         field_name: getattr(payload, field_name)
@@ -161,11 +161,11 @@ def update_requester_info(
         if field_name in db.REQUESTER_FIELD_TO_COLUMN
     }
     if not updates:
-        raise ValidationError("At least one requester field must be provided")
+        raise ValidationError("กรุณาระบุข้อมูลผู้ขอที่ต้องการแก้ไขอย่างน้อย 1 ช่อง")
 
     updated_record, audit_changes = db.update_requester_fields(ref_no, updates)
     if not updated_record:
-        raise NotFoundError(f"Request record not found for Ref No: {ref_no}")
+        raise NotFoundError(f"ไม่พบคำขอ {ref_no}")
 
     if audit_changes:
         db.record_audit_log(
@@ -188,7 +188,7 @@ def update_requester_info(
 def update_request_status(ref_no: str, actor: dict[str, Any]) -> StatusUpdateData:
     record = get_authorized_request(ref_no, actor)
     if record.get("status") == "completed" and actor.get("role") != "admin":
-        raise AuthorizationError("Only admins can re-open a completed request")
+        raise AuthorizationError("เฉพาะผู้ดูแลระบบเท่านั้นที่เปิดคำขอที่เสร็จสิ้นแล้วใหม่ได้")
     result = db.toggle_request_status_detail(
         ref_no=ref_no,
         actor_user_id=actor.get("id"),
@@ -220,7 +220,7 @@ def update_request_status(ref_no: str, actor: dict[str, Any]) -> StatusUpdateDat
 def delete_request_record(ref_no: str, admin: dict[str, Any]) -> None:
     deleted = db.delete_record_by_ref_no(ref_no)
     if not deleted:
-        raise NotFoundError(f"Request record not found for Ref No: {ref_no}")
+        raise NotFoundError(f"ไม่พบคำขอ {ref_no}")
     db.record_audit_log(
         action="REQUEST_DELETE",
         user_id=admin.get("id"),

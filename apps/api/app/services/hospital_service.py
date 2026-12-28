@@ -19,7 +19,7 @@ def list_hospitals() -> list[HospitalResponse]:
 def get_hospital(hospital_id: int) -> HospitalResponse:
     row = db.get_hospital_by_id(hospital_id)
     if not row:
-        raise NotFoundError("Hospital site not found")
+        raise NotFoundError("ไม่พบโรงพยาบาล")
     return HospitalResponse(**row)
 
 
@@ -106,4 +106,4 @@ def delete_hospital(hospital_id: int, actor: dict[str, Any]) -> str:
         },
         status="success",
     )
-    return f"Hospital site '{deleted['code']}' deleted successfully"
+    return f"ลบโรงพยาบาล '{deleted['code']}' สำเร็จ"

@@ -59,7 +59,7 @@ def _enforce_rate_limit(scope: str, subject: str, max_calls: int, win: float) ->
     if retry_after is not None:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail="Too many requests. Please slow down and try again shortly.",
+            detail="ส่งคำขอถี่เกินไป กรุณารอสักครู่แล้วลองใหม่",
             headers={"Retry-After": str(max(1, math.ceil(retry_after)))},
         )
 

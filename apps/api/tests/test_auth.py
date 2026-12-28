@@ -73,7 +73,7 @@ def test_refresh_token_missing_fails():
     body = res.json()
     assert body["success"] is False
     assert body["error"]["code"] == "UNAUTHORIZED"
-    assert "Refresh token not found" in body["error"]["message"]
+    assert "ไม่พบโทเคนต่ออายุ" in body["error"]["message"]
 
 
 def test_logout_deletes_both_cookies_with_root_path():
@@ -118,7 +118,8 @@ def test_logout_revokes_session_and_blocks_api():
         "/api/v1/auth/me", headers={"Authorization": f"Bearer {access_token}"}
     )
     assert me_after.status_code == 401
-    assert "revoked" in me_after.json()["error"]["message"].lower()
+    assert me_after.json()["error"]["code"] == "UNAUTHORIZED"
+    assert "ยกเลิก" in me_after.json()["error"]["message"]
 
     # Attempt to refresh with that session's refresh token -> MUST be 401
     clean_client = TestClient(app)
@@ -148,7 +149,8 @@ def test_refresh_token_rotation_and_reuse_detection():
     ref_client2 = TestClient(app)
     reuse_res = ref_client2.post("/api/v1/auth/refresh", json={"refresh_token": rt1})
     assert reuse_res.status_code == 401
-    assert "revoked" in reuse_res.json()["error"]["message"].lower()
+    assert reuse_res.json()["error"]["code"] == "UNAUTHORIZED"
+    assert "ยกเลิก" in reuse_res.json()["error"]["message"]
 
     # Verify that entire session was revoked by trying RT2 -> MUST be 401
     ref_client3 = TestClient(app)

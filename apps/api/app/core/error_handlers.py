@@ -36,7 +36,7 @@ async def http_exception_handler(request: Request, exc: HTTPException):
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
     payload = api_error(
         code="VALIDATION_ERROR",
-        message="Invalid input data format",
+        message="รูปแบบข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง",
         details=exc.errors(),
     )
     return JSONResponse(
@@ -58,7 +58,10 @@ async def database_error_handler(request: Request, exc: psycopg.Error):
 
 async def unexpected_error_handler(request: Request, exc: Exception):
     logger.exception("Unhandled error on %s %s", request.method, request.url.path)
-    payload = api_error(code="INTERNAL_SERVER_ERROR", message="Internal server error")
+    payload = api_error(
+        code="INTERNAL_SERVER_ERROR",
+        message="เกิดข้อผิดพลาดภายในระบบ กรุณาลองใหม่อีกครั้ง",
+    )
     return JSONResponse(status_code=500, content=payload)
 
 
