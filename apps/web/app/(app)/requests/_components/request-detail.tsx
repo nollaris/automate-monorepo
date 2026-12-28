@@ -286,7 +286,7 @@ export default function RequestDetailPage({
     initialRecord || null,
   );
   const [copiedField, setCopiedField] = useState<string | null>(null);
-  const [isStatusHistoryOpen, setIsStatusHistoryOpen] = useState(false);
+  const [isStatusHistoryOpen, setIsStatusHistoryOpen] = useState(true);
   const [username, setUsername] = useState<string>("");
   const [isUsernameCustomized, setIsUsernameCustomized] = useState(false);
   const [password, setPassword] = useState<string>("");
