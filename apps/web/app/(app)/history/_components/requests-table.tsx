@@ -446,6 +446,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
               <DataTableViewOptions
                 table={table}
                 columnLabels={REQUEST_COLUMN_LABELS}
+                label="คอลัมน์"
               />
             </>
           }

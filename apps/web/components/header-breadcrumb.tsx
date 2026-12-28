@@ -65,7 +65,7 @@ export function HeaderBreadcrumb() {
 
   if (isTopLevel && lastItem) {
     return (
-      <Breadcrumb className="min-w-0">
+      <Breadcrumb className="min-w-0" aria-label="เส้นทางนำทาง">
         <BreadcrumbList className="flex-nowrap">
           <BreadcrumbItem className="min-w-0">
             <BreadcrumbPage className="whitespace-nowrap">
@@ -132,7 +132,10 @@ export function HeaderBreadcrumb() {
       )}
 
       {/* Desktop: full breadcrumb with ellipsis dropdown when > 3 levels */}
-      <Breadcrumb className="hidden min-w-0 md:flex">
+      <Breadcrumb
+        className="hidden min-w-0 md:flex"
+        aria-label="เส้นทางนำทาง"
+      >
         <BreadcrumbList className="flex-nowrap">
           {shouldCollapse && firstItem && (
             <>

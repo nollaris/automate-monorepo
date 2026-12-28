@@ -422,6 +422,7 @@ export default function UsersPage({
                 <DataTableViewOptions
                   table={table}
                   columnLabels={USER_COLUMN_LABELS}
+                  label="คอลัมน์"
                 />
               }
             >

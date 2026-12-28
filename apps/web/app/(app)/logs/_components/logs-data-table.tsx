@@ -239,6 +239,7 @@ export function LogsDataTable({
                 <DataTableViewOptions
                   table={table}
                   columnLabels={LOG_COLUMN_LABELS}
+                  label="คอลัมน์"
                 />
               }
             >

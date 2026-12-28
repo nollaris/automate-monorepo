@@ -184,6 +184,7 @@ export const UrgentTable: React.FC<UrgentTableProps> = ({
               <DataTableViewOptions
                 table={table}
                 columnLabels={URGENT_COLUMN_LABELS}
+                label="คอลัมน์"
               />
             </>
           }
