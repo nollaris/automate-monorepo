@@ -35,12 +35,12 @@ def _write_validated_pdf(
     """
     safe_name = _sanitize_pdf_filename(upload.filename)
     if not safe_name.lower().endswith(".pdf"):
-        return None, safe_name, f"{safe_name}: รองรับเฉพาะไฟล์ .pdf"
+        return None, safe_name, f"{safe_name}: Not a valid PDF file (.pdf required)"
 
     resolved_dir = tmpdir_path.resolve()
     saved_path = (resolved_dir / f"{index}_{safe_name}").resolve()
     if not saved_path.is_relative_to(resolved_dir):
-        return None, safe_name, f"{safe_name}: ชื่อไฟล์ไม่ถูกต้อง"
+        return None, safe_name, f"{safe_name}: Invalid filename"
 
     total_bytes = 0
     header_checked = False
@@ -52,18 +52,18 @@ def _write_validated_pdf(
             if not header_checked:
                 header_checked = True
                 if not chunk.startswith(b"%PDF-"):
-                    return None, safe_name, f"{safe_name}: ไฟล์ PDF ไม่ถูกต้องหรือเสียหาย"
+                    return None, safe_name, f"{safe_name}: Invalid PDF file signature"
             total_bytes += len(chunk)
             if total_bytes > MAX_UPLOAD_FILE_BYTES:
                 return (
                     None,
                     safe_name,
-                    f"{safe_name}: ขนาดไฟล์เกิน {MAX_UPLOAD_FILE_BYTES // (1024 * 1024)} MB",
+                    f"{safe_name}: File exceeds maximum size limit ({MAX_UPLOAD_FILE_BYTES // (1024 * 1024)} MB)",
                 )
             buffer.write(chunk)
 
     if total_bytes == 0:
-        return None, safe_name, f"{safe_name}: ไฟล์ว่างเปล่า"
+        return None, safe_name, f"{safe_name}: Empty file"
 
     return saved_path, safe_name, None
 
@@ -85,7 +85,7 @@ def upload_pdf(
     if not pdf_files or len(pdf_files) == 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="กรุณาเลือกไฟล์ PDF อย่างน้อย 1 ไฟล์",
+            detail="Please select at least one PDF file",
         )
 
     parsed_records = []
@@ -99,7 +99,7 @@ def upload_pdf(
                 f, tmpdir_path, idx
             )
             if validation_error or saved_path is None:
-                errors.append(validation_error or f"{filename}: ไฟล์ไม่ถูกต้อง")
+                errors.append(validation_error or f"{filename}: Invalid file")
                 continue
 
             try:
@@ -107,10 +107,10 @@ def upload_pdf(
                 ref_no = (record.get("Ref No") or "").strip()
                 if not is_allowed_ref_no(ref_no):
                     display_ref = (
-                        ref_no if ref_no and ref_no != "No Data" else "ไม่มีเลขที่คำขอ"
+                        ref_no if ref_no and ref_no != "No Data" else "No Ref No"
                     )
                     errors.append(
-                        f"{filename}: ข้าม ({display_ref} ไม่ขึ้นต้นด้วย ITU)"
+                        f"{filename}: Skipped ({display_ref} does not start with ITU)"
                     )
                     continue
                 if (
@@ -123,12 +123,12 @@ def upload_pdf(
                     parsed_records.append(record)
                     processed_names.append(filename)
                 else:
-                    errors.append(f"{filename}: ไม่พบข้อมูลแบบฟอร์มที่ใช้งานได้")
+                    errors.append(f"{filename}: Valid form data not detected")
             except Exception as e:
-                errors.append(f"{filename}: ประมวลผลไม่สำเร็จ ({str(e)})")
+                errors.append(f"{filename}: Processing error ({str(e)})")
 
     if not parsed_records:
-        msg = "ไม่สามารถดึงข้อมูลจากไฟล์ที่อัปโหลดได้"
+        msg = "Could not extract valid data from the uploaded file(s)"
         if errors:
             msg += ": " + "; ".join(errors)
         raise HTTPException(

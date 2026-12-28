@@ -78,7 +78,7 @@ def get_audit_log(
     if not log:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"ไม่พบบันทึกการใช้งานรหัส {log_id}",
+            detail=f"Audit log not found for ID: {log_id}",
         )
     return api_success(data=AuditLogItem(**log))
 
@@ -109,8 +109,8 @@ def clear_logs(
     )
 
     msg = (
-        f"ล้างบันทึกที่เก่ากว่า {older_than_days} วัน จำนวน {deleted_count} รายการแล้ว"
+        f"Cleared {deleted_count} logs older than {older_than_days} days"
         if older_than_days
-        else f"ล้างบันทึกการใช้งานทั้งหมด {deleted_count} รายการแล้ว"
+        else f"All {deleted_count} audit logs cleared successfully"
     )
     return api_success(data=MessageData(message=msg))

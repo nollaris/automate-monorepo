@@ -32,7 +32,7 @@ def _ensure_access(urgent_id: int, user: dict[str, Any]) -> None:
         urgent_id, int(user["id"]), str(user.get("role", ""))
     ):
         raise AuthorizationError(
-            "คุณไม่มีสิทธิ์เข้าถึงงานเร่งด่วนนี้"
+            "You do not have permission to access this urgent request"
         )
 
 
@@ -40,7 +40,7 @@ def _ensure_write_access(urgent_id: int, user: dict[str, Any]) -> None:
     role = str(user.get("role", ""))
     if role not in ("admin", "operator"):
         raise AuthorizationError(
-            "คุณไม่มีสิทธิ์แก้ไขงานเร่งด่วนนี้"
+            "You do not have permission to modify this urgent request"
         )
     _ensure_access(urgent_id, user)
 
@@ -196,7 +196,7 @@ def create_urgent(
 def get_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
     item = urgent_db.get_urgent_request_by_id(urgent_id)
     if not item:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_access(urgent_id, user)
     return item
 
@@ -237,12 +237,12 @@ def update_urgent(
 ) -> dict[str, Any]:
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_write_access(urgent_id, user)
 
     updated = urgent_db.update_urgent_request(urgent_id, payload)
     if not updated:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
 
     _audit(
         "URGENT_UPDATE",
@@ -258,20 +258,20 @@ def change_status(
 ) -> dict[str, Any]:
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_write_access(urgent_id, user)
 
     if existing["status"] == "completed" and new_status != "completed":
         if str(user.get("role", "")) != "admin":
             raise AuthorizationError(
-                "เฉพาะผู้ดูแลระบบเท่านั้นที่เปิดงานเร่งด่วนที่เสร็จสิ้นแล้วใหม่ได้"
+                "Only administrators can reopen a completed urgent request"
             )
 
     updated, old_status = urgent_db.update_urgent_status(
         urgent_id, new_status, int(user["id"]) if user.get("id") is not None else None
     )
     if not updated:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
 
     _audit(
         "URGENT_STATUS_CHANGE",
@@ -294,7 +294,7 @@ def upload_pdf_for_urgent(
 ) -> dict[str, Any]:
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_write_access(urgent_id, user)
 
     stored = pdf_storage.store_pdf_upload(stream, raw_filename)
@@ -307,7 +307,7 @@ def upload_pdf_for_urgent(
     )
     if not updated:
         pdf_storage.delete_pdf_file(stored.storage_key)
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
 
     if old_key and old_key != stored.storage_key:
         pdf_storage.delete_pdf_file(old_key)
@@ -330,15 +330,15 @@ def get_pdf_for_download(
 ) -> tuple[Path, str]:
     role = str(user.get("role", ""))
     if role not in ("admin", "operator"):
-        raise AuthorizationError("คุณไม่มีสิทธิ์ดาวน์โหลดไฟล์ PDF ของงานเร่งด่วน")
+        raise AuthorizationError("You do not have permission to download urgent PDFs")
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_access(urgent_id, user)
 
     meta = urgent_db.get_urgent_pdf_metadata(urgent_id)
     if not meta:
-        raise NotFoundError("ไม่มีไฟล์ PDF แนบมากับงานเร่งด่วนนี้")
+        raise NotFoundError("No PDF file attached to this urgent request")
     path = pdf_storage.resolve_stored_pdf_path(str(meta["pdf_storage_key"]))
     original_name = pdf_storage.sanitize_pdf_filename(meta.get("pdf_original_name"))
 
@@ -364,7 +364,7 @@ def set_password(
 ) -> dict[str, Any]:
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_write_access(urgent_id, user)
 
     settings = get_settings()
@@ -398,7 +398,7 @@ def set_password(
     )
     updated = urgent_db.get_urgent_request_by_id(urgent_id)
     if not updated:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     return updated
 
 
@@ -407,12 +407,12 @@ def reveal_password(
 ) -> dict[str, Any]:
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_write_access(urgent_id, user)
 
     row = urgent_db.get_urgent_password_ciphertext(urgent_id)
     if not row or not row.get("password_ciphertext"):
-        raise NotFoundError("ไม่มีรหัสผ่านที่บันทึกไว้สำหรับงานเร่งด่วนนี้")
+        raise NotFoundError("No password is stored for this urgent request")
 
     exp = row.get("password_expires_at")
     if exp is not None:
@@ -427,7 +427,7 @@ def reveal_password(
                 urgent_id,
                 {"reason": "expired_on_read"},
             )
-            raise NotFoundError("รหัสผ่านที่บันทึกไว้หมดอายุและถูกลบแล้ว")
+            raise NotFoundError("Stored password has expired and was purged")
 
     try:
         plaintext = decrypt_urgent_password(
@@ -439,7 +439,7 @@ def reveal_password(
         logger.error(
             "Integrity check failed decrypting urgent password (id=%s)", urgent_id
         )
-        raise ValidationError("ไม่สามารถถอดรหัสรหัสผ่านที่บันทึกไว้ได้")
+        raise ValidationError("Unable to decrypt stored password")
 
     action = "URGENT_PASSWORD_COPY" if purpose == "copy" else "URGENT_PASSWORD_VIEW"
     _audit(
@@ -459,7 +459,7 @@ def reveal_password(
 def delete_password(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_write_access(urgent_id, user)
 
     urgent_db.purge_urgent_password(urgent_id)
@@ -471,7 +471,7 @@ def delete_password(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
     )
     updated = urgent_db.get_urgent_request_by_id(urgent_id)
     if not updated:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     return updated
 
 
@@ -480,7 +480,7 @@ def confirm_match(
 ) -> dict[str, Any]:
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_write_access(urgent_id, user)
 
     try:
@@ -506,14 +506,14 @@ def reject_match(
 ) -> dict[str, Any]:
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_write_access(urgent_id, user)
 
     updated = urgent_db.reject_urgent_match_candidate(
         urgent_id, request_id, int(user["id"]) if user.get("id") is not None else None
     )
     if not updated:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
 
     _audit(
         "URGENT_MATCH_REJECTED",
@@ -537,14 +537,14 @@ def check_ref_no(
 def unlink_match(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
     existing = urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
     _ensure_write_access(urgent_id, user)
 
     updated = urgent_db.unlink_urgent_match(
         urgent_id, int(user["id"]) if user.get("id") is not None else None
     )
     if not updated:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
 
     _audit(
         "URGENT_MATCH_UNLINKED",
@@ -561,11 +561,11 @@ def unlink_match(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
 def delete_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
     """Deletes an urgent request permanently (Admin only) and removes any attached PDF."""
     if str(user.get("role", "")) != "admin":
-        raise AuthorizationError("เฉพาะผู้ดูแลระบบเท่านั้นที่ลบงานเร่งด่วนได้")
+        raise AuthorizationError("Only administrators can delete urgent requests")
 
     deleted = urgent_db.delete_urgent_request(urgent_id)
     if not deleted:
-        raise NotFoundError("ไม่พบงานเร่งด่วน")
+        raise NotFoundError("Urgent request not found")
 
     pdf_storage_key = deleted.get("pdf_storage_key")
     if pdf_storage_key:

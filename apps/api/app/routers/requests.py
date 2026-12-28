@@ -148,7 +148,7 @@ def auto_assign_unassigned_requests(
     return api_success(
         data=AutoAssignResultData(
             assigned_requests=assigned_count,
-            message=f"มอบหมายงานอัตโนมัติ {assigned_count} รายการตามโรงพยาบาลที่รับผิดชอบแล้ว",
+            message=f"Auto-assigned {assigned_count} unassigned request(s) based on hospital responsibilities",
         )
     )
 
@@ -164,7 +164,7 @@ def clear_all_requests(
     request_service.clear_all_request_records(admin)
     return api_success(
         data=MessageData(
-            message="ล้างข้อมูลคำขอทั้งหมดสำเร็จ"
+            message="All records in PostgreSQL database cleared successfully"
         )
     )
 
@@ -228,5 +228,5 @@ def delete_request(
     """
     request_service.delete_request_record(ref_no, admin)
     return api_success(
-        data=MessageData(message=f"ลบคำขอ {ref_no} สำเร็จ")
+        data=MessageData(message=f"Deleted record Ref No: {ref_no} successfully")
     )

@@ -72,7 +72,7 @@ def login_user(
             status="failed",
         )
         raise AuthenticationError(
-            "Username หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกปิดใช้งาน"
+            "Invalid username or password, or account is disabled"
         )
 
     session_id = str(uuid.uuid4())
@@ -113,7 +113,7 @@ def login_user(
 def refresh_session_tokens(token: str | None) -> TokenData:
     """Rotates a refresh token with reuse detection and session validation."""
     if not token:
-        raise AuthenticationError("ไม่พบโทเคนต่ออายุ กรุณาเข้าสู่ระบบใหม่")
+        raise AuthenticationError("Refresh token not found. Please sign in again.")
 
     token_data = verify_jwt_token(token, expected_type="refresh")
     user_id = token_data.get("user_id")
@@ -129,19 +129,19 @@ def refresh_session_tokens(token: str | None) -> TokenData:
         if target_sid:
             db.revoke_session(target_sid)
         raise AuthenticationError(
-            "โทเคนต่ออายุไม่ถูกต้องหรือถูกยกเลิก กรุณาเข้าสู่ระบบใหม่"
+            "Invalid or revoked refresh token. Session has been revoked."
         )
 
     session_id = stored_rt["session_id"]
     session = db.get_session(session_id)
     if not session or session.get("status") != "active" or session.get("revoked_at"):
         raise AuthenticationError(
-            "เซสชันถูกยกเลิกหรือหมดอายุ กรุณาเข้าสู่ระบบใหม่"
+            "Session has been revoked or expired. Please sign in again."
         )
 
     user = db.get_user_by_id(user_id)
     if not user or not user.get("is_active"):
-        raise AuthenticationError("บัญชีถูกปิดใช้งานหรือไม่พบผู้ใช้งาน")
+        raise AuthenticationError("Account is disabled or user not found")
 
     new_access_token, new_refresh_token = _issue_token_pair(user, session_id)
     new_rt_id = db.save_refresh_token(
@@ -199,9 +199,9 @@ def change_user_password(
 ) -> None:
     """Validates and updates the current user's password, clearing must_change_password."""
     if len(new_password) < 8:
-        raise ValidationError("รหัสผ่านใหม่ต้องมีอย่างน้อย 8 ตัวอักษร")
+        raise ValidationError("New password must be at least 8 characters long")
     if new_password != confirm_password:
-        raise ValidationError("รหัสผ่านใหม่และยืนยันรหัสผ่านไม่ตรงกัน")
+        raise ValidationError("New password and confirmation password do not match")
 
     db.update_user_password(current_user["id"], new_password, clear_must_change=True)
     db.record_audit_log(

@@ -91,7 +91,7 @@ def get_user(
 ):
     u = db.get_user_by_id(user_id)
     if not u:
-        raise NotFoundError("ไม่พบผู้ใช้งาน")
+        raise NotFoundError("User not found")
     return api_success(
         data=UserResponse(
             id=u["id"],
@@ -136,7 +136,7 @@ def update_user(
         },
         status="success",
     )
-    return api_success(data=MessageData(message="อัปเดตข้อมูลผู้ใช้งานสำเร็จ"))
+    return api_success(data=MessageData(message="User profile updated successfully"))
 
 
 @router.post("/{user_id}/reset-password", response_model=ApiResponse[MessageData])
@@ -152,7 +152,7 @@ def reset_password(
         must_change_password=must_change,
     )
     if not updated:
-        raise NotFoundError("ไม่พบผู้ใช้งาน")
+        raise NotFoundError("User not found")
     db.record_audit_log(
         action="USER_RESET_PASSWORD",
         user_id=admin.get("id"),
@@ -163,14 +163,14 @@ def reset_password(
         details="Admin reset password for user",
         status="success",
     )
-    return api_success(data=MessageData(message="รีเซ็ตรหัสผ่านสำเร็จ"))
+    return api_success(data=MessageData(message="Password reset successfully"))
 
 
 @router.delete("/{user_id}", response_model=ApiResponse[MessageData])
 def delete_user(user_id: int, admin: dict[str, Any] = Depends(require_role("admin"))):
     deleted = db.delete_user(user_id)
     if not deleted:
-        raise NotFoundError("ไม่พบผู้ใช้งานที่ต้องการลบ")
+        raise NotFoundError("User to delete not found")
     db.record_audit_log(
         action="USER_DELETE",
         user_id=admin.get("id"),
@@ -181,4 +181,4 @@ def delete_user(user_id: int, admin: dict[str, Any] = Depends(require_role("admi
         details=f"Admin deleted user ID: {user_id}",
         status="success",
     )
-    return api_success(data=MessageData(message="ลบผู้ใช้งานสำเร็จ"))
+    return api_success(data=MessageData(message="User deleted successfully"))

@@ -155,7 +155,7 @@ def delete_urgent_request(
     deleted = urgent_service.delete_urgent(urgent_id, admin)
     return api_success(
         data=MessageData(
-            message=f"ลบงานเร่งด่วน {deleted['urgent_code']} สำเร็จ"
+            message=f"Deleted urgent request {deleted['urgent_code']} successfully"
         )
     )
 

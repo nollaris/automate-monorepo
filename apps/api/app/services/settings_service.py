@@ -34,7 +34,7 @@ def clear_all_requests(*, actor: dict[str, Any]) -> str:
         details="All request records cleared via Settings",
         status="success",
     )
-    return "ล้างข้อมูลคำขอทั้งหมดสำเร็จ"
+    return "All user requests cleared successfully from database"
 
 
 def clear_audit_logs(*, older_than_days: int | None, actor: dict[str, Any]) -> str:
@@ -53,9 +53,9 @@ def clear_audit_logs(*, older_than_days: int | None, actor: dict[str, Any]) -> s
         status="success",
     )
     return (
-        f"ล้างบันทึกที่เก่ากว่า {older_than_days} วัน จำนวน {deleted} รายการแล้ว"
+        f"Cleared {deleted} logs older than {older_than_days} days"
         if older_than_days
-        else f"ล้างบันทึกการใช้งานทั้งหมด {deleted} รายการแล้ว"
+        else f"All {deleted} audit logs cleared successfully"
     )
 
 
@@ -71,7 +71,7 @@ def clear_sync_history(*, actor: dict[str, Any]) -> str:
         details=f"Cleared {deleted} sync history entries",
         status="success",
     )
-    return f"ล้างประวัติการซิงก์ {deleted} รายการแล้ว"
+    return f"Cleared {deleted} sync history entries successfully"
 
 
 def reset_database(*, actor: dict[str, Any]) -> str:
@@ -87,7 +87,7 @@ def reset_database(*, actor: dict[str, Any]) -> str:
         details="Full database reset executed via Settings",
         status="success",
     )
-    return "รีเซ็ตข้อมูลคำขอและประวัติการซิงก์สำเร็จ"
+    return "Database requests and sync history reset successfully"
 
 
 def get_auto_sync_settings() -> AutoSyncSettingsData:
@@ -106,11 +106,11 @@ def update_auto_sync_settings(
         if payload.enabled:
             if not payload.portal_username.strip():
                 raise ValidationError(
-                    "กรุณากรอก Username ของ Portal เมื่อเปิดซิงก์อัตโนมัติ"
+                    "Portal username is required when auto-sync is enabled"
                 )
             if not has_effective_password:
                 raise ValidationError(
-                    "กรุณากรอกรหัสผ่านของ Portal เมื่อเปิดซิงก์อัตโนมัติ"
+                    "Portal password is required when auto-sync is enabled"
                 )
 
     updated = db.upsert_auto_sync_settings(
@@ -148,7 +148,7 @@ def trigger_auto_sync_now(*, actor: dict[str, Any]) -> dict[str, Any]:
     cfg = db.get_auto_sync_credentials()
     if not cfg or not cfg["portal_username"] or not cfg["portal_password"]:
         raise ValidationError(
-            "กรุณาบันทึก Username และรหัสผ่านของ Portal ก่อนสั่งซิงก์"
+            "Please save portal username and password before triggering sync"
         )
 
     job = job_manager.start(

@@ -123,7 +123,7 @@ class AutomateSession:
         if not self.username or not self.password:
             return (
                 False,
-                "กรุณากรอก Username และรหัสผ่านของ Portal",
+                "Portal username and password are required",
             )
 
         try:
@@ -147,14 +147,14 @@ class AutomateSession:
                     self.is_authenticated = True
                     self.cookies_list = self.get_cookies_list()
                     return True, "Already authenticated"
-                return False, "ไม่พบฟอร์มเข้าสู่ระบบของ Portal"
+                return False, "Could not find login form on page"
 
             token_input = soup.find("input", {"name": "__RequestVerificationToken"})
             return_url_input = soup.find("input", {"name": "ReturnUrl"})
             if not token_input:
                 return (
                     False,
-                    "ไม่สามารถอ่านโทเคนยืนยันจากหน้าเข้าสู่ระบบได้",
+                    "Could not extract __RequestVerificationToken from login page",
                 )
 
             verification_token = token_input.get("value", "")
@@ -193,7 +193,7 @@ class AutomateSession:
                 "Invalid username or password" in login_res.text
                 or "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง" in login_res.text
             ):
-                return False, "Username หรือรหัสผ่านของ Portal ไม่ถูกต้อง"
+                return False, "Invalid username or password"
 
             if not oidc_completed:
                 post_soup = BeautifulSoup(login_res.text, "html.parser")
@@ -202,14 +202,11 @@ class AutomateSession:
                 )
                 err_text = err_el.get_text(" ", strip=True) if err_el else ""
                 if err_text:
-                    return (
-                        False,
-                        f"Username หรือรหัสผ่านของ Portal ไม่ถูกต้อง ({err_text})",
-                    )
+                    return False, f"Invalid username or password ({err_text})"
                 if self._is_login_response(login_res):
                     return (
                         False,
-                        "Username หรือรหัสผ่านของ Portal ไม่ถูกต้อง",
+                        "Invalid username or password (portal remained on login page)",
                     )
 
             self.is_authenticated = True
@@ -217,7 +214,7 @@ class AutomateSession:
 
         except Exception as e:
             logger.exception("Error during Paolo login")
-            return False, f"เข้าสู่ระบบ Portal ไม่สำเร็จ: {str(e)}"
+            return False, f"Login error: {str(e)}"
 
     def login(self) -> tuple[bool, str]:
         """Authenticates against the default portal base_url."""
@@ -254,7 +251,7 @@ class AutomateSession:
         if retry_auth and (res.status_code == 401 or self._is_login_response(res)):
             logged_in, msg = self.login_at(url)
             if not logged_in:
-                raise RuntimeError(f"เข้าสู่ระบบ Portal ไม่สำเร็จ ({url}): {msg}")
+                raise RuntimeError(f"Portal login failed for {url}: {msg}")
             return self.fetch_html(
                 url,
                 referer=referer,

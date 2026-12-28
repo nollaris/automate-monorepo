@@ -6,7 +6,7 @@ class AppError(Exception):
 
     status_code: int = 500
     error_code: str = "INTERNAL_SERVER_ERROR"
-    default_message: str = "เกิดข้อผิดพลาดภายในระบบ กรุณาลองใหม่อีกครั้ง"
+    default_message: str = "Internal server error"
 
     def __init__(self, message: str | None = None, *, details: object | None = None):
         self.message = message or self.default_message
@@ -19,25 +19,25 @@ class ValidationError(AppError, ValueError):
 
     status_code = 400
     error_code = "BAD_REQUEST"
-    default_message = "คำขอไม่ถูกต้อง"
+    default_message = "Invalid request"
 
 
 class AuthenticationError(AppError):
     status_code = 401
     error_code = "UNAUTHORIZED"
-    default_message = "กรุณาเข้าสู่ระบบ"
+    default_message = "Authentication required"
 
 
 class AuthorizationError(AppError):
     status_code = 403
     error_code = "FORBIDDEN"
-    default_message = "คุณไม่มีสิทธิ์ทำรายการนี้"
+    default_message = "You do not have permission to perform this action"
 
 
 class NotFoundError(AppError):
     status_code = 404
     error_code = "NOT_FOUND"
-    default_message = "ไม่พบข้อมูลที่ต้องการ"
+    default_message = "Resource not found"
 
 
 class ConflictError(AppError):
@@ -45,7 +45,7 @@ class ConflictError(AppError):
 
     status_code = 409
     error_code = "CONFLICT"
-    default_message = "ไม่สามารถดำเนินการได้เนื่องจากสถานะไม่สอดคล้อง"
+    default_message = "Operation conflicts with current state"
 
 
 class TooManyRequestsError(AppError):
@@ -53,7 +53,7 @@ class TooManyRequestsError(AppError):
 
     status_code = 429
     error_code = "TOO_MANY_REQUESTS"
-    default_message = "ส่งคำขอถี่เกินไป กรุณารอสักครู่"
+    default_message = "Too many requests"
 
 
 class ExternalServiceError(AppError):
@@ -61,7 +61,7 @@ class ExternalServiceError(AppError):
 
     status_code = 502
     error_code = "EXTERNAL_SERVICE_ERROR"
-    default_message = "บริการภายนอกขัดข้อง กรุณาลองใหม่อีกครั้ง"
+    default_message = "External service error"
 
 
 class DatabaseOperationError(AppError):
@@ -69,4 +69,4 @@ class DatabaseOperationError(AppError):
 
     status_code = 500
     error_code = "INTERNAL_SERVER_ERROR"
-    default_message = "ไม่สามารถอ่านหรือบันทึกฐานข้อมูลได้"
+    default_message = "Database operation failed"

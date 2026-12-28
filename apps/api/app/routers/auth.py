@@ -135,7 +135,7 @@ def logout(
         refresh_token=refresh_token,
     )
     _clear_auth_cookies(request, response)
-    return api_success(data=MessageData(message="ออกจากระบบสำเร็จ"))
+    return api_success(data=MessageData(message="Successfully signed out"))
 
 
 @router.get("/me", response_model=ApiResponse[UserInfo])
@@ -151,4 +151,4 @@ def change_password(
     auth_service.change_user_password(
         current_user, payload.new_password, payload.confirm_password
     )
-    return api_success(data=MessageData(message="เปลี่ยนรหัสผ่านสำเร็จ"))
+    return api_success(data=MessageData(message="Password changed successfully"))

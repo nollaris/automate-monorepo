@@ -16,7 +16,7 @@ def start_sync_job(
 ) -> dict[str, Any]:
     """Validates sync parameters, starts a background job for all portals, and logs the event."""
     if not username.strip() or not password:
-        raise ValidationError("กรุณากรอก Username และรหัสผ่านของ Portal")
+        raise ValidationError("Portal username and password are required")
 
     effective_scope = "all"
     job = job_manager.start(
@@ -42,7 +42,7 @@ def cancel_sync_job(job_id: str | None, *, actor: dict[str, Any]) -> dict[str, A
     """Cancels an active sync job and logs the event."""
     job = job_manager.cancel(job_id)
     if not job:
-        raise NotFoundError("ไม่มีงานซิงก์ที่กำลังทำงานให้ยกเลิก")
+        raise NotFoundError("No active sync job to cancel")
     db.record_audit_log(
         action="SYNC_CANCELLED",
         user_id=actor.get("id"),
@@ -63,7 +63,7 @@ def get_sync_history(limit: int = 30) -> list[dict[str, Any]]:
 def get_sync_history_item(job_id: str) -> dict[str, Any]:
     item = db.get_sync_history_item(job_id)
     if not item:
-        raise NotFoundError("ไม่พบประวัติการซิงก์")
+        raise NotFoundError("Sync history record not found")
     return item
 
 
@@ -75,7 +75,7 @@ def get_current_sync_job() -> dict[str, Any] | None:
 def get_sync_job(job_id: str, *, log_offset: int | None = None) -> dict[str, Any]:
     job = job_manager.get(job_id, log_offset=log_offset)
     if not job:
-        raise NotFoundError("ไม่พบงานซิงก์")
+        raise NotFoundError("Sync job not found")
     return job.to_dict(log_offset=log_offset)
 
 

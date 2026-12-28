@@ -47,20 +47,20 @@ def verify_jwt_token(token: str, expected_type: str = "access") -> dict[str, Any
     except jwt.PyJWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="เซสชันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบใหม่",
+            detail="Token has expired or is invalid",
         )
 
     token_type = payload.get("type", "access")
     if token_type != expected_type:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="ประเภทโทเคนไม่ถูกต้อง",
+            detail=f"Invalid token type (expected '{expected_type}')",
         )
 
     if payload.get("user_id") is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="ข้อมูลเซสชันไม่ถูกต้อง",
+            detail="Invalid token payload",
         )
 
     return payload
@@ -80,7 +80,7 @@ def get_current_user(
     if not token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="กรุณาเข้าสู่ระบบ",
+            detail="Authentication required. Please sign in.",
         )
 
     payload = verify_jwt_token(token, expected_type="access")
@@ -96,14 +96,14 @@ def get_current_user(
         ):
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="เซสชันถูกยกเลิกหรือหมดอายุ กรุณาเข้าสู่ระบบใหม่",
+                detail="Session has been revoked or expired. Please sign in again.",
             )
 
     user = db.get_user_by_id(user_id)
     if not user or not user.get("is_active"):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="บัญชีถูกปิดใช้งานหรือไม่พบผู้ใช้งาน",
+            detail="Account is disabled or user not found",
         )
 
     # Attach session id to user context
@@ -120,7 +120,7 @@ def require_role(*allowed_roles: str):
         if user.get("role") not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="คุณไม่มีสิทธิ์ทำรายการนี้",
+                detail="You do not have permission to perform this action",
             )
         return user
 

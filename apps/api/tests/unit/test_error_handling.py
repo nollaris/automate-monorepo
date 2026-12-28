@@ -73,17 +73,12 @@ def test_domain_exceptions_map_to_standard_envelope(monkeypatch):
             "/authz",
             403,
             "FORBIDDEN",
-            "คุณไม่มีสิทธิ์ทำรายการนี้",
+            "You do not have permission to perform this action",
         ),
         ("/not-found", 404, "NOT_FOUND", "Missing item"),
         ("/conflict", 409, "CONFLICT", "Already running"),
         ("/external", 502, "EXTERNAL_SERVICE_ERROR", "Upstream timeout"),
-        (
-            "/db-op-error",
-            500,
-            "INTERNAL_SERVER_ERROR",
-            "ไม่สามารถอ่านหรือบันทึกฐานข้อมูลได้",
-        ),
+        ("/db-op-error", 500, "INTERNAL_SERVER_ERROR", "Database operation failed"),
         ("/http-exc", 404, "NOT_FOUND", "Not here"),
     ]
     for path, status_code, error_code, message in cases:
@@ -101,14 +96,11 @@ def test_internal_database_and_unexpected_errors_do_not_leak_details():
     db_resp = client.get("/db-error")
     assert db_resp.status_code == 500
     assert db_resp.json()["error"]["code"] == "INTERNAL_SERVER_ERROR"
-    assert db_resp.json()["error"]["message"] == "ไม่สามารถอ่านหรือบันทึกฐานข้อมูลได้"
+    assert db_resp.json()["error"]["message"] == "Database operation failed"
     assert "secret-dsn" not in db_resp.text
 
     unexp_resp = client.get("/unexpected")
     assert unexp_resp.status_code == 500
     assert unexp_resp.json()["error"]["code"] == "INTERNAL_SERVER_ERROR"
-    assert (
-        unexp_resp.json()["error"]["message"]
-        == "เกิดข้อผิดพลาดภายในระบบ กรุณาลองใหม่อีกครั้ง"
-    )
+    assert unexp_resp.json()["error"]["message"] == "Internal server error"
     assert "sensitive internal trace" not in unexp_resp.text
