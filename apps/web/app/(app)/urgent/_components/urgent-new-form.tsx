@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
-import { hospitalService } from "@/lib/api/hospitals";
+import { hospitalService, type HospitalSite } from "@/lib/api/hospitals";
 import { urgentService } from "@/lib/api/urgent";
 import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
 import { getListReturnUrl } from "@/lib/list-return-url";
@@ -45,7 +45,11 @@ const ACCOUNT_OPTIONS = [
   { code: "VPN", label: "VPN" },
 ] as const;
 
-export default function UrgentNewForm() {
+export default function UrgentNewForm({
+  initialHospitals,
+}: {
+  initialHospitals?: HospitalSite[];
+} = {}) {
   const { user } = useAuth();
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -75,6 +79,7 @@ export default function UrgentNewForm() {
   const { data: hospitalsData } = useQuery({
     queryKey: hospitalKeys.list(),
     queryFn: () => hospitalService.listHospitals(),
+    initialData: initialHospitals ? { hospitals: initialHospitals } : undefined,
     staleTime: 5 * 60_000,
     enabled: canEdit,
   });

@@ -1,9 +1,7 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import React, { useState } from "react";
 import { SidebarInset, SidebarProvider } from "@repo/ui/components/sidebar";
-import { AppShellSkeleton } from "./app-shell-skeleton";
 import { AppSidebar } from "./app-sidebar";
 import { ForceChangePasswordModal } from "@/components/force-change-password-modal";
 import { SiteHeader } from "./site-header";
@@ -12,33 +10,17 @@ import { useAuth } from "@/providers/auth-provider";
 
 interface AppShellProps {
   children: React.ReactNode;
+  initialSidebarOpen?: boolean;
 }
 
-export function AppShell({ children }: AppShellProps) {
-  const { user, isLoading } = useAuth();
-  const router = useRouter();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+export function AppShell({
+  children,
+  initialSidebarOpen = true,
+}: AppShellProps) {
+  const { user } = useAuth();
+  const [sidebarOpen, setSidebarOpen] = useState(initialSidebarOpen);
 
-  useEffect(() => {
-    const match = document.cookie
-      .split("; ")
-      .find((row) => row.startsWith("sidebar_state="));
-    if (match) {
-      setSidebarOpen(match.split("=")[1] !== "false");
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!isLoading && !user) {
-      router.replace("/login");
-    }
-  }, [user, isLoading, router]);
-
-  if (isLoading || !user) {
-    return <AppShellSkeleton sidebarOpen={sidebarOpen} />;
-  }
-
-  const mustChangePassword = Boolean(user.must_change_password);
+  const mustChangePassword = Boolean(user?.must_change_password);
 
   return (
     <>

@@ -3,8 +3,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
-import { settingsService } from "@/lib/api/settings";
-import { syncService, type SyncJob } from "@/lib/api/sync";
+import { settingsService, type AutoSyncSettings } from "@/lib/api/settings";
+import {
+  syncService,
+  type SyncHistoryItem,
+  type SyncJob,
+} from "@/lib/api/sync";
 import { requestKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
@@ -21,7 +25,17 @@ import {
 } from "./sync-stage-stepper";
 import { SyncSummaryCards } from "./sync-summary-cards";
 
-export default function SyncPage() {
+interface PortalSyncProps {
+  initialAutoSync?: AutoSyncSettings;
+  initialCurrentJob?: SyncJob | null;
+  initialHistory?: SyncHistoryItem[];
+}
+
+export default function SyncPage({
+  initialAutoSync,
+  initialCurrentJob,
+  initialHistory,
+}: PortalSyncProps = {}) {
   const { user } = useAuth();
   const canSync = user?.role === "admin";
   const queryClient = useQueryClient();
@@ -37,18 +51,21 @@ export default function SyncPage() {
   const autoSyncQuery = useQuery({
     queryKey: settingsKeys.autoSync(),
     queryFn: () => settingsService.getAutoSyncSettings(),
+    initialData: initialAutoSync,
     enabled: canSync,
   });
 
   const currentJobQuery = useQuery({
     queryKey: syncKeys.current(),
     queryFn: ({ signal }) => syncService.getCurrentJob(signal),
+    initialData: initialCurrentJob,
     enabled: canSync,
   });
 
   const historyQuery = useQuery({
     queryKey: syncKeys.history(30),
     queryFn: () => syncService.getHistory(30),
+    initialData: initialHistory,
     enabled: canSync,
   });
 

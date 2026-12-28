@@ -10,7 +10,7 @@ import React, {
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
-import { auditService } from "@/lib/api/audit";
+import { auditService, type AuditLogResponse } from "@/lib/api/audit";
 import { logKeys } from "@/lib/query-keys";
 import { useDebounce } from "use-debounce";
 import {
@@ -67,22 +67,38 @@ function buildLogsSearchParams(options: {
   return params;
 }
 
-export function LogsDataTable() {
+interface LogsDataTableProps {
+  initialData?: AuditLogResponse;
+  initialFilters?: {
+    page: number;
+    limit: number;
+    search?: string;
+    action?: string;
+  };
+}
+
+export function LogsDataTable({
+  initialData,
+  initialFilters,
+}: LogsDataTableProps = {}) {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const canViewLogs = user?.role === "admin" || user?.role === "audit";
 
-  const [page, setPage] = useState(() =>
-    parsePositiveIntParam(searchParams.get("page"), 1),
+  const [page, setPage] = useState(
+    () => initialFilters?.page ?? parsePositiveIntParam(searchParams.get("page"), 1),
   );
   const [limit, setLimit] = useState(() => {
+    if (initialFilters?.limit) return initialFilters.limit;
     const parsed = Number(searchParams.get("limit"));
     return (VALID_LIMITS as readonly number[]).includes(parsed) ? parsed : 20;
   });
 
-  const [search, setSearch] = useState(() => readSearchParam(searchParams));
+  const [search, setSearch] = useState(
+    () => initialFilters?.search ?? readSearchParam(searchParams),
+  );
   const [selectedAction, setSelectedAction] = useState(
-    () => searchParams.get("action") ?? "",
+    () => initialFilters?.action ?? searchParams.get("action") ?? "",
   );
 
   const [debouncedSearch] = useDebounce(search, 300);
@@ -119,10 +135,19 @@ export function LogsDataTable() {
     [page, limit, debouncedSearch, selectedAction],
   );
 
+  const matchesInitial =
+    Boolean(initialData) &&
+    Boolean(initialFilters) &&
+    queryParams.page === initialFilters!.page &&
+    queryParams.limit === initialFilters!.limit &&
+    queryParams.search === initialFilters!.search &&
+    queryParams.action === initialFilters!.action;
+
   const { data, isLoading, isFetching, isPlaceholderData, isError, error } =
     useQuery({
       queryKey: logKeys.list(queryParams),
       queryFn: ({ signal }) => auditService.getLogs(queryParams, signal),
+      initialData: matchesInitial ? initialData : undefined,
       enabled: canViewLogs,
       placeholderData: keepPreviousData,
       refetchOnWindowFocus: false,

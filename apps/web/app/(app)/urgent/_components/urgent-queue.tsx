@@ -18,9 +18,13 @@ import {
 } from "@/lib/url-state";
 import { saveListReturnUrl } from "@/lib/list-return-url";
 import { useAuth } from "@/providers/auth-provider";
-import { requestService } from "@/lib/api/requests";
+import {
+  requestService,
+  type RequestFilterOptionsResponse,
+} from "@/lib/api/requests";
 import {
   urgentService,
+  type UrgentListResponse,
   type UrgentMatchStatus,
   type UrgentRequestItem,
   type UrgentStatus,
@@ -89,7 +93,25 @@ function buildUrgentSearchParams(options: {
   return params;
 }
 
-export default function UrgentQueue() {
+export interface UrgentQueueProps {
+  initialData?: UrgentListResponse;
+  initialFilters?: RequestFilterOptionsResponse;
+  initialParams?: {
+    page: number;
+    limit: number;
+    q: string;
+    status: string;
+    match_status: string;
+    hospital: string;
+    assignee?: string;
+  };
+}
+
+export default function UrgentQueue({
+  initialData,
+  initialFilters,
+  initialParams,
+}: UrgentQueueProps = {}) {
   const { user } = useAuth();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -185,10 +207,22 @@ export default function UrgentQueue() {
     ],
   );
 
+  const matchesInitialList =
+    Boolean(initialData) &&
+    Boolean(initialParams) &&
+    queryParams.page === initialParams!.page &&
+    queryParams.limit === initialParams!.limit &&
+    queryParams.q === initialParams!.q &&
+    queryParams.status === initialParams!.status &&
+    queryParams.match_status === initialParams!.match_status &&
+    queryParams.hospital === initialParams!.hospital &&
+    queryParams.assignee === initialParams!.assignee;
+
   const { data, isLoading, isFetching, isPlaceholderData, isError, error } =
     useQuery({
       queryKey: urgentKeys.list(queryParams),
       queryFn: ({ signal }) => urgentService.list({ ...queryParams, signal }),
+      initialData: matchesInitialList ? initialData : undefined,
       placeholderData: keepPreviousData,
       staleTime: 20_000,
       refetchOnWindowFocus: true,
@@ -199,6 +233,7 @@ export default function UrgentQueue() {
   const { data: filterOptions } = useQuery({
     queryKey: requestKeys.filters(),
     queryFn: ({ signal }) => requestService.getFilterOptions(signal),
+    initialData: initialFilters,
     staleTime: 5 * 60_000,
   });
 

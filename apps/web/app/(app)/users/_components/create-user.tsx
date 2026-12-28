@@ -7,7 +7,10 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
-import { requestService } from "@/lib/api/requests";
+import {
+  requestService,
+  type RequestFilterOptionsResponse,
+} from "@/lib/api/requests";
 import { userService } from "@/lib/api/users";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import { getListReturnUrl } from "@/lib/list-return-url";
@@ -60,7 +63,13 @@ import {
 
 type UserRole = CreateUserFormValues["role"];
 
-export default function CreateUserPage() {
+interface CreateUserProps {
+  initialFilters?: RequestFilterOptionsResponse;
+}
+
+export default function CreateUserPage({
+  initialFilters,
+}: CreateUserProps = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
@@ -78,6 +87,7 @@ export default function CreateUserPage() {
   const filtersQuery = useQuery({
     queryKey: requestKeys.filters(),
     queryFn: () => requestService.getFilterOptions(),
+    initialData: initialFilters,
     enabled: isAdmin,
   });
 

@@ -3,7 +3,11 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
-import { settingsService } from "@/lib/api/settings";
+import {
+  settingsService,
+  type DatabaseStats,
+  type LogRetentionSettings,
+} from "@/lib/api/settings";
 import { logKeys, requestKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
 import { cn } from "@repo/ui/lib/utils";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
@@ -39,7 +43,15 @@ import {
   Users,
 } from "lucide-react";
 
-export default function SettingsPage() {
+interface SettingsContentProps {
+  initialStats?: DatabaseStats;
+  initialRetention?: LogRetentionSettings;
+}
+
+export default function SettingsPage({
+  initialStats,
+  initialRetention,
+}: SettingsContentProps = {}) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const queryClient = useQueryClient();
@@ -56,6 +68,7 @@ export default function SettingsPage() {
   const statsQuery = useQuery({
     queryKey: settingsKeys.dbStats(),
     queryFn: () => settingsService.getDbStats(),
+    initialData: initialStats,
     enabled: isAdmin,
   });
 
@@ -200,6 +213,7 @@ export default function SettingsPage() {
         {isAdmin && (
           <LogRetentionCard
             stats={stats}
+            initialRetention={initialRetention}
             onSuccess={(msg) => setActionSuccess(msg)}
             onError={(msg) => setActionError(msg)}
           />

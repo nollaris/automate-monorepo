@@ -15,11 +15,13 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
-  children,
-}) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+export const AuthProvider: React.FC<{
+  children: React.ReactNode;
+  initialUser?: User | null;
+}> = ({ children, initialUser }) => {
+  const hasInitialUser = initialUser !== undefined;
+  const [user, setUser] = useState<User | null>(initialUser ?? null);
+  const [isLoading, setIsLoading] = useState<boolean>(!hasInitialUser);
 
   // Clean up any legacy localStorage auth keys on mount
   useEffect(() => {
@@ -52,7 +54,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   };
 
   useEffect(() => {
-    refreshUser();
+    if (!hasInitialUser) {
+      refreshUser();
+    }
 
     // Listen to session expiry events triggered by failed refresh in authFetch
     const handleAuthExpired = () => {
@@ -70,7 +74,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     return () => {
       window.removeEventListener("auth:expired", handleAuthExpired);
     };
-  }, []);
+  }, [hasInitialUser]);
 
   // Proactive token refresh timer (every 4 minutes, since access token expires in 5 minutes)
   useEffect(() => {

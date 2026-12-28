@@ -263,6 +263,7 @@ function CopyableInputField({
 export interface RequestDetailViewProps {
   refNoOverride?: string;
   initialRecord?: RequestRecord | null;
+  initialAuditTrails?: RequestAuditTrailItem[];
   onStatusUpdated?: (refNo: string, newStatus: "pending" | "completed") => void;
   isInline?: boolean;
 }
@@ -270,6 +271,7 @@ export interface RequestDetailViewProps {
 export default function RequestDetailPage({
   refNoOverride,
   initialRecord,
+  initialAuditTrails,
   onStatusUpdated,
   isInline = false,
 }: RequestDetailViewProps = {}) {
@@ -328,6 +330,7 @@ export default function RequestDetailPage({
     queryKey: requestKeys.auditTrails(targetAuditRef),
     queryFn: ({ signal }) =>
       requestService.getAuditTrails(targetAuditRef, signal),
+    initialData: initialAuditTrails,
     enabled: !!targetAuditRef,
     refetchOnWindowFocus: false,
     refetchInterval: false,

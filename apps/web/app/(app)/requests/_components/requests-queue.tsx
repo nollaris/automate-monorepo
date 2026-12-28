@@ -9,7 +9,11 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
-import { requestService } from "@/lib/api/requests";
+import {
+  requestService,
+  type RequestFilterOptionsResponse,
+  type RequestsSummaryResponse,
+} from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
 import { useDebounce } from "use-debounce";
 import {
@@ -95,12 +99,43 @@ function buildRequestsSearchParams(options: {
   return params;
 }
 
+export interface RequestsQueueInitialData {
+  records: RequestRecord[];
+  columns: string[];
+  total: number;
+  meta?: {
+    page: number;
+    limit: number;
+    total: number;
+    total_pages: number;
+    columns: string[];
+  };
+}
+
 export interface RequestsQueueProps {
   mode?: "pending" | "history";
+  initialData?: RequestsQueueInitialData;
+  initialSummary?: RequestsSummaryResponse;
+  initialFilters?: RequestFilterOptionsResponse;
+  initialParams?: {
+    page: number;
+    limit: number;
+    q: string;
+    status: "pending" | "completed";
+    scope: RequestScopeFilter;
+    hospital: string;
+    assignee?: string;
+    sortBy: string;
+    order: "asc" | "desc";
+  };
 }
 
 export default function RequestsPage({
   mode = "pending",
+  initialData,
+  initialSummary,
+  initialFilters,
+  initialParams,
 }: RequestsQueueProps = {}) {
   const isHistory = mode === "history";
   const fixedStatus: "pending" | "completed" = isHistory
@@ -219,6 +254,19 @@ export default function RequestsPage({
     [queryParams],
   );
 
+  const matchesInitialList =
+    Boolean(initialData) &&
+    Boolean(initialParams) &&
+    queryParams.page === initialParams!.page &&
+    queryParams.limit === initialParams!.limit &&
+    queryParams.q === initialParams!.q &&
+    queryParams.status === initialParams!.status &&
+    queryParams.scope === initialParams!.scope &&
+    queryParams.hospital === initialParams!.hospital &&
+    queryParams.assignee === initialParams!.assignee &&
+    queryParams.sortBy === initialParams!.sortBy &&
+    queryParams.order === initialParams!.order;
+
   const { data, isLoading, isFetching, isPlaceholderData, isError, error } =
     useQuery({
       queryKey: listQueryKey,
@@ -227,6 +275,7 @@ export default function RequestsPage({
           ...queryParams,
           signal,
         }),
+      initialData: matchesInitialList ? initialData : undefined,
       placeholderData: keepPreviousData,
       staleTime: 20_000,
       refetchOnWindowFocus: true,
@@ -244,6 +293,14 @@ export default function RequestsPage({
     [debouncedSearch, fixedStatus, hospitalFilter, isOperator, assigneeFilter],
   );
 
+  const matchesInitialSummary =
+    Boolean(initialSummary) &&
+    Boolean(initialParams) &&
+    summaryParams.q === initialParams!.q &&
+    summaryParams.status === initialParams!.status &&
+    summaryParams.hospital === initialParams!.hospital &&
+    summaryParams.assignee === initialParams!.assignee;
+
   const { data: summaryData } = useQuery({
     queryKey: requestKeys.summary(summaryParams),
     queryFn: ({ signal }) =>
@@ -251,6 +308,7 @@ export default function RequestsPage({
         ...summaryParams,
         signal,
       }),
+    initialData: matchesInitialSummary ? initialSummary : undefined,
     placeholderData: keepPreviousData,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
@@ -259,6 +317,7 @@ export default function RequestsPage({
   const { data: filterOptions } = useQuery({
     queryKey: requestKeys.filters(),
     queryFn: ({ signal }) => requestService.getFilterOptions(signal),
+    initialData: initialFilters,
     staleTime: 5 * 60_000,
   });
 

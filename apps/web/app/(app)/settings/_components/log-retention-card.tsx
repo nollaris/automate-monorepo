@@ -19,6 +19,7 @@ import { Switch } from "@repo/ui/components/switch";
 import {
   settingsService,
   type DatabaseStats,
+  type LogRetentionSettings,
   type LogRetentionUpdatePayload,
 } from "@/lib/api/settings";
 import { logKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
@@ -27,6 +28,7 @@ import { Clock, Play, Save, ShieldCheck } from "lucide-react";
 
 interface LogRetentionCardProps {
   stats: DatabaseStats | null;
+  initialRetention?: LogRetentionSettings;
   onSuccess: (message: string) => void;
   onError: (message: string) => void;
 }
@@ -49,15 +51,29 @@ function clampInt(raw: string, min: number, max: number, fallback: number) {
 
 export function LogRetentionCard({
   stats,
+  initialRetention,
   onSuccess,
   onError,
 }: LogRetentionCardProps) {
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<LogRetentionUpdatePayload>(DEFAULT_FORM);
+  const [form, setForm] = useState<LogRetentionUpdatePayload>(() =>
+    initialRetention
+      ? {
+          auto_clear_enabled: initialRetention.auto_clear_enabled,
+          clear_interval_hours: initialRetention.clear_interval_hours,
+          audit_retention_days: initialRetention.audit_retention_days,
+          audit_max_records: initialRetention.audit_max_records,
+          sync_retention_days: initialRetention.sync_retention_days,
+          sync_max_records: initialRetention.sync_max_records,
+          session_retention_days: initialRetention.session_retention_days,
+        }
+      : DEFAULT_FORM,
+  );
 
   const retentionQuery = useQuery({
     queryKey: settingsKeys.logRetention(),
     queryFn: () => settingsService.getLogRetentionSettings(),
+    initialData: initialRetention,
   });
 
   const cfg = retentionQuery.data;

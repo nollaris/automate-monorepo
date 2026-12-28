@@ -11,6 +11,7 @@ import {
   hospitalService,
   type HospitalGroup,
   type HospitalPayload,
+  type HospitalSite,
 } from "@/lib/api/hospitals";
 import { getListReturnUrl } from "@/lib/list-return-url";
 import { hospitalKeys, requestKeys } from "@/lib/query-keys";
@@ -72,7 +73,13 @@ import { HospitalStatusIndicator } from "./hospital-status-indicator";
 import { EditHospitalSkeleton } from "./hospitals-skeleton";
 import { PatternTagInput } from "./pattern-tag-input";
 
-export default function EditHospital() {
+interface EditHospitalProps {
+  initialHospital?: HospitalSite;
+}
+
+export default function EditHospital({
+  initialHospital,
+}: EditHospitalProps = {}) {
   const params = useParams();
   const rawId = (params?.id as string | undefined) ?? "";
   const hospitalId = Number(rawId);
@@ -86,15 +93,23 @@ export default function EditHospital() {
   const [backHref, setBackHref] = useState("/hospitals");
   const [deleteOpen, setDeleteOpen] = useState(false);
 
-  const [code, setCode] = useState("");
-  const [nameTh, setNameTh] = useState("");
-  const [nameEn, setNameEn] = useState("");
-  const [group, setGroup] = useState<HospitalGroup>("phyathai");
-  const [namePatterns, setNamePatterns] = useState<string[]>([]);
-  const [refNoPatterns, setRefNoPatterns] = useState<string[]>([]);
-  const [isActive, setIsActive] = useState(true);
+  const [code, setCode] = useState(initialHospital?.code ?? "");
+  const [nameTh, setNameTh] = useState(initialHospital?.name_th ?? "");
+  const [nameEn, setNameEn] = useState(initialHospital?.name_en ?? "");
+  const [group, setGroup] = useState<HospitalGroup>(
+    initialHospital?.hospital_group ?? "phyathai",
+  );
+  const [namePatterns, setNamePatterns] = useState<string[]>(
+    initialHospital?.name_patterns ?? [],
+  );
+  const [refNoPatterns, setRefNoPatterns] = useState<string[]>(
+    initialHospital?.ref_no_patterns ?? [],
+  );
+  const [isActive, setIsActive] = useState(initialHospital?.is_active ?? true);
   const [formError, setFormError] = useState("");
-  const [hydratedId, setHydratedId] = useState<number | null>(null);
+  const [hydratedId, setHydratedId] = useState<number | null>(
+    initialHospital?.id ?? null,
+  );
 
   useEffect(() => {
     setBackHref(getListReturnUrl("/hospitals"));
@@ -103,6 +118,7 @@ export default function EditHospital() {
   const hospitalQuery = useQuery({
     queryKey: hospitalKeys.detail(rawId),
     queryFn: () => hospitalService.getHospital(hospitalId),
+    initialData: initialHospital,
     enabled: isAdmin && validId,
   });
 

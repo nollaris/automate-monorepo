@@ -108,7 +108,13 @@ function buildUsersSearchParams(options: {
   return params;
 }
 
-export default function UsersPage() {
+interface UsersManagementProps {
+  initialUsers?: User[];
+}
+
+export default function UsersPage({
+  initialUsers,
+}: UsersManagementProps = {}) {
   const { user: currentUser } = useAuth();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -181,6 +187,7 @@ export default function UsersPage() {
   const usersQuery = useQuery({
     queryKey: userKeys.list(),
     queryFn: () => userService.listUsers(),
+    initialData: initialUsers ? { users: initialUsers } : undefined,
   });
 
   const users = usersQuery.data?.users ?? [];

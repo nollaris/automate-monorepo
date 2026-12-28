@@ -1,5 +1,3 @@
-"use client";
-
 import { Separator } from "@repo/ui/components/separator";
 import { SidebarTrigger } from "@repo/ui/components/sidebar";
 import { HeaderBreadcrumb } from "./header-breadcrumb";

@@ -60,7 +60,13 @@ import { OverviewStripSkeleton } from "./hospitals-skeleton";
 type GroupFilter = "all" | HospitalGroup;
 type StatusFilter = "all" | "active" | "inactive";
 
-export default function HospitalsManagement() {
+interface HospitalsManagementProps {
+  initialHospitals?: HospitalSite[];
+}
+
+export default function HospitalsManagement({
+  initialHospitals,
+}: HospitalsManagementProps = {}) {
   const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
 
@@ -78,6 +84,7 @@ export default function HospitalsManagement() {
   const hospitalsQuery = useQuery({
     queryKey: hospitalKeys.list(),
     queryFn: () => hospitalService.listHospitals(),
+    initialData: initialHospitals ? { hospitals: initialHospitals } : undefined,
     enabled: isAdmin,
   });
 

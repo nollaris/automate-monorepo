@@ -8,8 +8,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
 import { useBreadcrumbLabel } from "@/providers/breadcrumb-provider";
-import { requestService } from "@/lib/api/requests";
+import {
+  requestService,
+  type RequestFilterOptionsResponse,
+} from "@/lib/api/requests";
 import { userService } from "@/lib/api/users";
+import type { User } from "@/types/domain";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import { getListReturnUrl } from "@/lib/list-return-url";
 import { updateUserSchema, type UpdateUserFormValues } from "../_lib/user";
@@ -46,7 +50,15 @@ import { ShieldAlert, UserCog } from "lucide-react";
 
 type UserRole = UpdateUserFormValues["role"];
 
-export default function EditUserPage() {
+interface EditUserProps {
+  initialUser?: User;
+  initialFilters?: RequestFilterOptionsResponse;
+}
+
+export default function EditUserPage({
+  initialUser,
+  initialFilters,
+}: EditUserProps = {}) {
   const params = useParams();
   const id = (params?.id as string | undefined) ?? "";
   const router = useRouter();
@@ -64,6 +76,7 @@ export default function EditUserPage() {
   const userQuery = useQuery({
     queryKey: userKeys.detail(id),
     queryFn: () => userService.getUser(id),
+    initialData: initialUser,
     enabled: isAdmin && Boolean(id),
   });
 
@@ -73,6 +86,7 @@ export default function EditUserPage() {
       requestService
         .getFilterOptions()
         .catch(() => ({ hospitals: [], scopes: [] })),
+    initialData: initialFilters,
     enabled: isAdmin,
   });
 

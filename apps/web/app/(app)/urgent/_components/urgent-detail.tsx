@@ -51,7 +51,11 @@ const INITIAL_EDIT_FORM: UrgentEditFormState = {
   accountCodes: [],
 };
 
-export default function UrgentDetail() {
+export default function UrgentDetail({
+  initialItem,
+}: {
+  initialItem?: UrgentRequestItem;
+} = {}) {
   const params = useParams<{ id: string }>();
   const urgentId = Number(params.id);
   const { user } = useAuth();
@@ -187,6 +191,7 @@ export default function UrgentDetail() {
   } = useQuery({
     queryKey: urgentKeys.detail(urgentId),
     queryFn: ({ signal }) => urgentService.getById(urgentId, signal),
+    initialData: initialItem,
     enabled: Number.isFinite(urgentId) && urgentId > 0,
   });
 

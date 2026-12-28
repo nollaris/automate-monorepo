@@ -44,9 +44,27 @@ export interface ServerFetchResult<T> {
   status: number;
 }
 
-export async function serverApiFetch<T>(
-  path: string,
-): Promise<ServerFetchResult<T>> {
+export interface ServerEnvelopeResult<T, M = Record<string, unknown>> {
+  data: T | null;
+  meta: M | null;
+  error: string | null;
+  status: number;
+}
+
+export function buildServerQueryString(
+  params: Record<string, string | number | boolean | null | undefined>,
+): string {
+  const qs = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") {
+      qs.set(key, String(value));
+    }
+  }
+  const str = qs.toString();
+  return str ? `?${str}` : "";
+}
+
+async function fetchWithRefresh(path: string): Promise<Response> {
   const cookieStore = await cookies();
   const cookieEntries = cookieStore.getAll().map((c) => ({
     name: c.name,
@@ -67,43 +85,48 @@ export async function serverApiFetch<T>(
       signal: AbortSignal.timeout(15_000),
     });
 
-  try {
-    let res = await doFetch(cookieHeader);
+  let res = await doFetch(cookieHeader);
 
-    if (
-      res.status === 401 &&
-      cookieEntries.some((c) => c.name === "refresh_token")
-    ) {
-      try {
-        const refreshRes = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(cookieHeader ? { Cookie: cookieHeader } : {}),
-          },
-          cache: "no-store",
-          signal: AbortSignal.timeout(10_000),
-        });
+  if (
+    res.status === 401 &&
+    cookieEntries.some((c) => c.name === "refresh_token")
+  ) {
+    try {
+      const refreshRes = await fetch(`${baseUrl}/api/v1/auth/refresh`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(cookieHeader ? { Cookie: cookieHeader } : {}),
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      });
 
-        if (refreshRes.ok) {
-          const setCookies = refreshRes.headers.getSetCookie();
-          const updatedCookieHeader = mergeSetCookies(
-            cookieEntries,
-            setCookies,
-          );
-          res = await doFetch(updatedCookieHeader);
-        }
-      } catch {
-        // Fall through with original 401 response
+      if (refreshRes.ok) {
+        const setCookies = refreshRes.headers.getSetCookie();
+        const updatedCookieHeader = mergeSetCookies(cookieEntries, setCookies);
+        res = await doFetch(updatedCookieHeader);
       }
+    } catch {
+      // Fall through with original 401 response
     }
+  }
 
+  return res;
+}
+
+export async function serverApiFetchEnvelope<T, M = Record<string, unknown>>(
+  path: string,
+): Promise<ServerEnvelopeResult<T, M>> {
+  try {
+    const res = await fetchWithRefresh(path);
     const payload = (await res.json().catch(() => null)) as
-      ({ data?: T } & Record<string, unknown>) | null;
+      ({ data?: T; meta?: M } & Record<string, unknown>) | null;
 
     if (!res.ok) {
       return {
         data: null,
+        meta: null,
         error: extractErrorMessage(payload, `Request failed (${res.status})`),
         status: res.status,
       };
@@ -114,16 +137,34 @@ export async function serverApiFetch<T>(
         ? (payload.data ?? null)
         : (payload as T | null);
 
+    const resolvedMeta =
+      payload && typeof payload === "object" && "meta" in payload
+        ? (payload.meta ?? null)
+        : null;
+
     return {
       data: resolvedData ?? null,
+      meta: resolvedMeta ?? null,
       error: null,
       status: res.status,
     };
   } catch (err) {
     return {
       data: null,
+      meta: null,
       error: err instanceof Error ? err.message : "Upstream API unavailable",
       status: 502,
     };
   }
+}
+
+export async function serverApiFetch<T>(
+  path: string,
+): Promise<ServerFetchResult<T>> {
+  const result = await serverApiFetchEnvelope<T>(path);
+  return {
+    data: result.data,
+    error: result.error,
+    status: result.status,
+  };
 }
