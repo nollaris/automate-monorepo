@@ -168,7 +168,7 @@ function getDetailCacheKeys(
 function buildRequesterFormValues(record: RequestRecord): RequesterFormValues {
   const rawCitizenId = (
     record["เลขที่บัตรประชาชน"] ||
-    (record as unknown as { citizen_id?: string }).citizen_id ||
+    record.citizen_id ||
     ""
   ).trim();
   const safeCitizenId = rawCitizenId.includes("•") ? "" : rawCitizenId;
@@ -646,7 +646,7 @@ export default function RequestDetailPage({
 
   const rawCitizenId = (
     record["เลขที่บัตรประชาชน"] ||
-    (record as unknown as { citizen_id?: string }).citizen_id ||
+    record.citizen_id ||
     ""
   ).trim();
   const citizenIdLast4 = (record.citizen_id_last4 || "").trim();

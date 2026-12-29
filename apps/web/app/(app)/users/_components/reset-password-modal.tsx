@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { z } from "zod";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
@@ -59,8 +60,12 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
     setValue,
     watch,
     formState: { errors, isSubmitting },
-  } = useForm<ResetPasswordFormValues>({
-    resolver: zodResolver(resetPasswordSchema as any),
+  } = useForm<
+    z.input<typeof resetPasswordSchema>,
+    unknown,
+    ResetPasswordFormValues
+  >({
+    resolver: zodResolver(resetPasswordSchema),
     defaultValues: {
       new_password: "",
       must_change_password: true,

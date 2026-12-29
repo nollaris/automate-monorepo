@@ -64,6 +64,7 @@ export interface RequestRecord {
   "ชื่อผู้ขอ (ภาษาอังกฤษ)"?: string;
   รหัสพนักงานผู้ขอ?: string;
   เลขที่บัตรประชาชน?: string;
+  citizen_id?: string | null;
   citizen_id_last4?: string | null;
   ตำแหน่ง?: string;
   สังกัด?: string;

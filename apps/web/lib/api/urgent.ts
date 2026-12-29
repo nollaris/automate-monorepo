@@ -1,4 +1,4 @@
-import { API_BASE, authFetch, extractErrorMessage } from "./client";
+import { API_BASE, apiClient, authFetch, extractErrorMessage } from "./client";
 
 export type UrgentStatus =
   "pending" | "in_progress" | "completed" | "cancelled";
@@ -200,34 +200,44 @@ export const urgentService = {
     assignee?: string;
     signal?: AbortSignal;
   }): Promise<UrgentListResponse> {
-    const qs = new URLSearchParams();
-    if (params.page) qs.set("page", String(params.page));
-    if (params.limit) qs.set("limit", String(params.limit));
-    if (params.q) qs.set("q", params.q);
-    if (params.status && params.status !== "all")
-      qs.set("status", params.status);
-    if (params.match_status && params.match_status !== "all") {
-      qs.set("match_status", params.match_status);
-    }
-    if (params.hospital && params.hospital !== "all") {
-      qs.set("hospital", params.hospital);
-    }
-    if (params.assignee && params.assignee !== "all") {
-      qs.set("assignee", params.assignee);
-    }
-    const res = await authFetch(`${API_BASE}/api/v1/urgent?${qs.toString()}`, {
+    const { data, error } = await apiClient.GET("/api/v1/urgent", {
+      params: {
+        query: {
+          page: params.page,
+          limit: params.limit,
+          q: params.q || undefined,
+          status:
+            params.status && params.status !== "all"
+              ? (params.status as UrgentStatus)
+              : undefined,
+          match_status:
+            params.match_status && params.match_status !== "all"
+              ? (params.match_status as UrgentMatchStatus)
+              : undefined,
+          hospital:
+            params.hospital && params.hospital !== "all"
+              ? params.hospital
+              : undefined,
+          assignee:
+            params.assignee && params.assignee !== "all"
+              ? params.assignee
+              : undefined,
+        },
+      },
       signal: params.signal,
     });
-    const json = await parseJsonOrThrow<{
-      data: UrgentRequestItem[];
-      meta?: UrgentListResponse["meta"];
-    }>(res, "ไม่สามารถดึงรายการงานเร่งด่วนได้");
+    if (error || !data?.success) {
+      throw new Error(
+        extractErrorMessage(error, "ไม่สามารถดึงรายการงานเร่งด่วนได้"),
+      );
+    }
+    const items = (data.data ?? []) as unknown as UrgentRequestItem[];
     return {
-      data: json.data ?? [],
-      meta: json.meta ?? {
+      data: items,
+      meta: (data.meta as unknown as UrgentListResponse["meta"]) ?? {
         page: params.page ?? 1,
         limit: params.limit ?? 20,
-        total: json.data?.length ?? 0,
+        total: items.length,
         total_pages: 1,
       },
     };
@@ -237,17 +247,17 @@ export const urgentService = {
     id: number | string,
     signal?: AbortSignal,
   ): Promise<UrgentRequestItem> {
-    const res = await authFetch(
-      `${API_BASE}/api/v1/urgent/${encodeURIComponent(String(id))}`,
+    const { data, error } = await apiClient.GET(
+      "/api/v1/urgent/{urgent_id}",
       {
+        params: { path: { urgent_id: Number(id) } },
         signal,
       },
     );
-    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
-      res,
-      "ไม่พบข้อมูลงานเร่งด่วน",
-    );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่พบข้อมูลงานเร่งด่วน"));
+    }
+    return data.data as unknown as UrgentRequestItem;
   },
 
   async parsePdf(file: File): Promise<UrgentPdfParseResult> {
@@ -265,32 +275,30 @@ export const urgentService = {
   },
 
   async create(payload: UrgentCreatePayload): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/api/v1/urgent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+    const { data, error } = await apiClient.POST("/api/v1/urgent", {
+      body: payload,
     });
-    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
-      res,
-      "ไม่สามารถบันทึกงานเร่งด่วนได้",
-    );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถบันทึกงานเร่งด่วนได้"));
+    }
+    return data.data as unknown as UrgentRequestItem;
   },
 
   async update(
     id: number,
     payload: UrgentUpdatePayload,
   ): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
-      res,
-      "ไม่สามารถแก้ไขงานเร่งด่วนได้",
+    const { data, error } = await apiClient.PATCH(
+      "/api/v1/urgent/{urgent_id}",
+      {
+        params: { path: { urgent_id: id } },
+        body: payload,
+      },
     );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถแก้ไขงานเร่งด่วนได้"));
+    }
+    return data.data as unknown as UrgentRequestItem;
   },
 
   async checkRefNo(
@@ -298,33 +306,38 @@ export const urgentService = {
     excludeUrgentId?: number,
     signal?: AbortSignal,
   ): Promise<UrgentRefCheckResult> {
-    const qs = new URLSearchParams({ ref_no: refNo });
-    if (excludeUrgentId) qs.set("exclude_urgent_id", String(excludeUrgentId));
-    const res = await authFetch(
-      `${API_BASE}/api/v1/urgent/check-ref?${qs.toString()}`,
-      { signal },
-    );
-    const json = await parseJsonOrThrow<{ data: UrgentRefCheckResult }>(
-      res,
-      "ไม่สามารถตรวจสอบเลขที่คำขอได้",
-    );
-    return json.data;
+    const { data, error } = await apiClient.GET("/api/v1/urgent/check-ref", {
+      params: {
+        query: {
+          ref_no: refNo,
+          exclude_urgent_id: excludeUrgentId,
+        },
+      },
+      signal,
+    });
+    if (error || !data?.success || !data.data) {
+      throw new Error(
+        extractErrorMessage(error, "ไม่สามารถตรวจสอบเลขที่คำขอได้"),
+      );
+    }
+    return data.data as unknown as UrgentRefCheckResult;
   },
 
   async updateStatus(
     id: number,
     status: UrgentStatus,
   ): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/status`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status }),
-    });
-    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
-      res,
-      "ไม่สามารถเปลี่ยนสถานะได้",
+    const { data, error } = await apiClient.PATCH(
+      "/api/v1/urgent/{urgent_id}/status",
+      {
+        params: { path: { urgent_id: id } },
+        body: { status },
+      },
     );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถเปลี่ยนสถานะได้"));
+    }
+    return data.data as unknown as UrgentRequestItem;
   },
 
   async uploadPdf(id: number, file: File): Promise<UrgentRequestItem> {
@@ -353,125 +366,125 @@ export const urgentService = {
     password: string,
     retention_days?: number,
   ): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/password`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ password, retention_days }),
-    });
-    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
-      res,
-      "ไม่สามารถบันทึกรหัสผ่านได้",
+    const { data, error } = await apiClient.PUT(
+      "/api/v1/urgent/{urgent_id}/password",
+      {
+        params: { path: { urgent_id: id } },
+        body: { password, retention_days },
+      },
     );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถบันทึกรหัสผ่านได้"));
+    }
+    return data.data as unknown as UrgentRequestItem;
   },
 
   async revealPassword(id: number): Promise<UrgentPasswordRevealData> {
-    const res = await authFetch(
-      `${API_BASE}/api/v1/urgent/${id}/password/reveal`,
+    const { data, error } = await apiClient.POST(
+      "/api/v1/urgent/{urgent_id}/password/reveal",
       {
-        method: "POST",
+        params: { path: { urgent_id: id } },
       },
     );
-    const json = await parseJsonOrThrow<{ data: UrgentPasswordRevealData }>(
-      res,
-      "ไม่สามารถดูรหัสผ่านได้",
-    );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถดูรหัสผ่านได้"));
+    }
+    return data.data as unknown as UrgentPasswordRevealData;
   },
 
   async copyPassword(id: number): Promise<UrgentPasswordRevealData> {
-    const res = await authFetch(
-      `${API_BASE}/api/v1/urgent/${id}/password/copy`,
+    const { data, error } = await apiClient.POST(
+      "/api/v1/urgent/{urgent_id}/password/copy",
       {
-        method: "POST",
+        params: { path: { urgent_id: id } },
       },
     );
-    const json = await parseJsonOrThrow<{ data: UrgentPasswordRevealData }>(
-      res,
-      "ไม่สามารถคัดลอกรหัสผ่านได้",
-    );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถคัดลอกรหัสผ่านได้"));
+    }
+    return data.data as unknown as UrgentPasswordRevealData;
   },
 
   async deletePassword(id: number): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/password`, {
-      method: "DELETE",
-    });
-    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
-      res,
-      "ไม่สามารถลบรหัสผ่านได้",
+    const { data, error } = await apiClient.DELETE(
+      "/api/v1/urgent/{urgent_id}/password",
+      {
+        params: { path: { urgent_id: id } },
+      },
     );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถลบรหัสผ่านได้"));
+    }
+    return data.data as unknown as UrgentRequestItem;
   },
 
   async runMatching(): Promise<UrgentMatchRunResult> {
-    const res = await authFetch(`${API_BASE}/api/v1/urgent/match/run`, {
-      method: "POST",
-    });
-    const json = await parseJsonOrThrow<{ data: UrgentMatchRunResult }>(
-      res,
-      "ไม่สามารถรันการจับคู่ได้",
-    );
-    return json.data;
+    const { data, error } = await apiClient.POST("/api/v1/urgent/match/run");
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถรันการจับคู่ได้"));
+    }
+    return data.data as unknown as UrgentMatchRunResult;
   },
 
   async confirmMatch(
     id: number,
     request_id: number,
   ): Promise<UrgentRequestItem> {
-    const res = await authFetch(
-      `${API_BASE}/api/v1/urgent/${id}/match/confirm`,
+    const { data, error } = await apiClient.POST(
+      "/api/v1/urgent/{urgent_id}/match/confirm",
       {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request_id }),
+        params: { path: { urgent_id: id } },
+        body: { request_id },
       },
     );
-    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
-      res,
-      "ไม่สามารถยืนยันการจับคู่ได้",
-    );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถยืนยันการจับคู่ได้"));
+    }
+    return data.data as unknown as UrgentRequestItem;
   },
 
   async rejectMatch(
     id: number,
     request_id: number,
   ): Promise<UrgentRequestItem> {
-    const res = await authFetch(
-      `${API_BASE}/api/v1/urgent/${id}/match/reject`,
+    const { data, error } = await apiClient.POST(
+      "/api/v1/urgent/{urgent_id}/match/reject",
       {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request_id }),
+        params: { path: { urgent_id: id } },
+        body: { request_id },
       },
     );
-    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
-      res,
-      "ไม่สามารถปฏิเสธรายการจับคู่ได้",
-    );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(
+        extractErrorMessage(error, "ไม่สามารถปฏิเสธรายการจับคู่ได้"),
+      );
+    }
+    return data.data as unknown as UrgentRequestItem;
   },
 
   async unlinkMatch(id: number): Promise<UrgentRequestItem> {
-    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}/match`, {
-      method: "DELETE",
-    });
-    const json = await parseJsonOrThrow<{ data: UrgentRequestItem }>(
-      res,
-      "ไม่สามารถยกเลิกการจับคู่ได้",
+    const { data, error } = await apiClient.DELETE(
+      "/api/v1/urgent/{urgent_id}/match",
+      {
+        params: { path: { urgent_id: id } },
+      },
     );
-    return json.data;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถยกเลิกการจับคู่ได้"));
+    }
+    return data.data as unknown as UrgentRequestItem;
   },
 
   async delete(id: number): Promise<string> {
-    const res = await authFetch(`${API_BASE}/api/v1/urgent/${id}`, {
-      method: "DELETE",
-    });
-    const json = await parseJsonOrThrow<{ data: { message: string } }>(
-      res,
-      "ไม่สามารถลบงานเร่งด่วนได้",
+    const { data, error } = await apiClient.DELETE(
+      "/api/v1/urgent/{urgent_id}",
+      {
+        params: { path: { urgent_id: id } },
+      },
     );
-    return json.data.message;
+    if (error || !data?.success || !data.data) {
+      throw new Error(extractErrorMessage(error, "ไม่สามารถลบงานเร่งด่วนได้"));
+    }
+    return data.data.message;
   },
 };
