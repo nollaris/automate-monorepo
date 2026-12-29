@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
+import { ASCII_CODE_PATTERN } from "@/lib/validation-patterns";
 import {
   requestService,
   type RequestFilterOptionsResponse,
@@ -47,8 +48,6 @@ import {
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
 import { FileSpreadsheet, Upload, UserCheck } from "lucide-react";
-
-const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 function parseSortOption(sortOption: RequestSortOption): {
   sortBy: string;

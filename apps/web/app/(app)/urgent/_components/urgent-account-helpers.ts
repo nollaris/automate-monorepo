@@ -3,7 +3,7 @@ import {
   resolveBranchMetadataForRecord,
   type AdUserRecord,
 } from "@/lib/adscript";
-import { generateUsernameCandidates } from "@/app/(app)/requests/_lib/username";
+import { generateUsernameCandidates } from "@/lib/username";
 
 export function deriveUrgentUsername(
   nameEn: string | null | undefined,

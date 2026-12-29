@@ -11,7 +11,7 @@ import { generateRandomPassword } from "@/lib/password";
 import {
   generateUsernameCandidates,
   isMissingOrNoData,
-} from "../_lib/username";
+} from "@/lib/username";
 import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types/domain";
 import { useAuth } from "@/providers/auth-provider";

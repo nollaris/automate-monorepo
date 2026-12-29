@@ -10,6 +10,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useDebounce } from "use-debounce";
+import { ASCII_CODE_PATTERN } from "@/lib/validation-patterns";
 import {
   parsePositiveIntParam,
   readSearchParam,
@@ -45,8 +46,6 @@ import {
 } from "@repo/ui/components/alert-dialog";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Plus, RefreshCw, Upload } from "lucide-react";
-
-const ASCII_CODE_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 const VALID_URGENT_STATUSES: readonly UrgentStatus[] = [
   "pending",

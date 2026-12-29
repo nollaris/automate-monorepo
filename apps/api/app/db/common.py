@@ -4,29 +4,8 @@ import re
 import uuid
 from typing import Any
 
+from ..core.text_utils import COLUMNS  # noqa: F401
 from ..form_parser import normalize_thai_text
-
-COLUMNS = [
-    "Ref No",
-    "ประเภทการขอ",
-    "ชื่อผู้ขอ (ภาษาไทย)",
-    "ชื่อผู้ขอ (ภาษาอังกฤษ)",
-    "รหัสพนักงานผู้ขอ",
-    "เลขที่บัตรประชาชน",
-    "ตำแหน่ง",
-    "สังกัด",
-    "ฝ่าย",
-    "แผนก",
-    "Domain Phyathai (AD)",
-    "E-mail (มีค่าใช้จ่าย)",
-    "External Web App",
-    "Internet",
-    "VPN (เฉพาะรังสีแพทย์)",
-    "ข้อมูลเพิ่มเติม",
-    "ชื่อผู้เขียน (ภาษาไทย)",
-    "ชื่อผู้เขียน (ภาษาอังกฤษ)",
-    "รหัสพนักงานผู้เขียน",
-]
 
 ACCOUNT_TYPE_KEY_MAP = {
     "AD": "Domain Phyathai (AD)",

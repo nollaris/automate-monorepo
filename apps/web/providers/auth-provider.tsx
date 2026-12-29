@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import type { User } from "@/types/domain";
 import { authService } from "@/lib/api/auth";
+import { clearLegacyLocalAuth } from "@/lib/api/client";
 import { clearAllListReturnUrls } from "@/lib/list-return-url";
 
 interface AuthContextType {
@@ -25,11 +26,7 @@ export const AuthProvider: React.FC<{
 
   // Clean up any legacy localStorage auth keys on mount
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("token");
-      localStorage.removeItem("refreshToken");
-      localStorage.removeItem("user");
-    }
+    clearLegacyLocalAuth();
   }, []);
 
   const refreshUser = async () => {
