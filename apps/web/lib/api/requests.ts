@@ -40,6 +40,7 @@ export interface RequestsSummaryResponse {
   total: number;
   completed: number;
   pending: number;
+  pending_username_count?: number;
   unassigned_pending?: number;
   proxy_warning_count?: number;
   oldest_pending_at?: string | null;

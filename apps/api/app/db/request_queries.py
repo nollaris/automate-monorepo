@@ -491,6 +491,10 @@ async def get_requests_summary(
                             COUNT(*) FILTER (WHERE COALESCE(ur.status, 'pending') <> 'completed') AS pending,
                             COUNT(*) FILTER (
                                 WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                                  AND ur.req_type = 'ขอ Username'
+                            ) AS pending_username_count,
+                            COUNT(*) FILTER (
+                                WHERE COALESCE(ur.status, 'pending') <> 'completed'
                                   AND NOT EXISTS (
                                       SELECT 1 FROM public.request_assignees ra_u
                                       WHERE ra_u.request_id = ur.id
@@ -563,22 +567,27 @@ async def get_requests_summary(
                             ) AS vpn,
                             COUNT(DISTINCT ra.request_id) FILTER (
                                 WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                                  AND ur.req_type = 'ขอ Username'
                                   AND at.code = 'AD' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
                             ) AS pending_ad,
                             COUNT(DISTINCT ra.request_id) FILTER (
                                 WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                                  AND ur.req_type = 'ขอ Username'
                                   AND at.code = 'EMAIL' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
                             ) AS pending_mailbox,
                             COUNT(DISTINCT ra.request_id) FILTER (
                                 WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                                  AND ur.req_type = 'ขอ Username'
                                   AND at.code = 'INTERNET' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
                             ) AS pending_internet,
                             COUNT(DISTINCT ra.request_id) FILTER (
                                 WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                                  AND ur.req_type = 'ขอ Username'
                                   AND at.code = 'EXT_WEB_APP' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
                             ) AS pending_webapp,
                             COUNT(DISTINCT ra.request_id) FILTER (
                                 WHERE COALESCE(ur.status, 'pending') <> 'completed'
+                                  AND ur.req_type = 'ขอ Username'
                                   AND at.code = 'VPN' AND UPPER(TRIM(COALESCE(ra.raw_value, ''))) = 'Y'
                             ) AS pending_vpn
                         FROM public.user_requests ur
@@ -632,6 +641,9 @@ async def get_requests_summary(
             "total": int(counts_row.get("total") or 0),
             "completed": int(counts_row.get("completed") or 0),
             "pending": int(counts_row.get("pending") or 0),
+            "pending_username_count": int(
+                counts_row.get("pending_username_count") or 0
+            ),
             "unassigned_pending": int(counts_row.get("unassigned_pending") or 0),
             "proxy_warning_count": int(counts_row.get("proxy_warning_count") or 0),
             "oldest_pending_at": oldest_pending_at,

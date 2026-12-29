@@ -11,6 +11,7 @@ import { cn } from "@repo/ui/lib/utils";
 interface EntitlementMatrixProps {
   total: number;
   pending?: number;
+  pendingUsernameCount?: number;
   entitlementCounts?: EntitlementCounts;
   pendingEntitlementCounts?: EntitlementCounts;
   records: RequestRecord[];
@@ -27,12 +28,14 @@ const SCOPE_BAR_CLASS: Record<EntitlementScopeKey, string> = {
 export function EntitlementMatrix({
   total,
   pending,
+  pendingUsernameCount,
   entitlementCounts,
   pendingEntitlementCounts,
   records,
 }: EntitlementMatrixProps) {
   const usingPending = Boolean(pendingEntitlementCounts);
   const activeCounts = pendingEntitlementCounts ?? entitlementCounts;
+  const pendingDisplayTotal = pendingUsernameCount ?? pending ?? 0;
 
   const counts: Record<string, number> = activeCounts
     ? {
@@ -50,8 +53,12 @@ export function EntitlementMatrix({
         vpn: 0,
       };
 
+  const fallbackRecords = usingPending
+    ? records.filter((r) => (r["ประเภทการขอ"] || "").trim() === "ขอ Username")
+    : records;
+
   if (!activeCounts) {
-    for (const r of records) {
+    for (const r of fallbackRecords) {
       for (const scope of ENTITLEMENT_SCOPES) {
         const val = r[scope.recordKey];
         if (typeof val === "string" && val.trim().toUpperCase() === "Y") {
@@ -63,9 +70,9 @@ export function EntitlementMatrix({
 
   const denominator = activeCounts
     ? usingPending
-      ? (pending ?? 0)
+      ? pendingDisplayTotal
       : total
-    : records.length;
+    : fallbackRecords.length;
   const base = Math.max(denominator, 1);
 
   const items = ENTITLEMENT_SCOPES.map((scope) => {
@@ -93,14 +100,14 @@ export function EntitlementMatrix({
         </h2>
         <p className="text-[11px] text-muted-foreground">
           {usingPending
-            ? `จากคำขอค้าง ${(pending ?? 0).toLocaleString("th-TH")} รายการ · คลิกเพื่อกรองคิว`
+            ? `จากคำขอ Username ค้าง ${pendingDisplayTotal.toLocaleString("th-TH")} รายการ · คลิกเพื่อกรองคิว`
             : `จากคำขอทั้งหมด ${total.toLocaleString("th-TH")} รายการ · คลิกเพื่อดูคิวค้าง`}
         </p>
       </div>
 
       {denominator === 0 ? (
         <p className="mt-4 text-xs text-muted-foreground">
-          {usingPending ? "ไม่มีคำขอค้างในคิว" : "ยังไม่มีคำขอในระบบ"}
+          {usingPending ? "ไม่มีคำขอ Username ค้างในคิว" : "ยังไม่มีคำขอในระบบ"}
         </p>
       ) : (
         <div className="mt-4 space-y-2">

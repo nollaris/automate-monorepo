@@ -170,6 +170,7 @@ export async function DashboardTelemetry({
           <EntitlementMatrix
             total={stats.total}
             pending={stats.pending}
+            pendingUsernameCount={data.pending_username_count}
             entitlementCounts={data.entitlement_counts}
             pendingEntitlementCounts={data.pending_entitlement_counts}
             records={recentRecords}
