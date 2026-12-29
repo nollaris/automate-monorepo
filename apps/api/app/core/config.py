@@ -80,6 +80,8 @@ class Settings(BaseSettings):
     DATABASE_PASSWORD: str = ""
     DATABASE_NAME: str = "automate"
     DATABASE_URL: str | None = None
+    DB_POOL_MIN_SIZE: int = 1
+    DB_POOL_MAX_SIZE: int = 10
 
     PAOLO_BASE_URL: str = "https://automate.paolohospital.com"
     PAOLO_AUTH_URL: str = "https://automate-auth.phyathai.com"

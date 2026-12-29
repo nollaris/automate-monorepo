@@ -1,16 +1,11 @@
 """Authentication HTTP routes (thin adapter over `auth_service`)."""
 
-from typing import Any
-
 from fastapi import APIRouter, Depends, Request, Response
 
-from ..config import (
-    ACCESS_TOKEN_EXPIRE_MINUTES,
-    REFRESH_TOKEN_EXPIRE_DAYS,
-)
 from ..core.config import get_settings
 from ..core.exceptions import AuthenticationError
 from ..core.rate_limit import login_rate_limit, refresh_rate_limit
+from ..core.types import CurrentUser
 from ..dependencies import get_current_user
 from ..schemas.auth import (
     ChangePasswordRequest,
@@ -36,6 +31,7 @@ def _set_auth_cookies(
     request: Request, response: Response, access_token: str, refresh_token: str
 ) -> None:
     """Set httpOnly auth cookies with environment-aware Secure flag."""
+    settings = get_settings()
     common = {
         "httponly": True,
         "samesite": "lax",
@@ -45,13 +41,13 @@ def _set_auth_cookies(
     response.set_cookie(
         key="access_token",
         value=access_token,
-        max_age=ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
         **common,
     )
     response.set_cookie(
         key="refresh_token",
         value=refresh_token,
-        max_age=REFRESH_TOKEN_EXPIRE_DAYS * 86400,
+        max_age=settings.REFRESH_TOKEN_EXPIRE_DAYS * 86400,
         **common,
     )
 
@@ -139,14 +135,14 @@ def logout(
 
 
 @router.get("/me", response_model=ApiResponse[UserInfo])
-def me(current_user: dict[str, Any] = Depends(get_current_user)):
+def me(current_user: CurrentUser = Depends(get_current_user)):
     return api_success(data=auth_service.build_user_info(current_user))
 
 
 @router.post("/change-password", response_model=ApiResponse[MessageData])
 def change_password(
     payload: ChangePasswordRequest,
-    current_user: dict[str, Any] = Depends(get_current_user),
+    current_user: CurrentUser = Depends(get_current_user),
 ):
     auth_service.change_user_password(
         current_user, payload.new_password, payload.confirm_password

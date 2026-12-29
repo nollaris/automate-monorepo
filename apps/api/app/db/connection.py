@@ -2,7 +2,6 @@
 
 import atexit
 import ipaddress
-import os
 import threading
 import uuid
 from collections.abc import Sequence
@@ -15,6 +14,7 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 from .. import config
+from ..core.config import get_settings
 
 
 def _pg_dict_row(cursor: psycopg.Cursor[Any]):
@@ -74,8 +74,6 @@ _initialized_dsns: set[str] = set()
 
 _pools_lock = threading.Lock()
 _pools: dict[str, ConnectionPool[Any]] = {}
-_POOL_MIN_SIZE = int(os.getenv("DB_POOL_MIN_SIZE", "1"))
-_POOL_MAX_SIZE = int(os.getenv("DB_POOL_MAX_SIZE", "10"))
 
 
 class _PooledConnection(psycopg.Connection[Any]):
@@ -103,11 +101,12 @@ def _get_pool(dsn: str) -> ConnectionPool[_PooledConnection]:
     with _pools_lock:
         pool = _pools.get(dsn)
         if pool is None:
+            settings = get_settings()
             pool = ConnectionPool(
                 conninfo=dsn,
                 connection_class=_PooledConnection,
-                min_size=_POOL_MIN_SIZE,
-                max_size=_POOL_MAX_SIZE,
+                min_size=settings.DB_POOL_MIN_SIZE,
+                max_size=settings.DB_POOL_MAX_SIZE,
                 open=True,
                 close_returns=True,
                 kwargs={"row_factory": _pg_dict_row, "connect_timeout": 30},

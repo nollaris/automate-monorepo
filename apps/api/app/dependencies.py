@@ -14,6 +14,7 @@ from .config import (
     REFRESH_TOKEN_EXPIRE_DAYS,
     SECRET_KEY,
 )
+from .core.types import CurrentUser
 
 security = HTTPBearer(auto_error=False)
 
@@ -23,7 +24,9 @@ def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
-def create_access_token(data: dict, expires_delta: timedelta | None = None) -> str:
+def create_access_token(
+    data: dict[str, Any], expires_delta: timedelta | None = None
+) -> str:
     to_encode = data.copy()
     expire = datetime.now(UTC) + (
         expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
@@ -32,7 +35,9 @@ def create_access_token(data: dict, expires_delta: timedelta | None = None) -> s
     return jwt.encode(to_encode, SECRET_KEY, algorithm=JWT_ALGORITHM)
 
 
-def create_refresh_token(data: dict, expires_delta: timedelta | None = None) -> str:
+def create_refresh_token(
+    data: dict[str, Any], expires_delta: timedelta | None = None
+) -> str:
     to_encode = data.copy()
     expire = datetime.now(UTC) + (
         expires_delta or timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS)
@@ -69,7 +74,7 @@ def verify_jwt_token(token: str, expected_type: str = "access") -> dict[str, Any
 def get_current_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
-) -> dict[str, Any]:
+) -> CurrentUser:
     token = None
     if credentials:
         token = credentials.credentials
@@ -115,8 +120,8 @@ def get_current_user(
 
 def require_role(*allowed_roles: str):
     def role_checker(
-        user: dict[str, Any] = Depends(get_current_user),
-    ) -> dict[str, Any]:
+        user: CurrentUser = Depends(get_current_user),
+    ) -> CurrentUser:
         if user.get("role") not in allowed_roles:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,

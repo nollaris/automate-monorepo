@@ -1,7 +1,6 @@
 """User CRUD, hospital mappings, and password operations."""
 
 import logging
-import os
 import secrets
 from typing import Any
 
@@ -9,6 +8,7 @@ import psycopg
 from werkzeug.security import generate_password_hash
 
 from .. import config
+from ..core.config import get_settings
 from ..core.exceptions import ValidationError
 from .common import (
     _clean_text,
@@ -27,7 +27,7 @@ def seed_initial_admin(
     pword = (
         admin_password
         if admin_password is not None
-        else (os.environ.get("ADMIN_PASSWORD") or config.ADMIN_PASSWORD)
+        else (get_settings().ADMIN_PASSWORD or config.ADMIN_PASSWORD)
     )
 
     conn = get_db_connection(dsn)
