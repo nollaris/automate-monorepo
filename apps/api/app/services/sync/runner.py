@@ -374,36 +374,53 @@ class AutomateSyncService:
             return "refreshed_open", blocks
         return ("saved" if saved > 0 else "processed"), blocks
 
+    @staticmethod
+    def _emit_cancelled(q: queue.Queue, progress: int) -> None:
+        """Pushes a standardized cancellation event onto the sync event queue."""
+        q.put(
+            {
+                "step": "cancelled",
+                "progress": progress,
+                "message": "Sync cancelled by user.",
+            }
+        )
+
+    def _authenticate_portal(self, q: queue.Queue) -> bool:
+        """Runs portal SSO authentication and emits start/error/success events."""
+        q.put(
+            {
+                "step": "auth",
+                "progress": 5,
+                "message": "Connecting to portal & authenticating via SSO...",
+            }
+        )
+
+        logged_in, auth_msg = self.session.login()
+        if not logged_in:
+            q.put(
+                {
+                    "step": "error",
+                    "progress": 0,
+                    "message": f"Login failed: {auth_msg}",
+                    "error": auth_msg,
+                }
+            )
+            return False
+
+        q.put(
+            {
+                "step": "auth_success",
+                "progress": 15,
+                "message": "SSO authentication successful. Fetching task queue...",
+            }
+        )
+        return True
+
     def _run_sync_worker(self, q: queue.Queue) -> None:
         """Runs HTTP-based sync in a dedicated background thread."""
         try:
-            q.put(
-                {
-                    "step": "auth",
-                    "progress": 5,
-                    "message": "Connecting to portal & authenticating via SSO...",
-                }
-            )
-
-            logged_in, auth_msg = self.session.login()
-            if not logged_in:
-                q.put(
-                    {
-                        "step": "error",
-                        "progress": 0,
-                        "message": f"Login failed: {auth_msg}",
-                        "error": auth_msg,
-                    }
-                )
+            if not self._authenticate_portal(q):
                 return
-
-            q.put(
-                {
-                    "step": "auth_success",
-                    "progress": 15,
-                    "message": "SSO authentication successful. Fetching task queue...",
-                }
-            )
 
             targets = SYNC_TARGETS
 
@@ -420,13 +437,7 @@ class AutomateSyncService:
 
             for t_idx, (hosp_name, target_url) in enumerate(targets):
                 if self._cancel_event.is_set():
-                    q.put(
-                        {
-                            "step": "cancelled",
-                            "progress": 20,
-                            "message": "Sync cancelled by user.",
-                        }
-                    )
+                    self._emit_cancelled(q, 20)
                     return
 
                 q.put(
@@ -441,13 +452,7 @@ class AutomateSyncService:
                     q, target_url, blocks, 25
                 )
                 if page_res is None:
-                    q.put(
-                        {
-                            "step": "cancelled",
-                            "progress": 25,
-                            "message": "Sync cancelled by user.",
-                        }
-                    )
+                    self._emit_cancelled(q, 25)
                     return
 
                 if page_res.status_code >= 400:
@@ -499,13 +504,7 @@ class AutomateSyncService:
                         params=ajax_params if ajax_method == "GET" else None,
                     )
                     if ajax_res is None:
-                        q.put(
-                            {
-                                "step": "cancelled",
-                                "progress": 30,
-                                "message": "Sync cancelled by user.",
-                            }
-                        )
+                        self._emit_cancelled(q, 30)
                         return
                     if ajax_res.status_code < 400:
                         try:

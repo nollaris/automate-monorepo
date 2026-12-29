@@ -35,6 +35,100 @@ def _apply_infra_token(record: dict[str, str], text: str) -> None:
         record["VPN (เฉพาะรังสีแพทย์)"] = "Y"
 
 
+def _apply_request_type(
+    record: dict[str, str],
+    field_vals: dict[str, str],
+    checked_items: list[tuple[str, str, str]],
+) -> None:
+    """Maps JsonForm S04_Requestion value or checked item to canonical request type."""
+    req_raw = field_vals.get("S04_Requestion", "")
+    if not req_raw:
+        for n, lbl, v in checked_items:
+            if "S04_Requestion" in n:
+                req_raw = v or lbl
+                break
+    if not req_raw:
+        return
+    rl = req_raw.lower()
+    if "reset" in rl:
+        record["ประเภทการขอ"] = "ขอ Reset Password"
+    elif "username" in rl:
+        record["ประเภทการขอ"] = "ขอ Username"
+    elif any(k in req_raw for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]):
+        record["ประเภทการขอ"] = "ขอเพิ่ม/เปลี่ยนสิทธิ์"
+    elif any(k in req_raw for k in ["ยกเลิก", "ลบ"]):
+        record["ประเภทการขอ"] = "ขอยกเลิกผู้ใช้"
+
+
+def _apply_infra_entitlements(
+    record: dict[str, str],
+    field_vals: dict[str, str],
+    checked_items: list[tuple[str, str, str]],
+) -> None:
+    """Applies INFRA entitlement flags from field values and checked controls."""
+    for key in ("SystemInfra", "ApproveSystemINFRA", "SystemAllApprove"):
+        for token in field_vals.get(key, "").split(","):
+            _apply_infra_token(record, token.strip())
+    for n, lbl, v in checked_items:
+        if "SystemInfra" in n or any(
+            k in f"{lbl} {v}"
+            for k in ("Domain", "E-mail", "Email", "External", "Internet", "VPN")
+        ):
+            _apply_infra_token(record, f"{lbl} {v}")
+
+
+def _build_detail_with_submitter(
+    field_vals: dict[str, str],
+    requester_fields: dict[str, str],
+    is_acting_on_behalf: bool,
+) -> str:
+    """Combines S04_Detail with proxy submitter attribution when acting on behalf."""
+    detail_val = _clean_jsonform_text(field_vals.get("S04_Detail", ""))
+    if not is_acting_on_behalf:
+        return detail_val
+    sub_name = requester_fields.get("ชื่อผู้ขอ (ภาษาไทย)") or requester_fields.get(
+        "ชื่อผู้ขอ (ภาษาอังกฤษ)", ""
+    )
+    sub_id = requester_fields.get("รหัสพนักงานผู้ขอ", "")
+    sub_parts = []
+    if sub_name:
+        sub_parts.append(sub_name)
+    if sub_id:
+        sub_parts.append(f"รหัสพนักงาน: {sub_id}")
+    if not sub_parts:
+        return detail_val
+    submitter_str = (
+        f"ยื่นคำขอแทนโดย: {' ('.join(sub_parts)}{')' if len(sub_parts) > 1 else ''}"
+    )
+    if not detail_val:
+        return submitter_str
+    if submitter_str not in detail_val:
+        return f"{detail_val} ({submitter_str})"
+    return detail_val
+
+
+def _clean_html_field(raw_str: str) -> str:
+    """Strips trailing sibling labels and punctuation from fallback HTML field text."""
+    s = raw_str.strip()
+    for stop_word in (
+        "ฝ่าย",
+        "แผนก",
+        "สังกัด",
+        "ตำแหน่ง",
+        "เบอร์โทร",
+        "E-mail",
+        "Email",
+        "Code แผนก",
+        "ระบุผู้อนุมัติ",
+        "Domain",
+        "Internet",
+        "VPN",
+    ):
+        if stop_word in s:
+            s = s.split(stop_word)[0].strip()
+    return re.sub(r"^[:\-\s/]+|[:\-\s/]+$", "", s).strip()
+
+
 def _extract_jsonform_fields(
     soup: BeautifulSoup,
     dom_controls: list[dict[str, Any]] | None,
@@ -180,56 +274,12 @@ def _extract_jsonform_fields(
         if v:
             record[k] = v
 
-    # Request type (S04_Requestion / name-S04_Requestion)
-    req_raw = field_vals.get("S04_Requestion", "")
-    if not req_raw:
-        for n, lbl, v in checked_items:
-            if "S04_Requestion" in n:
-                req_raw = v or lbl
-                break
-    if req_raw:
-        rl = req_raw.lower()
-        if "reset" in rl:
-            record["ประเภทการขอ"] = "ขอ Reset Password"
-        elif "username" in rl:
-            record["ประเภทการขอ"] = "ขอ Username"
-        elif any(k in req_raw for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]):
-            record["ประเภทการขอ"] = "ขอเพิ่ม/เปลี่ยนสิทธิ์"
-        elif any(k in req_raw for k in ["ยกเลิก", "ลบ"]):
-            record["ประเภทการขอ"] = "ขอยกเลิกผู้ใช้"
+    _apply_request_type(record, field_vals, checked_items)
+    _apply_infra_entitlements(record, field_vals, checked_items)
 
-    # INFRA entitlements
-    for key in ("SystemInfra", "ApproveSystemINFRA", "SystemAllApprove"):
-        for token in field_vals.get(key, "").split(","):
-            _apply_infra_token(record, token.strip())
-    for n, lbl, v in checked_items:
-        if "SystemInfra" in n or any(
-            k in f"{lbl} {v}"
-            for k in ("Domain", "E-mail", "Email", "External", "Internet", "VPN")
-        ):
-            _apply_infra_token(record, f"{lbl} {v}")
-
-    # Additional info + submitter note when acting on behalf
-    detail_val = _clean_jsonform_text(field_vals.get("S04_Detail", ""))
-    if is_acting_on_behalf:
-        sub_name = requester_fields.get("ชื่อผู้ขอ (ภาษาไทย)") or requester_fields.get(
-            "ชื่อผู้ขอ (ภาษาอังกฤษ)", ""
-        )
-        sub_id = requester_fields.get("รหัสพนักงานผู้ขอ", "")
-        sub_parts = []
-        if sub_name:
-            sub_parts.append(sub_name)
-        if sub_id:
-            sub_parts.append(f"รหัสพนักงาน: {sub_id}")
-        if sub_parts:
-            submitter_str = (
-                f"ยื่นคำขอแทนโดย: {' ('.join(sub_parts)}"
-                f"{')' if len(sub_parts) > 1 else ''}"
-            )
-            if not detail_val:
-                detail_val = submitter_str
-            elif submitter_str not in detail_val:
-                detail_val = f"{detail_val} ({submitter_str})"
+    detail_val = _build_detail_with_submitter(
+        field_vals, requester_fields, is_acting_on_behalf
+    )
     if detail_val:
         record["ข้อมูลเพิ่มเติม"] = detail_val
 
@@ -353,26 +403,7 @@ def parse_printable_html(
         if len(clean_cid) == 13:
             record["เลขที่บัตรประชาชน"] = clean_cid
 
-    # Department / Division / Affiliation / Position
-    def clean_html_field(raw_str: str) -> str:
-        s = raw_str.strip()
-        for stop_word in [
-            "ฝ่าย",
-            "แผนก",
-            "สังกัด",
-            "ตำแหน่ง",
-            "เบอร์โทร",
-            "E-mail",
-            "Email",
-            "Code แผนก",
-            "ระบุผู้อนุมัติ",
-            "Domain",
-            "Internet",
-            "VPN",
-        ]:
-            if stop_word in s:
-                s = s.split(stop_word)[0].strip()
-        return re.sub(r"^[:\-\s/]+|[:\-\s/]+$", "", s).strip()
+    clean_html_field = _clean_html_field
 
     pos_match = re.search(r"ตำแหน่ง\s*[:.]?\s*([^\n\r,]+)", text)
     if pos_match:
