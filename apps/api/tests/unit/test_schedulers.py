@@ -81,14 +81,9 @@ def test_auto_sync_scheduler_respects_interval_and_enqueues_when_due():
 
 def test_auto_sync_scheduler_notify_and_lifecycle():
     scheduler = AutoSyncScheduler()
-    mock_conn = MagicMock()
-    with patch(
-        "app.services.auto_sync_scheduler.get_db_connection", return_value=mock_conn
-    ):
+    with patch("app.services.base_scheduler.notify_settings_updated") as mock_notify:
         scheduler.notify()
-    mock_conn.execute.assert_called_once_with("NOTIFY settings_updated, 'auto_sync'")
-    mock_conn.commit.assert_called_once()
-    mock_conn.close.assert_called_once()
+    mock_notify.assert_called_once_with("auto_sync")
 
     scheduler.wake_local()
     assert scheduler._wake_event.is_set()
@@ -142,11 +137,19 @@ def test_log_cleanup_scheduler_runs_cleanup_audits_and_notifies():
         mock_audit.assert_called_once()
         mock_purge.assert_called_once()
 
-    mock_conn = MagicMock()
-    with patch(
-        "app.services.log_cleanup_scheduler.get_db_connection", return_value=mock_conn
-    ):
+    with patch("app.services.base_scheduler.notify_settings_updated") as mock_notify:
         scheduler.notify()
-    mock_conn.execute.assert_called_once_with("NOTIFY settings_updated, 'log_cleanup'")
+    mock_notify.assert_called_once_with("log_cleanup")
+
+
+def test_notify_settings_updated_executes_pg_notify():
+    from app.db.connection import notify_settings_updated
+
+    mock_conn = MagicMock()
+    with patch("app.db.connection.get_db_connection", return_value=mock_conn):
+        notify_settings_updated("auto_sync")
+    mock_conn.execute.assert_called_once_with(
+        "SELECT pg_notify('settings_updated', %s)", ("auto_sync",)
+    )
     mock_conn.commit.assert_called_once()
     mock_conn.close.assert_called_once()

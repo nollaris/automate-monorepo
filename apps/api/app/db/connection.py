@@ -137,6 +137,16 @@ def get_db_connection(dsn: str | None = None) -> psycopg.Connection[Any]:
     return _get_pool(target_dsn).getconn()
 
 
+def notify_settings_updated(payload: str) -> None:
+    """Emits a PostgreSQL NOTIFY event for settings changes."""
+    conn = get_db_connection()
+    try:
+        conn.execute("SELECT pg_notify('settings_updated', %s)", (payload,))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def _run_init_db_locked(dsn: str) -> None:
     from . import migrations
 
