@@ -43,7 +43,7 @@ services:
     image: automate-api:latest
     build:
       context: ./apps/api
-      dockerfile: ../../.docker/api/Dockerfile
+      dockerfile: ../../docker/api/Dockerfile
     environment:
       <<: *api-shared-env
       URGENT_PASSWORD_KEY: ${URGENT_PASSWORD_KEY:-}
@@ -82,7 +82,7 @@ services:
     image: automate-api:latest
     build:
       context: ./apps/api
-      dockerfile: ../../.docker/api/Dockerfile
+      dockerfile: ../../docker/api/Dockerfile
     command: ["python", "-m", "app.worker"]
     environment:
       <<: *api-shared-env
@@ -110,7 +110,7 @@ services:
     image: automate-web:latest
     build:
       context: .
-      dockerfile: .docker/web/Dockerfile
+      dockerfile: docker/web/Dockerfile
     ports:
       - "${WEB_PORT:-3000}:3000"
     environment:

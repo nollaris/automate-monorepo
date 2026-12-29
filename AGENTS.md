@@ -22,7 +22,7 @@ apps/web/          Next.js frontend (app/(app), app/(auth), components/{requests
 apps/api/          FastAPI backend (app/{routers,services,db/{urgent/},schemas,core,parsers,queue}, worker.py, scripts/, tests/)
 packages/          api-client, ui, eslint-config, typescript-config
 .agents/plans/     Implementation plans
-.docker/           Docker configuration
+docker/            Docker configuration
 ```
 
 ## 2. Workflow
@@ -93,7 +93,7 @@ If verification fails, fix it when in scope. If blocked, report it and get autho
 ### 5.1 Files
 
 - `packages/ui/`: do not modify without authorization; wrap in `apps/web/components/` instead.
-- `docker-compose.yaml`, `.docker/*`: change only if instructed or required by an approved task; explain the deployment impact.
+- `docker-compose.yaml`, `docker/*`: change only if instructed or required by an approved task; explain the deployment impact.
 - `packages/api-client/src/schema.d.ts`: generated, never edit by hand. After changing routes or schemas, run `pnpm generate:client` then `pnpm check-types`.
 
 ### 5.2 Database

@@ -65,7 +65,7 @@ Browser ──► Next.js (apps/web) ──/api/*──► FastAPI (apps/api) �
 │   ├── ui/                  # Shared React components
 │   ├── eslint-config/       # Shared ESLint configuration
 │   └── typescript-config/   # Shared tsconfig presets
-├── .docker/
+├── docker/
 │   ├── api/                 # API Dockerfile
 │   └── web/                 # Web Dockerfile
 └── docker-compose.yaml
@@ -226,8 +226,8 @@ The web app consumes the generated types through `@repo/api-client`.
 ### Build the images
 
 ```bash
-docker build -f .docker/api/Dockerfile -t automate-api:latest ./apps/api
-docker build -f .docker/web/Dockerfile -t automate-web:latest .
+docker build -f docker/api/Dockerfile -t automate-api:latest ./apps/api
+docker build -f docker/web/Dockerfile -t automate-web:latest .
 ```
 
 - **API image:** Python 3.12 with `uv`, a non-root user, two Uvicorn workers, and a `/health` endpoint.

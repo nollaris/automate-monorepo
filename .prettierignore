@@ -16,7 +16,7 @@ htmlcov
 .git
 .vscode
 .idea
-.docker
+docker
 
 # Lockfiles & generated files
 pnpm-lock.yaml

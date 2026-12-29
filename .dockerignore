@@ -54,7 +54,7 @@ node_modules/
 Thumbs.db
 
 # Docker & docs
-.docker/
+docker/
 docker-compose*.y*ml
 **/Dockerfile*
 .dockerignore
