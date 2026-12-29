@@ -28,7 +28,7 @@ export default async function NewHospitalPage() {
               </EmptyMedia>
               <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
               <EmptyDescription>
-                หน้าเพิ่มโรงพยาบาลเปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น
+                หน้านี้เปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น
               </EmptyDescription>
             </EmptyHeader>
           </Empty>

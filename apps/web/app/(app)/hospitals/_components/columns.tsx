@@ -17,13 +17,20 @@ import {
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
 import { Switch } from "@repo/ui/components/switch";
-import { MoreVertical, Pencil, Trash2 } from "lucide-react";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@repo/ui/components/tooltip";
+import { Eye, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { formatThaiDateTime } from "../_lib/hospital-meta";
+import { getRefPatternRuleType } from "../_lib/hospital-patterns";
 import { HospitalGroupBadge } from "./hospital-group-badge";
 import { HospitalStatusIndicator } from "./hospital-status-indicator";
 
 export const HOSPITAL_COLUMN_LABELS: Record<string, string> = {
   index: "#",
+  id: "ID",
   code: "รหัส",
   name_th: "ชื่อโรงพยาบาล",
   hospital_group: "กลุ่ม",
@@ -31,6 +38,7 @@ export const HOSPITAL_COLUMN_LABELS: Record<string, string> = {
   ref_no_patterns: "รูปแบบ Ref No",
   request_count: "คำขอ",
   user_count: "ผู้ใช้งาน",
+  created_at: "สร้างเมื่อ",
   updated_at: "อัปเดตล่าสุด",
   is_active: "สถานะ",
   actions: "จัดการ",
@@ -39,9 +47,11 @@ export const HOSPITAL_COLUMN_LABELS: Record<string, string> = {
 function PatternListCell({
   patterns,
   mono = false,
+  showRuleType = false,
 }: {
   patterns?: string[];
   mono?: boolean;
+  showRuleType?: boolean;
 }) {
   const list = patterns || [];
   if (list.length === 0) {
@@ -52,20 +62,59 @@ function PatternListCell({
   const overflow = list.length - visible.length;
 
   return (
-    <div className="flex flex-wrap items-center gap-1" title={list.join(", ")}>
-      {visible.map((pat) => (
-        <Badge
-          key={pat}
-          variant="secondary"
-          className={mono ? "font-mono text-[11px]" : "text-[11px]"}
-        >
-          {pat}
-        </Badge>
-      ))}
+    <div className="flex flex-wrap items-center gap-1">
+      {visible.map((pat) => {
+        const ruleType = showRuleType ? getRefPatternRuleType(pat) : null;
+        return (
+          <Badge
+            key={pat}
+            variant="secondary"
+            className={mono ? "gap-1 font-mono text-[11px]" : "text-[11px]"}
+          >
+            {ruleType && (
+              <span
+                className={
+                  ruleType === "regex"
+                    ? "rounded bg-amber-500/15 px-1 font-sans text-[10px] font-medium text-amber-700 dark:text-amber-300"
+                    : "rounded bg-blue-500/15 px-1 font-sans text-[10px] font-medium text-blue-700 dark:text-blue-300"
+                }
+              >
+                {ruleType === "regex" ? "Regex" : "Prefix"}
+              </span>
+            )}
+            <span className="max-w-28 truncate">{pat}</span>
+          </Badge>
+        );
+      })}
       {overflow > 0 && (
-        <Badge variant="outline" className="font-mono text-[11px]">
-          +{overflow}
-        </Badge>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span
+                className="inline-flex cursor-default"
+                onClick={(e) => e.stopPropagation()}
+              />
+            }
+          >
+            <Badge variant="outline" className="font-mono text-[11px]">
+              +{overflow}
+            </Badge>
+          </TooltipTrigger>
+          <TooltipContent className="flex flex-wrap gap-1 py-2">
+            {list.map((pat) => (
+              <span
+                key={pat}
+                className={
+                  mono
+                    ? "rounded bg-background/15 px-1.5 py-0.5 font-mono text-[11px]"
+                    : "rounded bg-background/15 px-1.5 py-0.5 text-[11px]"
+                }
+              >
+                {pat}
+              </span>
+            ))}
+          </TooltipContent>
+        </Tooltip>
       )}
     </div>
   );
@@ -74,6 +123,7 @@ function PatternListCell({
 interface GetHospitalColumnsOptions {
   togglingId: number | null;
   onToggleActive: (hospital: HospitalSite, nextActive: boolean) => void;
+  onViewDetail: (hospital: HospitalSite) => void;
   onBeforeNavigateEdit: () => void;
   onDelete: (hospital: HospitalSite) => void;
 }
@@ -81,6 +131,7 @@ interface GetHospitalColumnsOptions {
 export function getHospitalColumns({
   togglingId,
   onToggleActive,
+  onViewDetail,
   onBeforeNavigateEdit,
   onDelete,
 }: GetHospitalColumnsOptions): ColumnDef<HospitalSite>[] {
@@ -91,11 +142,23 @@ export function getHospitalColumns({
       enableHiding: false,
       header: "#",
       meta: {
-        headerClassName: "w-12 text-right font-mono",
+        headerClassName: "w-10 text-right font-mono",
         cellClassName:
           "text-right font-mono text-xs text-muted-foreground tabular-nums",
       },
       cell: ({ row }) => row.index + 1,
+    },
+    {
+      accessorKey: "id",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="ID" />
+      ),
+      meta: {
+        headerClassName: "w-16 text-right",
+        cellClassName:
+          "text-right font-mono text-xs text-muted-foreground tabular-nums",
+      },
+      cell: ({ row }) => `#${row.original.id}`,
     },
     {
       accessorKey: "code",
@@ -104,9 +167,21 @@ export function getHospitalColumns({
         <DataTableColumnHeader column={column} title="รหัส" />
       ),
       cell: ({ row }) => (
-        <Badge variant="outline" className="font-mono font-semibold">
-          {row.original.code}
-        </Badge>
+        <Link
+          href={`/hospitals/${row.original.id}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onBeforeNavigateEdit();
+          }}
+          className="inline-flex"
+        >
+          <Badge
+            variant="outline"
+            className="font-mono font-semibold transition-colors hover:border-primary/50 hover:text-primary"
+          >
+            {row.original.code}
+          </Badge>
+        </Link>
       ),
     },
     {
@@ -151,7 +226,11 @@ export function getHospitalColumns({
       enableSorting: false,
       header: "รูปแบบ Ref No",
       cell: ({ row }) => (
-        <PatternListCell patterns={row.original.ref_no_patterns} mono />
+        <PatternListCell
+          patterns={row.original.ref_no_patterns}
+          mono
+          showRuleType
+        />
       ),
     },
     {
@@ -176,6 +255,16 @@ export function getHospitalColumns({
           "text-right font-mono text-xs text-muted-foreground tabular-nums",
       },
       cell: ({ row }) => (row.original.user_count ?? 0).toLocaleString("th-TH"),
+    },
+    {
+      accessorKey: "created_at",
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title="สร้างเมื่อ" />
+      ),
+      meta: {
+        cellClassName: "text-xs text-muted-foreground whitespace-nowrap",
+      },
+      cell: ({ row }) => formatThaiDateTime(row.original.created_at),
     },
     {
       accessorKey: "updated_at",
@@ -215,7 +304,7 @@ export function getHospitalColumns({
             />
             <HospitalStatusIndicator
               isActive={hospital.is_active}
-              className="hidden sm:inline-flex"
+              className="hidden xl:inline-flex"
             />
           </div>
         );
@@ -227,7 +316,7 @@ export function getHospitalColumns({
       enableHiding: false,
       header: () => <span className="sr-only">จัดการ</span>,
       meta: {
-        headerClassName: "w-14 text-right",
+        headerClassName: "w-12 text-right",
         cellClassName: "text-right",
       },
       cell: ({ row }) => {
@@ -247,6 +336,10 @@ export function getHospitalColumns({
                 <MoreVertical />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onViewDetail(hospital)}>
+                  <Eye data-icon="inline-start" />
+                  ดูรายละเอียด
+                </DropdownMenuItem>
                 <DropdownMenuItem
                   render={
                     <Link

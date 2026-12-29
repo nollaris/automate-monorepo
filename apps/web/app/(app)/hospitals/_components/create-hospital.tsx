@@ -13,11 +13,11 @@ import {
 } from "@/lib/api/hospitals";
 import { getListReturnUrl } from "@/lib/list-return-url";
 import { hospitalKeys, requestKeys } from "@/lib/query-keys";
+import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
@@ -37,8 +37,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
+import { Separator } from "@repo/ui/components/separator";
+import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { Plus, ShieldAlert } from "lucide-react";
+import { StatusToast } from "@/components/status-toast";
+import { Building2, Check, Circle, ShieldAlert } from "lucide-react";
 import { GROUP_OPTIONS, getGroupLabel } from "../_lib/hospital-meta";
 import { validateRefPattern } from "../_lib/hospital-patterns";
 import { HospitalGroupBadge } from "./hospital-group-badge";
@@ -71,14 +74,14 @@ export default function CreateHospital() {
     mutationFn: (payload: HospitalPayload) =>
       hospitalService.createHospital(payload),
     onSuccess: (created) => {
-      toast.success(`เพิ่มไซต์โรงพยาบาล ${created.code} เรียบร้อยแล้ว`);
+      toast.success(`เพิ่มไซต์ ${created.code} เรียบร้อยแล้ว`);
       queryClient.invalidateQueries({ queryKey: hospitalKeys.all });
       queryClient.invalidateQueries({ queryKey: requestKeys.filters() });
       router.push(backHref);
     },
     onError: (err: unknown) => {
       const msg =
-        err instanceof Error ? err.message : "ไม่สามารถเพิ่มข้อมูลโรงพยาบาลได้";
+        err instanceof Error ? err.message : "ไม่สามารถเพิ่มโรงพยาบาลได้";
       setFormError(msg);
       toast.error(msg);
     },
@@ -90,11 +93,11 @@ export default function CreateHospital() {
     const cleanNameTh = nameTh.trim();
 
     if (!cleanCode) {
-      setFormError("กรุณาระบุรหัสโรงพยาบาล");
+      setFormError("กรุณาระบุรหัสไซต์");
       return;
     }
     if (!cleanNameTh) {
-      setFormError("กรุณาระบุชื่อโรงพยาบาล (ภาษาไทย)");
+      setFormError("กรุณาระบุชื่อภาษาไทย");
       return;
     }
     for (const pat of refNoPatterns) {
@@ -117,71 +120,71 @@ export default function CreateHospital() {
     });
   };
 
-  if (!isAdmin) {
+  if (currentUser && !isAdmin) {
     return (
-      <div className="w-full py-12">
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ShieldAlert />
-            </EmptyMedia>
-            <EmptyTitle>ต้องใช้สิทธิ์ผู้ดูแลระบบ</EmptyTitle>
-            <EmptyDescription>
-              เฉพาะผู้ดูแลระบบเท่านั้นที่สามารถเพิ่มข้อมูลโรงพยาบาลและตั้งค่ารูปแบบการจับคู่เอกสารได้
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      </div>
+      <Card className="mx-auto my-12 max-w-md">
+        <CardContent>
+          <Empty className="py-8">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <ShieldAlert />
+              </EmptyMedia>
+              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
+              <EmptyDescription>
+                หน้านี้เปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </CardContent>
+      </Card>
     );
   }
 
   const submitting = createMutation.isPending;
 
-  return (
-    <form onSubmit={handleSubmit} className="w-full space-y-4">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-              เพิ่มไซต์โรงพยาบาล
-            </h1>
-            <HospitalGroupBadge group={group} />
-            <HospitalStatusIndicator isActive={isActive} />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            ตั้งค่าชื่อโรงพยาบาลและรูปแบบการจับคู่เอกสารสำหรับใช้อ่านไฟล์ PDF
-            และซิงก์ข้อมูลจากพอร์ทัล
-          </p>
-        </div>
+  const checklist = [
+    { label: "รหัสไซต์", done: code.trim().length > 0 },
+    { label: "ชื่อไทย", done: nameTh.trim().length > 0 },
+    { label: "ชื่ออังกฤษ", done: nameEn.trim().length > 0 },
+    { label: "ชื่อเรียกอื่น", done: namePatterns.length > 0 },
+    { label: "รูปแบบ Ref No", done: refNoPatterns.length > 0 },
+  ];
+  const completedCount = checklist.filter((item) => item.done).length;
 
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={submitting}
-            nativeButton={false}
-            render={<Link href={backHref} />}
-          >
-            ยกเลิก
-          </Button>
-          <Button type="submit" size="sm" disabled={submitting}>
-            <Plus data-icon="inline-start" />
-            <span>{submitting ? "กำลังบันทึก..." : "เพิ่มโรงพยาบาล"}</span>
-          </Button>
-        </div>
+  return (
+    <div className="w-full space-y-4">
+      <div className="min-w-0">
+        <h1 className="text-lg font-semibold text-foreground">
+          เพิ่มไซต์โรงพยาบาล
+        </h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          กำหนดข้อมูลไซต์และรูปแบบจับคู่เอกสาร
+        </p>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-3">
-        <div className="space-y-4 lg:col-span-2">
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>ข้อมูลพื้นฐาน</CardTitle>
-              <CardDescription>
-                ข้อมูลหลักของไซต์โรงพยาบาลที่ใช้แสดงผลทั่วทั้งระบบ
-              </CardDescription>
+      <form
+        onSubmit={handleSubmit}
+        className="grid items-start gap-4 lg:grid-cols-3"
+        noValidate
+      >
+        <div className="lg:col-span-2">
+          <Card>
+            <CardHeader className="border-b">
+              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+                <Building2 className="size-4 text-muted-foreground" />
+                <span>ข้อมูลพื้นฐาน</span>
+              </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+
+            <CardContent className="space-y-5 pt-5">
+              {formError && (
+                <StatusToast
+                  tone="error"
+                  message={formError}
+                  onClose={() => setFormError("")}
+                />
+              )}
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="new-hospital-code">รหัสไซต์ *</Label>
@@ -189,7 +192,7 @@ export default function CreateHospital() {
                     id="new-hospital-code"
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
-                    placeholder="เช่น PT2, PLK"
+                    placeholder="PT2"
                     className="font-mono uppercase"
                     maxLength={32}
                     disabled={submitting}
@@ -198,7 +201,7 @@ export default function CreateHospital() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="new-hospital-group">กลุ่มโรงพยาบาล *</Label>
+                  <Label htmlFor="new-hospital-group">กลุ่ม *</Label>
                   <Select
                     value={group}
                     onValueChange={(val) => setGroup(val as HospitalGroup)}
@@ -218,45 +221,38 @@ export default function CreateHospital() {
                 </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="new-hospital-name-th">
-                  ชื่อโรงพยาบาล (ภาษาไทย) *
-                </Label>
-                <Input
-                  id="new-hospital-name-th"
-                  value={nameTh}
-                  onChange={(e) => setNameTh(e.target.value)}
-                  placeholder="เช่น รพ. พญาไท 2"
-                  disabled={submitting}
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="new-hospital-name-en">
-                  ชื่อโรงพยาบาล (ภาษาอังกฤษ)
-                </Label>
-                <Input
-                  id="new-hospital-name-en"
-                  value={nameEn}
-                  onChange={(e) => setNameEn(e.target.value)}
-                  placeholder="เช่น Phyathai 2 Hospital"
-                  disabled={submitting}
-                />
-              </div>
-
-              <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2.5">
-                <div className="space-y-0.5">
-                  <Label
-                    htmlFor="new-hospital-active"
-                    className="text-sm font-medium"
-                  >
-                    เปิดใช้งานไซต์
-                  </Label>
-                  <p className="text-[11px] text-muted-foreground">
-                    ไซต์ที่ปิดใช้งานจะถูกข้ามระหว่างการจับคู่เอกสารอัตโนมัติ
-                  </p>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-hospital-name-th">ชื่อภาษาไทย *</Label>
+                  <Input
+                    id="new-hospital-name-th"
+                    value={nameTh}
+                    onChange={(e) => setNameTh(e.target.value)}
+                    placeholder="รพ. พญาไท 2"
+                    disabled={submitting}
+                    required
+                  />
                 </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-hospital-name-en">ชื่อภาษาอังกฤษ</Label>
+                  <Input
+                    id="new-hospital-name-en"
+                    value={nameEn}
+                    onChange={(e) => setNameEn(e.target.value)}
+                    placeholder="Phyathai 2 Hospital"
+                    disabled={submitting}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
+                <Label
+                  htmlFor="new-hospital-active"
+                  className="cursor-pointer text-sm font-medium"
+                >
+                  เปิดใช้งานไซต์
+                </Label>
                 <Switch
                   id="new-hospital-active"
                   checked={isActive}
@@ -264,91 +260,119 @@ export default function CreateHospital() {
                   disabled={submitting}
                 />
               </div>
-            </CardContent>
-          </Card>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>รูปแบบการจับคู่เอกสาร</CardTitle>
-              <CardDescription>
-                กำหนดชื่อเรียกอื่นและคำนำหน้าหรือ Regex ของ Ref No
-                สำหรับใช้อ่านไฟล์ PDF และซิงก์ข้อมูลจากพอร์ทัล
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="space-y-1.5">
-                <Label htmlFor="new-hospital-name-patterns">
-                  ชื่อเรียกอื่นในเอกสาร
-                </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  ชื่ออื่นที่อาจปรากฏในไฟล์ PDF หรือแบบฟอร์มพอร์ทัล (เช่น
-                  โรงพยาบาลพญาไท 2, Phyathai 2)
-                </p>
-                <PatternTagInput
-                  id="new-hospital-name-patterns"
-                  values={namePatterns}
-                  onChange={setNamePatterns}
-                  placeholder="เพิ่มชื่อเรียกอื่นแล้วกด Enter..."
-                  disabled={submitting}
-                />
+              <Separator />
+
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-hospital-name-patterns">
+                    ชื่อเรียกอื่น
+                  </Label>
+                  <PatternTagInput
+                    id="new-hospital-name-patterns"
+                    values={namePatterns}
+                    onChange={setNamePatterns}
+                    placeholder="เช่น โรงพยาบาลพญาไท 2, Phyathai 2"
+                    disabled={submitting}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-hospital-ref-patterns">
+                    รูปแบบ Ref No
+                  </Label>
+                  <PatternTagInput
+                    id="new-hospital-ref-patterns"
+                    values={refNoPatterns}
+                    onChange={setRefNoPatterns}
+                    placeholder="เช่น ITUPT2- หรือ ^ITUPT2-\d+"
+                    mono
+                    showRuleType
+                    disabled={submitting}
+                    validateItem={validateRefPattern}
+                  />
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="new-hospital-ref-patterns">
-                  รูปแบบ / คำนำหน้า Ref No ในเอกสาร
-                </Label>
-                <p className="text-[11px] text-muted-foreground">
-                  คำนำหน้า (เช่น <span className="font-mono">ITUPTP-</span>)
-                  หรือ regex (เช่น{" "}
-                  <span className="font-mono">^ITUPT2-\d+</span>)
-                  สำหรับจับคู่กรณีไม่พบชื่อโรงพยาบาลที่ตรงกัน
-                </p>
-                <PatternTagInput
-                  id="new-hospital-ref-patterns"
-                  values={refNoPatterns}
-                  onChange={setRefNoPatterns}
-                  placeholder="เพิ่มคำนำหน้าหรือ regex แล้วกด Enter..."
-                  mono
-                  showRuleType
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
                   disabled={submitting}
-                  validateItem={validateRefPattern}
-                />
+                  nativeButton={false}
+                  render={<Link href={backHref} />}
+                >
+                  ยกเลิก
+                </Button>
+                <Button type="submit" disabled={submitting}>
+                  {submitting && <Spinner data-icon="inline-start" />}
+                  <span>เพิ่มโรงพยาบาล</span>
+                </Button>
               </div>
             </CardContent>
           </Card>
-
-          {formError && (
-            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-              {formError}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={submitting}
-              nativeButton={false}
-              render={<Link href={backHref} />}
-            >
-              ยกเลิก
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              <Plus data-icon="inline-start" />
-              <span>{submitting ? "กำลังบันทึก..." : "เพิ่มโรงพยาบาล"}</span>
-            </Button>
-          </div>
         </div>
 
         <div className="space-y-4 lg:sticky lg:top-20">
           <Card size="sm">
-            <CardHeader>
-              <CardTitle>ทดสอบรูปแบบการจับคู่</CardTitle>
-              <CardDescription>
-                ทดสอบกับค่าที่กำลังกรอกอยู่แบบเรียลไทม์ก่อนบันทึก
-              </CardDescription>
+            <CardHeader className="border-b">
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle className="text-sm font-semibold">
+                  ตัวอย่าง
+                </CardTitle>
+                <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  {completedCount}/{checklist.length}
+                </span>
+              </div>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3 pt-4">
+              <div className="space-y-1.5 rounded-lg border bg-muted/30 p-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge variant="outline" className="font-mono font-semibold">
+                    {code.trim().toUpperCase() || "CODE"}
+                  </Badge>
+                  <HospitalGroupBadge group={group} />
+                  <HospitalStatusIndicator isActive={isActive} />
+                </div>
+                <div className="text-sm font-medium text-foreground">
+                  {nameTh.trim() || "ชื่อโรงพยาบาล"}
+                </div>
+                {nameEn.trim() && (
+                  <div className="text-xs text-muted-foreground">
+                    {nameEn.trim()}
+                  </div>
+                )}
+              </div>
+
+              <ul className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-xs">
+                {checklist.map((item) => (
+                  <li
+                    key={item.label}
+                    className={
+                      item.done
+                        ? "flex items-center gap-1.5 text-foreground"
+                        : "flex items-center gap-1.5 text-muted-foreground"
+                    }
+                  >
+                    {item.done ? (
+                      <Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    ) : (
+                      <Circle className="size-3 shrink-0 opacity-40" />
+                    )}
+                    <span>{item.label}</span>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+
+          <Card size="sm">
+            <CardHeader className="border-b">
+              <CardTitle className="text-sm font-semibold">
+                ทดสอบการจับคู่
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-4">
               <HospitalPatternTester
                 idPrefix="new-page-tester"
                 nameTh={nameTh}
@@ -359,7 +383,7 @@ export default function CreateHospital() {
             </CardContent>
           </Card>
         </div>
-      </div>
-    </form>
+      </form>
+    </div>
   );
 }

@@ -11,6 +11,7 @@ import {
 } from "@repo/ui/components/empty";
 import { ShieldAlert } from "lucide-react";
 import HospitalsManagement from "./_components/hospitals-management";
+import { HospitalsManagementSkeleton } from "./_components/hospitals-skeleton";
 import { getServerHospitals } from "./_lib/hospital-server-service";
 
 export const metadata: Metadata = {
@@ -30,7 +31,7 @@ async function HospitalsLoader() {
               </EmptyMedia>
               <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
               <EmptyDescription>
-                หน้าจัดการโรงพยาบาลเปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น
+                หน้านี้เปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -39,13 +40,18 @@ async function HospitalsLoader() {
     );
   }
 
-  const { hospitals } = await getServerHospitals();
-  return <HospitalsManagement initialHospitals={hospitals ?? undefined} />;
+  const { hospitals, error } = await getServerHospitals();
+  return (
+    <HospitalsManagement
+      initialHospitals={hospitals ?? undefined}
+      initialError={error ?? undefined}
+    />
+  );
 }
 
 export default function HospitalsPage() {
   return (
-    <Suspense fallback={<div className="py-10 text-xs text-muted-foreground">กำลังโหลด...</div>}>
+    <Suspense fallback={<HospitalsManagementSkeleton />}>
       <HospitalsLoader />
     </Suspense>
   );

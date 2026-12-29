@@ -3,14 +3,14 @@ import type { HospitalGroup } from "@/lib/api/hospitals";
 export const GROUP_LABELS: Record<HospitalGroup, string> = {
   phyathai: "พญาไท",
   paolo: "เปาโล",
-  prasit: "Prasit",
+  prasit: "ประสิทธิ์",
   other: "อื่นๆ",
 };
 
 export const GROUP_OPTIONS: { value: HospitalGroup; label: string }[] = [
   { value: "phyathai", label: "พญาไท" },
   { value: "paolo", label: "เปาโล" },
-  { value: "prasit", label: "Prasit" },
+  { value: "prasit", label: "ประสิทธิ์" },
   { value: "other", label: "อื่นๆ" },
 ];
 
