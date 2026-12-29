@@ -4,14 +4,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useUrgentAccountDerivation } from "@/hooks/use-urgent-account-derivation";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
 import { useBreadcrumbLabel } from "@/providers/breadcrumb-provider";
 import { hospitalService } from "@/lib/api/hospitals";
 import {
   urgentService,
   type UrgentRequestItem,
-  type UrgentStatus,
 } from "@/lib/api/urgent";
 import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
 import { formatThaiDateTime } from "@/lib/date";
@@ -23,6 +22,7 @@ import { UrgentInfoCard, type UrgentEditFormState } from "./urgent-info-card";
 import { UrgentMatchingCard } from "./urgent-matching-card";
 import { UrgentSidebar } from "./urgent-sidebar";
 import { UrgentDetailSkeleton } from "./urgent-skeleton";
+import { useUrgentDetailMutations } from "./use-urgent-detail-mutations";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -56,7 +56,6 @@ export default function UrgentDetail({
   const params = useParams<{ id: string }>();
   const urgentId = Number(params.id);
   const { user } = useAuth();
-  const queryClient = useQueryClient();
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
   const isAdmin = user?.role === "admin";
@@ -190,124 +189,26 @@ export default function UrgentDetail({
     isError: isError || (!isLoading && !item),
   });
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: urgentKeys.detail(urgentId) });
-    queryClient.invalidateQueries({ queryKey: urgentKeys.lists() });
-  };
-
-  const statusMutation = useMutation({
-    mutationFn: (status: UrgentStatus) =>
-      urgentService.updateStatus(urgentId, status),
-    onSuccess: () => {
-      setNotice("อัปเดตสถานะเรียบร้อยแล้ว");
-      invalidate();
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
-  });
-
-  const updateMutation = useMutation({
-    mutationFn: () =>
-      urgentService.update(urgentId, {
-        request_id: editForm.requestId.trim() || null,
-        req_type: editForm.reqType,
-        name_th: editForm.nameTh.trim() || null,
-        name_en: editForm.nameEn.trim() || null,
-        employee_id: editForm.employeeId.trim() || null,
-        position: editForm.position.trim() || null,
-        department_affil: editForm.departmentAffil.trim() || null,
-        division: editForm.division.trim() || null,
-        department: editForm.department.trim() || null,
-        provisioned_username: editForm.provisionedUsername.trim() || null,
-        provisioned_email: editForm.provisionedEmail.trim() || null,
-        additional_info: editForm.additionalInfo.trim() || null,
-        hospital_ids: editForm.hospitalIds,
-        account_codes: editForm.accountCodes,
-      }),
-    onSuccess: () => {
-      setIsEditing(false);
-      setNotice("บันทึกการแก้ไขข้อมูลเรียบร้อยแล้ว");
-      invalidate();
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
-  });
-
-  const uploadPdfMutation = useMutation({
-    mutationFn: (file: File) => urgentService.uploadPdf(urgentId, file),
-    onSuccess: () => {
-      setNotice("อัปโหลดไฟล์ PDF เรียบร้อยแล้ว");
-      invalidate();
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
-  });
-
-  const setPwMutation = useMutation({
-    mutationFn: (pw: string) => urgentService.setPassword(urgentId, pw),
-    onSuccess: () => {
-      setNewPassword("");
-      setRevealedPassword(null);
-      setNotice("บันทึกรหัสผ่านแบบเข้ารหัสเรียบร้อยแล้ว");
-      invalidate();
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
-  });
-
-  const revealPwMutation = useMutation({
-    mutationFn: () => urgentService.revealPassword(urgentId),
-    onSuccess: (res) => {
-      setRevealedPassword(res.password);
-      scheduleAutoHide();
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
-  });
-
-  const copyPwMutation = useMutation({
-    mutationFn: () => urgentService.copyPassword(urgentId),
-    onSuccess: async (res) => {
-      try {
-        await navigator.clipboard.writeText(res.password);
-        setNotice("คัดลอกรหัสผ่านแล้ว (บันทึก audit แล้ว)");
-      } catch {
-        setErrorMsg("เบราว์เซอร์ไม่อนุญาตให้คัดลอกอัตโนมัติ");
-      }
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
-  });
-
-  const deletePwMutation = useMutation({
-    mutationFn: () => urgentService.deletePassword(urgentId),
-    onSuccess: () => {
-      setRevealedPassword(null);
-      setNotice("ลบรหัสผ่านเรียบร้อยแล้ว");
-      invalidate();
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
-  });
-
-  const confirmMatchMutation = useMutation({
-    mutationFn: (reqId: number) => urgentService.confirmMatch(urgentId, reqId),
-    onSuccess: () => {
-      setNotice("ยืนยันการจับคู่เรียบร้อยแล้ว");
-      invalidate();
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
-  });
-
-  const rejectMatchMutation = useMutation({
-    mutationFn: (reqId: number) => urgentService.rejectMatch(urgentId, reqId),
-    onSuccess: () => {
-      setNotice("ปฏิเสธรายการแนะนำแล้ว");
-      invalidate();
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
-  });
-
-  const unlinkMatchMutation = useMutation({
-    mutationFn: () => urgentService.unlinkMatch(urgentId),
-    onSuccess: () => {
-      setNotice("ยกเลิกการจับคู่แล้ว (sync รอบถัดไปจะไม่จับคู่รายการเดิมซ้ำ)");
-      invalidate();
-    },
-    onError: (err: Error) => setErrorMsg(err.message),
+  const {
+    statusMutation,
+    updateMutation,
+    uploadPdfMutation,
+    setPwMutation,
+    revealPwMutation,
+    copyPwMutation,
+    deletePwMutation,
+    confirmMatchMutation,
+    rejectMatchMutation,
+    unlinkMatchMutation,
+  } = useUrgentDetailMutations({
+    urgentId,
+    editForm,
+    setNotice,
+    setErrorMsg,
+    setIsEditing,
+    setNewPassword,
+    setRevealedPassword,
+    scheduleAutoHide,
   });
 
   if (isLoading) {

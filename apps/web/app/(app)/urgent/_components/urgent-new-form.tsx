@@ -14,6 +14,10 @@ import { StatusToast } from "@/components/status-toast";
 import { RefCheckAlert } from "./ref-check-alert";
 import { UrgentAdScriptPanel } from "./urgent-ad-script-panel";
 import {
+  URGENT_ACCOUNT_OPTIONS,
+  URGENT_REQ_TYPES,
+} from "./urgent-detail-helpers";
+import {
   deriveUrgentEmail,
   deriveUrgentUsername,
 } from "./urgent-account-helpers";
@@ -30,21 +34,8 @@ import {
 import { Textarea } from "@repo/ui/components/textarea";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 
-const REQ_TYPES = [
-  "ขอ Username",
-  "ขอ Reset Password",
-  "ขอเพิ่ม/เปลี่ยนสิทธิ์",
-  "ขอยกเลิกผู้ใช้",
-  "ไม่ระบุ",
-] as const;
-
-const ACCOUNT_OPTIONS = [
-  { code: "AD", label: "AD (Domain)" },
-  { code: "EMAIL", label: "Email" },
-  { code: "INTERNET", label: "Internet" },
-  { code: "EXT_WEB_APP", label: "External Web App" },
-  { code: "VPN", label: "VPN" },
-] as const;
+const REQ_TYPES = URGENT_REQ_TYPES;
+const ACCOUNT_OPTIONS = URGENT_ACCOUNT_OPTIONS;
 
 export default function UrgentNewForm({
   initialHospitals,
