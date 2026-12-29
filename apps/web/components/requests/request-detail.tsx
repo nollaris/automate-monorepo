@@ -266,6 +266,9 @@ export interface RequestDetailViewProps {
   initialAuditTrails?: RequestAuditTrailItem[];
   onStatusUpdated?: (refNo: string, newStatus: "pending" | "completed") => void;
   isInline?: boolean;
+  allowRequesterEdit?: boolean;
+  auditSortOrder?: "asc" | "desc";
+  auditScrollable?: boolean;
 }
 
 export default function RequestDetailPage({
@@ -274,6 +277,9 @@ export default function RequestDetailPage({
   initialAuditTrails,
   onStatusUpdated,
   isInline = false,
+  allowRequesterEdit = true,
+  auditSortOrder = "desc",
+  auditScrollable = true,
 }: RequestDetailViewProps = {}) {
   const params = useParams();
   const rawRefNo = refNoOverride || (params?.id as string | undefined);
@@ -657,7 +663,8 @@ export default function RequestDetailPage({
       : "";
 
   const canEditRequester =
-    user?.role === "admin" || (user?.role === "operator" && !isCompleted);
+    allowRequesterEdit &&
+    (user?.role === "admin" || (user?.role === "operator" && !isCompleted));
 
   const manuallyEditedFields = new Set(record.manually_edited_fields || []);
   const isFieldManuallyEdited = (field: RequesterFormField): boolean => {
@@ -1447,6 +1454,8 @@ export default function RequestDetailPage({
               auditTrails={auditTrails}
               isLoading={auditTrailsLoading}
               embedded
+              sortOrder={auditSortOrder}
+              scrollable={auditScrollable}
             />
           </CardContent>
         )}

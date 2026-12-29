@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import RequestDetail from "../_components/request-detail";
-import { RequestDetailSkeleton } from "../_components/requests-skeleton";
+import RequestDetail from "@/components/requests/request-detail";
+import { RequestDetailSkeleton } from "@/components/requests/requests-skeleton";
 import { getServerRequestDetail } from "../_lib/request-server-service";
 
 export async function generateMetadata({

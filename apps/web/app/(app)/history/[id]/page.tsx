@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getServerRequestDetail } from "@/app/(app)/requests/_lib/request-server-service";
-import RequestDetail from "../_components/request-detail";
-import { RequestDetailSkeleton } from "../_components/requests-skeleton";
+import RequestDetail from "@/components/requests/request-detail";
+import { RequestDetailSkeleton } from "@/components/requests/requests-skeleton";
 
 export async function generateMetadata({
   params,
@@ -29,6 +29,9 @@ async function HistoryDetailLoader({
       refNoOverride={refNo}
       initialRecord={record}
       initialAuditTrails={auditTrail ?? undefined}
+      allowRequesterEdit={false}
+      auditSortOrder="asc"
+      auditScrollable={false}
     />
   );
 }

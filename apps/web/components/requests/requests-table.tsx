@@ -16,7 +16,7 @@ import type {
 import type {
   RequestScopeFilter,
   RequestSortOption,
-} from "../_lib/request-filters";
+} from "@/lib/request-filters";
 import { Button } from "@repo/ui/components/button";
 import {
   DataTable,

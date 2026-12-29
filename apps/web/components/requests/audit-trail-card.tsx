@@ -39,6 +39,8 @@ interface AuditTrailCardProps {
   auditTrails: RequestAuditTrailItem[];
   isLoading: boolean;
   embedded?: boolean;
+  sortOrder?: "asc" | "desc";
+  scrollable?: boolean;
 }
 
 const OUTCOME_STYLES: Record<
@@ -207,6 +209,8 @@ export function AuditTrailCard({
   auditTrails,
   isLoading,
   embedded = false,
+  sortOrder = "desc",
+  scrollable = true,
 }: AuditTrailCardProps) {
   const chronologicalTrails = useMemo(
     () =>
@@ -225,31 +229,33 @@ export function AuditTrailCard({
 
   const enrichedTrails = useMemo(() => {
     const latestIdx = chronologicalTrails.length - 1;
-    return chronologicalTrails
-      .map((trail, idx) => {
-        const previous = idx > 0 ? chronologicalTrails[idx - 1] : undefined;
-        const leadTime = formatLeadTime(
-          trail.action_at,
-          previous?.action_at,
-          idx === 0,
-        );
-        return {
-          trail,
-          isLatest: idx === latestIdx,
-          leadTime,
-        };
-      })
-      .sort((a, b) => {
-        const aTime = parseActionTimestamp(a.trail.action_at);
-        const bTime = parseActionTimestamp(b.trail.action_at);
-        if (aTime !== null && bTime !== null && aTime !== bTime) {
-          return bTime - aTime;
-        }
-        if (aTime !== null && bTime === null) return -1;
-        if (aTime === null && bTime !== null) return 1;
-        return (a.trail.seq ?? 0) - (b.trail.seq ?? 0);
-      });
-  }, [chronologicalTrails]);
+    const mapped = chronologicalTrails.map((trail, idx) => {
+      const previous = idx > 0 ? chronologicalTrails[idx - 1] : undefined;
+      const leadTime = formatLeadTime(
+        trail.action_at,
+        previous?.action_at,
+        idx === 0,
+      );
+      return {
+        trail,
+        isLatest: idx === latestIdx,
+        leadTime,
+      };
+    });
+    if (sortOrder === "asc") {
+      return mapped;
+    }
+    return mapped.sort((a, b) => {
+      const aTime = parseActionTimestamp(a.trail.action_at);
+      const bTime = parseActionTimestamp(b.trail.action_at);
+      if (aTime !== null && bTime !== null && aTime !== bTime) {
+        return bTime - aTime;
+      }
+      if (aTime !== null && bTime === null) return -1;
+      if (aTime === null && bTime !== null) return 1;
+      return (a.trail.seq ?? 0) - (b.trail.seq ?? 0);
+    });
+  }, [chronologicalTrails, sortOrder]);
 
   const latestSyncedAt = useMemo(() => {
     const synced = auditTrails
@@ -337,10 +343,14 @@ export function AuditTrailCard({
     </Empty>
   ) : (
     <div
-      role="region"
-      aria-label="รายการประวัติสถานะ"
-      tabIndex={0}
-      className="max-h-96 overflow-y-auto overscroll-contain rounded-lg pr-1.5 pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:pr-2"
+      role={scrollable ? "region" : undefined}
+      aria-label={scrollable ? "รายการประวัติสถานะ" : undefined}
+      tabIndex={scrollable ? 0 : undefined}
+      className={
+        scrollable
+          ? "max-h-96 overflow-y-auto overscroll-contain rounded-lg pr-1.5 pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:pr-2"
+          : undefined
+      }
     >
       <ol className="relative space-y-4">
         <div

@@ -31,9 +31,8 @@ import {
   VALID_SORTS,
   type RequestScopeFilter,
   type RequestSortOption,
-} from "../_lib/request-filters";
+} from "@/lib/request-filters";
 import { StatusConfirmModal } from "./status-confirm-modal";
-import { UploadModal } from "./upload-modal";
 import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
@@ -47,7 +46,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@repo/ui/components/alert-dialog";
-import { FileSpreadsheet, Upload, UserCheck } from "lucide-react";
+import { FileSpreadsheet, UserCheck } from "lucide-react";
 
 function parseSortOption(sortOption: RequestSortOption): {
   sortBy: string;
@@ -213,7 +212,6 @@ export default function RequestsPage({
   ]);
 
   // Modals state
-  const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [deletingRefNo, setDeletingRefNo] = useState<string | null>(null);
 
   const canEdit = user?.role === "admin" || user?.role === "operator";
@@ -523,17 +521,6 @@ export default function RequestsPage({
             <FileSpreadsheet data-icon="inline-start" />
             <span>ส่งออกข้อมูล</span>
           </Button>
-          {!isHistory && canEdit && (
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setIsUploadOpen(true)}
-              title="นำเข้าแบบฟอร์มคำขอ"
-            >
-              <Upload data-icon="inline-start" />
-              <span>นำเข้าไฟล์</span>
-            </Button>
-          )}
         </div>
       </div>
 
@@ -582,7 +569,6 @@ export default function RequestsPage({
           onToggleStatus={handleToggleStatus}
           onRequestStatusChange={(record) => setPendingStatusRecord(record)}
           onDeleteRecord={handleDeleteRecord}
-          onOpenUpload={() => setIsUploadOpen(true)}
           onOpenView={handleOpenView}
           getViewHref={getViewHref}
           onBeforeNavigate={saveCurrentListReturnUrl}
@@ -624,20 +610,6 @@ export default function RequestsPage({
         isLoading={isSubmittingStatus}
         onClose={() => !isSubmittingStatus && setPendingStatusRecord(null)}
         onConfirm={handleToggleStatus}
-      />
-
-      {/* Upload PDF Modal */}
-      <UploadModal
-        isOpen={isUploadOpen}
-        onClose={() => setIsUploadOpen(false)}
-        onSuccess={async (msg) => {
-          setPage(1);
-          if (msg) setActionNotice(msg);
-          await Promise.all([
-            queryClient.invalidateQueries({ queryKey: requestKeys.lists() }),
-            queryClient.invalidateQueries({ queryKey: requestKeys.summary() }),
-          ]);
-        }}
       />
 
       <AlertDialog
