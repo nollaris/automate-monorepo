@@ -2077,6 +2077,453 @@
         }
       }
     },
+    "/api/v1/sync-patterns/adscript-catalog": {
+      "get": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Get Adscript Catalog",
+        "operationId": "get_adscript_catalog_api_v1_sync_patterns_adscript_catalog_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdScriptCatalogResponse_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sync-patterns/test": {
+      "post": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Test Sync Patterns",
+        "operationId": "test_sync_patterns_api_v1_sync_patterns_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPatternTestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternTestResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sync-patterns/": {
+      "get": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "List Sync Patterns",
+        "operationId": "list_sync_patterns_api_v1_sync_patterns__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pattern Type"
+            }
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_SyncPatternResponse__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Create Sync Pattern",
+        "operationId": "create_sync_pattern_api_v1_sync_patterns__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPatternCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sync-patterns": {
+      "get": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "List Sync Patterns",
+        "operationId": "list_sync_patterns_api_v1_sync_patterns_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pattern Type"
+            }
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_SyncPatternResponse__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Create Sync Pattern",
+        "operationId": "create_sync_pattern_api_v1_sync_patterns_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPatternCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sync-patterns/{pattern_id}": {
+      "get": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Get Sync Pattern",
+        "operationId": "get_sync_pattern_api_v1_sync_patterns__pattern_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pattern Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Update Sync Pattern",
+        "operationId": "update_sync_pattern_api_v1_sync_patterns__pattern_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pattern Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPatternUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Delete Sync Pattern",
+        "operationId": "delete_sync_pattern_api_v1_sync_patterns__pattern_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pattern Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MessageData_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/uploads/": {
       "post": {
         "tags": [
@@ -4175,6 +4622,99 @@
   },
   "components": {
     "schemas": {
+      "AdScriptCatalogResponse": {
+        "properties": {
+          "hospitals": {
+            "items": {
+              "$ref": "#/components/schemas/AdScriptHospitalItem"
+            },
+            "type": "array",
+            "title": "Hospitals"
+          },
+          "hospital_name_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hospital Name Prefixes"
+          },
+          "multisite_ref_prefixes": {
+            "items": {
+              "$ref": "#/components/schemas/AdScriptMultisitePrefixItem"
+            },
+            "type": "array",
+            "title": "Multisite Ref Prefixes"
+          }
+        },
+        "type": "object",
+        "title": "AdScriptCatalogResponse"
+      },
+      "AdScriptHospitalItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name_th": {
+            "type": "string",
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "hospital_group": {
+            "type": "string",
+            "title": "Hospital Group"
+          },
+          "name_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Name Patterns"
+          },
+          "ref_no_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ref No Patterns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name_th",
+          "hospital_group"
+        ],
+        "title": "AdScriptHospitalItem"
+      },
+      "AdScriptMultisitePrefixItem": {
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "title": "Prefix"
+          },
+          "office_code": {
+            "type": "string",
+            "title": "Office Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prefix",
+          "office_code"
+        ],
+        "title": "AdScriptMultisitePrefixItem"
+      },
       "ApiMeta": {
         "properties": {
           "page": {
@@ -4238,6 +4778,37 @@
         },
         "type": "object",
         "title": "ApiMeta"
+      },
+      "ApiResponse_AdScriptCatalogResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdScriptCatalogResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[AdScriptCatalogResponse]"
       },
       "ApiResponse_AuditLogItem_": {
         "properties": {
@@ -4610,6 +5181,68 @@
         },
         "type": "object",
         "title": "ApiResponse[StatusUpdateData]"
+      },
+      "ApiResponse_SyncPatternResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncPatternResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[SyncPatternResponse]"
+      },
+      "ApiResponse_SyncPatternTestResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncPatternTestResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[SyncPatternTestResponse]"
       },
       "ApiResponse_SyncQueueStatusData_": {
         "properties": {
@@ -5019,6 +5652,41 @@
         },
         "type": "object",
         "title": "ApiResponse[list[HospitalResponse]]"
+      },
+      "ApiResponse_list_SyncPatternResponse__": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SyncPatternResponse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[list[SyncPatternResponse]]"
       },
       "ApiResponse_list_UrgentRequestItem__": {
         "properties": {
@@ -6266,6 +6934,399 @@
           "status"
         ],
         "title": "StatusUpdateData"
+      },
+      "SyncPatternCreateRequest": {
+        "properties": {
+          "pattern_type": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "default": 0
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_type",
+          "pattern_value",
+          "match_mode"
+        ],
+        "title": "SyncPatternCreateRequest"
+      },
+      "SyncPatternDraft": {
+        "properties": {
+          "pattern_type": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_type",
+          "pattern_value",
+          "match_mode"
+        ],
+        "title": "SyncPatternDraft"
+      },
+      "SyncPatternResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "pattern_type": {
+            "type": "string",
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order",
+            "default": 0
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "updated_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By Username"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "pattern_type",
+          "pattern_value",
+          "match_mode"
+        ],
+        "title": "SyncPatternResponse"
+      },
+      "SyncPatternTestMatch": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "pattern_type": {
+            "type": "string",
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order",
+            "default": 0
+          },
+          "matched_text": {
+            "type": "string",
+            "title": "Matched Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "pattern_type",
+          "pattern_value",
+          "match_mode",
+          "matched_text"
+        ],
+        "title": "SyncPatternTestMatch"
+      },
+      "SyncPatternTestRequest": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Sample"
+          },
+          "pattern_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern Type"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncPatternDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample"
+        ],
+        "title": "SyncPatternTestRequest"
+      },
+      "SyncPatternTestResponse": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "matched": {
+            "type": "boolean",
+            "title": "Matched"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SyncPatternTestMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample",
+          "matched",
+          "matches"
+        ],
+        "title": "SyncPatternTestResponse"
+      },
+      "SyncPatternUpdateRequest": {
+        "properties": {
+          "pattern_type": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "default": 0
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_type",
+          "pattern_value",
+          "match_mode"
+        ],
+        "title": "SyncPatternUpdateRequest"
       },
       "SyncQueueStatusData": {
         "properties": {

@@ -11,6 +11,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Identity,
     Index,
     Integer,
     Text,
@@ -246,6 +247,73 @@ class LogRetentionSettings(Base):
             name="fk_log_retention_settings_updated_by",
         ),
         nullable=True,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("CURRENT_TIMESTAMP"),
+    )
+
+
+class SyncPattern(Base):
+    __tablename__ = "sync_patterns"
+    __table_args__ = (
+        CheckConstraint(
+            "pattern_type IN ("
+            "'ref_no_allow', 'ref_no_extract', 'block_marker', 'request_type', "
+            "'infra_system', 'hospital_checkbox_prefix', 'thai_name_prefix', "
+            "'html_stop_word', 'hospital_name_prefix', 'adscript_multisite_prefix'"
+            ")",
+            name="type",
+        ),
+        CheckConstraint(
+            "match_mode IN ('prefix', 'contains', 'exact', 'regex')",
+            name="mode",
+        ),
+        CheckConstraint("btrim(pattern_value) <> ''", name="value_not_blank"),
+        CheckConstraint("sort_order >= 0", name="sort_order"),
+        Index(
+            "uq_sync_patterns_key",
+            "pattern_type",
+            text("lower(pattern_value)"),
+            "match_mode",
+            text("COALESCE(target_value, '')"),
+            unique=True,
+        ),
+        Index(
+            "idx_sync_patterns_active_order",
+            "pattern_type",
+            text("sort_order ASC"),
+            text("id ASC"),
+            postgresql_where=text("is_active = TRUE"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, Identity(always=True), primary_key=True)
+    pattern_type: Mapped[str] = mapped_column(Text, nullable=False)
+    pattern_value: Mapped[str] = mapped_column(Text, nullable=False)
+    match_mode: Mapped[str] = mapped_column(Text, nullable=False)
+    target_value: Mapped[str | None] = mapped_column(Text, nullable=True)
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sort_order: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("0")
+    )
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("TRUE")
+    )
+    updated_by: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey(
+            "public.system_users.id",
+            ondelete="SET NULL",
+            name="fk_sync_patterns_updated_by",
+        ),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=text("CURRENT_TIMESTAMP"),
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

@@ -10,7 +10,6 @@ from .parsers.pdf_form import (  # noqa: F401
     extract_page_tokens,
     extract_person_fields_from_text,
     extract_selected_hospitals,
-    is_allowed_ref_no,
     is_check_symbol,
     is_empty_or_no_data,
     is_other_label,

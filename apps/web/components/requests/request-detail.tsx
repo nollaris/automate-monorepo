@@ -59,6 +59,7 @@ import {
 } from "@/components/scope-badges";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { AuditTrailCard } from "./audit-trail-card";
+import { useAdScriptCatalog } from "@/hooks/use-ad-script-catalog";
 import {
   generateAdScript,
   generateEmailScript,
@@ -286,6 +287,8 @@ export default function RequestDetailPage({
   const ref_no = rawRefNo ? decodeURIComponent(rawRefNo) : "";
 
   const { user } = useAuth();
+  const adScriptCatalogQuery = useAdScriptCatalog();
+  const adScriptCatalog = adScriptCatalogQuery.data ?? null;
   const router = useRouter();
   const queryClient = useQueryClient();
   const [recordOverride, setRecordOverride] = useState<RequestRecord | null>(
@@ -555,10 +558,18 @@ export default function RequestDetailPage({
     if (!username) {
       standardScript =
         "# Select or enter a username above to generate the AD script.";
+    } else if (adScriptCatalogQuery.isLoading) {
+      standardScript = "# กำลังโหลดข้อมูลรูปแบบโรงพยาบาลจากระบบ...";
+    } else if (adScriptCatalogQuery.isError) {
+      standardScriptError =
+        adScriptCatalogQuery.error instanceof Error
+          ? adScriptCatalogQuery.error.message
+          : "ไม่สามารถโหลดข้อมูลรูปแบบโรงพยาบาลได้";
     } else {
       try {
         standardScript = generateAdScript({
           record,
+          catalog: adScriptCatalog,
           username,
           displayName: displayName || "",
           department: department || "",
@@ -581,16 +592,26 @@ export default function RequestDetailPage({
       exchangeHybridScript =
         "# Select or enter a username above to generate the Exchange Hybrid command.";
     } else {
-      try {
-        emailScript = generateEmailScript({
-          record,
-          username,
-          displayName: displayName || "",
-          department: department || "",
-          password,
-        });
-      } catch (err: unknown) {
-        emailScriptError = err instanceof Error ? err.message : String(err);
+      if (adScriptCatalogQuery.isLoading) {
+        emailScript = "# กำลังโหลดข้อมูลรูปแบบโรงพยาบาลจากระบบ...";
+      } else if (adScriptCatalogQuery.isError) {
+        emailScriptError =
+          adScriptCatalogQuery.error instanceof Error
+            ? adScriptCatalogQuery.error.message
+            : "ไม่สามารถโหลดข้อมูลรูปแบบโรงพยาบาลได้";
+      } else {
+        try {
+          emailScript = generateEmailScript({
+            record,
+            catalog: adScriptCatalog,
+            username,
+            displayName: displayName || "",
+            department: department || "",
+            password,
+          });
+        } catch (err: unknown) {
+          emailScriptError = err instanceof Error ? err.message : String(err);
+        }
       }
 
       if (exchangeHybridRequested) {
@@ -641,10 +662,15 @@ export default function RequestDetailPage({
     isMissingOrNoData(value) ? "ไม่มีข้อมูล" : value!.trim();
 
   let emailDomain = "";
-  try {
-    emailDomain = resolveBranchMetadataForRecord(record).emailDomain;
-  } catch {
-    emailDomain = "";
+  if (adScriptCatalog) {
+    try {
+      emailDomain = resolveBranchMetadataForRecord(
+        record,
+        adScriptCatalog,
+      ).emailDomain;
+    } catch {
+      emailDomain = "";
+    }
   }
   const trimmedUsername = username.trim();
   const emailAddress =

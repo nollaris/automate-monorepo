@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useAdScripts } from "@/hooks/use-ad-scripts";
+import { useAdScriptCatalog } from "@/hooks/use-ad-script-catalog";
 import {
   isMissingOrNoData,
   isVpnRequest,
@@ -101,11 +102,14 @@ export function UrgentAdScriptPanel({
     [department, division].find((v) => !isMissingOrNoData(v))?.trim() || "";
   const effectivePassword = password || "";
 
+  const { data: catalog } = useAdScriptCatalog();
   let emailDomain = "";
-  try {
-    emailDomain = resolveBranchMetadataForRecord(record).emailDomain;
-  } catch {
-    emailDomain = "";
+  if (catalog) {
+    try {
+      emailDomain = resolveBranchMetadataForRecord(record, catalog).emailDomain;
+    } catch {
+      emailDomain = "";
+    }
   }
 
   const {
@@ -117,6 +121,7 @@ export function UrgentAdScriptPanel({
     exchangeHybridScriptError,
   } = useAdScripts({
     record,
+    catalog,
     username: trimmedUsername,
     displayName,
     department: resolvedDept,

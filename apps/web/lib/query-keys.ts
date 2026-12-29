@@ -57,6 +57,15 @@ export const syncKeys = {
   job: (id: string) => [...syncKeys.all, "job", id] as const,
 };
 
+export const syncPatternKeys = {
+  all: ["sync-patterns"] as const,
+  list: (filters?: { pattern_type?: string; is_active?: boolean }) =>
+    filters
+      ? ([...syncPatternKeys.all, "list", filters] as const)
+      : ([...syncPatternKeys.all, "list"] as const),
+  adscriptCatalog: () => [...syncPatternKeys.all, "adscript-catalog"] as const,
+};
+
 export const userKeys = {
   all: ["users"] as const,
   list: () => [...userKeys.all, "list"] as const,

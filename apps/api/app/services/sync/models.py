@@ -1,18 +1,7 @@
 """Constants, hospital scopes, and error types for Automate portal sync."""
 
-import re
-
 from ...config import PAOLO_BASE_URL, PHYATHAI_BASE_URL
 
-REF_NO_RE = re.compile(r"[A-Za-z]{3,8}-\d{2}-\d{4,8}")
-BLOCK_MARKERS = (
-    "just a moment",
-    "attention required",
-    "cf-challenge",
-    "cf-browser-verification",
-    "error 1015",  # Cloudflare rate-limited
-    "access denied",
-)
 MAX_CONSECUTIVE_BLOCKS = 3
 
 

@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { useUrgentAccountDerivation } from "@/hooks/use-urgent-account-derivation";
+import { useAdScriptCatalog } from "@/hooks/use-ad-script-catalog";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
@@ -68,6 +69,7 @@ export default function UrgentNewForm({
   const [hospitalIds, setHospitalIds] = useState<number[]>([]);
   const [accountCodes, setAccountCodes] = useState<string[]>([]);
 
+  const { data: adScriptCatalog } = useAdScriptCatalog();
   const { data: hospitalsData } = useQuery({
     queryKey: hospitalKeys.list(),
     queryFn: () => hospitalService.listHospitals(),
@@ -419,6 +421,7 @@ export default function UrgentNewForm({
                           username: provisionedUsername,
                           requestId,
                           hospitals: selectedHospitals,
+                          catalog: adScriptCatalog,
                         }),
                       );
                     }}

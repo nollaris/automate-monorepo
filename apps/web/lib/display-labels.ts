@@ -39,6 +39,9 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   SYNC_COMPLETED: "ซิงก์ข้อมูลสำเร็จ",
   SYNC_FAILED: "ซิงก์ข้อมูลล้มเหลว",
   SYNC_CANCELLED: "ยกเลิกการซิงก์ข้อมูล",
+  SYNC_PATTERN_CREATE: "เพิ่มรูปแบบการซิงก์",
+  SYNC_PATTERN_UPDATE: "แก้ไขรูปแบบการซิงก์",
+  SYNC_PATTERN_DELETE: "ลบรูปแบบการซิงก์",
 };
 
 export function getAuditActionLabel(action?: string | null): string {

@@ -5,11 +5,14 @@ import {
   generateAdScript,
   generateEmailScript,
   generateExchangeHybridScript,
+  type AdScriptCatalog,
   type AdUserRecord,
 } from "@/lib/adscript";
+import { useAdScriptCatalog } from "./use-ad-script-catalog";
 
 export interface UseAdScriptsOptions {
   record: AdUserRecord | null | undefined;
+  catalog?: AdScriptCatalog | null;
   username: string;
   displayName: string;
   department: string;
@@ -31,13 +34,17 @@ export interface AdScriptsResult {
   emailScriptError: string;
   exchangeHybridScript: string;
   exchangeHybridScriptError: string;
+  catalogLoading: boolean;
+  catalogError: string;
 }
 
 /**
- * Generates AD, Exchange Email, and Exchange Hybrid PowerShell scripts with consistent error capture.
+ * Generates AD, Exchange Email, and Exchange Hybrid PowerShell scripts using
+ * the DB-backed hospital & prefix catalog fetched from the API.
  */
 export function useAdScripts({
   record,
+  catalog: explicitCatalog,
   username,
   displayName,
   department,
@@ -51,6 +58,16 @@ export function useAdScripts({
   missingPasswordEmailHint = "# กรอก Password ด้านบนเพื่อสร้างคำสั่ง Mailbox",
   missingUsernameExchangeHint = "# กรอก Username ด้านบนเพื่อสร้างคำสั่ง Exchange Hybrid",
 }: UseAdScriptsOptions): AdScriptsResult {
+  const catalogQuery = useAdScriptCatalog();
+  const catalog = explicitCatalog ?? catalogQuery.data ?? null;
+  const catalogLoading = !explicitCatalog && catalogQuery.isLoading;
+  const catalogError =
+    !explicitCatalog && catalogQuery.isError
+      ? catalogQuery.error instanceof Error
+        ? catalogQuery.error.message
+        : "ไม่สามารถโหลดข้อมูลรูปแบบโรงพยาบาลได้"
+      : "";
+
   return useMemo(() => {
     const trimmedUsername = username.trim();
     let standardScript = "";
@@ -68,6 +85,8 @@ export function useAdScripts({
         emailScriptError,
         exchangeHybridScript,
         exchangeHybridScriptError,
+        catalogLoading,
+        catalogError,
       };
     }
 
@@ -76,10 +95,15 @@ export function useAdScripts({
         standardScript = missingUsernameAdHint;
       } else if (!password) {
         standardScript = missingPasswordAdHint;
+      } else if (catalogLoading) {
+        standardScript = "# กำลังโหลดข้อมูลรูปแบบโรงพยาบาลจากระบบ...";
+      } else if (catalogError) {
+        standardScriptError = catalogError;
       } else {
         try {
           standardScript = generateAdScript({
             record,
+            catalog,
             username: trimmedUsername,
             displayName,
             department,
@@ -99,10 +123,15 @@ export function useAdScripts({
       } else {
         if (!password) {
           emailScript = missingPasswordEmailHint;
+        } else if (catalogLoading) {
+          emailScript = "# กำลังโหลดข้อมูลรูปแบบโรงพยาบาลจากระบบ...";
+        } else if (catalogError) {
+          emailScriptError = catalogError;
         } else {
           try {
             emailScript = generateEmailScript({
               record,
+              catalog,
               username: trimmedUsername,
               displayName,
               department,
@@ -132,9 +161,14 @@ export function useAdScripts({
       emailScriptError,
       exchangeHybridScript,
       exchangeHybridScriptError,
+      catalogLoading,
+      catalogError,
     };
   }, [
     record,
+    catalog,
+    catalogLoading,
+    catalogError,
     username,
     displayName,
     department,

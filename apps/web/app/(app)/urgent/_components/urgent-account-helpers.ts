@@ -1,6 +1,7 @@
 import {
   isMissingOrNoData,
   resolveBranchMetadataForRecord,
+  type AdScriptCatalog,
   type AdUserRecord,
 } from "@/lib/adscript";
 import { generateUsernameCandidates } from "@/lib/username";
@@ -18,7 +19,9 @@ export function deriveUrgentUsername(
 export function deriveUrgentEmailDomain(params: {
   requestId?: string | null;
   hospitals?: ReadonlyArray<{ code: string; name_th: string }>;
+  catalog?: AdScriptCatalog | null;
 }): string {
+  if (!params.catalog) return "";
   const hospitals = params.hospitals ?? [];
   const officeFallback = hospitals.length === 1 ? hospitals[0]?.code || "" : "";
   const record: AdUserRecord = {
@@ -30,7 +33,7 @@ export function deriveUrgentEmailDomain(params: {
     })),
   };
   try {
-    return resolveBranchMetadataForRecord(record).emailDomain;
+    return resolveBranchMetadataForRecord(record, params.catalog).emailDomain;
   } catch {
     return "";
   }
@@ -40,12 +43,14 @@ export function deriveUrgentEmail(params: {
   username: string | null | undefined;
   requestId?: string | null;
   hospitals?: ReadonlyArray<{ code: string; name_th: string }>;
+  catalog?: AdScriptCatalog | null;
 }): string {
   const trimmedUsername = (params.username || "").trim();
   if (!trimmedUsername) return "";
   const domain = deriveUrgentEmailDomain({
     requestId: params.requestId,
     hospitals: params.hospitals,
+    catalog: params.catalog,
   });
   return domain ? `${trimmedUsername}@${domain}` : "";
 }

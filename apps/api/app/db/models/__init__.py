@@ -11,7 +11,13 @@ from .requests import (
     RequestStatusHistory,
     UserRequest,
 )
-from .sync import AutoSyncSettings, LogRetentionSettings, SyncHistory, SyncJobLog
+from .sync import (
+    AutoSyncSettings,
+    LogRetentionSettings,
+    SyncHistory,
+    SyncJobLog,
+    SyncPattern,
+)
 from .urgent import (
     UrgentMatchLink,
     UrgentRequest,
@@ -34,6 +40,7 @@ __all__ = [
     "RequestStatusHistory",
     "SyncHistory",
     "SyncJobLog",
+    "SyncPattern",
     "SystemUser",
     "UrgentMatchLink",
     "UrgentRequest",

@@ -772,6 +772,59 @@ def apply_schema_ddl(*, include_trgm_guard: bool = True) -> list[str]:
                 ON public.urgent_requests (password_expires_at)
                 WHERE password_ciphertext IS NOT NULL
             """,
+            # 22. sync_patterns
+            """
+            CREATE TABLE IF NOT EXISTS public.sync_patterns (
+                id              INTEGER GENERATED ALWAYS AS IDENTITY,
+                pattern_type    TEXT NOT NULL,
+                pattern_value   TEXT NOT NULL,
+                match_mode      TEXT NOT NULL,
+                target_value    TEXT,
+                description     TEXT,
+                sort_order      INTEGER NOT NULL DEFAULT 0,
+                is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+                updated_by      INTEGER,
+                created_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at      TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT pk_sync_patterns PRIMARY KEY (id),
+                CONSTRAINT fk_sync_patterns_updated_by
+                    FOREIGN KEY (updated_by) REFERENCES public.system_users(id) ON DELETE SET NULL,
+                CONSTRAINT chk_sync_patterns_type CHECK (
+                    pattern_type IN (
+                        'ref_no_allow',
+                        'ref_no_extract',
+                        'block_marker',
+                        'request_type',
+                        'infra_system',
+                        'hospital_checkbox_prefix',
+                        'thai_name_prefix',
+                        'html_stop_word',
+                        'hospital_name_prefix',
+                        'adscript_multisite_prefix'
+                    )
+                ),
+                CONSTRAINT chk_sync_patterns_mode CHECK (
+                    match_mode IN ('prefix', 'contains', 'exact', 'regex')
+                ),
+                CONSTRAINT chk_sync_patterns_value_not_blank CHECK (btrim(pattern_value) <> ''),
+                CONSTRAINT chk_sync_patterns_sort_order CHECK (sort_order >= 0)
+            )
+            """,
+            """
+            CREATE OR REPLACE TRIGGER trg_sync_patterns_updated_at
+            BEFORE UPDATE ON public.sync_patterns
+            FOR EACH ROW
+            EXECUTE FUNCTION public.fn_set_updated_at()
+            """,
+            """
+            CREATE UNIQUE INDEX IF NOT EXISTS uq_sync_patterns_key
+                ON public.sync_patterns (pattern_type, lower(pattern_value), match_mode, COALESCE(target_value, ''))
+            """,
+            """
+            CREATE INDEX IF NOT EXISTS idx_sync_patterns_active_order
+                ON public.sync_patterns (pattern_type, sort_order ASC, id ASC)
+                WHERE is_active = TRUE
+            """,
             # Master seeds
             """
             INSERT INTO public.account_types (code, name_th, name_en, sort_order)
@@ -794,6 +847,319 @@ def apply_schema_ddl(*, include_trgm_guard: bool = True) -> list[str]:
         ]
     )
     return statements
+
+
+_DEFAULT_HOSPITAL_PATTERNS: tuple[tuple[str, tuple[str, ...], tuple[str, ...]], ...] = (
+    ("PT1", ("พญาไท 1", "พญาไท1"), ("ITUPYT1",)),
+    ("PT2", ("พญาไท 2", "พญาไท2"), ("ITUPYT2",)),
+    ("PT3", ("พญาไท 3", "พญาไท3"), ("ITUPYT3",)),
+    ("PTS", ("พญาไท ศรีราชา",), ("ITUPYTS",)),
+    ("PTN", ("พญาไท นวมินทร์",), ("ITUPYTN",)),
+    ("PTW", ("พญาไท บ่อวิน",), ("ITUPTW",)),
+    ("PTP", ("พญาไท พหลโยธิน", "เปาโล พหลโยธิน"), ("ITUPTP", "ITUPLP")),
+    ("PLC", ("เปาโล โชคชัยสี่", "เปาโล โชคชัย 4"), ("ITUPLC",)),
+    ("PLS", ("เปาโล สมุทรปราการ",), ("ITUPLS",)),
+    ("PLR", ("เปาโล รังสิต",), ("ITUPLR",)),
+    ("PLK", ("เปาโล เกษตร",), ("ITUPLK",)),
+    ("PLD", ("เปาโล พระประแดง",), ("ITUPLD",)),
+)
+
+# (pattern_type, pattern_value, match_mode, target_value, description, sort_order)
+_DEFAULT_SYNC_PATTERNS: tuple[tuple[str, str, str, str | None, str, int], ...] = (
+    # ref_no_allow
+    ("ref_no_allow", "ITU", "prefix", None, "อนุญาตเฉพาะเอกสารที่ Ref No ขึ้นต้นด้วย ITU", 10),
+    # ref_no_extract
+    (
+        "ref_no_extract",
+        r"[A-Za-z]{3,8}-\d{2}-\d{4,8}",
+        "regex",
+        None,
+        "รูปแบบมาตรฐานของ Ref No ในตารางพอร์ทัลและเอกสาร HTML",
+        10,
+    ),
+    # block_marker
+    (
+        "block_marker",
+        "just a moment",
+        "contains",
+        None,
+        "Cloudflare challenge page",
+        10,
+    ),
+    (
+        "block_marker",
+        "attention required",
+        "contains",
+        None,
+        "Cloudflare block page",
+        20,
+    ),
+    (
+        "block_marker",
+        "cf-challenge",
+        "contains",
+        None,
+        "Cloudflare challenge marker",
+        30,
+    ),
+    (
+        "block_marker",
+        "cf-browser-verification",
+        "contains",
+        None,
+        "Cloudflare browser check",
+        40,
+    ),
+    (
+        "block_marker",
+        "error 1015",
+        "contains",
+        None,
+        "Cloudflare rate-limit error 1015",
+        50,
+    ),
+    (
+        "block_marker",
+        "access denied",
+        "contains",
+        None,
+        "Portal access denied page",
+        60,
+    ),
+    # request_type (contains for JsonForm / control labels)
+    ("request_type", "reset", "contains", "ขอ Reset Password", "คำขอรีเซ็ตรหัสผ่าน", 10),
+    ("request_type", "username", "contains", "ขอ Username", "คำขอ Username ใหม่", 20),
+    ("request_type", "เพิ่มสิทธิ์", "contains", "ขอเพิ่ม/เปลี่ยนสิทธิ์", "คำขอเพิ่มสิทธิ์", 30),
+    ("request_type", "เปลี่ยนสิทธิ์", "contains", "ขอเพิ่ม/เปลี่ยนสิทธิ์", "คำขอเปลี่ยนสิทธิ์", 40),
+    ("request_type", "ขอสิทธิ์", "contains", "ขอเพิ่ม/เปลี่ยนสิทธิ์", "คำขอสิทธิ์เพิ่มเติม", 50),
+    ("request_type", "ยกเลิก", "contains", "ขอยกเลิกผู้ใช้", "คำขอยกเลิกผู้ใช้", 60),
+    ("request_type", "ลบ", "contains", "ขอยกเลิกผู้ใช้", "คำขอลบผู้ใช้", 70),
+    # request_type (regex for printable HTML checkmark text fallback)
+    (
+        "request_type",
+        r"ขอ\s*Username",
+        "regex",
+        "ขอ Username",
+        "HTML fallback: ขอ Username",
+        100,
+    ),
+    (
+        "request_type",
+        r"\bUsername\b",
+        "regex",
+        "ขอ Username",
+        "HTML fallback: Username",
+        110,
+    ),
+    (
+        "request_type",
+        r"ขอ\s*Reset\s*Password",
+        "regex",
+        "ขอ Reset Password",
+        "HTML fallback: ขอ Reset Password",
+        120,
+    ),
+    (
+        "request_type",
+        r"Reset\s*Password",
+        "regex",
+        "ขอ Reset Password",
+        "HTML fallback: Reset Password",
+        130,
+    ),
+    (
+        "request_type",
+        r"ขอ(?:สิทธิ์)?เพิ่ม(?:เติม)?(?:/เปลี่ยนสิทธิ์)?",
+        "regex",
+        "ขอเพิ่ม/เปลี่ยนสิทธิ์",
+        "HTML fallback: ขอเพิ่ม/เปลี่ยนสิทธิ์",
+        140,
+    ),
+    (
+        "request_type",
+        r"เพิ่มสิทธิ์",
+        "regex",
+        "ขอเพิ่ม/เปลี่ยนสิทธิ์",
+        "HTML fallback: เพิ่มสิทธิ์",
+        150,
+    ),
+    (
+        "request_type",
+        r"ขอยกเลิก(?:ผู้ใช้|สิทธิ์)?",
+        "regex",
+        "ขอยกเลิกผู้ใช้",
+        "HTML fallback: ขอยกเลิกผู้ใช้/สิทธิ์",
+        160,
+    ),
+    (
+        "request_type",
+        r"ยกเลิกการใช้งาน",
+        "regex",
+        "ขอยกเลิกผู้ใช้",
+        "HTML fallback: ยกเลิกการใช้งาน",
+        170,
+    ),
+    (
+        "request_type",
+        r"ยกเลิกผู้ใช้",
+        "regex",
+        "ขอยกเลิกผู้ใช้",
+        "HTML fallback: ยกเลิกผู้ใช้",
+        180,
+    ),
+    # infra_system
+    ("infra_system", "AD", "contains", "Domain Phyathai (AD)", "Active Directory", 10),
+    (
+        "infra_system",
+        "Domain",
+        "contains",
+        "Domain Phyathai (AD)",
+        "Domain account",
+        20,
+    ),
+    ("infra_system", "Internet", "contains", "Internet", "Internet access", 30),
+    (
+        "infra_system",
+        "E-mail",
+        "contains",
+        "E-mail (มีค่าใช้จ่าย)",
+        "E-mail (hyphenated)",
+        40,
+    ),
+    ("infra_system", "Email", "contains", "E-mail (มีค่าใช้จ่าย)", "Email", 50),
+    (
+        "infra_system",
+        "External",
+        "contains",
+        "External Web App",
+        "External Web App",
+        60,
+    ),
+    ("infra_system", "Web", "contains", "External Web App", "Web App", 70),
+    ("infra_system", "VPN", "contains", "VPN (เฉพาะรังสีแพทย์)", "VPN", 80),
+    # hospital_checkbox_prefix
+    (
+        "hospital_checkbox_prefix",
+        "checkbox-Hospital",
+        "prefix",
+        None,
+        "คำนำหน้าชื่อ checkbox โรงพยาบาลใน JsonForm",
+        10,
+    ),
+    # thai_name_prefix (นางสาว before นาง for greedy regex alternation)
+    ("thai_name_prefix", "นาย", "prefix", None, "คำนำหน้าชื่อไทย", 10),
+    ("thai_name_prefix", "นางสาว", "prefix", None, "คำนำหน้าชื่อไทย", 20),
+    ("thai_name_prefix", "นาง", "prefix", None, "คำนำหน้าชื่อไทย", 30),
+    ("thai_name_prefix", "นพ.", "prefix", None, "คำนำหน้าชื่อไทย", 40),
+    ("thai_name_prefix", "พญ.", "prefix", None, "คำนำหน้าชื่อไทย", 50),
+    ("thai_name_prefix", "ดร.", "prefix", None, "คำนำหน้าชื่อไทย", 60),
+    ("thai_name_prefix", "ทพ.", "prefix", None, "คำนำหน้าชื่อไทย", 70),
+    ("thai_name_prefix", "ทพญ.", "prefix", None, "คำนำหน้าชื่อไทย", 80),
+    ("thai_name_prefix", "ภก.", "prefix", None, "คำนำหน้าชื่อไทย", 90),
+    ("thai_name_prefix", "ภญ.", "prefix", None, "คำนำหน้าชื่อไทย", 100),
+    # html_stop_word - general
+    ("html_stop_word", "ฝ่าย", "contains", "general", "หยุดตัดข้อความฟิลด์ HTML ทั่วไป", 10),
+    ("html_stop_word", "แผนก", "contains", "general", "หยุดตัดข้อความฟิลด์ HTML ทั่วไป", 20),
+    ("html_stop_word", "สังกัด", "contains", "general", "หยุดตัดข้อความฟิลด์ HTML ทั่วไป", 30),
+    ("html_stop_word", "ตำแหน่ง", "contains", "general", "หยุดตัดข้อความฟิลด์ HTML ทั่วไป", 40),
+    (
+        "html_stop_word",
+        "เบอร์โทร",
+        "contains",
+        "general",
+        "หยุดตัดข้อความฟิลด์ HTML ทั่วไป",
+        50,
+    ),
+    ("html_stop_word", "E-mail", "contains", "general", "หยุดตัดข้อความฟิลด์ HTML ทั่วไป", 60),
+    ("html_stop_word", "Email", "contains", "general", "หยุดตัดข้อความฟิลด์ HTML ทั่วไป", 70),
+    (
+        "html_stop_word",
+        "Code แผนก",
+        "contains",
+        "general",
+        "หยุดตัดข้อความฟิลด์ HTML ทั่วไป",
+        80,
+    ),
+    (
+        "html_stop_word",
+        "ระบุผู้อนุมัติ",
+        "contains",
+        "general",
+        "หยุดตัดข้อความฟิลด์ HTML ทั่วไป",
+        90,
+    ),
+    (
+        "html_stop_word",
+        "Domain",
+        "contains",
+        "general",
+        "หยุดตัดข้อความฟิลด์ HTML ทั่วไป",
+        100,
+    ),
+    (
+        "html_stop_word",
+        "Internet",
+        "contains",
+        "general",
+        "หยุดตัดข้อความฟิลด์ HTML ทั่วไป",
+        110,
+    ),
+    ("html_stop_word", "VPN", "contains", "general", "หยุดตัดข้อความฟิลด์ HTML ทั่วไป", 120),
+    # html_stop_word - name_th
+    ("html_stop_word", "รหัสพนักงาน", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 10),
+    ("html_stop_word", "Emp", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 20),
+    ("html_stop_word", "ตำแหน่ง", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 30),
+    ("html_stop_word", "เลขที่บัตร", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 40),
+    ("html_stop_word", "Citizen", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 50),
+    ("html_stop_word", "Name", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 60),
+    ("html_stop_word", "สังกัด", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 70),
+    ("html_stop_word", "ฝ่าย", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 80),
+    ("html_stop_word", "แผนก", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 90),
+    ("html_stop_word", "E-mail", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 100),
+    ("html_stop_word", "Email", "contains", "name_th", "หยุดตัดข้อความชื่อภาษาไทย", 110),
+    (
+        "html_stop_word",
+        "เลือกโรงพยาบาล",
+        "contains",
+        "name_th",
+        "หยุดตัดข้อความชื่อภาษาไทย",
+        120,
+    ),
+    # html_stop_word - name_en
+    ("html_stop_word", "Emp", "contains", "name_en", "หยุดตัดข้อความชื่อภาษาอังกฤษ", 10),
+    ("html_stop_word", "Position", "contains", "name_en", "หยุดตัดข้อความชื่อภาษาอังกฤษ", 20),
+    ("html_stop_word", "Citizen", "contains", "name_en", "หยุดตัดข้อความชื่อภาษาอังกฤษ", 30),
+    (
+        "html_stop_word",
+        "Department",
+        "contains",
+        "name_en",
+        "หยุดตัดข้อความชื่อภาษาอังกฤษ",
+        40,
+    ),
+    ("html_stop_word", "Division", "contains", "name_en", "หยุดตัดข้อความชื่อภาษาอังกฤษ", 50),
+    ("html_stop_word", "Ref", "contains", "name_en", "หยุดตัดข้อความชื่อภาษาอังกฤษ", 60),
+    ("html_stop_word", "Hospital", "contains", "name_en", "หยุดตัดข้อความชื่อภาษาอังกฤษ", 70),
+    # hospital_name_prefix
+    (
+        "hospital_name_prefix",
+        "โรงพยาบาล",
+        "prefix",
+        None,
+        "คำนำหน้าชื่อโรงพยาบาลแบบเต็ม",
+        10,
+    ),
+    ("hospital_name_prefix", "รพ.", "prefix", None, "คำนำหน้าชื่อโรงพยาบาลแบบย่อ", 20),
+    # adscript_multisite_prefix
+    (
+        "adscript_multisite_prefix",
+        "ITUPPCL",
+        "prefix",
+        "PPG",
+        "รหัสคำขอหลายโรงพยาบาล (PPG)",
+        10,
+    ),
+)
 
 
 async def _seed_initial_admin(dsn: str) -> None:
@@ -899,6 +1265,75 @@ async def _init_db_locked(dsn: str) -> None:
                 """
             )
         )
+
+        # Idempotent seed for hospitals name_patterns / ref_no_patterns (only when empty)
+        for code, name_pats, ref_pats in _DEFAULT_HOSPITAL_PATTERNS:
+            await session.execute(
+                text(
+                    """
+                    UPDATE public.hospitals
+                    SET name_patterns = CASE
+                            WHEN cardinality(COALESCE(name_patterns, '{}'::TEXT[])) = 0
+                            THEN CAST(:name_patterns AS TEXT[])
+                            ELSE name_patterns
+                        END,
+                        ref_no_patterns = CASE
+                            WHEN cardinality(COALESCE(ref_no_patterns, '{}'::TEXT[])) = 0
+                            THEN CAST(:ref_no_patterns AS TEXT[])
+                            ELSE ref_no_patterns
+                        END
+                    WHERE code = :code
+                      AND (
+                          cardinality(COALESCE(name_patterns, '{}'::TEXT[])) = 0
+                          OR cardinality(COALESCE(ref_no_patterns, '{}'::TEXT[])) = 0
+                      )
+                    """
+                ),
+                {
+                    "code": code,
+                    "name_patterns": list(name_pats),
+                    "ref_no_patterns": list(ref_pats),
+                },
+            )
+
+        # Idempotent seed for sync_patterns (only when table is empty)
+        sp_cnt_res = await session.execute(
+            text("SELECT COUNT(*) AS cnt FROM public.sync_patterns")
+        )
+        sp_cnt_row = sp_cnt_res.mappings().fetchone()
+        if not sp_cnt_row or int(sp_cnt_row["cnt"]) == 0:
+            for (
+                pattern_type,
+                pattern_value,
+                match_mode,
+                target_value,
+                description,
+                sort_order,
+            ) in _DEFAULT_SYNC_PATTERNS:
+                await session.execute(
+                    text(
+                        """
+                        INSERT INTO public.sync_patterns (
+                            pattern_type, pattern_value, match_mode,
+                            target_value, description, sort_order, is_active
+                        )
+                        VALUES (
+                            :pattern_type, :pattern_value, :match_mode,
+                            :target_value, :description, :sort_order, TRUE
+                        )
+                        ON CONFLICT (pattern_type, lower(pattern_value), match_mode, COALESCE(target_value, ''))
+                        DO NOTHING
+                        """
+                    ),
+                    {
+                        "pattern_type": pattern_type,
+                        "pattern_value": pattern_value,
+                        "match_mode": match_mode,
+                        "target_value": target_value,
+                        "description": description,
+                        "sort_order": sort_order,
+                    },
+                )
 
         # Encrypt any legacy plaintext citizen_id rows in-place
         legacy_res = await session.execute(

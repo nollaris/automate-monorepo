@@ -5,6 +5,7 @@ import {
   deriveUrgentEmail,
   deriveUrgentUsername,
 } from "@/app/(app)/urgent/_components/urgent-account-helpers";
+import { useAdScriptCatalog } from "./use-ad-script-catalog";
 
 export interface UseUrgentAccountDerivationOptions {
   enabled?: boolean;
@@ -34,22 +35,26 @@ export function useUrgentAccountDerivation({
   onUsernameChange,
   onEmailChange,
 }: UseUrgentAccountDerivationOptions): void {
+  const { data: catalog } = useAdScriptCatalog();
+
   useEffect(() => {
     if (!enabled || isUsernameCustomized) return;
     onUsernameChange(deriveUrgentUsername(nameEn, employeeId));
   }, [enabled, nameEn, employeeId, isUsernameCustomized, onUsernameChange]);
 
   useEffect(() => {
-    if (!enabled || isEmailCustomized) return;
+    if (!enabled || isEmailCustomized || !catalog) return;
     onEmailChange(
       deriveUrgentEmail({
         username: provisionedUsername,
         requestId,
         hospitals,
+        catalog,
       }),
     );
   }, [
     enabled,
+    catalog,
     provisionedUsername,
     requestId,
     hospitals,

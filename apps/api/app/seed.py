@@ -195,6 +195,7 @@ _DROP_TABLES = (
     "urgent_requests",
     "log_retention_settings",
     "auto_sync_settings",
+    "sync_patterns",
     "sync_job_logs",
     "request_status_history",
     "request_audit_trails",

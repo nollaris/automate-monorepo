@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Any
 
 from sqlalchemy import delete, func, or_, select, text, update
@@ -19,23 +20,36 @@ from .engine import (
 )
 from .models.master import Hospital
 from .models.requests import RequestHospital
+from .models.sync import SyncPattern
 
 VALID_HOSPITAL_GROUPS = ("phyathai", "paolo", "prasit", "other")
 _REGEX_META_RE = re.compile(r"[\^\$\.\*\+\?\[\]\(\)\|\\]")
 
 
-def _hospital_lookup_candidates(label: str) -> list[str]:
-    """Returns normalized Thai hospital name variants (โรงพยาบาล <-> รพ.) for lookup."""
+def _hospital_lookup_candidates(
+    label: str,
+    prefixes: Sequence[str],
+) -> list[str]:
+    """Returns normalized hospital name variants generated from DB-configured prefixes."""
     clean = label.strip()
+    if not clean:
+        return []
     candidates = [clean]
-    if clean.startswith("โรงพยาบาล"):
-        rest = clean.removeprefix("โรงพยาบาล").lstrip()
-        if rest:
-            candidates.extend([f"รพ. {rest}", f"รพ.{rest}"])
-    elif clean.startswith("รพ."):
-        rest = clean.removeprefix("รพ.").lstrip()
-        if rest:
-            candidates.extend([f"รพ. {rest}", f"โรงพยาบาล{rest}", f"โรงพยาบาล {rest}"])
+    for prefix in prefixes:
+        p = prefix.strip()
+        if not p:
+            continue
+        if clean.startswith(p):
+            rest = clean.removeprefix(p).lstrip()
+            if not rest:
+                continue
+            for other in prefixes:
+                op = other.strip()
+                if not op:
+                    continue
+                candidates.append(f"{op} {rest}")
+                candidates.append(f"{op}{rest}")
+            break
     return list(dict.fromkeys(candidates))
 
 
@@ -464,9 +478,13 @@ async def delete_hospital(
         return deleted
 
 
-def _match_label_to_hospital(label: str, hospitals: list[dict[str, Any]]) -> int | None:
+def _match_label_to_hospital(
+    label: str,
+    hospitals: list[dict[str, Any]],
+    prefixes: Sequence[str],
+) -> int | None:
     """Matches a single extracted hospital label against active hospitals."""
-    candidates = _hospital_lookup_candidates(label)
+    candidates = _hospital_lookup_candidates(label, prefixes)
     cand_fold = {c.casefold() for c in candidates if c}
     label_upper = label.strip().upper()
 
@@ -526,12 +544,52 @@ def _match_ref_no_to_hospital_ids(
     return matched
 
 
+async def _load_hospital_name_prefixes(session: AsyncSession) -> list[str]:
+    """Loads active hospital_name_prefix values from public.sync_patterns."""
+    rows = (
+        (
+            await session.execute(
+                select(SyncPattern.pattern_value)
+                .where(
+                    SyncPattern.pattern_type == "hospital_name_prefix",
+                    SyncPattern.is_active.is_(True),
+                )
+                .order_by(SyncPattern.sort_order.asc(), SyncPattern.id.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    prefixes = [str(r).strip() for r in rows if str(r).strip()]
+    if not prefixes:
+        from ..services.sync.patterns import SyncPatternConfigError
+
+        raise SyncPatternConfigError(
+            "Missing required active sync pattern(s): hospital_name_prefix"
+        )
+    return prefixes
+
+
 async def match_hospital_ids_for_record(
     session: AsyncSession,
     hosp_labels: list[str],
     ref_no: str = "",
+    *,
+    hospital_name_prefixes: Sequence[str] | None = None,
 ) -> tuple[list[tuple[int, str]], list[str]]:
     """Matches extracted hospital labels against active hospitals without creating rows."""
+    prefixes = (
+        list(hospital_name_prefixes)
+        if hospital_name_prefixes is not None
+        else await _load_hospital_name_prefixes(session)
+    )
+    if not prefixes:
+        from ..services.sync.patterns import SyncPatternConfigError
+
+        raise SyncPatternConfigError(
+            "Missing required active sync pattern(s): hospital_name_prefix"
+        )
+
     rows = (
         (
             await session.execute(
@@ -561,7 +619,7 @@ async def match_hospital_ids_for_record(
     unmatched_labels: list[str] = []
 
     for label in dict.fromkeys(hosp_labels):
-        hid = _match_label_to_hospital(label, hospitals)
+        hid = _match_label_to_hospital(label, hospitals, prefixes)
         if hid is not None:
             if hid not in matched_ids:
                 matched_ids.add(hid)

@@ -113,7 +113,7 @@ export function generateAdScript(params: AdScriptParams): string {
     forcePasswordChange = true,
   } = params;
 
-  const branch = resolveBranchMetadataForRecord(record);
+  const branch = resolveBranchMetadataForRecord(record, params.catalog);
   const user = buildUserAttributes(params, branch);
   const groups = collectGroups(
     shouldAssignProxyGroup(record) ? [PROXY_GROUP_NAME] : [],
@@ -229,7 +229,7 @@ export function generateEmailScript(params: EmailScriptParams): string {
     rootDn = EXCHANGE_ROOT_DN,
   } = params;
 
-  const branch = resolveBranchMetadataForRecord(record);
+  const branch = resolveBranchMetadataForRecord(record, params.catalog);
   const vpn = isVpnRequest(record);
   const targetOu = vpn
     ? `OU=${branch.network === "PAOLO" ? "PAOLO" : "PHYATHAI"},${rootDn}`

@@ -38,9 +38,35 @@ export type AdUserRecord =
       [key: string]: unknown;
     };
 
+export interface AdScriptHospitalEntry {
+  code: string;
+  name_th: string;
+  name_en?: string | null;
+  hospital_group: string;
+  name_patterns: readonly string[];
+  ref_no_patterns: readonly string[];
+}
+
+export interface AdScriptMultisitePrefixEntry {
+  prefix: string;
+  office_code: string;
+}
+
+/**
+ * Dynamic hospital & prefix mapping loaded from the API (`public.hospitals` +
+ * `public.sync_patterns`). No hardcoded name/prefix fallback maps exist in code.
+ */
+export interface AdScriptCatalog {
+  hospitals: readonly AdScriptHospitalEntry[];
+  hospital_name_prefixes: readonly string[];
+  multisite_ref_prefixes: readonly AdScriptMultisitePrefixEntry[];
+}
+
 export interface AdScriptParams {
   /** Source request record. */
   record: AdUserRecord;
+  /** DB-backed hospital and prefix catalog fetched from API. */
+  catalog?: AdScriptCatalog | null;
   /** sAMAccountName / login ID. */
   username: string;
   /** Full English display name (e.g., "Somchai Jaidee"). */
@@ -197,47 +223,7 @@ export const BRANCH_REGISTRY: Readonly<Record<string, BranchMetadata>> =
     Object.fromEntries(BRANCHES.map((branch) => [branch.officeCode, branch])),
   );
 
-/** Normalized Thai hospital name (without รพ./โรงพยาบาล prefix) -> office code. */
-const HOSPITAL_NAME_TO_CODE_MAP: Readonly<Record<string, string>> = {
-  "พญาไท 1": "PT1",
-  พญาไท1: "PT1",
-  "พญาไท 2": "PT2",
-  พญาไท2: "PT2",
-  "พญาไท 3": "PT3",
-  พญาไท3: "PT3",
-  "พญาไท ศรีราชา": "PTS",
-  "พญาไท นวมินทร์": "PTN",
-  "พญาไท บ่อวิน": "PTW",
-  "พญาไท พหลโยธิน": "PTP",
-  "เปาโล พหลโยธิน": "PTP",
-  "เปาโล โชคชัยสี่": "PLC",
-  "เปาโล โชคชัย 4": "PLC",
-  "เปาโล สมุทรปราการ": "PLS",
-  "เปาโล รังสิต": "PLR",
-  "เปาโล เกษตร": "PLK",
-  "เปาโล พระประแดง": "PLD",
-};
-
-const PREFIX_TO_OFFICE_MAP: Readonly<Record<string, string>> = {
-  ITUPYT1: "PT1",
-  ITUPYT2: "PT2",
-  ITUPYT3: "PT3",
-  ITUPYTS: "PTS",
-  ITUPYTN: "PTN",
-  ITUPTW: "PTW",
-  ITUPPCL: "PPG",
-  ITUPTP: "PTP",
-  ITUPLP: "PTP",
-  ITUPLD: "PLD",
-  ITUPLC: "PLC",
-  ITUPLS: "PLS",
-  ITUPLR: "PLR",
-  ITUPLK: "PLK",
-};
-
-const SORTED_PREFIXES: readonly string[] = Object.keys(
-  PREFIX_TO_OFFICE_MAP,
-).sort((a, b) => b.length - a.length);
+const REGEX_META_RE = /[\^\$\.\*\+\?\[\]\(\)\|\\]/;
 
 /** Returns true when a value is empty, all zeros, dashes only, or a placeholder like "No data". */
 export function isMissingOrNoData(val: string | undefined | null): boolean {
@@ -288,30 +274,144 @@ interface NormalizedHospitalSelection {
   hospitalGroup: string;
 }
 
-function resolveHospitalCodeFromName(name: string): string {
+function stripHospitalPrefixes(
+  name: string,
+  prefixes: readonly string[],
+): string {
+  const trimmed = name.trim().replace(/\s+/g, " ");
+  if (!trimmed) return "";
+  const sorted = [...prefixes]
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  for (const prefix of sorted) {
+    if (trimmed.startsWith(prefix)) {
+      return trimmed.slice(prefix.length).trim();
+    }
+  }
+  return trimmed;
+}
+
+function resolveHospitalCodeFromName(
+  name: string,
+  catalog: AdScriptCatalog,
+): string {
   const trimmed = name.trim();
   if (!trimmed) return "";
 
   const upper = trimmed.toUpperCase();
   if (findBranch(upper)) return upper;
 
-  const withoutPrefix = trimmed
-    .replace(/^(?:โรงพยาบาล|รพ\.?)\s*/u, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  const normalizedInput = stripHospitalPrefixes(
+    trimmed,
+    catalog.hospital_name_prefixes,
+  ).toLowerCase();
+  const rawLower = trimmed.toLowerCase();
 
-  return HOSPITAL_NAME_TO_CODE_MAP[withoutPrefix] ?? "";
+  for (const h of catalog.hospitals) {
+    const code = h.code.trim().toUpperCase();
+    if (code === upper) return code;
+    const hNameTh = stripHospitalPrefixes(
+      h.name_th,
+      catalog.hospital_name_prefixes,
+    ).toLowerCase();
+    if (hNameTh && (hNameTh === normalizedInput || hNameTh === rawLower)) {
+      return code;
+    }
+    if (h.name_en && h.name_en.trim().toLowerCase() === rawLower) {
+      return code;
+    }
+    for (const pat of h.name_patterns) {
+      const pLower = pat.trim().toLowerCase();
+      if (!pLower) continue;
+      if (pLower === normalizedInput || pLower === rawLower) {
+        return code;
+      }
+    }
+  }
+
+  return "";
+}
+
+function matchRefNoToOfficeCode(
+  normalizedRef: string,
+  catalog: AdScriptCatalog,
+): { matchedPrefix: string; officeCode: string; isMultisite: boolean } | null {
+  // Check multisite prefixes first (longest prefix wins)
+  const multisite = [...catalog.multisite_ref_prefixes]
+    .map((e) => ({
+      prefix: e.prefix.trim().toUpperCase(),
+      officeCode: e.office_code.trim().toUpperCase(),
+    }))
+    .filter((e) => e.prefix && e.officeCode)
+    .sort((a, b) => b.prefix.length - a.prefix.length);
+
+  for (const entry of multisite) {
+    if (normalizedRef.startsWith(entry.prefix)) {
+      return {
+        matchedPrefix: entry.prefix,
+        officeCode: entry.officeCode,
+        isMultisite: true,
+      };
+    }
+  }
+
+  // Collect all hospital ref_no_patterns (non-regex prefix entries longest-first, then regex)
+  const prefixEntries: Array<{ prefix: string; officeCode: string }> = [];
+  const regexEntries: Array<{ pattern: string; officeCode: string }> = [];
+
+  for (const h of catalog.hospitals) {
+    const code = h.code.trim().toUpperCase();
+    for (const pat of h.ref_no_patterns) {
+      const clean = pat.trim();
+      if (!clean) continue;
+      if (REGEX_META_RE.test(clean)) {
+        regexEntries.push({ pattern: clean, officeCode: code });
+      } else {
+        prefixEntries.push({ prefix: clean.toUpperCase(), officeCode: code });
+      }
+    }
+  }
+
+  prefixEntries.sort((a, b) => b.prefix.length - a.prefix.length);
+  for (const entry of prefixEntries) {
+    if (normalizedRef.startsWith(entry.prefix)) {
+      return {
+        matchedPrefix: entry.prefix,
+        officeCode: entry.officeCode,
+        isMultisite: false,
+      };
+    }
+  }
+
+  for (const entry of regexEntries) {
+    try {
+      if (new RegExp(entry.pattern, "i").test(normalizedRef)) {
+        return {
+          matchedPrefix: entry.pattern,
+          officeCode: entry.officeCode,
+          isMultisite: false,
+        };
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
 }
 
 function normalizeHospitalSelections(
-  hospitals?: ReadonlyArray<Partial<RequestHospitalItem>> | string | null,
+  hospitals: ReadonlyArray<Partial<RequestHospitalItem>> | string | null | undefined,
+  catalog: AdScriptCatalog,
 ): NormalizedHospitalSelection[] {
   const items: NormalizedHospitalSelection[] = [];
   const seen = new Set<string>();
 
   const pushItem = (rawCode: string, rawName: string, rawGroup: string) => {
     const code =
-      rawCode.trim().toUpperCase() || resolveHospitalCodeFromName(rawName);
+      rawCode.trim().toUpperCase() ||
+      resolveHospitalCodeFromName(rawName, catalog);
     const hospitalGroup = rawGroup.trim().toLowerCase();
     const dedupeKey = code || rawName.trim().toLowerCase();
     if (!dedupeKey || seen.has(dedupeKey)) return;
@@ -335,15 +435,18 @@ function normalizeHospitalSelections(
   return items;
 }
 
-function resolveItuppclBranch(
+function resolveMultisiteBranch(
   refNo: string | null | undefined,
   officeFallback: string | null | undefined,
-  hospitals?: ReadonlyArray<Partial<RequestHospitalItem>> | string | null,
+  hospitals: ReadonlyArray<Partial<RequestHospitalItem>> | string | null | undefined,
+  multisiteOfficeCode: string,
+  catalog: AdScriptCatalog,
 ): BranchMetadata {
-  const selected = normalizeHospitalSelections(hospitals);
+  const selected = normalizeHospitalSelections(hospitals, catalog);
+  const defaultBranch = findBranch(multisiteOfficeCode) ?? BRANCH_REGISTRY.PPG!;
 
   if (selected.length === 0) {
-    return BRANCH_REGISTRY.PPG!;
+    return defaultBranch;
   }
 
   if (selected.length === 1) {
@@ -352,7 +455,7 @@ function resolveItuppclBranch(
     if (!branch) {
       throw new ProvisioningError(
         "UNKNOWN_BRANCH",
-        `ไม่สามารถระบุสาขาสำหรับโรงพยาบาล ITUPPCL ได้ (เลขที่คำขอ: "${refNo ?? ""}", สังกัด: "${officeFallback ?? ""}", รหัสโรงพยาบาล: "${only.code || "-"}")`,
+        `ไม่สามารถระบุสาขาสำหรับโรงพยาบาลหลายไซต์ได้ (เลขที่คำขอ: "${refNo ?? ""}", สังกัด: "${officeFallback ?? ""}", รหัสโรงพยาบาล: "${only.code || "-"}")`,
       );
     }
     return branch;
@@ -364,28 +467,42 @@ function resolveItuppclBranch(
     return branch?.network === "PAOLO";
   });
 
-  return hasPaolo ? PPG_PAOLO_BRANCH : BRANCH_REGISTRY.PPG!;
+  return hasPaolo ? PPG_PAOLO_BRANCH : defaultBranch;
 }
 
 /**
- * Resolves the branch from the Ref No prefix, falling back to the office text.
+ * Resolves the branch from the Ref No prefix (via DB catalog), falling back to the office text.
  */
 export function resolveBranchMetadata(
   refNo?: string | null,
   officeFallback?: string | null,
   hospitals?: ReadonlyArray<Partial<RequestHospitalItem>> | string | null,
+  catalog?: AdScriptCatalog | null,
 ): BranchMetadata {
-  const normalizedRef = (refNo ?? "").trim().toUpperCase();
-  const matchedPrefix = SORTED_PREFIXES.find((prefix) =>
-    normalizedRef.startsWith(prefix),
-  );
-
-  if (matchedPrefix === "ITUPPCL") {
-    return resolveItuppclBranch(refNo, officeFallback, hospitals);
+  if (!catalog) {
+    throw new ProvisioningError(
+      "UNKNOWN_BRANCH",
+      "ยังไม่ได้โหลดข้อมูลรูปแบบโรงพยาบาลจากระบบ (catalog unavailable)",
+    );
   }
 
-  const officeCode = matchedPrefix
-    ? PREFIX_TO_OFFICE_MAP[matchedPrefix]
+  const normalizedRef = (refNo ?? "").trim().toUpperCase();
+  const matched = normalizedRef
+    ? matchRefNoToOfficeCode(normalizedRef, catalog)
+    : null;
+
+  if (matched?.isMultisite) {
+    return resolveMultisiteBranch(
+      refNo,
+      officeFallback,
+      hospitals,
+      matched.officeCode,
+      catalog,
+    );
+  }
+
+  const officeCode = matched
+    ? matched.officeCode
     : (officeFallback ?? "").trim().toUpperCase();
 
   const branch = findBranch(officeCode);
@@ -401,6 +518,7 @@ export function resolveBranchMetadata(
 /** Resolves branch metadata directly from a request record, including hospital selections. */
 export function resolveBranchMetadataForRecord(
   record: AdUserRecord,
+  catalog?: AdScriptCatalog | null,
 ): BranchMetadata {
   const rec = record as Record<string, unknown>;
   const hospitals =
@@ -414,6 +532,7 @@ export function resolveBranchMetadataForRecord(
     record[RECORD_FIELD.REF_NO] as string | undefined,
     record[RECORD_FIELD.OFFICE] as string | undefined,
     hospitals,
+    catalog,
   );
 }
 

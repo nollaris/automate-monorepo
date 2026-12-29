@@ -7,7 +7,8 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from ...parsers.pdf_form import COLUMNS
+from ...parsers.pdf_form import CHECK_REGEX, COLUMNS
+from .patterns import SyncPatternConfigError, SyncPatternSet
 
 logger = logging.getLogger("automate_sync_service")
 
@@ -19,26 +20,21 @@ def _clean_jsonform_text(val: str) -> str:
     return "" if s == "-" else s
 
 
-def _apply_infra_token(record: dict[str, str], text: str) -> None:
-    """Maps an INFRA system label or token onto the standard 5 INFRA columns."""
+def _apply_infra_token(
+    record: dict[str, str], text: str, patterns: SyncPatternSet
+) -> None:
+    """Maps an INFRA system label or token onto the standard 5 INFRA columns via DB patterns."""
     if not text:
         return
-    if "AD" in text or "Domain" in text:
-        record["Domain Phyathai (AD)"] = "Y"
-    if "Internet" in text:
-        record["Internet"] = "Y"
-    if "E-mail" in text or "Email" in text:
-        record["E-mail (มีค่าใช้จ่าย)"] = "Y"
-    if "External" in text or "Web" in text:
-        record["External Web App"] = "Y"
-    if "VPN" in text:
-        record["VPN (เฉพาะรังสีแพทย์)"] = "Y"
+    for col in patterns.match_infra_systems(text):
+        record[col] = "Y"
 
 
 def _apply_request_type(
     record: dict[str, str],
     field_vals: dict[str, str],
     checked_items: list[tuple[str, str, str]],
+    patterns: SyncPatternSet,
 ) -> None:
     """Maps JsonForm S04_Requestion value or checked item to canonical request type."""
     req_raw = field_vals.get("S04_Requestion", "")
@@ -49,32 +45,25 @@ def _apply_request_type(
                 break
     if not req_raw:
         return
-    rl = req_raw.lower()
-    if "reset" in rl:
-        record["ประเภทการขอ"] = "ขอ Reset Password"
-    elif "username" in rl:
-        record["ประเภทการขอ"] = "ขอ Username"
-    elif any(k in req_raw for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]):
-        record["ประเภทการขอ"] = "ขอเพิ่ม/เปลี่ยนสิทธิ์"
-    elif any(k in req_raw for k in ["ยกเลิก", "ลบ"]):
-        record["ประเภทการขอ"] = "ขอยกเลิกผู้ใช้"
+    matched = patterns.match_request_type(req_raw)
+    if matched:
+        record["ประเภทการขอ"] = matched
 
 
 def _apply_infra_entitlements(
     record: dict[str, str],
     field_vals: dict[str, str],
     checked_items: list[tuple[str, str, str]],
+    patterns: SyncPatternSet,
 ) -> None:
     """Applies INFRA entitlement flags from field values and checked controls."""
     for key in ("SystemInfra", "ApproveSystemINFRA", "SystemAllApprove"):
         for token in field_vals.get(key, "").split(","):
-            _apply_infra_token(record, token.strip())
+            _apply_infra_token(record, token.strip(), patterns)
     for n, lbl, v in checked_items:
-        if "SystemInfra" in n or any(
-            k in f"{lbl} {v}"
-            for k in ("Domain", "E-mail", "Email", "External", "Internet", "VPN")
-        ):
-            _apply_infra_token(record, f"{lbl} {v}")
+        combined = f"{lbl} {v}"
+        if "SystemInfra" in n or patterns.match_infra_systems(combined):
+            _apply_infra_token(record, combined, patterns)
 
 
 def _build_detail_with_submitter(
@@ -107,24 +96,11 @@ def _build_detail_with_submitter(
     return detail_val
 
 
-def _clean_html_field(raw_str: str) -> str:
+def _clean_html_field(raw_str: str, stop_words: tuple[str, ...]) -> str:
     """Strips trailing sibling labels and punctuation from fallback HTML field text."""
     s = raw_str.strip()
-    for stop_word in (
-        "ฝ่าย",
-        "แผนก",
-        "สังกัด",
-        "ตำแหน่ง",
-        "เบอร์โทร",
-        "E-mail",
-        "Email",
-        "Code แผนก",
-        "ระบุผู้อนุมัติ",
-        "Domain",
-        "Internet",
-        "VPN",
-    ):
-        if stop_word in s:
+    for stop_word in stop_words:
+        if stop_word and stop_word in s:
             s = s.split(stop_word)[0].strip()
     return re.sub(r"^[:\-\s/]+|[:\-\s/]+$", "", s).strip()
 
@@ -134,6 +110,7 @@ def _extract_jsonform_fields(
     dom_controls: list[dict[str, Any]] | None,
     record: dict[str, str],
     hospital_hint: str,
+    patterns: SyncPatternSet,
 ) -> bool:
     """
     Extracts structured fields when the HTML comes from the Automate JsonForm
@@ -274,8 +251,8 @@ def _extract_jsonform_fields(
         if v:
             record[k] = v
 
-    _apply_request_type(record, field_vals, checked_items)
-    _apply_infra_entitlements(record, field_vals, checked_items)
+    _apply_request_type(record, field_vals, checked_items, patterns)
+    _apply_infra_entitlements(record, field_vals, checked_items, patterns)
 
     detail_val = _build_detail_with_submitter(
         field_vals, requester_fields, is_acting_on_behalf
@@ -286,7 +263,7 @@ def _extract_jsonform_fields(
     # Selected hospitals from checkboxes
     selected_hospitals: list[str] = []
     for n, lbl, _ in checked_items:
-        if n.startswith("checkbox-Hospital") and lbl:
+        if patterns.is_hospital_checkbox(n) and lbl:
             selected_hospitals.append(lbl)
     if selected_hospitals:
         unique_hosps = list(dict.fromkeys(selected_hospitals))
@@ -304,23 +281,30 @@ def parse_printable_html(
     html_text: str,
     hospital_hint: str = "",
     dom_controls: list[dict[str, Any]] | None = None,
+    *,
+    patterns: SyncPatternSet,
 ) -> dict[str, str]:
     """
     Extracts request form fields directly from Modal / JsonForm / Printable HTML
     using BeautifulSoup and optional live DOM control states, matching the
-    standard 16 columns.
+    standard 16 columns. Requires a DB-backed SyncPatternSet (no hardcoded fallbacks).
     """
+    if patterns is None:
+        raise SyncPatternConfigError(
+            "SyncPatternSet is required for parse_printable_html"
+        )
+
     soup = BeautifulSoup(html_text, "html.parser")
     record: dict[str, str] = {col: "" for col in COLUMNS}
     record["hospital"] = hospital_hint
     record["โรงพยาบาล"] = hospital_hint
 
-    if _extract_jsonform_fields(soup, dom_controls, record, hospital_hint):
+    if _extract_jsonform_fields(soup, dom_controls, record, hospital_hint, patterns):
         return record
 
     text = soup.get_text(separator="\n")
 
-    # Ref No pattern: e.g. ITUPTP-26-00499 or similar
+    # Ref No pattern loaded from DB (ref_no_extract)
     ref_match = re.search(
         r"(?:Ref\s*No\.?|Request\s*No\.?|เลขที่(?:คำขอ|อ้างอิง)?)\s*[:.]?\s*([A-Za-z0-9_-]{5,30})",
         text,
@@ -331,7 +315,7 @@ def parse_printable_html(
     else:
         for td in soup.find_all(["td", "th", "span", "div"]):
             val = td.get_text(strip=True)
-            if re.match(r"^[A-Za-z]{3,8}-\d{2}-\d{4,8}$", val):
+            if patterns.matches_ref_no_full(val):
                 record["Ref No"] = val
                 break
 
@@ -344,29 +328,24 @@ def parse_printable_html(
     if emp_match:
         record["รหัสพนักงานผู้ขอ"] = emp_match.group(1).strip()
 
-    # Thai Name: Supports titles/prefixes (นาย/นางสาว/นพ./พญ./ดร.), compound words, and spaced labels
-    th_name_match = re.search(
-        r"(?:ชื่อ\s*[-–]?\s*(?:นาม)?สกุล|ชื่อผู้ขอ(?:ใช้งาน)?|ชื่อพนักงาน)\s*(?:\(\s*ภาษาไทย\s*\))?\s*[:.]?\s*"
-        r"((?:นาย|นางสาว|นาง|นพ\.|พญ\.|ดร\.|ทพ\.|ทพญ\.|ภก\.|ภญ\.|[ก-๙]{2,})[^\n\r<]{2,60})",
-        text,
-    )
+    # Thai Name: Prefixes loaded from DB (thai_name_prefix)
+    thai_prefixes = patterns.thai_name_prefixes
+    if thai_prefixes:
+        prefix_alt = "|".join(re.escape(p) for p in thai_prefixes)
+        th_name_pattern = (
+            r"(?:ชื่อ\s*[-–]?\s*(?:นาม)?สกุล|ชื่อผู้ขอ(?:ใช้งาน)?|ชื่อพนักงาน)\s*(?:\(\s*ภาษาไทย\s*\))?\s*[:.]?\s*"
+            rf"((?:{prefix_alt}|[ก-๙]{{2,}})[^\n\r<]{{2,60}})"
+        )
+    else:
+        th_name_pattern = (
+            r"(?:ชื่อ\s*[-–]?\s*(?:นาม)?สกุล|ชื่อผู้ขอ(?:ใช้งาน)?|ชื่อพนักงาน)\s*(?:\(\s*ภาษาไทย\s*\))?\s*[:.]?\s*"
+            r"([ก-๙]{2,}[^\n\r<]{2,60})"
+        )
+    th_name_match = re.search(th_name_pattern, text)
     if th_name_match:
         raw_th = th_name_match.group(1).strip()
-        for stop_word in [
-            "รหัสพนักงาน",
-            "Emp",
-            "ตำแหน่ง",
-            "เลขที่บัตร",
-            "Citizen",
-            "Name",
-            "สังกัด",
-            "ฝ่าย",
-            "แผนก",
-            "E-mail",
-            "Email",
-            "เลือกโรงพยาบาล",
-        ]:
-            if stop_word in raw_th:
+        for stop_word in patterns.stop_words("name_th"):
+            if stop_word and stop_word in raw_th:
                 raw_th = raw_th.split(stop_word)[0].strip()
         record["ชื่อผู้ขอ (ภาษาไทย)"] = re.sub(r"[:\-\s]+$", "", raw_th).strip()
 
@@ -379,16 +358,8 @@ def parse_printable_html(
     )
     if en_name_match:
         raw_en = en_name_match.group(1).strip()
-        for stop_word in [
-            "Emp",
-            "Position",
-            "Citizen",
-            "Department",
-            "Division",
-            "Ref",
-            "Hospital",
-        ]:
-            if stop_word in raw_en:
+        for stop_word in patterns.stop_words("name_en"):
+            if stop_word and stop_word in raw_en:
                 raw_en = raw_en.split(stop_word)[0].strip()
         record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] = re.sub(r"[:\-\s]+$", "", raw_en).strip()
 
@@ -403,26 +374,28 @@ def parse_printable_html(
         if len(clean_cid) == 13:
             record["เลขที่บัตรประชาชน"] = clean_cid
 
-    clean_html_field = _clean_html_field
+    general_stop_words = patterns.stop_words("general")
 
     pos_match = re.search(r"ตำแหน่ง\s*[:.]?\s*([^\n\r,]+)", text)
     if pos_match:
-        record["ตำแหน่ง"] = clean_html_field(pos_match.group(1))
+        record["ตำแหน่ง"] = _clean_html_field(pos_match.group(1), general_stop_words)
 
     affil_match = re.search(r"สังกัด(?:\s*/\s*ฝ่าย)?\s*[:.]?\s*([^\n\r,]+)", text)
     if affil_match:
-        record["สังกัด"] = clean_html_field(affil_match.group(1))
+        record["สังกัด"] = _clean_html_field(affil_match.group(1), general_stop_words)
 
     div_match = re.search(r"ฝ่าย(?:\s*/\s*(?:ส่วน|งาน))?\s*[:.]?\s*([^\n\r,]+)", text)
     if div_match:
-        record["ฝ่าย"] = clean_html_field(div_match.group(1))
+        record["ฝ่าย"] = _clean_html_field(div_match.group(1), general_stop_words)
 
     dept_match = re.search(r"แผนก(?:\s*/\s*(?:คลินิก|หน่วย))?\s*[:.]?\s*([^\n\r,]+)", text)
     if dept_match:
-        record["แผนก"] = clean_html_field(dept_match.group(1))
+        record["แผนก"] = _clean_html_field(dept_match.group(1), general_stop_words)
 
     sec_match = re.search(r"ส่วน(?:\s*/\s*งาน)?\s*[:.]?\s*([^\n\r,]+)", text)
-    raw_sec = clean_html_field(sec_match.group(1)) if sec_match else ""
+    raw_sec = (
+        _clean_html_field(sec_match.group(1), general_stop_words) if sec_match else ""
+    )
 
     # Priority hierarchy for ฝ่าย (Division): ฝ่าย > แผนก > ส่วน
     raw_div = record.get("ฝ่าย", "")
@@ -447,36 +420,13 @@ def parse_printable_html(
             if lbl:
                 lbl_text = lbl.get_text(strip=True)
         if is_checked and lbl_text:
-            if "Username" in lbl_text:
-                req_type = "ขอ Username"
-                break
-            elif "Reset" in lbl_text:
-                req_type = "ขอ Reset Password"
-                break
-            elif any(k in lbl_text for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]):
-                req_type = "ขอเพิ่ม/เปลี่ยนสิทธิ์"
-                break
-            elif any(k in lbl_text for k in ["ยกเลิก", "ลบ"]):
-                req_type = "ขอยกเลิกผู้ใช้"
+            matched_req = patterns.match_request_type(lbl_text)
+            if matched_req:
+                req_type = matched_req
                 break
 
     if not req_type:
-        from ..form_parser import CHECK_REGEX
-
-        for type_name, pats in [
-            ("ขอ Username", [r"ขอ\s*Username", r"\bUsername\b"]),
-            ("ขอ Reset Password", [r"ขอ\s*Reset\s*Password", r"Reset\s*Password"]),
-            ("ขอเพิ่ม/เปลี่ยนสิทธิ์", [r"ขอ(?:สิทธิ์)?เพิ่ม(?:เติม)?(?:/เปลี่ยนสิทธิ์)?", r"เพิ่มสิทธิ์"]),
-            ("ขอยกเลิกผู้ใช้", [r"ขอยกเลิก(?:ผู้ใช้|สิทธิ์)?", r"ยกเลิกการใช้งาน", r"ยกเลิกผู้ใช้"]),
-        ]:
-            for p in pats:
-                if re.search(
-                    rf"({CHECK_REGEX})\s*{p}|{p}\s*({CHECK_REGEX})", text, re.I
-                ):
-                    req_type = type_name
-                    break
-            if req_type:
-                break
+        req_type = patterns.match_request_type_with_checkmarks(text, CHECK_REGEX)
 
     if req_type:
         record["ประเภทการขอ"] = req_type
@@ -494,16 +444,7 @@ def parse_printable_html(
                 label_text = lbl.get_text(strip=True)
 
         if is_checked and label_text:
-            if "AD" in label_text or "Domain" in label_text:
-                record["Domain Phyathai (AD)"] = "Y"
-            if "Internet" in label_text:
-                record["Internet"] = "Y"
-            if "E-mail" in label_text or "Email" in label_text:
-                record["E-mail (มีค่าใช้จ่าย)"] = "Y"
-            if "External" in label_text or "Web" in label_text:
-                record["External Web App"] = "Y"
-            if "VPN" in label_text:
-                record["VPN (เฉพาะรังสีแพทย์)"] = "Y"
+            _apply_infra_token(record, label_text, patterns)
 
     # Merge live DOM control states (JS-set values/checked states not reflected in innerHTML)
     if dom_controls:
@@ -521,31 +462,12 @@ def parse_printable_html(
                 if not checked:
                     continue
                 if not record.get("ประเภทการขอ"):
-                    if "Username" in combined_label:
-                        record["ประเภทการขอ"] = "ขอ Username"
-                    elif "Reset" in combined_label:
-                        record["ประเภทการขอ"] = "ขอ Reset Password"
-                    elif any(
-                        k in combined_label for k in ["เพิ่มสิทธิ์", "เปลี่ยนสิทธิ์", "ขอสิทธิ์"]
-                    ):
-                        record["ประเภทการขอ"] = "ขอเพิ่ม/เปลี่ยนสิทธิ์"
-                    elif any(k in combined_label for k in ["ยกเลิก", "ลบ"]):
-                        record["ประเภทการขอ"] = "ขอยกเลิกผู้ใช้"
-
-                if "AD" in combined_label or "Domain" in combined_label:
-                    record["Domain Phyathai (AD)"] = "Y"
-                if "Internet" in combined_label:
-                    record["Internet"] = "Y"
-                if "E-mail" in combined_label or "Email" in combined_label:
-                    record["E-mail (มีค่าใช้จ่าย)"] = "Y"
-                if "External" in combined_label or "Web" in combined_label:
-                    record["External Web App"] = "Y"
-                if "VPN" in combined_label:
-                    record["VPN (เฉพาะรังสีแพทย์)"] = "Y"
+                    matched_req = patterns.match_request_type(combined_label)
+                    if matched_req:
+                        record["ประเภทการขอ"] = matched_req
+                _apply_infra_token(record, combined_label, patterns)
             elif val:
-                if not record.get("Ref No") and re.match(
-                    r"^[A-Za-z]{3,8}-\d{2}-\d{4,8}$", val
-                ):
+                if not record.get("Ref No") and patterns.matches_ref_no_full(val):
                     record["Ref No"] = val
                 elif not record.get("รหัสพนักงานผู้ขอ") and any(
                     k in combined_label.lower() for k in ["emp", "รหัสพนักงาน"]

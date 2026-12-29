@@ -20,7 +20,6 @@ from ...database import (
     save_or_update_batch,
     save_request_audit_trails,
 )
-from ...parsers.pdf_form import is_allowed_ref_no
 from .html_parser import (
     _discover_datatables_ajax,
     _extract_card_rows,
@@ -30,11 +29,14 @@ from .html_parser import (
     parse_printable_html,
 )
 from .models import (
-    BLOCK_MARKERS,
     MAX_CONSECUTIVE_BLOCKS,
-    REF_NO_RE,
     SYNC_TARGETS,
     SyncBlockedError,
+)
+from .patterns import (
+    SyncPatternConfigError,
+    SyncPatternSet,
+    load_active_sync_patterns,
 )
 from .session import AutomateSession
 
@@ -53,6 +55,7 @@ class AutomateSyncService:
         password: str | None = None,
         hospital_scope: str = "all",
         loop: asyncio.AbstractEventLoop | None = None,
+        patterns: SyncPatternSet | None = None,
     ):
         self.username = username
         self.password = password
@@ -60,6 +63,8 @@ class AutomateSyncService:
         self.session = AutomateSession(username=self.username, password=self.password)
         self._cancel_event = threading.Event()
         self._loop = loop
+        self._patterns = patterns
+        self._active_patterns: SyncPatternSet | None = patterns
 
     def _run_db(self, coro: Any) -> Any:
         """Executes an async DB coroutine on the owning event loop (or a fresh loop)."""
@@ -78,8 +83,11 @@ class AutomateSyncService:
     def is_cancelled(self) -> bool:
         return self._cancel_event.is_set()
 
-    @staticmethod
-    def _is_blocked(response: httpx.Response) -> bool:
+    def _is_blocked(
+        self,
+        response: httpx.Response,
+        patterns: SyncPatternSet | None = None,
+    ) -> bool:
         """True when Cloudflare is showing a challenge / rate-limit page."""
         if response.status_code == 429:
             return True
@@ -87,7 +95,12 @@ class AutomateSyncService:
             haystack = (response.text or "")[:4000].lower()
         except Exception:
             return False
-        if any(marker in haystack for marker in BLOCK_MARKERS):
+        active = patterns or self._active_patterns
+        if active is None:
+            raise SyncPatternConfigError(
+                "Active sync patterns must be loaded before checking blocked responses"
+            )
+        if active.is_blocked_text(haystack):
             return True
         return response.status_code in (403, 503) and "cloudflare" in haystack
 
@@ -160,8 +173,15 @@ class AutomateSyncService:
         source_ref_nos: set[str],
         all_targets_complete: bool,
         incomplete_reasons: list[str],
+        *,
+        seen_portal_ref_nos: set[str] | None = None,
+        patterns: SyncPatternSet | None = None,
     ) -> tuple[int, int, str | None]:
-        """Compares pending DB requests against synced ref_nos and auto-closes missing ones."""
+        """Compares pending DB requests against synced ref_nos and auto-closes missing ones.
+
+        Never auto-closes pending cases that were seen on the portal or filtered out
+        by the current ref_no_allow patterns.
+        """
         if not all_targets_complete:
             reason = "; ".join(incomplete_reasons) or "Incomplete sync data"
             logger.warning("Skipping auto-close due to incomplete sync: %s", reason)
@@ -175,12 +195,29 @@ class AutomateSyncService:
             )
             return 0, 0, reason
 
+        active_patterns = patterns or self._active_patterns
+        if active_patterns is None:
+            reason = "Sync patterns unavailable; skipped auto-close for safety"
+            logger.warning(reason)
+            return 0, 0, reason
+
+        seen = seen_portal_ref_nos or set()
         open_cases = self._run_db(get_open_requests())
         kept_open_count = 0
         missing_ids: list[int] = []
         for case in open_cases:
-            if case["ref_no"] in source_ref_nos:
+            ref_no = str(case["ref_no"])
+            if (
+                ref_no in source_ref_nos
+                or ref_no in seen
+                or not active_patterns.is_allowed_ref_no(ref_no)
+            ):
                 kept_open_count += 1
+                if ref_no not in source_ref_nos:
+                    logger.info(
+                        "Keeping pending request %s open (seen on portal or filtered out by active patterns)",
+                        ref_no,
+                    )
             else:
                 missing_ids.append(int(case["id"]))
 
@@ -213,28 +250,32 @@ class AutomateSyncService:
         *,
         existing_statuses: dict[str, str],
         source_ref_nos: set[str],
+        seen_portal_ref_nos: set[str] | None = None,
+        patterns: SyncPatternSet | None = None,
     ) -> tuple[str, int]:
         """
-        Processes a single task row: filters non-ITU, skips completed cases,
+        Processes a single task row: filters non-allowed ref_nos, skips completed cases,
         re-fetches open (pending) cases to refresh data + audit trails, creates
         new cases, and persists immediately.
-        Returns (outcome, updated_blocks) where outcome is one of:
-        'saved', 'refreshed_open', 'processed', 'skipped_filtered',
-        'skipped_existing', 'error', 'cancelled'.
         """
         if self._cancel_event.is_set():
             return "cancelled", blocks
+
+        active_patterns = patterns or self._active_patterns
+        if active_patterns is None:
+            raise SyncPatternConfigError("Active sync patterns not loaded")
 
         row_text = row["row_text"]
         raw_row_text = row["raw_row_text"]
         row_preview = row_text[:35]
         data_url = row["data_url"]
 
-        ref_match = REF_NO_RE.search(row_text)
-        row_ref_no = ref_match.group(0) if ref_match else ""
-        if row_ref_no and not is_allowed_ref_no(row_ref_no):
+        row_ref_no = active_patterns.extract_ref_no(row_text)
+        if row_ref_no and seen_portal_ref_nos is not None:
+            seen_portal_ref_nos.add(row_ref_no)
+        if row_ref_no and not active_patterns.is_allowed_ref_no(row_ref_no):
             logger.info(
-                "Skipping non-ITU document %s in %s",
+                "Skipping filtered document %s in %s",
                 row_ref_no,
                 hosp_name,
             )
@@ -292,7 +333,9 @@ class AutomateSyncService:
             )
             return "error", blocks
 
-        record = parse_printable_html(modal_html, hospital_hint=hosp_name)
+        record = parse_printable_html(
+            modal_html, hospital_hint=hosp_name, patterns=active_patterns
+        )
         audit_trails = parse_audit_trails_from_html(modal_html)
 
         if not record.get("Ref No") and row_ref_no:
@@ -311,9 +354,11 @@ class AutomateSyncService:
                     record["ข้อมูลเพิ่มเติม"] = more_info_val
 
         parsed_ref_no = (record.get("Ref No") or "").strip()
-        if not is_allowed_ref_no(parsed_ref_no):
+        if parsed_ref_no and seen_portal_ref_nos is not None:
+            seen_portal_ref_nos.add(parsed_ref_no)
+        if not active_patterns.is_allowed_ref_no(parsed_ref_no):
             logger.info(
-                "Skipping non-ITU document %s after detail parse in %s",
+                "Skipping filtered document %s after detail parse in %s",
                 parsed_ref_no,
                 hosp_name,
             )
@@ -431,6 +476,14 @@ class AutomateSyncService:
     def _run_sync_worker(self, q: queue.Queue) -> None:
         """Runs HTTP-based sync in a dedicated background thread."""
         try:
+            # Always load active patterns fresh from DB per job (fail-fast before login/reconcile)
+            if self._patterns is not None:
+                patterns = self._patterns
+                patterns.validate_required()
+            else:
+                patterns = self._run_db(load_active_sync_patterns(require_all=True))
+            self._active_patterns = patterns
+
             if not self._authenticate_portal(q):
                 return
 
@@ -443,6 +496,7 @@ class AutomateSyncService:
             skipped_filtered = 0
             blocks = 0
             source_ref_nos: set[str] = set()
+            seen_portal_ref_nos: set[str] = set()
             existing_statuses: dict[str, str] = {}
             all_targets_complete = True
             incomplete_reasons: list[str] = []
@@ -600,13 +654,17 @@ class AutomateSyncService:
                 ajax_start = 0
 
                 while rows and page_num <= 200:
-                    page_refs = [
-                        m.group(0)
-                        for r in rows
-                        if (m := REF_NO_RE.search(r["row_text"]))
-                        and is_allowed_ref_no(m.group(0))
-                        and m.group(0) not in existing_statuses
-                    ]
+                    page_refs = []
+                    for r in rows:
+                        extracted = patterns.extract_ref_no(r["row_text"])
+                        if not extracted:
+                            continue
+                        seen_portal_ref_nos.add(extracted)
+                        if (
+                            patterns.is_allowed_ref_no(extracted)
+                            and extracted not in existing_statuses
+                        ):
+                            page_refs.append(extracted)
                     if page_refs:
                         existing_statuses.update(
                             self._run_db(
@@ -640,6 +698,8 @@ class AutomateSyncService:
                             blocks,
                             existing_statuses=existing_statuses,
                             source_ref_nos=source_ref_nos,
+                            seen_portal_ref_nos=seen_portal_ref_nos,
+                            patterns=patterns,
                         )
                         if outcome == "cancelled":
                             q.put(
@@ -810,7 +870,12 @@ class AutomateSyncService:
 
             kept_open_count, auto_closed_count, auto_close_skipped_reason = (
                 self._reconcile_open_cases(
-                    q, source_ref_nos, all_targets_complete, incomplete_reasons
+                    q,
+                    source_ref_nos,
+                    all_targets_complete,
+                    incomplete_reasons,
+                    seen_portal_ref_nos=seen_portal_ref_nos,
+                    patterns=patterns,
                 )
             )
 

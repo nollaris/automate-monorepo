@@ -9,9 +9,10 @@ from typing import Any, BinaryIO
 
 from .. import database as db
 from ..core.exceptions import ValidationError
-from ..form_parser import COLUMNS, is_allowed_ref_no, parse_form_pdf
+from ..form_parser import COLUMNS, parse_form_pdf
 from ..schemas.upload import UploadResultData
 from .pdf_storage import sanitize_pdf_filename, write_validated_pdf_stream
+from .sync.patterns import SyncPatternConfigError, load_active_sync_patterns
 
 MAX_UPLOAD_FILE_BYTES = 20 * 1024 * 1024  # 20 MB per PDF
 
@@ -47,6 +48,12 @@ async def process_pdf_uploads(
     if not files:
         raise ValidationError("Please select at least one PDF file")
 
+    try:
+        patterns = await load_active_sync_patterns(require_all=False)
+        patterns.validate_required(("ref_no_allow",))
+    except SyncPatternConfigError as exc:
+        raise ValidationError(str(exc)) from exc
+
     parsed_records = []
     processed_names = []
     errors = []
@@ -64,12 +71,12 @@ async def process_pdf_uploads(
             try:
                 record = parse_form_pdf(str(saved_path))
                 ref_no = (record.get("Ref No") or "").strip()
-                if not is_allowed_ref_no(ref_no):
+                if not patterns.is_allowed_ref_no(ref_no):
                     display_ref = (
                         ref_no if ref_no and ref_no != "No Data" else "No Ref No"
                     )
                     errors.append(
-                        f"{filename}: Skipped ({display_ref} does not start with ITU)"
+                        f"{filename}: Skipped ({display_ref} is not allowed by active ref_no_allow patterns)"
                     )
                     continue
                 if (

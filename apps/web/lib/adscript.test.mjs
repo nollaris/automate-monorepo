@@ -33,9 +33,41 @@ describe("adscript generation and PowerShell escaping", () => {
     โรงพยาบาล: "PT1",
   };
 
+  const testCatalog = {
+    hospitals: [
+      {
+        code: "PT1",
+        name_th: "รพ. พญาไท 1",
+        name_en: "Phyathai 1 Hospital",
+        hospital_group: "phyathai",
+        name_patterns: ["พญาไท 1", "พญาไท1"],
+        ref_no_patterns: ["ITUPYT1"],
+      },
+      {
+        code: "PTP",
+        name_th: "รพ. พญาไท พหลโยธิน",
+        name_en: "Phyathai Phaholyothin Hospital",
+        hospital_group: "prasit",
+        name_patterns: ["พญาไท พหลโยธิน", "เปาโล พหลโยธิน"],
+        ref_no_patterns: ["ITUPTP", "ITUPLP"],
+      },
+      {
+        code: "PLR",
+        name_th: "รพ. เปาโล รังสิต",
+        name_en: "Paolo Rangsit Hospital",
+        hospital_group: "paolo",
+        name_patterns: ["เปาโล รังสิต"],
+        ref_no_patterns: ["ITUPLR"],
+      },
+    ],
+    hospital_name_prefixes: ["โรงพยาบาล", "รพ."],
+    multisite_ref_prefixes: [{ prefix: "ITUPPCL", office_code: "PPG" }],
+  };
+
   function generateAll(record, username = "somchai_jai") {
     const params = {
       record,
+      catalog: testCatalog,
       username,
       displayName: record["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
       department: resolveDepartment(record),
@@ -191,6 +223,7 @@ describe("adscript generation and PowerShell escaping", () => {
     };
     const adScript = generateAdScript({
       record: trickyRecord,
+      catalog: testCatalog,
       username: "john_oco",
       displayName: trickyRecord["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
       department: "IT's Team",
@@ -198,6 +231,7 @@ describe("adscript generation and PowerShell escaping", () => {
     });
     const emailScript = generateEmailScript({
       record: trickyRecord,
+      catalog: testCatalog,
       username: "john_oco",
       displayName: trickyRecord["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
       department: "IT's Team",
@@ -272,6 +306,18 @@ describe("adscript generation and PowerShell escaping", () => {
     assert.match(
       email,
       /Write-Host \(\$result \| ConvertTo-Json -Compress -Depth 3\) -ForegroundColor \$outputColor/,
+    );
+  });
+
+  it("throws when catalog is not provided (no hardcoded fallback)", () => {
+    assert.throws(() =>
+      generateAdScript({
+        record: baseRecord,
+        username: "somchai_jai",
+        displayName: baseRecord["ชื่อผู้ขอ (ภาษาอังกฤษ)"],
+        department: "IT",
+        password: "Password@1",
+      }),
     );
   });
 });

@@ -1,3 +1,4 @@
+import asyncio
 import os
 from unittest.mock import patch
 
@@ -6,8 +7,13 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.services.automate_sync_service import parse_printable_html
+from app.services.sync.patterns import load_active_sync_patterns
 
 client = TestClient(app)
+
+
+def _seeded_patterns():
+    return asyncio.run(load_active_sync_patterns(require_all=True))
 
 
 @pytest.fixture
@@ -56,7 +62,9 @@ def test_parse_printable_html():
         </body>
     </html>
     """
-    record = parse_printable_html(sample_html, hospital_hint="เปาโล")
+    record = parse_printable_html(
+        sample_html, hospital_hint="เปาโล", patterns=_seeded_patterns()
+    )
     assert record["Ref No"] == "ITUPTP-26-00499"
     assert record["รหัสพนักงานผู้ขอ"] == "123456"
     assert record["เลขที่บัตรประชาชน"] == "1100200345678"
@@ -82,7 +90,9 @@ def test_parse_printable_html_spaced_and_titles():
         <span>แผนก / คลินิก : อายุรกรรม</span>
     </div>
     """
-    record = parse_printable_html(html, hospital_hint="เปาโล เกษตร")
+    record = parse_printable_html(
+        html, hospital_hint="เปาโล เกษตร", patterns=_seeded_patterns()
+    )
     assert record["Ref No"] == "ITUPLK-26-01202"
     assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "พญ. ศิริพร บุญส่ง"
     assert record["ชื่อผู้ขอ (ภาษาอังกฤษ)"] == "Dr. Siriporn Boonsong"
@@ -401,7 +411,10 @@ def test_parse_printable_html_with_dom_controls():
         },
     ]
     record = parse_printable_html(
-        modal_html, hospital_hint="Phyathai", dom_controls=dom_controls
+        modal_html,
+        hospital_hint="Phyathai",
+        dom_controls=dom_controls,
+        patterns=_seeded_patterns(),
     )
     assert record["Ref No"] == "ITUPT1-26-00111"
     assert record["รหัสพนักงานผู้ขอ"] == "998877"
@@ -516,7 +529,9 @@ def test_parse_jsonform_html_and_audit_trails():
     </div>
     """
 
-    record = parse_printable_html(html, hospital_hint="Phyathai")
+    record = parse_printable_html(
+        html, hospital_hint="Phyathai", patterns=_seeded_patterns()
+    )
     assert record["Ref No"] == "ITUPLS-26-0081"
     assert record["รหัสพนักงานผู้ขอ"] == "551234"
     assert record["ชื่อผู้ขอ (ภาษาไทย)"] == "น.ส.พัชรินทร์ ทับทิม"
@@ -848,11 +863,14 @@ def test_is_blocked_and_sync_blocked_error():
     res_cf = httpx.Response(403, text="<html><title>Just a moment...</title></html>")
     res_ok = httpx.Response(200, text="<html><title>MyTask</title></html>")
 
-    assert AutomateSyncService._is_blocked(res_429) is True
-    assert AutomateSyncService._is_blocked(res_cf) is True
-    assert AutomateSyncService._is_blocked(res_ok) is False
+    patterns = _seeded_patterns()
+    service = AutomateSyncService(
+        username="u", password="p", hospital_scope="paolo", patterns=patterns
+    )
+    assert service._is_blocked(res_429) is True
+    assert service._is_blocked(res_cf) is True
+    assert service._is_blocked(res_ok) is False
 
-    service = AutomateSyncService(username="u", password="p", hospital_scope="paolo")
     q: queue.Queue = queue.Queue()
 
     with (

@@ -123,6 +123,16 @@ from .db.sync import (  # noqa: F401
     get_sync_history_item,
     record_sync_history,
 )
+from .db.sync_patterns import (  # noqa: F401
+    count_active_patterns_by_type,
+    create_sync_pattern,
+    delete_sync_pattern,
+    get_adscript_catalog_data,
+    get_sync_pattern_by_id,
+    list_active_sync_patterns,
+    list_sync_patterns,
+    update_sync_pattern,
+)
 from .db.users import (  # noqa: F401
     _fetch_user_hospitals_map,
     _sync_user_hospitals_in_tx,

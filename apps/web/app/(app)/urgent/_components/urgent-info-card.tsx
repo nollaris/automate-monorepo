@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useAdScriptCatalog } from "@/hooks/use-ad-script-catalog";
 import type { UrgentHospitalItem, UrgentRequestItem } from "@/lib/api/urgent";
 import { LoadingButton } from "@/components/loading-button";
 import { RefCheckAlert } from "./ref-check-alert";
@@ -147,6 +148,7 @@ export function UrgentInfoCard({
   onSubmitEdit,
   onFormChange,
 }: UrgentInfoCardProps) {
+  const { data: adScriptCatalog } = useAdScriptCatalog();
   return (
     <Card>
       <CardHeader className="border-b border-border">
@@ -435,6 +437,7 @@ export function UrgentInfoCard({
                               username: form.provisionedUsername,
                               requestId: form.requestId,
                               hospitals: selectedHospitals,
+                              catalog: adScriptCatalog,
                             }),
                           })
                         }

@@ -14,7 +14,8 @@ import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
 import { StatusToast } from "@/components/status-toast";
-import { AlertTriangle, Play, RefreshCw, Settings } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Play, RefreshCw, Settings, SlidersHorizontal } from "lucide-react";
 import { getSyncErrorHint } from "../_lib/sync-status";
 import { SyncHistoryTable } from "./sync-history-table";
 import { SyncSettingsDialog } from "./sync-settings-dialog";
@@ -186,6 +187,16 @@ export default function SyncPage({
         </div>
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<Link href="/sync/patterns" />}
+          >
+            <SlidersHorizontal data-icon="inline-start" />
+            <span>รูปแบบการซิงก์</span>
+          </Button>
           <Button
             type="button"
             variant="outline"
