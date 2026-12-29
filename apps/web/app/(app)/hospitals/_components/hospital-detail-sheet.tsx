@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import type { HospitalSite } from "@/lib/api/hospitals";
 import { Badge } from "@repo/ui/components/badge";
@@ -15,28 +15,84 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@repo/ui/components/sheet";
-import { Pencil } from "lucide-react";
+import { Spinner } from "@repo/ui/components/spinner";
+import { Pencil, Save } from "lucide-react";
 import { formatThaiDateTime } from "../_lib/hospital-meta";
-import { getRefPatternRuleType } from "../_lib/hospital-patterns";
+import { validateRefPattern } from "../_lib/hospital-patterns";
 import { HospitalGroupBadge } from "./hospital-group-badge";
 import { HospitalPatternTester } from "./hospital-pattern-tester";
 import { HospitalStatusIndicator } from "./hospital-status-indicator";
+import { PatternTagInput } from "./pattern-tag-input";
 
 interface HospitalDetailSheetProps {
   hospital: HospitalSite | null;
   open: boolean;
+  isSaving?: boolean;
   onOpenChange: (open: boolean) => void;
+  onSavePatterns: (
+    hospital: HospitalSite,
+    patterns: { name_patterns: string[]; ref_no_patterns: string[] },
+  ) => void;
   onBeforeNavigateEdit?: () => void;
+}
+
+function sameList(a: string[], b: string[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((item, idx) => item === b[idx]);
 }
 
 export function HospitalDetailSheet({
   hospital,
   open,
+  isSaving = false,
   onOpenChange,
+  onSavePatterns,
   onBeforeNavigateEdit,
 }: HospitalDetailSheetProps) {
+  const [namePatterns, setNamePatterns] = useState<string[]>([]);
+  const [refNoPatterns, setRefNoPatterns] = useState<string[]>([]);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!hospital) return;
+    setNamePatterns(hospital.name_patterns ?? []);
+    setRefNoPatterns(hospital.ref_no_patterns ?? []);
+    setError("");
+  }, [hospital]);
+
+  const savedNamePatterns = hospital?.name_patterns ?? [];
+  const savedRefPatterns = hospital?.ref_no_patterns ?? [];
+  const isDirty = Boolean(
+    hospital &&
+    (!sameList(namePatterns, savedNamePatterns) ||
+      !sameList(refNoPatterns, savedRefPatterns)),
+  );
+
+  const handleReset = () => {
+    if (!hospital) return;
+    setNamePatterns(hospital.name_patterns ?? []);
+    setRefNoPatterns(hospital.ref_no_patterns ?? []);
+    setError("");
+  };
+
+  const handleSave = () => {
+    if (!hospital) return;
+    for (const pat of refNoPatterns) {
+      const msg = validateRefPattern(pat);
+      if (msg) {
+        setError(msg);
+        return;
+      }
+    }
+    setError("");
+    onSavePatterns(hospital, {
+      name_patterns: namePatterns,
+      ref_no_patterns: refNoPatterns,
+    });
+  };
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={(next) => !isSaving && onOpenChange(next)}>
       <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-md">
         {hospital && (
           <>
@@ -57,7 +113,7 @@ export function HospitalDetailSheet({
             </SheetHeader>
 
             <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-xs">
                 <div>
                   <dt className="text-muted-foreground">ID</dt>
                   <dd className="mt-0.5 font-mono font-medium text-foreground">
@@ -98,65 +154,53 @@ export function HospitalDetailSheet({
 
               <Separator />
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-foreground">
-                    ชื่อเรียกอื่น
-                  </span>
-                  <span className="font-mono text-muted-foreground tabular-nums">
-                    {hospital.name_patterns?.length ?? 0}
-                  </span>
-                </div>
-                {hospital.name_patterns && hospital.name_patterns.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {hospital.name_patterns.map((pat) => (
-                      <Badge key={pat} variant="secondary" className="text-xs">
-                        {pat}
-                      </Badge>
-                    ))}
+              <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-foreground">
+                      ชื่อเรียกอื่น
+                    </span>
+                    <span className="font-mono text-muted-foreground tabular-nums">
+                      {namePatterns.length}
+                    </span>
                   </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">-</p>
-                )}
-              </div>
+                  <PatternTagInput
+                    id={`sheet-name-patterns-${hospital.id}`}
+                    values={namePatterns}
+                    onChange={(next) => {
+                      setNamePatterns(next);
+                      if (error) setError("");
+                    }}
+                    placeholder="เช่น โรงพยาบาลพญาไท 2"
+                    disabled={isSaving}
+                  />
+                </div>
 
-              <div className="space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-foreground">
-                    รูปแบบ Ref No
-                  </span>
-                  <span className="font-mono text-muted-foreground tabular-nums">
-                    {hospital.ref_no_patterns?.length ?? 0}
-                  </span>
-                </div>
-                {hospital.ref_no_patterns &&
-                hospital.ref_no_patterns.length > 0 ? (
-                  <div className="flex flex-wrap gap-1.5">
-                    {hospital.ref_no_patterns.map((pat) => {
-                      const ruleType = getRefPatternRuleType(pat);
-                      return (
-                        <Badge
-                          key={pat}
-                          variant="secondary"
-                          className="gap-1.5 font-mono text-xs"
-                        >
-                          <span
-                            className={
-                              ruleType === "regex"
-                                ? "rounded bg-amber-500/15 px-1 font-sans text-[10px] font-medium text-amber-700 dark:text-amber-300"
-                                : "rounded bg-blue-500/15 px-1 font-sans text-[10px] font-medium text-blue-700 dark:text-blue-300"
-                            }
-                          >
-                            {ruleType === "regex" ? "Regex" : "คำนำหน้า"}
-                          </span>
-                          <span>{pat}</span>
-                        </Badge>
-                      );
-                    })}
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-foreground">
+                      รูปแบบ Ref No
+                    </span>
+                    <span className="font-mono text-muted-foreground tabular-nums">
+                      {refNoPatterns.length}
+                    </span>
                   </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">-</p>
-                )}
+                  <PatternTagInput
+                    id={`sheet-ref-patterns-${hospital.id}`}
+                    values={refNoPatterns}
+                    onChange={(next) => {
+                      setRefNoPatterns(next);
+                      if (error) setError("");
+                    }}
+                    placeholder="เช่น ITUPT2- หรือ ^ITUPT2-\d+"
+                    mono
+                    showRuleType
+                    disabled={isSaving}
+                    validateItem={validateRefPattern}
+                  />
+                </div>
+
+                {error && <p className="text-xs text-destructive">{error}</p>}
               </div>
 
               <Separator />
@@ -165,16 +209,14 @@ export function HospitalDetailSheet({
                 idPrefix={`detail-sheet-${hospital.id}`}
                 nameTh={hospital.name_th}
                 nameEn={hospital.name_en}
-                namePatterns={hospital.name_patterns ?? []}
-                refNoPatterns={hospital.ref_no_patterns ?? []}
+                namePatterns={namePatterns}
+                refNoPatterns={refNoPatterns}
               />
             </div>
 
-            <SheetFooter className="flex-row items-center justify-end gap-2 border-t px-4 py-3">
-              <SheetClose render={<Button variant="outline" size="sm" />}>
-                ปิด
-              </SheetClose>
+            <SheetFooter className="flex-row items-center justify-between gap-2 border-t px-4 py-3">
               <Button
+                variant="ghost"
                 size="sm"
                 nativeButton={false}
                 render={
@@ -188,8 +230,41 @@ export function HospitalDetailSheet({
                 }
               >
                 <Pencil data-icon="inline-start" />
-                แก้ไขข้อมูล
+                แก้ไขทั้งหมด
               </Button>
+
+              <div className="flex items-center gap-2">
+                {isDirty ? (
+                  <>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isSaving}
+                      onClick={handleReset}
+                    >
+                      คืนค่า
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={isSaving}
+                      onClick={handleSave}
+                    >
+                      {isSaving ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <Save data-icon="inline-start" />
+                      )}
+                      บันทึก
+                    </Button>
+                  </>
+                ) : (
+                  <SheetClose render={<Button variant="outline" size="sm" />}>
+                    ปิด
+                  </SheetClose>
+                )}
+              </div>
             </SheetFooter>
           </>
         )}

@@ -22,7 +22,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@repo/ui/components/tooltip";
-import { Eye, MoreVertical, Pencil, Trash2 } from "lucide-react";
+import { Eye, MoreVertical, Pencil, Plus, Tags, Trash2 } from "lucide-react";
 import { formatThaiDateTime } from "../_lib/hospital-meta";
 import { getRefPatternRuleType } from "../_lib/hospital-patterns";
 import { HospitalGroupBadge } from "./hospital-group-badge";
@@ -48,14 +48,28 @@ function PatternListCell({
   patterns,
   mono = false,
   showRuleType = false,
+  onEdit,
 }: {
   patterns?: string[];
   mono?: boolean;
   showRuleType?: boolean;
+  onEdit?: () => void;
 }) {
   const list = patterns || [];
   if (list.length === 0) {
-    return <span className="text-xs text-muted-foreground">-</span>;
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onEdit?.();
+        }}
+        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+      >
+        <Plus className="size-3" />
+        <span>เพิ่ม</span>
+      </button>
+    );
   }
 
   const visible = list.slice(0, 2);
@@ -218,7 +232,10 @@ export function getHospitalColumns({
       enableSorting: false,
       header: "ชื่อเรียกอื่น",
       cell: ({ row }) => (
-        <PatternListCell patterns={row.original.name_patterns} />
+        <PatternListCell
+          patterns={row.original.name_patterns}
+          onEdit={() => onViewDetail(row.original)}
+        />
       ),
     },
     {
@@ -230,6 +247,7 @@ export function getHospitalColumns({
           patterns={row.original.ref_no_patterns}
           mono
           showRuleType
+          onEdit={() => onViewDetail(row.original)}
         />
       ),
     },
@@ -336,6 +354,10 @@ export function getHospitalColumns({
                 <MoreVertical />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem onClick={() => onViewDetail(hospital)}>
+                  <Tags data-icon="inline-start" />
+                  แก้ไขรูปแบบ
+                </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => onViewDetail(hospital)}>
                   <Eye data-icon="inline-start" />
                   ดูรายละเอียด

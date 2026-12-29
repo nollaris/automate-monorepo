@@ -364,6 +364,58 @@ export default function HospitalsManagement({
     },
   });
 
+  const updatePatternsMutation = useMutation({
+    mutationFn: ({
+      hospital,
+      patterns,
+    }: {
+      hospital: HospitalSite;
+      patterns: { name_patterns: string[]; ref_no_patterns: string[] };
+    }) =>
+      hospitalService.updateHospital(hospital.id, {
+        code: hospital.code,
+        name_th: hospital.name_th,
+        name_en: hospital.name_en ?? null,
+        hospital_group: hospital.hospital_group,
+        name_patterns: patterns.name_patterns,
+        ref_no_patterns: patterns.ref_no_patterns,
+        is_active: hospital.is_active,
+      }),
+    onSuccess: (updated) => {
+      queryClient.setQueryData<{ hospitals: HospitalSite[] }>(
+        hospitalKeys.list(),
+        (prev) =>
+          prev
+            ? {
+                hospitals: prev.hospitals.map((h) =>
+                  h.id === updated.id ? { ...h, ...updated } : h,
+                ),
+              }
+            : prev,
+      );
+      setSelectedHospital((prev) =>
+        prev?.id === updated.id ? { ...prev, ...updated } : prev,
+      );
+      toast.success(`บันทึกรูปแบบ ${updated.code} แล้ว`);
+      invalidateHospitalCaches();
+    },
+    onError: (err: unknown) => {
+      toast.error(
+        err instanceof Error ? err.message : "ไม่สามารถบันทึกรูปแบบได้",
+      );
+    },
+  });
+
+  const handleSavePatterns = useCallback(
+    (
+      hospital: HospitalSite,
+      patterns: { name_patterns: string[]; ref_no_patterns: string[] },
+    ) => {
+      updatePatternsMutation.mutate({ hospital, patterns });
+    },
+    [updatePatternsMutation],
+  );
+
   const deleteMutation = useMutation({
     mutationFn: (id: number) => hospitalService.deleteHospital(id),
     onSuccess: (_res, id) => {
@@ -744,9 +796,11 @@ export default function HospitalsManagement({
         <HospitalDetailSheet
           hospital={selectedHospital}
           open={Boolean(selectedHospital)}
+          isSaving={updatePatternsMutation.isPending}
           onOpenChange={(open) => {
             if (!open) setSelectedHospital(null);
           }}
+          onSavePatterns={handleSavePatterns}
           onBeforeNavigateEdit={flushAndSaveReturnUrl}
         />
 
