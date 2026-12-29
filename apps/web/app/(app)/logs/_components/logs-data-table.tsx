@@ -1,23 +1,16 @@
 "use client";
 
-import React, {
-  useState,
-  useMemo,
-  useEffect,
-  useRef,
-  useCallback,
-} from "react";
+import React, { useState, useMemo, useRef, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
+import { useUrlDebouncedSearch } from "@/hooks/use-url-filter-state";
 import { auditService, type AuditLogResponse } from "@/lib/api/audit";
 import { logKeys } from "@/lib/query-keys";
 import { getAuditActionLabel } from "@/lib/display-labels";
-import { useDebounce } from "use-debounce";
 import {
   parsePositiveIntParam,
   readSearchParam,
-  replaceUrlQuery,
   writeSearchParam,
 } from "@/lib/url-state";
 import { StatusToast } from "@/components/status-toast";
@@ -95,36 +88,29 @@ export function LogsDataTable({
     return (VALID_LIMITS as readonly number[]).includes(parsed) ? parsed : 20;
   });
 
-  const [search, setSearch] = useState(
-    () => initialFilters?.search ?? readSearchParam(searchParams),
-  );
   const [selectedAction, setSelectedAction] = useState(
     () => initialFilters?.action ?? searchParams.get("action") ?? "",
   );
 
-  const [debouncedSearch] = useDebounce(search, 300);
+  const buildParams = useCallback(
+    (q: string) =>
+      buildLogsSearchParams({
+        page,
+        limit,
+        search: q,
+        selectedAction,
+      }),
+    [page, limit, selectedAction],
+  );
+
+  const { search, setSearch, debouncedSearch, flushSearchToUrl } =
+    useUrlDebouncedSearch({
+      basePath: "/logs",
+      initialSearch: initialFilters?.search ?? readSearchParam(searchParams),
+      buildParams,
+    });
 
   const tableContainerRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const params = buildLogsSearchParams({
-      page,
-      limit,
-      search: debouncedSearch,
-      selectedAction,
-    });
-    replaceUrlQuery("/logs", params);
-  }, [page, limit, debouncedSearch, selectedAction]);
-
-  const flushSearchToUrl = useCallback(() => {
-    const params = buildLogsSearchParams({
-      page,
-      limit,
-      search,
-      selectedAction,
-    });
-    replaceUrlQuery("/logs", params);
-  }, [page, limit, search, selectedAction]);
 
   const queryParams = useMemo(
     () => ({

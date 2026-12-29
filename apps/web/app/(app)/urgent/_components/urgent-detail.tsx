@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useUrgentAccountDerivation } from "@/hooks/use-urgent-account-derivation";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,10 +17,6 @@ import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
 import { formatThaiDateTime } from "@/lib/date";
 import { StatusToast } from "@/components/status-toast";
 import { UrgentAdScriptPanel } from "./urgent-ad-script-panel";
-import {
-  deriveUrgentEmail,
-  deriveUrgentUsername,
-} from "./urgent-account-helpers";
 import { UrgentCredentialsCard } from "./urgent-credentials-card";
 import { URGENT_MATCH_META, URGENT_STATUS_META } from "./urgent-detail-helpers";
 import { UrgentInfoCard, type UrgentEditFormState } from "./urgent-info-card";
@@ -105,40 +102,34 @@ export default function UrgentDetail({
     [hospitals, editForm.hospitalIds],
   );
 
-  useEffect(() => {
-    if (!isEditing || editForm.isUsernameCustomized) return;
-    const derived = deriveUrgentUsername(editForm.nameEn, editForm.employeeId);
+  const handleDerivedUsername = useCallback((derived: string) => {
     setEditForm((prev) =>
       prev.provisionedUsername === derived
         ? prev
         : { ...prev, provisionedUsername: derived },
     );
-  }, [
-    isEditing,
-    editForm.isUsernameCustomized,
-    editForm.nameEn,
-    editForm.employeeId,
-  ]);
+  }, []);
 
-  useEffect(() => {
-    if (!isEditing || editForm.isEmailCustomized) return;
-    const derived = deriveUrgentEmail({
-      username: editForm.provisionedUsername,
-      requestId: editForm.requestId,
-      hospitals: editSelectedHospitals,
-    });
+  const handleDerivedEmail = useCallback((derived: string) => {
     setEditForm((prev) =>
       prev.provisionedEmail === derived
         ? prev
         : { ...prev, provisionedEmail: derived },
     );
-  }, [
-    isEditing,
-    editForm.isEmailCustomized,
-    editForm.provisionedUsername,
-    editForm.requestId,
-    editSelectedHospitals,
-  ]);
+  }, []);
+
+  useUrgentAccountDerivation({
+    enabled: isEditing,
+    nameEn: editForm.nameEn,
+    employeeId: editForm.employeeId,
+    requestId: editForm.requestId,
+    hospitals: editSelectedHospitals,
+    provisionedUsername: editForm.provisionedUsername,
+    isUsernameCustomized: editForm.isUsernameCustomized,
+    isEmailCustomized: editForm.isEmailCustomized,
+    onUsernameChange: handleDerivedUsername,
+    onEmailChange: handleDerivedEmail,
+  });
 
   const startEditing = (current: UrgentRequestItem) => {
     setErrorMsg(null);

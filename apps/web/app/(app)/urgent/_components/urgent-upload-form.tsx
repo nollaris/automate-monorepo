@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { useUrgentAccountDerivation } from "@/hooks/use-urgent-account-derivation";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -119,21 +120,17 @@ export default function UrgentUploadForm({
     [hospitals, hospitalIds],
   );
 
-  useEffect(() => {
-    if (isUsernameCustomized) return;
-    setProvisionedUsername(deriveUrgentUsername(nameEn, employeeId));
-  }, [nameEn, employeeId, isUsernameCustomized]);
-
-  useEffect(() => {
-    if (isEmailCustomized) return;
-    setProvisionedEmail(
-      deriveUrgentEmail({
-        username: provisionedUsername,
-        requestId,
-        hospitals: selectedHospitals,
-      }),
-    );
-  }, [provisionedUsername, requestId, selectedHospitals, isEmailCustomized]);
+  useUrgentAccountDerivation({
+    nameEn,
+    employeeId,
+    requestId,
+    hospitals: selectedHospitals,
+    provisionedUsername,
+    isUsernameCustomized,
+    isEmailCustomized,
+    onUsernameChange: setProvisionedUsername,
+    onEmailChange: setProvisionedEmail,
+  });
 
   const resetUpload = () => {
     setStep("upload");

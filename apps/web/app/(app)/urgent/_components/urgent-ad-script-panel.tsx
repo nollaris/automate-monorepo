@@ -1,10 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useAdScripts } from "@/hooks/use-ad-scripts";
 import {
-  generateAdScript,
-  generateEmailScript,
-  generateExchangeHybridScript,
   isMissingOrNoData,
   isVpnRequest,
   resolveBranchMetadataForRecord,
@@ -110,66 +108,27 @@ export function UrgentAdScriptPanel({
     emailDomain = "";
   }
 
-  let standardScript = "";
-  let standardScriptError = "";
-  if (adRequested) {
-    if (!trimmedUsername) {
-      standardScript = "# กรอก Username ด้านบนเพื่อสร้างคำสั่ง AD";
-    } else if (!effectivePassword) {
-      standardScript =
-        "# กรอก Password (หรือกดปุ่ม 'ดู' รหัสผ่านที่บันทึกไว้) เพื่อสร้างคำสั่ง AD";
-    } else {
-      try {
-        standardScript = generateAdScript({
-          record,
-          username: trimmedUsername,
-          displayName,
-          department: resolvedDept,
-          password: effectivePassword,
-        });
-      } catch (err: unknown) {
-        standardScriptError = err instanceof Error ? err.message : String(err);
-      }
-    }
-  }
-
-  let emailScript = "";
-  let emailScriptError = "";
-  let exchangeHybridScript = "";
-  let exchangeHybridScriptError = "";
-  if (emailRequested) {
-    if (!trimmedUsername) {
-      emailScript = "# กรอก Username ด้านบนเพื่อสร้างคำสั่ง Mailbox";
-      exchangeHybridScript =
-        "# กรอก Username ด้านบนเพื่อสร้างคำสั่ง Exchange Hybrid";
-    } else {
-      if (!effectivePassword) {
-        emailScript =
-          "# กรอก Password (หรือกดปุ่ม 'ดู' รหัสผ่านที่บันทึกไว้) เพื่อสร้างคำสั่ง Mailbox";
-      } else {
-        try {
-          emailScript = generateEmailScript({
-            record,
-            username: trimmedUsername,
-            displayName,
-            department: resolvedDept,
-            password: effectivePassword,
-          });
-        } catch (err: unknown) {
-          emailScriptError = err instanceof Error ? err.message : String(err);
-        }
-      }
-
-      if (exchangeHybridRequested) {
-        try {
-          exchangeHybridScript = generateExchangeHybridScript(trimmedUsername);
-        } catch (err: unknown) {
-          exchangeHybridScriptError =
-            err instanceof Error ? err.message : String(err);
-        }
-      }
-    }
-  }
+  const {
+    standardScript,
+    standardScriptError,
+    emailScript,
+    emailScriptError,
+    exchangeHybridScript,
+    exchangeHybridScriptError,
+  } = useAdScripts({
+    record,
+    username: trimmedUsername,
+    displayName,
+    department: resolvedDept,
+    password: effectivePassword,
+    adRequested,
+    emailRequested,
+    exchangeHybridRequested,
+    missingPasswordAdHint:
+      "# กรอก Password (หรือกดปุ่ม 'ดู' รหัสผ่านที่บันทึกไว้) เพื่อสร้างคำสั่ง AD",
+    missingPasswordEmailHint:
+      "# กรอก Password (หรือกดปุ่ม 'ดู' รหัสผ่านที่บันทึกไว้) เพื่อสร้างคำสั่ง Mailbox",
+  });
 
   const activeScriptError =
     activeTab === "ad"

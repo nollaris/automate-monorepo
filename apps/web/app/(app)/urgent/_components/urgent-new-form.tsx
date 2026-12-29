@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
+import { useUrgentAccountDerivation } from "@/hooks/use-urgent-account-derivation";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/providers/auth-provider";
@@ -92,21 +93,17 @@ export default function UrgentNewForm({
     [hospitals, hospitalIds],
   );
 
-  useEffect(() => {
-    if (isUsernameCustomized) return;
-    setProvisionedUsername(deriveUrgentUsername(nameEn, employeeId));
-  }, [nameEn, employeeId, isUsernameCustomized]);
-
-  useEffect(() => {
-    if (isEmailCustomized) return;
-    setProvisionedEmail(
-      deriveUrgentEmail({
-        username: provisionedUsername,
-        requestId,
-        hospitals: selectedHospitals,
-      }),
-    );
-  }, [provisionedUsername, requestId, selectedHospitals, isEmailCustomized]);
+  useUrgentAccountDerivation({
+    nameEn,
+    employeeId,
+    requestId,
+    hospitals: selectedHospitals,
+    provisionedUsername,
+    isUsernameCustomized,
+    isEmailCustomized,
+    onUsernameChange: setProvisionedUsername,
+    onEmailChange: setProvisionedEmail,
+  });
 
   const createMutation = useMutation({
     mutationFn: () =>
