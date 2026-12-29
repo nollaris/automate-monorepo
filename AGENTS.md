@@ -18,8 +18,8 @@ When instructions conflict, prioritize explicit user requirements, security, and
 - Database: PostgreSQL 16
 
 ```text
-apps/web/          Next.js frontend (app/(app), app/(auth), components/, lib/api/)
-apps/api/          FastAPI backend (app/{routers,services,db,schemas,core,parsers}, worker.py, scripts/, tests/)
+apps/web/          Next.js frontend (app/(app), app/(auth), components/{requests/}, hooks/, lib/{api/,adscript/})
+apps/api/          FastAPI backend (app/{routers,services,db/{urgent/},schemas,core,parsers,queue}, worker.py, scripts/, tests/)
 packages/          api-client, ui, eslint-config, typescript-config
 .agents/plans/     Implementation plans
 .docker/           Docker configuration
@@ -74,8 +74,9 @@ If verification fails, fix it when in scope. If blocked, report it and get autho
 
 ### 4.2 Frontend
 
-- Put route-specific components in colocated `_components/`; shared ones in `apps/web/components/` or `@repo/ui`.
-- Keep API wrappers in `apps/web/lib/api/`. Use `authFetch` and the existing token refresh.
+- Put route-specific components in colocated `_components/`; shared ones in `apps/web/components/` (e.g., `components/requests/` shared by `/requests` and `/history`) or `@repo/ui`.
+- Put reusable client hooks in `apps/web/hooks/`; keep shared pure helpers in `apps/web/lib/` (e.g., `lib/adscript/`, `lib/username.ts`, `lib/request-filters.ts`, `lib/validation-patterns.ts`).
+- Keep API wrappers in `apps/web/lib/api/` using `@repo/api-client` (`authFetch` + existing token refresh; multipart/binary uploads use `authFetch` directly).
 - All browser API requests go through `apps/web/app/api/[...path]/route.ts`; authentication cookies depend on it.
 - Client throttling in `lib/api/client.ts` (50 calls / 10 s) matches backend limits. Check both sides before changing it.
 - Preserve accessibility and responsive behavior. Do not add a second component library without justification.
@@ -127,8 +128,8 @@ Commands: `pnpm setup | seed | dev | dev:web | dev:api | build | build:web | bui
 | Documentation only       | Review content and references              |
 | Release                  | Full quality and test suite                |
 
-- API tests (`apps/api/tests/`) require `TEST_DATABASE_URL` and reset data. **Never point it at production** or fall back to `DATABASE_URL`.
-- There are no frontend unit/E2E tests; type checking does not prove runtime behavior.
+- API tests (`apps/api/tests/`) require `TEST_DATABASE_URL` and reset data. **Never point it at production** or fall back to `DATABASE_URL`. Pure unit tests without DB can run with `uv run --frozen pytest --noconftest`.
+- Frontend unit tests run via `pnpm --filter @repo/web test` (`node --test lib/adscript.test.mjs`). There are no frontend E2E tests; type checking does not prove runtime behavior.
 - Report each check as **PASS**, **FAIL**, **SKIPPED**, or **BLOCKED**. Never claim a check that was not run.
 - If prerequisites are missing (`node_modules`, `apps/api/.venv`, env config, PostgreSQL), report it; do not alter the environment outside the task.
 
