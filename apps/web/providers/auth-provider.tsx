@@ -3,7 +3,12 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import type { User } from "@/types/domain";
 import { authService } from "@/lib/api/auth";
-import { clearLegacyLocalAuth } from "@/lib/api/client";
+import {
+  AUTH_CHANNEL_NAME,
+  broadcastAuthEvent,
+  clearLegacyLocalAuth,
+  type AuthBroadcastMessage,
+} from "@/lib/api/client";
 import { clearAllListReturnUrls } from "@/lib/list-return-url";
 
 interface AuthContextType {
@@ -23,6 +28,7 @@ export const AuthProvider: React.FC<{
   const hasInitialUser = initialUser !== undefined;
   const [user, setUser] = useState<User | null>(initialUser ?? null);
   const [isLoading, setIsLoading] = useState<boolean>(!hasInitialUser);
+  const userId = user?.id ?? null;
 
   // Clean up any legacy localStorage auth keys on mount
   useEffect(() => {
@@ -55,7 +61,6 @@ export const AuthProvider: React.FC<{
       refreshUser();
     }
 
-    // Listen to session expiry events triggered by failed refresh in authFetch
     const handleAuthExpired = () => {
       clearAllListReturnUrls();
       setUser(null);
@@ -68,14 +73,35 @@ export const AuthProvider: React.FC<{
     };
 
     window.addEventListener("auth:expired", handleAuthExpired);
+
+    let channel: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+        channel.onmessage = (event: MessageEvent<AuthBroadcastMessage>) => {
+          const msg = event.data;
+          if (!msg || typeof msg !== "object") return;
+          if (msg.type === "refreshed" && msg.user) {
+            setUser(msg.user);
+          } else if (msg.type === "expired" || msg.type === "logout") {
+            handleAuthExpired();
+          }
+        };
+      } catch {
+        channel = null;
+      }
+    }
+
     return () => {
       window.removeEventListener("auth:expired", handleAuthExpired);
+      channel?.close();
     };
   }, [hasInitialUser]);
 
-  // Proactive token refresh timer (every 4 minutes, since access token expires in 5 minutes)
+  // Proactive token refresh timer (every 4 minutes, since access token expires in 5 minutes).
+  // Depend on `userId` so refreshing the user object does not reset the interval.
   useEffect(() => {
-    if (!user) return;
+    if (userId === null) return;
 
     const interval = setInterval(
       async () => {
@@ -83,14 +109,14 @@ export const AuthProvider: React.FC<{
           const res = await authService.refreshToken();
           setUser(res.user);
         } catch {
-          // If background silent refresh fails, reactive 401 interceptor in authFetch will handle subsequent calls
+          // If background silent refresh fails transiently, reactive 401 interceptor in authFetch handles subsequent calls
         }
       },
       4 * 60 * 1000,
     );
 
     return () => clearInterval(interval);
-  }, [user]);
+  }, [userId]);
 
   const login = async (username: string, password: string) => {
     const res = await authService.login(username, password);
@@ -104,6 +130,7 @@ export const AuthProvider: React.FC<{
     } finally {
       clearAllListReturnUrls();
       setUser(null);
+      broadcastAuthEvent({ type: "logout", at: Date.now() });
     }
   };
 

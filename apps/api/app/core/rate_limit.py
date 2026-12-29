@@ -8,6 +8,7 @@ workers.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import threading
 import time
@@ -110,13 +111,43 @@ def ip_rate_limit(
     return dependency
 
 
+def _get_refresh_subject(request: Request) -> str:
+    """Rate-limit refresh by hashed refresh token cookie/header when present (proxy-safe)."""
+    token = request.cookies.get("refresh_token")
+    if not token:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            token = auth_header.removeprefix("Bearer ").strip()
+    if token:
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()[:16]
+        return f"rt:{digest}"
+    client_ip = request.client.host if request.client else "unknown"
+    return f"ip:{client_ip}"
+
+
+def refresh_ip_rate_limit(
+    scope: str,
+    *,
+    limit_attr: str = "AUTH_REFRESH_LIMIT",
+    window_attr: str = "AUTH_REFRESH_WINDOW_SECONDS",
+):
+    """Build a FastAPI dependency enforcing refresh limits per token/session (fallback IP)."""
+
+    def dependency(request: Request) -> None:
+        max_calls = int(globals()[limit_attr])
+        win = float(globals()[window_attr])
+        _enforce_rate_limit(scope, _get_refresh_subject(request), max_calls, win)
+
+    return dependency
+
+
 data_table_rate_limit = rate_limit("data-table")
 login_rate_limit = ip_rate_limit(
     "auth-login",
     limit_attr="AUTH_LOGIN_LIMIT",
     window_attr="AUTH_LOGIN_WINDOW_SECONDS",
 )
-refresh_rate_limit = ip_rate_limit(
+refresh_rate_limit = refresh_ip_rate_limit(
     "auth-refresh",
     limit_attr="AUTH_REFRESH_LIMIT",
     window_attr="AUTH_REFRESH_WINDOW_SECONDS",

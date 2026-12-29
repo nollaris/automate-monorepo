@@ -27,6 +27,18 @@ def _parse_utc_datetime(value: str | datetime) -> datetime:
     return dt.astimezone(UTC) if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
 
 
+def is_expired(value: str | datetime | None, *, now: datetime | None = None) -> bool:
+    """Returns True when a timestamp is missing or at/before the current UTC time."""
+    if value is None:
+        return True
+    try:
+        dt = _parse_utc_datetime(value)
+    except ValueError:
+        return True
+    ref = now or datetime.now(UTC)
+    return dt <= ref
+
+
 async def authenticate_user(
     username: str,
     password: str,
@@ -169,6 +181,47 @@ async def revoke_session(
         return revoked
 
 
+async def revoke_other_user_sessions(
+    user_id: int,
+    exclude_session_id: str | None = None,
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
+) -> int:
+    """Revokes all active sessions (and their refresh tokens) for a user except the current session."""
+
+    async def _run(s: AsyncSession) -> int:
+        sess_stmt = update(UserSession).where(
+            UserSession.user_id == user_id,
+            UserSession.status == "active",
+        )
+        if exclude_session_id:
+            exclude_sid = uuid.UUID(_coerce_uuid_str(exclude_session_id))
+            sess_stmt = sess_stmt.where(UserSession.id != exclude_sid)
+        res = await s.execute(
+            sess_stmt.values(
+                status="revoked", revoked_at=func.current_timestamp()
+            ).returning(UserSession.id)
+        )
+        revoked_ids = list(res.scalars().all())
+        if revoked_ids:
+            await s.execute(
+                update(RefreshToken)
+                .where(
+                    RefreshToken.session_id.in_(revoked_ids),
+                    RefreshToken.revoked_at.is_(None),
+                )
+                .values(revoked_at=func.current_timestamp())
+            )
+        return len(revoked_ids)
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        count = await _run(s)
+        await s.commit()
+        return count
+
+
 async def save_refresh_token(
     session_id: str,
     token_hash: str,
@@ -224,6 +277,28 @@ async def get_refresh_token(
         return await _run(session)
     async with get_session_context(dsn) as s:
         return await _run(s)
+
+
+async def get_refresh_token_for_update(
+    token_hash: str,
+    session: AsyncSession,
+) -> dict[str, Any] | None:
+    """Fetches and row-locks a refresh token inside an active transaction."""
+    res = await session.execute(
+        select(
+            RefreshToken.id,
+            RefreshToken.session_id,
+            RefreshToken.token_hash,
+            RefreshToken.created_at,
+            RefreshToken.expires_at,
+            RefreshToken.revoked_at,
+            RefreshToken.replaced_by_token_id,
+        )
+        .where(RefreshToken.token_hash == token_hash.lower())
+        .with_for_update()
+    )
+    row = res.mappings().first()
+    return normalize_row(row) if row else None
 
 
 async def revoke_refresh_token(

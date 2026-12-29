@@ -1,8 +1,8 @@
 """Authentication HTTP routes (thin adapter over `auth_service`)."""
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 
-from ..core.config import get_settings
+from ..core.config import Settings, get_settings
 from ..core.exceptions import AuthenticationError
 from ..core.rate_limit import login_rate_limit, refresh_rate_limit
 from ..core.types import CurrentUser
@@ -20,22 +20,22 @@ from ..services import auth_service
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
-def _is_cookie_secure(request: Request) -> bool:
+def _get_request_settings(request: Request) -> Settings:
     app_settings = getattr(getattr(request.app, "state", None), "settings", None)
     if app_settings is not None:
-        return bool(app_settings.COOKIE_SECURE)
-    return bool(get_settings().COOKIE_SECURE)
+        return app_settings
+    return get_settings()
 
 
 def _set_auth_cookies(
     request: Request, response: Response, access_token: str, refresh_token: str
 ) -> None:
-    """Set httpOnly auth cookies with environment-aware Secure flag."""
-    settings = get_settings()
+    """Set httpOnly auth cookies using the active app settings."""
+    settings = _get_request_settings(request)
     common = {
         "httponly": True,
         "samesite": "lax",
-        "secure": _is_cookie_secure(request),
+        "secure": bool(settings.COOKIE_SECURE),
         "path": "/",
     }
     response.set_cookie(
@@ -54,11 +54,12 @@ def _set_auth_cookies(
 
 def _clear_auth_cookies(request: Request, response: Response) -> None:
     """Clear auth cookies using matching attributes."""
+    settings = _get_request_settings(request)
     common = {
         "path": "/",
         "httponly": True,
         "samesite": "lax",
-        "secure": _is_cookie_secure(request),
+        "secure": bool(settings.COOKIE_SECURE),
     }
     response.delete_cookie(key="access_token", **common)
     response.delete_cookie(key="refresh_token", **common)
@@ -106,6 +107,10 @@ async def refresh(
         token_data = await auth_service.refresh_session_tokens(token)
     except AuthenticationError:
         _clear_auth_cookies(request, response)
+        raise
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            _clear_auth_cookies(request, response)
         raise
 
     _set_auth_cookies(
