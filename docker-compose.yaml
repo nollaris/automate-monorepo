@@ -86,8 +86,9 @@ services:
     command: ["python", "-m", "app.worker"]
     environment:
       <<: *api-shared-env
-      PAOLO_BASE_URL: ${PAOLO_BASE_URL:-https://automate.paolohospital.com}
-      PAOLO_AUTH_URL: ${PAOLO_AUTH_URL:-https://automate-auth.phyathai.com}
+      PAOLO_BASE_URL: ${PAOLO_BASE_URL:?Set PAOLO_BASE_URL in .env}
+      PHYATHAI_BASE_URL: ${PHYATHAI_BASE_URL:?Set PHYATHAI_BASE_URL in .env}
+      SYNC_AUTH_URL: ${SYNC_AUTH_URL:?Set SYNC_AUTH_URL in .env}
       PAOLO_SKIP_EXISTING: ${PAOLO_SKIP_EXISTING:-true}
     depends_on:
       postgres:

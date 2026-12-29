@@ -163,8 +163,9 @@ pnpm --filter @repo/api worker
 | `CITIZEN_ID_KEY`              | fallback `SECRET_KEY`                | Dedicated key for PDPA `citizen_id` encryption & HMAC                            |
 | `URGENT_PASSWORD_KEY`         | none (required for urgent passwords) | Dedicated 32-byte AES-256-GCM key (hex64 or base64); no fallback to `SECRET_KEY` |
 | `RUN_DB_MIGRATIONS`           | `true`                               | Run schema DDL on startup (`false` to use `app.db.migrate`)                      |
-| `PAOLO_BASE_URL`              | `https://automate.paolohospital.com` | Paolo portal base URL                                                            |
-| `PAOLO_AUTH_URL`              | `https://automate-auth.phyathai.com` | OIDC SSO base URL                                                                |
+| `PAOLO_BASE_URL`              | required for worker                  | Paolo portal base URL                                                            |
+| `PHYATHAI_BASE_URL`           | required for worker                  | Phyathai portal base URL                                                         |
+| `SYNC_AUTH_URL`               | required for worker                  | OIDC SSO base URL                                                                |
 | `PAOLO_SKIP_EXISTING`         | `true`                               | Skip already-synced records during portal sync                                   |
 | `ADMIN_USERNAME`              | `admin`                              | Username of the initial admin                                                    |
 | `ADMIN_PASSWORD`              | generated                            | Password of the initial admin                                                    |

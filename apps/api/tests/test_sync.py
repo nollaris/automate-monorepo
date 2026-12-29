@@ -1389,3 +1389,37 @@ def test_sync_skips_auto_close_on_datatables_ajax_error():
     assert completed[0]["data"]["auto_closed_count"] == 0
     assert "DataTables AJAX" in completed[0]["data"]["auto_close_skipped_reason"]
     mock_auto_close.assert_not_called()
+
+
+def test_build_sync_targets_strips_trailing_slash():
+    from app.services.sync.models import PORTAL_TASK_PATH, build_sync_targets
+
+    targets = build_sync_targets(
+        paolo_base_url="https://paolo.example.test/",
+        phyathai_base_url="https://phyathai.example.test///",
+    )
+    assert targets == [
+        ("Paolo", f"https://paolo.example.test{PORTAL_TASK_PATH}"),
+        ("Phyathai", f"https://phyathai.example.test{PORTAL_TASK_PATH}"),
+    ]
+
+
+def test_build_sync_targets_raises_when_missing():
+    from app.services.sync.models import build_sync_targets
+
+    with pytest.raises(RuntimeError) as exc_info:
+        build_sync_targets(paolo_base_url="", phyathai_base_url="   ")
+    assert "PAOLO_BASE_URL" in str(exc_info.value)
+    assert "PHYATHAI_BASE_URL" in str(exc_info.value)
+
+
+def test_get_cookies_list_does_not_use_hardcoded_domain():
+    from app.services.sync.session import AutomateSession
+
+    session = AutomateSession(base_url="", auth_url="", username="u", password="p")
+    try:
+        session.client.cookies.set("sid", "abc")
+        cookies = session.get_cookies_list()
+        assert cookies == [{"name": "sid", "value": "abc", "domain": "", "path": "/"}]
+    finally:
+        session.close()

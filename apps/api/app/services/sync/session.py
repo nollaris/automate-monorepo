@@ -7,7 +7,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from ...config import PAOLO_AUTH_URL, PAOLO_BASE_URL
+from ...config import PAOLO_BASE_URL, SYNC_AUTH_URL
 from .models import DEFAULT_USER_AGENT
 
 logger = logging.getLogger("automate_sync_service")
@@ -19,7 +19,7 @@ class AutomateSession:
     def __init__(
         self,
         base_url: str = PAOLO_BASE_URL,
-        auth_url: str = PAOLO_AUTH_URL,
+        auth_url: str = SYNC_AUTH_URL,
         username: str | None = None,
         password: str | None = None,
     ):
@@ -47,11 +47,7 @@ class AutomateSession:
         """
         cookie_list = []
         for cookie in self.client.cookies.jar:
-            domain = (
-                cookie.domain
-                or urlparse(self.base_url).hostname
-                or "automate.paolohospital.com"
-            )
+            domain = cookie.domain or urlparse(self.base_url).hostname or ""
             if domain.startswith("."):
                 domain = domain[1:]
             cookie_list.append(
