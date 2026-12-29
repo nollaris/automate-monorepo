@@ -54,7 +54,7 @@ def _session_expiry_str() -> str:
     )
 
 
-def login_user(
+async def login_user(
     username: str,
     password: str,
     *,
@@ -62,9 +62,9 @@ def login_user(
 ) -> TokenData:
     """Authenticates a user, creates a session + refresh token, and logs the event."""
     clean_username = username.strip()
-    user = db.authenticate_user(clean_username, password)
+    user = await db.authenticate_user(clean_username, password)
     if not user:
-        db.record_audit_log(
+        await db.record_audit_log(
             action="AUTH_LOGIN_FAILED",
             username=clean_username,
             target_type="auth",
@@ -77,7 +77,7 @@ def login_user(
 
     session_id = str(uuid.uuid4())
     expires_at = _session_expiry_str()
-    db.create_session(
+    await db.create_session(
         session_id=session_id,
         user_id=user["id"],
         device_info=device_info,
@@ -85,13 +85,13 @@ def login_user(
     )
 
     access_token, refresh_token = _issue_token_pair(user, session_id)
-    db.save_refresh_token(
+    await db.save_refresh_token(
         session_id=session_id,
         token_hash=hash_token(refresh_token),
         expires_at=expires_at,
     )
 
-    db.record_audit_log(
+    await db.record_audit_log(
         action="AUTH_LOGIN",
         user_id=user["id"],
         username=user["username"],
@@ -110,7 +110,7 @@ def login_user(
     )
 
 
-def refresh_session_tokens(token: str | None) -> TokenData:
+async def refresh_session_tokens(token: str | None) -> TokenData:
     """Rotates a refresh token with reuse detection and session validation."""
     if not token:
         raise AuthenticationError("Refresh token not found. Please sign in again.")
@@ -119,7 +119,7 @@ def refresh_session_tokens(token: str | None) -> TokenData:
     user_id = token_data.get("user_id")
     sid = token_data.get("sid")
 
-    stored_rt = db.get_refresh_token(hash_token(token))
+    stored_rt = await db.get_refresh_token(hash_token(token))
     if (
         not stored_rt
         or stored_rt.get("revoked_at")
@@ -127,29 +127,29 @@ def refresh_session_tokens(token: str | None) -> TokenData:
     ):
         target_sid = sid or (stored_rt["session_id"] if stored_rt else None)
         if target_sid:
-            db.revoke_session(target_sid)
+            await db.revoke_session(target_sid)
         raise AuthenticationError(
             "Invalid or revoked refresh token. Session has been revoked."
         )
 
     session_id = stored_rt["session_id"]
-    session = db.get_session(session_id)
+    session = await db.get_session(session_id)
     if not session or session.get("status") != "active" or session.get("revoked_at"):
         raise AuthenticationError(
             "Session has been revoked or expired. Please sign in again."
         )
 
-    user = db.get_user_by_id(user_id)
+    user = await db.get_user_by_id(user_id)
     if not user or not user.get("is_active"):
         raise AuthenticationError("Account is disabled or user not found")
 
     new_access_token, new_refresh_token = _issue_token_pair(user, session_id)
-    new_rt_id = db.save_refresh_token(
+    new_rt_id = await db.save_refresh_token(
         session_id=session_id,
         token_hash=hash_token(new_refresh_token),
         expires_at=_session_expiry_str(),
     )
-    db.revoke_refresh_token(stored_rt["id"], replaced_by_token_id=new_rt_id)
+    await db.revoke_refresh_token(stored_rt["id"], replaced_by_token_id=new_rt_id)
 
     return TokenData(
         access_token=new_access_token,
@@ -159,7 +159,7 @@ def refresh_session_tokens(token: str | None) -> TokenData:
     )
 
 
-def logout_session(
+async def logout_session(
     *,
     access_token: str | None = None,
     refresh_token: str | None = None,
@@ -178,14 +178,14 @@ def logout_session(
         except Exception:
             pass
         if not sid:
-            stored = db.get_refresh_token(hash_token(refresh_token))
+            stored = await db.get_refresh_token(hash_token(refresh_token))
             if stored:
                 sid = stored.get("session_id")
 
     if sid:
-        db.revoke_session(sid)
+        await db.revoke_session(sid)
 
-    db.record_audit_log(
+    await db.record_audit_log(
         action="AUTH_LOGOUT",
         target_type="session",
         target_id=sid or "",
@@ -194,7 +194,7 @@ def logout_session(
     )
 
 
-def change_user_password(
+async def change_user_password(
     current_user: dict[str, Any], new_password: str, confirm_password: str
 ) -> None:
     """Validates and updates the current user's password, clearing must_change_password."""
@@ -203,8 +203,10 @@ def change_user_password(
     if new_password != confirm_password:
         raise ValidationError("New password and confirmation password do not match")
 
-    db.update_user_password(current_user["id"], new_password, clear_must_change=True)
-    db.record_audit_log(
+    await db.update_user_password(
+        current_user["id"], new_password, clear_must_change=True
+    )
+    await db.record_audit_log(
         action="AUTH_CHANGE_PASSWORD",
         user_id=current_user["id"],
         username=current_user["username"],

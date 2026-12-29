@@ -65,27 +65,28 @@ def test_generate_username_candidates():
     assert generate_username_candidates("No Data", "0000") == ["user.gen"]
 
 
-def test_candidates_endpoint():
-    # Verify candidate generation works directly from request record without accounts table
-    db.init_db()
+async def test_candidates_endpoint():
+    from sqlalchemy import text
+
+    await db.init_db()
 
     ref_no = "REQ-TEST-002"
     emp_id = "EMP789"
     name_en = "John Doeasdas"
 
-    conn = db.get_db_connection()
-    cursor = conn.cursor()
-    cursor.execute(
-        """
-        INSERT INTO user_requests (ref_no, name_en, employee_id)
-        VALUES (%s, %s, %s)
-        """,
-        (ref_no, name_en, emp_id),
-    )
-    conn.commit()
-    conn.close()
+    async with db.get_session_context() as session:
+        await session.execute(
+            text(
+                """
+                INSERT INTO public.user_requests (ref_no, name_en, employee_id)
+                VALUES (:ref_no, :name_en, :emp_id)
+                """
+            ),
+            {"ref_no": ref_no, "name_en": name_en, "emp_id": emp_id},
+        )
+        await session.commit()
 
-    record = db.get_record_by_ref_no(ref_no)
+    record = await db.get_record_by_ref_no(ref_no)
     assert record is not None
     candidates = generate_username_candidates(
         record.get("ชื่อผู้ขอ (ภาษาอังกฤษ)", ""), record.get("รหัสพนักงานผู้ขอ", "")
@@ -445,17 +446,28 @@ def test_patch_requester_locks_changed_fields_masks_audit_and_sync_preserves_loc
     assert record["citizen_id_last4"] == "3999"
 
     # Recomputed citizen_id_hash matches compute_citizen_id_hmac
+    import asyncio
+
+    from sqlalchemy import text
+
     expected_hash, expected_last4 = db.compute_citizen_id_hmac(updated_cid)
-    conn = db.get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT citizen_id_hash, citizen_id_last4 FROM public.user_requests WHERE ref_no = %s",
-            ("ITU-LOCK-001",),
-        )
-        db_row = cur.fetchone()
-    finally:
-        conn.close()
+
+    async def _fetch_row():
+        async with db.get_session_context() as session:
+            return (
+                (
+                    await session.execute(
+                        text(
+                            "SELECT citizen_id_hash, citizen_id_last4 FROM public.user_requests WHERE ref_no = :ref_no"
+                        ),
+                        {"ref_no": "ITU-LOCK-001"},
+                    )
+                )
+                .mappings()
+                .first()
+            )
+
+    db_row = asyncio.run(_fetch_row())
     assert db_row["citizen_id_hash"] == expected_hash
     assert db_row["citizen_id_last4"] == expected_last4
 

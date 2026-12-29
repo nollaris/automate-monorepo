@@ -7,9 +7,16 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
-import psycopg
+from sqlalchemy import delete, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..common import _clean_emp_id
+from ..models.urgent import (
+    UrgentRequestAccount,
+    UrgentRequestAssignee,
+    UrgentRequestHospital,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -42,63 +49,72 @@ def _parse_dt(value: Any) -> datetime | None:
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
 
 
-def _generate_urgent_code(cursor: psycopg.Cursor[Any]) -> str:
+async def _generate_urgent_code(session: AsyncSession) -> str:
     now = datetime.now(UTC)
     prefix = f"URG-{now.strftime('%Y%m')}-"
-    cursor.execute(
-        """
-        SELECT COALESCE(
-            MAX(CAST(NULLIF(substring(urgent_code FROM '[0-9]+$'), '') AS INTEGER)),
-            0
-        ) AS max_seq
-        FROM public.urgent_requests
-        WHERE urgent_code LIKE %s
-        """,
-        (f"{prefix}%",),
+    row = (
+        (
+            await session.execute(
+                text(
+                    """
+                SELECT COALESCE(
+                    MAX(CAST(NULLIF(substring(urgent_code FROM '[0-9]+$'), '') AS INTEGER)),
+                    0
+                ) AS max_seq
+                FROM public.urgent_requests
+                WHERE urgent_code LIKE :pattern
+                """
+                ),
+                {"pattern": f"{prefix}%"},
+            )
+        )
+        .mappings()
+        .first()
     )
-    row = cursor.fetchone()
     next_seq = int(row["max_seq"] if row and row.get("max_seq") is not None else 0) + 1
     return f"{prefix}{next_seq:04d}"
 
 
-def _hydrate_urgent_rows(
-    cursor: psycopg.Cursor[Any], rows: list[dict[str, Any]]
+async def _hydrate_urgent_rows(
+    session: AsyncSession, rows: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     if not rows:
         return []
 
     ids = [int(r["id"]) for r in rows]
 
-    # Hospitals
-    cursor.execute(
-        """
-        SELECT urh.urgent_request_id, h.id, h.code, h.name_th
-        FROM public.urgent_request_hospitals urh
-        JOIN public.hospitals h ON h.id = urh.hospital_id
-        WHERE urh.urgent_request_id = ANY(%s)
-        ORDER BY h.code ASC
-        """,
-        (ids,),
+    hosp_res = await session.execute(
+        text(
+            """
+            SELECT urh.urgent_request_id, h.id, h.code, h.name_th
+            FROM public.urgent_request_hospitals urh
+            JOIN public.hospitals h ON h.id = urh.hospital_id
+            WHERE urh.urgent_request_id = ANY(:ids)
+            ORDER BY h.code ASC
+            """
+        ),
+        {"ids": ids},
     )
     hosp_map: dict[int, list[dict[str, Any]]] = {i: [] for i in ids}
-    for hr in cursor.fetchall():
+    for hr in hosp_res.mappings().all():
         hosp_map[int(hr["urgent_request_id"])].append(
             {"id": int(hr["id"]), "code": hr["code"], "name_th": hr["name_th"]}
         )
 
-    # Accounts
-    cursor.execute(
-        """
-        SELECT ura.urgent_request_id, at.code, at.name_th, ura.provisioned_username
-        FROM public.urgent_request_accounts ura
-        JOIN public.account_types at ON at.id = ura.account_type_id
-        WHERE ura.urgent_request_id = ANY(%s)
-        ORDER BY at.sort_order ASC, at.code ASC
-        """,
-        (ids,),
+    acct_res = await session.execute(
+        text(
+            """
+            SELECT ura.urgent_request_id, at.code, at.name_th, ura.provisioned_username
+            FROM public.urgent_request_accounts ura
+            JOIN public.account_types at ON at.id = ura.account_type_id
+            WHERE ura.urgent_request_id = ANY(:ids)
+            ORDER BY at.sort_order ASC, at.code ASC
+            """
+        ),
+        {"ids": ids},
     )
     acct_map: dict[int, list[dict[str, Any]]] = {i: [] for i in ids}
-    for ar in cursor.fetchall():
+    for ar in acct_res.mappings().all():
         acct_map[int(ar["urgent_request_id"])].append(
             {
                 "code": ar["code"],
@@ -107,20 +123,22 @@ def _hydrate_urgent_rows(
             }
         )
 
-    # Assignees
-    cursor.execute(
-        """
-        SELECT ua.urgent_request_id, u.id, u.username, COALESCE(u.full_name, u.username) AS full_name,
-               ua.assignment_source
-        FROM public.urgent_request_assignees ua
-        JOIN public.system_users u ON u.id = ua.user_id
-        WHERE ua.urgent_request_id = ANY(%s)
-        ORDER BY u.username ASC
-        """,
-        (ids,),
+    asg_res = await session.execute(
+        text(
+            """
+            SELECT ua.urgent_request_id, u.id, u.username,
+                   COALESCE(u.full_name, u.username) AS full_name,
+                   ua.assignment_source
+            FROM public.urgent_request_assignees ua
+            JOIN public.system_users u ON u.id = ua.user_id
+            WHERE ua.urgent_request_id = ANY(:ids)
+            ORDER BY u.username ASC
+            """
+        ),
+        {"ids": ids},
     )
     assignee_map: dict[int, list[dict[str, Any]]] = {i: [] for i in ids}
-    for asr in cursor.fetchall():
+    for asr in asg_res.mappings().all():
         assignee_map[int(asr["urgent_request_id"])].append(
             {
                 "id": int(asr["id"]),
@@ -130,21 +148,22 @@ def _hydrate_urgent_rows(
             }
         )
 
-    # Matched request info
     matched_ids = [
         int(r["matched_request_id"]) for r in rows if r.get("matched_request_id")
     ]
     matched_map: dict[int, dict[str, Any]] = {}
     if matched_ids:
-        cursor.execute(
-            """
-            SELECT id, ref_no, name_th, name_en, employee_id, req_type, status
-            FROM public.user_requests
-            WHERE id = ANY(%s)
-            """,
-            (matched_ids,),
+        mr_res = await session.execute(
+            text(
+                """
+                SELECT id, ref_no, name_th, name_en, employee_id, req_type, status
+                FROM public.user_requests
+                WHERE id = ANY(:matched_ids)
+                """
+            ),
+            {"matched_ids": matched_ids},
         )
-        for mr in cursor.fetchall():
+        for mr in mr_res.mappings().all():
             matched_map[int(mr["id"])] = {
                 "id": int(mr["id"]),
                 "ref_no": mr["ref_no"],
@@ -220,68 +239,91 @@ def _base_select_columns() -> str:
     """
 
 
-def _sync_hospitals_in_tx(
-    cursor: psycopg.Cursor[Any], urgent_id: int, hospital_ids: list[int]
+async def _sync_hospitals_in_tx(
+    session: AsyncSession, urgent_id: int, hospital_ids: list[int]
 ) -> None:
-    cursor.execute(
-        "DELETE FROM public.urgent_request_hospitals WHERE urgent_request_id = %s",
-        (urgent_id,),
+    await session.execute(
+        delete(UrgentRequestHospital).where(
+            UrgentRequestHospital.urgent_request_id == urgent_id
+        )
     )
     unique_hids = list(dict.fromkeys(int(x) for x in hospital_ids if x is not None))
     if unique_hids:
-        cursor.executemany(
-            """
-            INSERT INTO public.urgent_request_hospitals (urgent_request_id, hospital_id)
-            VALUES (%s, %s)
-            ON CONFLICT (urgent_request_id, hospital_id) DO NOTHING
-            """,
-            [(urgent_id, hid) for hid in unique_hids],
+        stmt = (
+            pg_insert(UrgentRequestHospital)
+            .values(
+                [
+                    {"urgent_request_id": urgent_id, "hospital_id": hid}
+                    for hid in unique_hids
+                ]
+            )
+            .on_conflict_do_nothing(index_elements=["urgent_request_id", "hospital_id"])
         )
+        await session.execute(stmt)
 
 
-def _sync_accounts_in_tx(
-    cursor: psycopg.Cursor[Any], urgent_id: int, account_codes: list[str]
+async def _sync_accounts_in_tx(
+    session: AsyncSession, urgent_id: int, account_codes: list[str]
 ) -> None:
-    cursor.execute(
-        "DELETE FROM public.urgent_request_accounts WHERE urgent_request_id = %s",
-        (urgent_id,),
+    await session.execute(
+        delete(UrgentRequestAccount).where(
+            UrgentRequestAccount.urgent_request_id == urgent_id
+        )
     )
     normalized = [c.strip().upper() for c in account_codes if c and c.strip()]
     if not normalized:
         return
-    cursor.execute(
-        "SELECT id, code FROM public.account_types WHERE code = ANY(%s)",
-        (normalized,),
-    )
-    rows = cursor.fetchall()
-    if rows:
-        cursor.executemany(
-            """
-            INSERT INTO public.urgent_request_accounts (urgent_request_id, account_type_id)
-            VALUES (%s, %s)
-            ON CONFLICT (urgent_request_id, account_type_id) DO NOTHING
-            """,
-            [(urgent_id, int(row["id"])) for row in rows],
+    rows = (
+        (
+            await session.execute(
+                text("SELECT id FROM public.account_types WHERE code = ANY(:codes)"),
+                {"codes": normalized},
+            )
         )
+        .scalars()
+        .all()
+    )
+    if rows:
+        stmt = (
+            pg_insert(UrgentRequestAccount)
+            .values(
+                [
+                    {"urgent_request_id": urgent_id, "account_type_id": int(aid)}
+                    for aid in rows
+                ]
+            )
+            .on_conflict_do_nothing(
+                index_elements=["urgent_request_id", "account_type_id"]
+            )
+        )
+        await session.execute(stmt)
 
 
-def _sync_assignees_in_tx(
-    cursor: psycopg.Cursor[Any],
+async def _sync_assignees_in_tx(
+    session: AsyncSession,
     urgent_id: int,
     assignee_ids: list[int],
     source: str = "manual",
 ) -> None:
-    cursor.execute(
-        "DELETE FROM public.urgent_request_assignees WHERE urgent_request_id = %s",
-        (urgent_id,),
+    await session.execute(
+        delete(UrgentRequestAssignee).where(
+            UrgentRequestAssignee.urgent_request_id == urgent_id
+        )
     )
     unique_uids = list(dict.fromkeys(int(x) for x in assignee_ids if x is not None))
     if unique_uids:
-        cursor.executemany(
-            """
-            INSERT INTO public.urgent_request_assignees (urgent_request_id, user_id, assignment_source)
-            VALUES (%s, %s, %s)
-            ON CONFLICT (urgent_request_id, user_id) DO NOTHING
-            """,
-            [(urgent_id, uid, source) for uid in unique_uids],
+        stmt = (
+            pg_insert(UrgentRequestAssignee)
+            .values(
+                [
+                    {
+                        "urgent_request_id": urgent_id,
+                        "user_id": uid,
+                        "assignment_source": source,
+                    }
+                    for uid in unique_uids
+                ]
+            )
+            .on_conflict_do_nothing(index_elements=["urgent_request_id", "user_id"])
         )
+        await session.execute(stmt)

@@ -915,7 +915,6 @@
           "requests"
         ],
         "summary": "Get Requests",
-        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests__get",
         "security": [
           {
@@ -1077,7 +1076,6 @@
           "requests"
         ],
         "summary": "Clear All Requests",
-        "description": "Deletes all user request records in bulk. (Admin only)",
         "operationId": "clear_all_requests_api_v1_requests__delete",
         "security": [
           {
@@ -1104,7 +1102,6 @@
           "requests"
         ],
         "summary": "Get Requests",
-        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests_get",
         "security": [
           {
@@ -1266,7 +1263,6 @@
           "requests"
         ],
         "summary": "Clear All Requests",
-        "description": "Deletes all user request records in bulk. (Admin only)",
         "operationId": "clear_all_requests_api_v1_requests_delete",
         "security": [
           {
@@ -1293,7 +1289,6 @@
           "requests"
         ],
         "summary": "Get Requests Summary",
-        "description": "Returns aggregate counts (total, completed, pending, entitlement_counts) and top 10 recent records.",
         "operationId": "get_requests_summary_api_v1_requests_summary_get",
         "security": [
           {
@@ -1395,7 +1390,6 @@
           "requests"
         ],
         "summary": "Get Request Filters",
-        "description": "Returns available hospital and scope filter options from the database.",
         "operationId": "get_request_filters_api_v1_requests_filters_get",
         "responses": {
           "200": {
@@ -1422,7 +1416,6 @@
           "requests"
         ],
         "summary": "Auto Assign Unassigned Requests",
-        "description": "Auto-assigns existing unassigned requests based on user_hospitals mapping. (Admin only)",
         "operationId": "auto_assign_unassigned_requests_api_v1_requests_auto_assign_post",
         "responses": {
           "200": {
@@ -1496,7 +1489,6 @@
           "requests"
         ],
         "summary": "Get Request Audit Trails",
-        "description": "Returns portal Audit Trails synced for a given request Ref No.",
         "operationId": "get_request_audit_trails_api_v1_requests__ref_no__audit_trails_get",
         "security": [
           {
@@ -1542,7 +1534,6 @@
           "requests"
         ],
         "summary": "Patch Status",
-        "description": "Toggles the request status between pending and completed and tracks who closed the case.",
         "operationId": "patch_status_api_v1_requests__ref_no__status_patch",
         "security": [
           {
@@ -1590,7 +1581,6 @@
           "requests"
         ],
         "summary": "Patch Request Requester",
-        "description": "Updates allowlisted requester fields on a request with RBAC and audit logging.",
         "operationId": "patch_request_requester_api_v1_requests__ref_no__patch",
         "security": [
           {
@@ -1691,7 +1681,6 @@
           "requests"
         ],
         "summary": "Delete Request",
-        "description": "Deletes a specific user request by Ref No. (Admin only)",
         "operationId": "delete_request_api_v1_requests__ref_no__delete",
         "security": [
           {
@@ -1739,7 +1728,6 @@
           "sync"
         ],
         "summary": "Start Sync Job",
-        "description": "Starts a background sync job for all portals and returns immediately. Poll\nGET /api/v1/sync/jobs/{id}. Only one job may run at a time.",
         "operationId": "start_sync_job_api_v1_sync_jobs_post",
         "requestBody": {
           "content": {
@@ -1784,7 +1772,6 @@
           "sync"
         ],
         "summary": "Cancel Sync Job",
-        "description": "Cancels a running sync job.",
         "operationId": "cancel_sync_job_api_v1_sync_cancel_delete",
         "security": [
           {
@@ -1837,7 +1824,6 @@
           "sync"
         ],
         "summary": "Cancel Sync Job",
-        "description": "Cancels a running sync job.",
         "operationId": "cancel_sync_job_api_v1_sync_jobs__job_id__cancel_delete",
         "security": [
           {
@@ -1890,7 +1876,6 @@
           "sync"
         ],
         "summary": "Get Sync History List",
-        "description": "Returns past sync history records from PostgreSQL.",
         "operationId": "get_sync_history_list_api_v1_sync_history_get",
         "security": [
           {
@@ -1939,7 +1924,6 @@
           "sync"
         ],
         "summary": "Get Sync History Detail",
-        "description": "Returns a single sync history record by ID.",
         "operationId": "get_sync_history_detail_api_v1_sync_history__job_id__get",
         "security": [
           {
@@ -1987,7 +1971,6 @@
           "sync"
         ],
         "summary": "Get Sync Queue Status",
-        "description": "Returns sync queue counts, worker liveness, and current job.",
         "operationId": "get_sync_queue_status_api_v1_sync_queue_get",
         "responses": {
           "200": {
@@ -2014,7 +1997,6 @@
           "sync"
         ],
         "summary": "Get Current Sync Job",
-        "description": "Running job (or the latest finished one); null when nothing has run.",
         "operationId": "get_current_sync_job_api_v1_sync_jobs_current_get",
         "responses": {
           "200": {
@@ -3416,7 +3398,7 @@
           "Audit Logs"
         ],
         "summary": "List Audit Logs",
-        "description": "Returns paginated audit log events.\nAccessible to users with role 'admin' or 'audit'.",
+        "description": "Returns paginated audit log events. Accessible to 'admin' or 'audit'.",
         "operationId": "list_audit_logs_api_v1_logs__get",
         "security": [
           {
@@ -3612,7 +3594,7 @@
           "Audit Logs"
         ],
         "summary": "List Audit Logs",
-        "description": "Returns paginated audit log events.\nAccessible to users with role 'admin' or 'audit'.",
+        "description": "Returns paginated audit log events. Accessible to 'admin' or 'audit'.",
         "operationId": "list_audit_logs_api_v1_logs_get",
         "security": [
           {
@@ -3808,7 +3790,7 @@
           "Audit Logs"
         ],
         "summary": "Get Audit Log",
-        "description": "Returns a single audit log event by ID.\nAccessible to users with role 'admin' or 'audit'.",
+        "description": "Returns a single audit log event by ID. Accessible to 'admin' or 'audit'.",
         "operationId": "get_audit_log_api_v1_logs__log_id__get",
         "security": [
           {
@@ -3856,7 +3838,6 @@
           "System Settings"
         ],
         "summary": "Get Db Stats",
-        "description": "Returns database counts and disk storage footprint (Admin only).",
         "operationId": "get_db_stats_api_v1_settings_database_stats_get",
         "responses": {
           "200": {
@@ -3883,7 +3864,6 @@
           "System Settings"
         ],
         "summary": "Clear All Requests Setting",
-        "description": "Clears all records in the user_requests table (Admin only, audited).",
         "operationId": "clear_all_requests_setting_api_v1_settings_database_clear_requests_post",
         "responses": {
           "200": {
@@ -3910,7 +3890,6 @@
           "System Settings"
         ],
         "summary": "Clear Audit Logs Setting",
-        "description": "Clears audit logs, optionally filtered by age (Admin only, audited).",
         "operationId": "clear_audit_logs_setting_api_v1_settings_database_clear_logs_post",
         "requestBody": {
           "content": {
@@ -3957,7 +3936,6 @@
           "System Settings"
         ],
         "summary": "Clear Sync History Setting",
-        "description": "Clears all sync job records from sync_history (Admin only, audited).",
         "operationId": "clear_sync_history_setting_api_v1_settings_database_clear_sync_history_post",
         "responses": {
           "200": {
@@ -3984,7 +3962,6 @@
           "System Settings"
         ],
         "summary": "Reset Database Setting",
-        "description": "Resets application data (user_requests, sync_history) (Admin only, audited).",
         "operationId": "reset_database_setting_api_v1_settings_database_reset_post",
         "responses": {
           "200": {
@@ -4011,7 +3988,6 @@
           "System Settings"
         ],
         "summary": "Get Auto Sync Settings",
-        "description": "Returns persisted auto-sync schedule and credential status (Admin only).",
         "operationId": "get_auto_sync_settings_api_v1_settings_auto_sync_get",
         "responses": {
           "200": {
@@ -4036,7 +4012,6 @@
           "System Settings"
         ],
         "summary": "Update Auto Sync Settings",
-        "description": "Updates auto-sync schedule and encrypted portal credentials (Admin only).",
         "operationId": "update_auto_sync_settings_api_v1_settings_auto_sync_put",
         "requestBody": {
           "content": {
@@ -4083,7 +4058,6 @@
           "System Settings"
         ],
         "summary": "Trigger Auto Sync Now",
-        "description": "Immediately triggers a sync job using the saved auto-sync credentials (Admin only).",
         "operationId": "trigger_auto_sync_now_api_v1_settings_auto_sync_trigger_post",
         "responses": {
           "202": {
@@ -4108,7 +4082,6 @@
           "System Settings"
         ],
         "summary": "Get Log Retention Settings",
-        "description": "Returns persisted log retention limits and auto-cleanup schedule (Admin only).",
         "operationId": "get_log_retention_settings_api_v1_settings_log_retention_get",
         "responses": {
           "200": {
@@ -4133,7 +4106,6 @@
           "System Settings"
         ],
         "summary": "Update Log Retention Settings",
-        "description": "Updates log retention limits and auto-cleanup schedule (Admin only).",
         "operationId": "update_log_retention_settings_api_v1_settings_log_retention_put",
         "requestBody": {
           "content": {
@@ -4180,7 +4152,6 @@
           "System Settings"
         ],
         "summary": "Run Log Retention Cleanup Now",
-        "description": "Immediately runs log, sync history, and expired session cleanup (Admin only).",
         "operationId": "run_log_retention_cleanup_now_api_v1_settings_log_retention_run_post",
         "responses": {
           "200": {

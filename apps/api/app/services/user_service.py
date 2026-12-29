@@ -28,22 +28,24 @@ def to_user_response(u: dict[str, Any]) -> UserResponse:
     )
 
 
-def list_users() -> list[UserResponse]:
-    return [to_user_response(u) for u in db.get_all_users()]
+async def list_users() -> list[UserResponse]:
+    return [to_user_response(u) for u in await db.get_all_users()]
 
 
-def get_user(user_id: int) -> UserResponse:
-    u = db.get_user_by_id(user_id)
+async def get_user(user_id: int) -> UserResponse:
+    u = await db.get_user_by_id(user_id)
     if not u:
         raise NotFoundError("User not found")
     return to_user_response(u)
 
 
-def create_user(payload: UserCreateRequest, admin: dict[str, Any]) -> UserCreatedData:
+async def create_user(
+    payload: UserCreateRequest, admin: dict[str, Any]
+) -> UserCreatedData:
     must_change = 1 if payload.must_change_password else 0
     username = payload.username.strip()
     role = payload.role.strip()
-    new_id = db.create_user(
+    new_id = await db.create_user(
         username=username,
         password=payload.password,
         full_name=payload.full_name.strip() if payload.full_name else "",
@@ -51,7 +53,7 @@ def create_user(payload: UserCreateRequest, admin: dict[str, Any]) -> UserCreate
         must_change_password=must_change,
         hospital_codes=payload.hospital_codes,
     )
-    db.record_audit_log(
+    await db.record_audit_log(
         action="USER_CREATE",
         user_id=admin.get("id"),
         username=admin.get("username", ""),
@@ -68,19 +70,19 @@ def create_user(payload: UserCreateRequest, admin: dict[str, Any]) -> UserCreate
     return UserCreatedData(user_id=new_id, username=username, role=role)
 
 
-def update_user(
+async def update_user(
     user_id: int, payload: UserUpdateRequest, admin: dict[str, Any]
 ) -> None:
     is_active = 1 if payload.is_active else 0
     role = payload.role.strip()
-    db.update_user(
+    await db.update_user(
         user_id=user_id,
         full_name=payload.full_name.strip() if payload.full_name else "",
         role=role,
         is_active=is_active,
         hospital_codes=payload.hospital_codes,
     )
-    db.record_audit_log(
+    await db.record_audit_log(
         action="USER_UPDATE",
         user_id=admin.get("id"),
         username=admin.get("username", ""),
@@ -96,18 +98,18 @@ def update_user(
     )
 
 
-def reset_password(
+async def reset_password(
     user_id: int, payload: UserResetPasswordRequest, admin: dict[str, Any]
 ) -> None:
     must_change = 1 if payload.must_change_password else 0
-    updated = db.reset_user_password(
+    updated = await db.reset_user_password(
         user_id=user_id,
         temp_password=payload.new_password,
         must_change_password=must_change,
     )
     if not updated:
         raise NotFoundError("User not found")
-    db.record_audit_log(
+    await db.record_audit_log(
         action="USER_RESET_PASSWORD",
         user_id=admin.get("id"),
         username=admin.get("username", ""),
@@ -119,11 +121,11 @@ def reset_password(
     )
 
 
-def delete_user(user_id: int, admin: dict[str, Any]) -> None:
-    deleted = db.delete_user(user_id)
+async def delete_user(user_id: int, admin: dict[str, Any]) -> None:
+    deleted = await db.delete_user(user_id)
     if not deleted:
         raise NotFoundError("User to delete not found")
-    db.record_audit_log(
+    await db.record_audit_log(
         action="USER_DELETE",
         user_id=admin.get("id"),
         username=admin.get("username", ""),

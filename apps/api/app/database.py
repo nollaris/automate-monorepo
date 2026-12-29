@@ -1,10 +1,6 @@
 """
-Database Module for User Request Forms (PostgreSQL 18 normalized schema v2).
-Uses PostgreSQL (psycopg v3) for persistent storage with:
-- Normalized master & junction tables: hospitals, account_types, request_hospitals, request_accounts
-- Request closure audit & status transition history: completed_by, completed_at, request_status_history
-- PDPA-compliant citizen ID storage: Fernet-encrypted citizen_id + HMAC-SHA256 hash (derived from SECRET_KEY) + last 4 digits
-- Strict types: TIMESTAMPTZ, BOOLEAN, UUID, JSONB, INET
+Database Module for User Request Forms (PostgreSQL normalized schema v2).
+Uses SQLAlchemy 2.0 Async ORM with asyncpg driver exclusively.
 """
 
 from .config import (  # noqa: F401
@@ -35,6 +31,7 @@ from .db.auto_sync import (  # noqa: F401
     mark_auto_sync_last_run,
     upsert_auto_sync_settings,
 )
+from .db.base import Base  # noqa: F401
 from .db.common import (  # noqa: F401
     ACCOUNT_TYPE_KEY_MAP,
     COLUMNS,
@@ -45,16 +42,24 @@ from .db.common import (  # noqa: F401
     _normalize_req_type,
     natural_sort_key,
 )
-from .db.connection import (  # noqa: F401
+from .db.engine import (  # noqa: F401
     _INIT_DB_ADVISORY_LOCK_KEY,
-    _init_db_lock,
     _initialized_dsns,
     _mask_dsn,
-    _pg_dict_row,
     _resolve_dsn,
+    dispose_engines,
     ensure_db_initialized,
-    get_db_connection,
+    get_async_engine,
+    get_db_session,
+    get_session_context,
+    get_session_factory,
     init_db,
+    is_unique_violation,
+    mask_dsn,
+    normalize_row,
+    notify_settings_updated,
+    to_asyncpg_url,
+    to_sqlalchemy_async_url,
 )
 from .db.hospitals import (  # noqa: F401
     VALID_HOSPITAL_GROUPS,

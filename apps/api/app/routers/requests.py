@@ -33,7 +33,7 @@ router = APIRouter(prefix="/api/v1/requests", tags=["requests"])
     response_model=ApiResponse[list[dict[str, Any]]],
     dependencies=[Depends(data_table_rate_limit)],
 )
-def get_requests(
+async def get_requests(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=20, ge=1, le=200),
     q: str | None = Query(default=""),
@@ -49,10 +49,7 @@ def get_requests(
     order: str = Query(default="asc"),
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
-    """
-    List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.
-    """
-    paginated = request_service.list_paginated_requests(
+    paginated = await request_service.list_paginated_requests(
         current_user=current_user,
         search_query=q or "",
         status_filter=status_filter,
@@ -79,7 +76,7 @@ def get_requests(
     response_model=ApiResponse[dict[str, Any]],
     dependencies=[Depends(data_table_rate_limit)],
 )
-def get_requests_summary(
+async def get_requests_summary(
     q: str | None = Query(default=None),
     status_filter: Literal["all", "pending", "completed"] = Query(
         default="all", alias="status"
@@ -88,10 +85,7 @@ def get_requests_summary(
     assignee: str | None = Query(default=None),
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
-    """
-    Returns aggregate counts (total, completed, pending, entitlement_counts) and top 10 recent records.
-    """
-    summary = request_service.get_requests_summary(
+    summary = await request_service.get_requests_summary(
         current_user=current_user,
         search_query=q,
         status_filter=status_filter,
@@ -106,23 +100,19 @@ def get_requests_summary(
     response_model=ApiResponse[dict[str, Any]],
     dependencies=[Depends(data_table_rate_limit)],
 )
-def get_request_filters(
+async def get_request_filters(
     current_user: dict[str, Any] = Depends(get_current_user),
 ):
-    """
-    Returns available hospital and scope filter options from the database.
-    """
-    return api_success(data=request_service.get_request_filter_options(current_user))
+    return api_success(
+        data=await request_service.get_request_filter_options(current_user)
+    )
 
 
 @router.post("/auto-assign", response_model=ApiResponse[AutoAssignResultData])
-def auto_assign_unassigned_requests(
+async def auto_assign_unassigned_requests(
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
-    """
-    Auto-assigns existing unassigned requests based on user_hospitals mapping. (Admin only)
-    """
-    assigned_count = request_service.auto_assign_requests(admin)
+    assigned_count = await request_service.auto_assign_requests(admin)
     return api_success(
         data=AutoAssignResultData(
             assigned_requests=assigned_count,
@@ -133,13 +123,10 @@ def auto_assign_unassigned_requests(
 
 @router.delete("", response_model=ApiResponse[MessageData])
 @router.delete("/", response_model=ApiResponse[MessageData])
-def clear_all_requests(
+async def clear_all_requests(
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
-    """
-    Deletes all user request records in bulk. (Admin only)
-    """
-    request_service.clear_all_request_records(admin)
+    await request_service.clear_all_request_records(admin)
     return api_success(
         data=MessageData(
             message="All records in PostgreSQL database cleared successfully"
@@ -148,63 +135,55 @@ def clear_all_requests(
 
 
 @router.get("/{ref_no:path}/candidates", response_model=ApiResponse[CandidatesData])
-def get_candidates(
+async def get_candidates(
     ref_no: str, current_user: dict[str, Any] = Depends(get_current_user)
 ):
     return api_success(
-        data=request_service.get_candidates_for_request(ref_no, current_user)
+        data=await request_service.get_candidates_for_request(ref_no, current_user)
     )
 
 
 @router.get("/{ref_no:path}/audit-trails")
-def get_request_audit_trails(
+async def get_request_audit_trails(
     ref_no: str, current_user: dict[str, Any] = Depends(get_current_user)
 ):
-    """Returns portal Audit Trails synced for a given request Ref No."""
-    trails = request_service.get_audit_trails_for_request(ref_no, current_user)
+    trails = await request_service.get_audit_trails_for_request(ref_no, current_user)
     return api_success(data={"ref_no": ref_no, "audit_trails": trails})
 
 
 @router.patch("/{ref_no:path}/status", response_model=ApiResponse[StatusUpdateData])
-def patch_status(
+async def patch_status(
     ref_no: str,
     user: dict[str, Any] = Depends(require_role("admin", "operator")),
 ):
-    """
-    Toggles the request status between pending and completed and tracks who closed the case.
-    """
-    data = request_service.update_request_status(ref_no, user)
+    data = await request_service.update_request_status(ref_no, user)
     return api_success(data=data)
 
 
 @router.patch("/{ref_no:path}", response_model=ApiResponse[dict[str, Any]])
-def patch_request_requester(
+async def patch_request_requester(
     ref_no: str,
     payload: RequesterUpdatePayload,
     user: dict[str, Any] = Depends(require_role("admin", "operator")),
 ):
-    """Updates allowlisted requester fields on a request with RBAC and audit logging."""
-    record = request_service.update_requester_info(ref_no, payload, user)
+    record = await request_service.update_requester_info(ref_no, payload, user)
     return api_success(data={"record": record, "columns": COLUMNS})
 
 
 @router.get("/{ref_no:path}", response_model=ApiResponse[dict[str, Any]])
-def get_request_detail(
+async def get_request_detail(
     ref_no: str, current_user: dict[str, Any] = Depends(get_current_user)
 ):
-    record = request_service.get_authorized_request(ref_no, current_user)
+    record = await request_service.get_authorized_request(ref_no, current_user)
     return api_success(data={"record": record, "columns": COLUMNS})
 
 
 @router.delete("/{ref_no:path}", response_model=ApiResponse[MessageData])
-def delete_request(
+async def delete_request(
     ref_no: str,
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
-    """
-    Deletes a specific user request by Ref No. (Admin only)
-    """
-    request_service.delete_request_record(ref_no, admin)
+    await request_service.delete_request_record(ref_no, admin)
     return api_success(
         data=MessageData(message=f"Deleted record Ref No: {ref_no} successfully")
     )

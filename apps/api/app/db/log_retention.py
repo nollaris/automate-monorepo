@@ -1,9 +1,16 @@
 """Database operations for log retention policies and automatic database cleanup."""
 
+from __future__ import annotations
+
 import json
 from typing import Any
 
-from .connection import ensure_db_initialized, get_db_connection
+from sqlalchemy import func, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from .engine import ensure_db_initialized, get_session_context, normalize_row
+from .models.sync import LogRetentionSettings
 
 RETENTION_LIMITS: dict[str, dict[str, int]] = {
     "clear_interval_hours": {"min": 1, "max": 168},
@@ -51,32 +58,40 @@ def _row_to_settings_dict(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def get_log_retention_settings(dsn: str | None = None) -> dict[str, Any]:
+async def get_log_retention_settings(
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
+) -> dict[str, Any]:
     """Returns persisted log retention & auto-cleanup configuration."""
-    ensure_db_initialized(dsn)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT auto_clear_enabled, clear_interval_hours,
-                   audit_retention_days, audit_max_records,
-                   sync_retention_days, sync_max_records,
-                   session_retention_days,
-                   last_cleared_at, last_clear_summary, updated_at
-            FROM public.log_retention_settings
-            WHERE id = 1
-            """
+    await ensure_db_initialized(dsn)
+
+    async def _run(s: AsyncSession) -> dict[str, Any]:
+        res = await s.execute(
+            select(
+                LogRetentionSettings.auto_clear_enabled,
+                LogRetentionSettings.clear_interval_hours,
+                LogRetentionSettings.audit_retention_days,
+                LogRetentionSettings.audit_max_records,
+                LogRetentionSettings.sync_retention_days,
+                LogRetentionSettings.sync_max_records,
+                LogRetentionSettings.session_retention_days,
+                LogRetentionSettings.last_cleared_at,
+                LogRetentionSettings.last_clear_summary,
+                LogRetentionSettings.updated_at,
+            ).where(LogRetentionSettings.id == 1)
         )
-        row = cursor.fetchone()
+        row = res.mappings().first()
         if not row:
             return dict(_DEFAULT_LOG_RETENTION_SETTINGS)
-        return _row_to_settings_dict(dict(row))
-    finally:
-        conn.close()
+        return _row_to_settings_dict(normalize_row(row))
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        return await _run(s)
 
 
-def upsert_log_retention_settings(
+async def upsert_log_retention_settings(
     *,
     auto_clear_enabled: bool,
     clear_interval_hours: int,
@@ -87,61 +102,66 @@ def upsert_log_retention_settings(
     session_retention_days: int,
     updated_by: int | None = None,
     dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> dict[str, Any]:
     """Creates or updates the singleton log retention configuration."""
-    ensure_db_initialized(dsn)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT INTO public.log_retention_settings (
-                id, auto_clear_enabled, clear_interval_hours,
-                audit_retention_days, audit_max_records,
-                sync_retention_days, sync_max_records,
-                session_retention_days, updated_by
-            )
-            VALUES (1, %s, %s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (id) DO UPDATE SET
-                auto_clear_enabled = EXCLUDED.auto_clear_enabled,
-                clear_interval_hours = EXCLUDED.clear_interval_hours,
-                audit_retention_days = EXCLUDED.audit_retention_days,
-                audit_max_records = EXCLUDED.audit_max_records,
-                sync_retention_days = EXCLUDED.sync_retention_days,
-                sync_max_records = EXCLUDED.sync_max_records,
-                session_retention_days = EXCLUDED.session_retention_days,
-                updated_by = EXCLUDED.updated_by
-            RETURNING auto_clear_enabled, clear_interval_hours,
-                      audit_retention_days, audit_max_records,
-                      sync_retention_days, sync_max_records,
-                      session_retention_days,
-                      last_cleared_at, last_clear_summary, updated_at
-            """,
-            (
-                auto_clear_enabled,
-                clear_interval_hours,
-                audit_retention_days,
-                audit_max_records,
-                sync_retention_days,
-                sync_max_records,
-                session_retention_days,
-                updated_by,
-            ),
-        )
-        row = cursor.fetchone()
-        conn.commit()
-        return _row_to_settings_dict(dict(row))
-    finally:
-        conn.close()
+    await ensure_db_initialized(dsn)
+
+    stmt = pg_insert(LogRetentionSettings).values(
+        id=1,
+        auto_clear_enabled=auto_clear_enabled,
+        clear_interval_hours=clear_interval_hours,
+        audit_retention_days=audit_retention_days,
+        audit_max_records=audit_max_records,
+        sync_retention_days=sync_retention_days,
+        sync_max_records=sync_max_records,
+        session_retention_days=session_retention_days,
+        updated_by=updated_by,
+    )
+    upsert_stmt = stmt.on_conflict_do_update(
+        index_elements=[LogRetentionSettings.id],
+        set_={
+            "auto_clear_enabled": stmt.excluded.auto_clear_enabled,
+            "clear_interval_hours": stmt.excluded.clear_interval_hours,
+            "audit_retention_days": stmt.excluded.audit_retention_days,
+            "audit_max_records": stmt.excluded.audit_max_records,
+            "sync_retention_days": stmt.excluded.sync_retention_days,
+            "sync_max_records": stmt.excluded.sync_max_records,
+            "session_retention_days": stmt.excluded.session_retention_days,
+            "updated_by": stmt.excluded.updated_by,
+        },
+    ).returning(
+        LogRetentionSettings.auto_clear_enabled,
+        LogRetentionSettings.clear_interval_hours,
+        LogRetentionSettings.audit_retention_days,
+        LogRetentionSettings.audit_max_records,
+        LogRetentionSettings.sync_retention_days,
+        LogRetentionSettings.sync_max_records,
+        LogRetentionSettings.session_retention_days,
+        LogRetentionSettings.last_cleared_at,
+        LogRetentionSettings.last_clear_summary,
+        LogRetentionSettings.updated_at,
+    )
+
+    async def _run(s: AsyncSession) -> dict[str, Any]:
+        row = (await s.execute(upsert_stmt)).mappings().one()
+        return _row_to_settings_dict(normalize_row(row))
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        result = await _run(s)
+        await s.commit()
+        return result
 
 
-def run_log_retention_cleanup(dsn: str | None = None) -> dict[str, Any]:
-    """
-    Prunes audit_logs, sync_history, user_sessions, and refresh_tokens
-    according to configured age and max-record limits.
-    """
-    ensure_db_initialized(dsn)
-    cfg = get_log_retention_settings(dsn=dsn)
+async def run_log_retention_cleanup(
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
+) -> dict[str, Any]:
+    """Prunes audit_logs, sync_history, user_sessions, and refresh_tokens."""
+    await ensure_db_initialized(dsn)
+    cfg = await get_log_retention_settings(dsn=dsn, session=session)
 
     audit_days = int(cfg["audit_retention_days"])
     audit_max = int(cfg["audit_max_records"])
@@ -149,79 +169,84 @@ def run_log_retention_cleanup(dsn: str | None = None) -> dict[str, Any]:
     sync_max = int(cfg["sync_max_records"])
     session_days = int(cfg["session_retention_days"])
 
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-
-        # 1. Audit logs: age-based then count-cap
-        cursor.execute(
-            """
-            DELETE FROM public.audit_logs
-            WHERE "timestamp" < NOW() - (%s * INTERVAL '1 day')
-            """,
-            (audit_days,),
+    async def _run(s: AsyncSession) -> dict[str, Any]:
+        r1 = await s.execute(
+            text(
+                """
+                DELETE FROM public.audit_logs
+                WHERE "timestamp" < NOW() - (:days * INTERVAL '1 day')
+                """
+            ),
+            {"days": audit_days},
         )
-        audit_deleted = cursor.rowcount
+        audit_deleted = int(r1.rowcount or 0)
 
-        cursor.execute(
-            """
-            DELETE FROM public.audit_logs
-            WHERE id NOT IN (
-                SELECT id FROM public.audit_logs
-                ORDER BY id DESC
-                LIMIT %s
-            )
-            """,
-            (audit_max,),
+        r2 = await s.execute(
+            text(
+                """
+                DELETE FROM public.audit_logs
+                WHERE id NOT IN (
+                    SELECT id FROM public.audit_logs
+                    ORDER BY id DESC
+                    LIMIT :max_rows
+                )
+                """
+            ),
+            {"max_rows": audit_max},
         )
-        audit_deleted += cursor.rowcount
+        audit_deleted += int(r2.rowcount or 0)
 
-        # 2. Sync history: age-based then count-cap (never delete active 'running' jobs)
-        cursor.execute(
-            """
-            DELETE FROM public.sync_history
-            WHERE status <> 'running'
-              AND started_at < NOW() - (%s * INTERVAL '1 day')
-            """,
-            (sync_days,),
+        r3 = await s.execute(
+            text(
+                """
+                DELETE FROM public.sync_history
+                WHERE status <> 'running'
+                  AND started_at < NOW() - (:days * INTERVAL '1 day')
+                """
+            ),
+            {"days": sync_days},
         )
-        sync_deleted = cursor.rowcount
+        sync_deleted = int(r3.rowcount or 0)
 
-        cursor.execute(
-            """
-            DELETE FROM public.sync_history
-            WHERE status <> 'running'
-              AND id NOT IN (
-                  SELECT id FROM public.sync_history
-                  ORDER BY started_at DESC, id DESC
-                  LIMIT %s
-              )
-            """,
-            (sync_max,),
+        r4 = await s.execute(
+            text(
+                """
+                DELETE FROM public.sync_history
+                WHERE status <> 'running'
+                  AND id NOT IN (
+                      SELECT id FROM public.sync_history
+                      ORDER BY started_at DESC, id DESC
+                      LIMIT :max_rows
+                  )
+                """
+            ),
+            {"max_rows": sync_max},
         )
-        sync_deleted += cursor.rowcount
+        sync_deleted += int(r4.rowcount or 0)
 
-        # 3. Expired / revoked user_sessions (cascades to refresh_tokens)
-        cursor.execute(
-            """
-            DELETE FROM public.user_sessions
-            WHERE (status IN ('revoked', 'expired') OR expires_at < NOW())
-              AND COALESCE(revoked_at, expires_at) < NOW() - (%s * INTERVAL '1 day')
-            """,
-            (session_days,),
+        r5 = await s.execute(
+            text(
+                """
+                DELETE FROM public.user_sessions
+                WHERE (status IN ('revoked', 'expired') OR expires_at < NOW())
+                  AND COALESCE(revoked_at, expires_at) < NOW() - (:days * INTERVAL '1 day')
+                """
+            ),
+            {"days": session_days},
         )
-        sessions_deleted = cursor.rowcount
+        sessions_deleted = int(r5.rowcount or 0)
 
-        # 4. Any remaining expired / revoked refresh_tokens
-        cursor.execute(
-            """
-            DELETE FROM public.refresh_tokens
-            WHERE (revoked_at IS NOT NULL OR expires_at < NOW())
-              AND COALESCE(revoked_at, expires_at) < NOW() - (%s * INTERVAL '1 day')
-            """,
-            (session_days,),
+        r6 = await s.execute(
+            text(
+                """
+                DELETE FROM public.refresh_tokens
+                WHERE (revoked_at IS NOT NULL OR expires_at < NOW())
+                  AND COALESCE(revoked_at, expires_at) < NOW() - (:days * INTERVAL '1 day')
+                """
+            ),
+            {"days": session_days},
         )
-        refresh_tokens_deleted = cursor.rowcount
+        refresh_tokens_deleted = int(r6.rowcount or 0)
 
         summary = {
             "audit_deleted": audit_deleted,
@@ -233,37 +258,33 @@ def run_log_retention_cleanup(dsn: str | None = None) -> dict[str, Any]:
             ),
         }
 
-        cursor.execute(
-            """
-            INSERT INTO public.log_retention_settings (
-                id, auto_clear_enabled, clear_interval_hours,
-                audit_retention_days, audit_max_records,
-                sync_retention_days, sync_max_records,
-                session_retention_days,
-                last_cleared_at, last_clear_summary
-            )
-            VALUES (1, %s, %s, %s, %s, %s, %s, %s, CURRENT_TIMESTAMP, %s::jsonb)
-            ON CONFLICT (id) DO UPDATE SET
-                last_cleared_at = CURRENT_TIMESTAMP,
-                last_clear_summary = EXCLUDED.last_clear_summary
-            RETURNING last_cleared_at
-            """,
-            (
-                cfg["auto_clear_enabled"],
-                cfg["clear_interval_hours"],
-                audit_days,
-                audit_max,
-                sync_days,
-                sync_max,
-                session_days,
-                json.dumps(summary),
-            ),
+        ins = pg_insert(LogRetentionSettings).values(
+            id=1,
+            auto_clear_enabled=cfg["auto_clear_enabled"],
+            clear_interval_hours=cfg["clear_interval_hours"],
+            audit_retention_days=audit_days,
+            audit_max_records=audit_max,
+            sync_retention_days=sync_days,
+            sync_max_records=sync_max,
+            session_retention_days=session_days,
+            last_cleared_at=func.current_timestamp(),
+            last_clear_summary=summary,
         )
-        row = cursor.fetchone()
-        conn.commit()
-        return {
-            **summary,
-            "cleared_at": row["last_cleared_at"] if row else None,
-        }
-    finally:
-        conn.close()
+        upsert_stmt = ins.on_conflict_do_update(
+            index_elements=[LogRetentionSettings.id],
+            set_={
+                "last_cleared_at": func.current_timestamp(),
+                "last_clear_summary": ins.excluded.last_clear_summary,
+            },
+        ).returning(LogRetentionSettings.last_cleared_at)
+
+        row = (await s.execute(upsert_stmt)).mappings().first()
+        cleared_at = normalize_row(row)["last_cleared_at"] if row else None
+        return {**summary, "cleared_at": cleared_at}
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        result = await _run(s)
+        await s.commit()
+        return result

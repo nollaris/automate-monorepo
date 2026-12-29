@@ -27,8 +27,8 @@ from . import pdf_storage
 logger = logging.getLogger(__name__)
 
 
-def _ensure_access(urgent_id: int, user: dict[str, Any]) -> None:
-    if not urgent_db.user_can_access_urgent_request(
+async def _ensure_access(urgent_id: int, user: dict[str, Any]) -> None:
+    if not await urgent_db.user_can_access_urgent_request(
         urgent_id, int(user["id"]), str(user.get("role", ""))
     ):
         raise AuthorizationError(
@@ -36,31 +36,31 @@ def _ensure_access(urgent_id: int, user: dict[str, Any]) -> None:
         )
 
 
-def _ensure_write_access(urgent_id: int, user: dict[str, Any]) -> None:
+async def _ensure_write_access(urgent_id: int, user: dict[str, Any]) -> None:
     role = str(user.get("role", ""))
     if role not in ("admin", "operator"):
         raise AuthorizationError(
             "You do not have permission to modify this urgent request"
         )
-    _ensure_access(urgent_id, user)
+    await _ensure_access(urgent_id, user)
 
 
-def _get_writable_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
+async def _get_writable_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
+    existing = await urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
         raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    await _ensure_write_access(urgent_id, user)
     return existing
 
 
-def _audit(
+async def _audit(
     action: str,
     user: dict[str, Any],
     target_id: int | str,
     details: dict[str, Any] | None = None,
     status: str = "success",
 ) -> None:
-    record_audit_log(
+    await record_audit_log(
         action=action,
         user_id=user.get("id"),
         username=str(user.get("username", "")),
@@ -72,7 +72,7 @@ def _audit(
     )
 
 
-def parse_pdf_draft(
+async def parse_pdf_draft(
     stream: BinaryIO,
     raw_filename: str | None,
     user: dict[str, Any],
@@ -112,7 +112,7 @@ def parse_pdf_draft(
     hospital_ids: list[int] = []
     if hospital_labels:
         try:
-            hospital_ids = match_hospital_ids_by_labels(hospital_labels)
+            hospital_ids = await match_hospital_ids_by_labels(hospital_labels)
         except Exception:
             logger.warning(
                 "Failed to auto-match hospitals for urgent PDF (labels=%s)",
@@ -147,7 +147,7 @@ def parse_pdf_draft(
         "account_codes": account_codes,
     }
 
-    _audit(
+    await _audit(
         "URGENT_PDF_PARSE",
         user,
         token,
@@ -160,7 +160,7 @@ def parse_pdf_draft(
     return result
 
 
-def create_urgent(
+async def create_urgent(
     payload: dict[str, Any],
     user: dict[str, Any],
     *,
@@ -179,12 +179,12 @@ def create_urgent(
             "sha256": stored.sha256,
         }
 
-    created = urgent_db.create_urgent_request(
+    created = await urgent_db.create_urgent_request(
         payload=payload,
         created_by=int(user["id"]) if user.get("id") is not None else None,
         pdf_meta=pdf_meta,
     )
-    _audit(
+    await _audit(
         "URGENT_CREATE",
         user,
         created["id"],
@@ -197,19 +197,19 @@ def create_urgent(
         },
     )
     if initial_password and initial_password.strip():
-        created = set_password(created["id"], initial_password, user)
+        created = await set_password(created["id"], initial_password, user)
     return created
 
 
-def get_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
-    item = urgent_db.get_urgent_request_by_id(urgent_id)
+async def get_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
+    item = await urgent_db.get_urgent_request_by_id(urgent_id)
     if not item:
         raise NotFoundError("Urgent request not found")
-    _ensure_access(urgent_id, user)
+    await _ensure_access(urgent_id, user)
     return item
 
 
-def list_urgent(
+async def list_urgent(
     user: dict[str, Any],
     *,
     q: str = "",
@@ -228,7 +228,7 @@ def list_urgent(
     elif assignee and assignee.isdigit():
         assignee_user_id = int(assignee)
 
-    return urgent_db.list_urgent_requests(
+    return await urgent_db.list_urgent_requests(
         search_query=q,
         status_filter=status,
         match_status_filter=match_status,
@@ -240,16 +240,16 @@ def list_urgent(
     )
 
 
-def update_urgent(
+async def update_urgent(
     urgent_id: int, payload: dict[str, Any], user: dict[str, Any]
 ) -> dict[str, Any]:
-    _get_writable_urgent(urgent_id, user)
+    await _get_writable_urgent(urgent_id, user)
 
-    updated = urgent_db.update_urgent_request(urgent_id, payload)
+    updated = await urgent_db.update_urgent_request(urgent_id, payload)
     if not updated:
         raise NotFoundError("Urgent request not found")
 
-    _audit(
+    await _audit(
         "URGENT_UPDATE",
         user,
         urgent_id,
@@ -258,10 +258,10 @@ def update_urgent(
     return updated
 
 
-def change_status(
+async def change_status(
     urgent_id: int, new_status: str, user: dict[str, Any]
 ) -> dict[str, Any]:
-    existing = _get_writable_urgent(urgent_id, user)
+    existing = await _get_writable_urgent(urgent_id, user)
 
     if existing["status"] == "completed" and new_status != "completed":
         if str(user.get("role", "")) != "admin":
@@ -269,13 +269,13 @@ def change_status(
                 "Only administrators can reopen a completed urgent request"
             )
 
-    updated, old_status = urgent_db.update_urgent_status(
+    updated, old_status = await urgent_db.update_urgent_status(
         urgent_id, new_status, int(user["id"]) if user.get("id") is not None else None
     )
     if not updated:
         raise NotFoundError("Urgent request not found")
 
-    _audit(
+    await _audit(
         "URGENT_STATUS_CHANGE",
         user,
         urgent_id,
@@ -288,16 +288,16 @@ def change_status(
     return updated
 
 
-def upload_pdf_for_urgent(
+async def upload_pdf_for_urgent(
     urgent_id: int,
     stream: BinaryIO,
     raw_filename: str | None,
     user: dict[str, Any],
 ) -> dict[str, Any]:
-    _get_writable_urgent(urgent_id, user)
+    await _get_writable_urgent(urgent_id, user)
 
     stored = pdf_storage.store_pdf_upload(stream, raw_filename)
-    old_key, updated = urgent_db.set_urgent_pdf_metadata(
+    old_key, updated = await urgent_db.set_urgent_pdf_metadata(
         urgent_id,
         storage_key=stored.storage_key,
         original_name=stored.original_name,
@@ -311,7 +311,7 @@ def upload_pdf_for_urgent(
     if old_key and old_key != stored.storage_key:
         pdf_storage.delete_pdf_file(old_key)
 
-    _audit(
+    await _audit(
         "URGENT_PDF_UPLOAD",
         user,
         urgent_id,
@@ -324,24 +324,24 @@ def upload_pdf_for_urgent(
     return updated
 
 
-def get_pdf_for_download(
+async def get_pdf_for_download(
     urgent_id: int, user: dict[str, Any], *, disposition: str = "attachment"
 ) -> tuple[Path, str]:
     role = str(user.get("role", ""))
     if role not in ("admin", "operator"):
         raise AuthorizationError("You do not have permission to download urgent PDFs")
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
+    existing = await urgent_db.get_urgent_request_by_id(urgent_id)
     if not existing:
         raise NotFoundError("Urgent request not found")
-    _ensure_access(urgent_id, user)
+    await _ensure_access(urgent_id, user)
 
-    meta = urgent_db.get_urgent_pdf_metadata(urgent_id)
+    meta = await urgent_db.get_urgent_pdf_metadata(urgent_id)
     if not meta:
         raise NotFoundError("No PDF file attached to this urgent request")
     path = pdf_storage.resolve_stored_pdf_path(str(meta["pdf_storage_key"]))
     original_name = pdf_storage.sanitize_pdf_filename(meta.get("pdf_original_name"))
 
-    _audit(
+    await _audit(
         "URGENT_PDF_DOWNLOAD",
         user,
         urgent_id,
@@ -354,14 +354,14 @@ def get_pdf_for_download(
     return path, original_name
 
 
-def set_password(
+async def set_password(
     urgent_id: int,
     plaintext: str,
     user: dict[str, Any],
     *,
     retention_days: int | None = None,
 ) -> dict[str, Any]:
-    existing = _get_writable_urgent(urgent_id, user)
+    existing = await _get_writable_urgent(urgent_id, user)
 
     settings = get_settings()
     default_days = (
@@ -375,14 +375,13 @@ def set_password(
     expires_at = datetime.now(UTC) + timedelta(days=days)
 
     ciphertext, key_version = encrypt_urgent_password(plaintext, urgent_id)
-    urgent_db.set_urgent_password_ciphertext(
+    await urgent_db.set_urgent_password_ciphertext(
         urgent_id,
         ciphertext=ciphertext,
         key_version=key_version,
         expires_at=expires_at,
     )
-    # Deliberately never log or audit plaintext password
-    _audit(
+    await _audit(
         "URGENT_PASSWORD_SET",
         user,
         urgent_id,
@@ -392,18 +391,18 @@ def set_password(
             "retention_days": days,
         },
     )
-    updated = urgent_db.get_urgent_request_by_id(urgent_id)
+    updated = await urgent_db.get_urgent_request_by_id(urgent_id)
     if not updated:
         raise NotFoundError("Urgent request not found")
     return updated
 
 
-def reveal_password(
+async def reveal_password(
     urgent_id: int, user: dict[str, Any], *, purpose: str = "view"
 ) -> dict[str, Any]:
-    existing = _get_writable_urgent(urgent_id, user)
+    existing = await _get_writable_urgent(urgent_id, user)
 
-    row = urgent_db.get_urgent_password_ciphertext(urgent_id)
+    row = await urgent_db.get_urgent_password_ciphertext(urgent_id)
     if not row or not row.get("password_ciphertext"):
         raise NotFoundError("No password is stored for this urgent request")
 
@@ -413,8 +412,8 @@ def reveal_password(
         if exp_dt.tzinfo is None:
             exp_dt = exp_dt.replace(tzinfo=UTC)
         if exp_dt <= datetime.now(UTC):
-            urgent_db.purge_urgent_password(urgent_id)
-            _audit(
+            await urgent_db.purge_urgent_password(urgent_id)
+            await _audit(
                 "URGENT_PASSWORD_AUTO_PURGED",
                 user,
                 urgent_id,
@@ -435,7 +434,7 @@ def reveal_password(
         raise ValidationError("Unable to decrypt stored password")
 
     action = "URGENT_PASSWORD_COPY" if purpose == "copy" else "URGENT_PASSWORD_VIEW"
-    _audit(
+    await _audit(
         action,
         user,
         urgent_id,
@@ -449,29 +448,29 @@ def reveal_password(
     }
 
 
-def delete_password(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
-    existing = _get_writable_urgent(urgent_id, user)
+async def delete_password(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
+    existing = await _get_writable_urgent(urgent_id, user)
 
-    urgent_db.purge_urgent_password(urgent_id)
-    _audit(
+    await urgent_db.purge_urgent_password(urgent_id)
+    await _audit(
         "URGENT_PASSWORD_DELETE",
         user,
         urgent_id,
         {"urgent_code": existing["urgent_code"]},
     )
-    updated = urgent_db.get_urgent_request_by_id(urgent_id)
+    updated = await urgent_db.get_urgent_request_by_id(urgent_id)
     if not updated:
         raise NotFoundError("Urgent request not found")
     return updated
 
 
-def confirm_match(
+async def confirm_match(
     urgent_id: int, request_id: int, user: dict[str, Any]
 ) -> dict[str, Any]:
-    existing = _get_writable_urgent(urgent_id, user)
+    existing = await _get_writable_urgent(urgent_id, user)
 
     try:
-        updated = urgent_db.confirm_urgent_match(
+        updated = await urgent_db.confirm_urgent_match(
             urgent_id,
             request_id,
             int(user["id"]) if user.get("id") is not None else None,
@@ -479,7 +478,7 @@ def confirm_match(
     except ValueError as exc:
         raise ConflictError(str(exc))
 
-    _audit(
+    await _audit(
         "URGENT_MATCH_CONFIRMED",
         user,
         urgent_id,
@@ -488,18 +487,18 @@ def confirm_match(
     return updated
 
 
-def reject_match(
+async def reject_match(
     urgent_id: int, request_id: int, user: dict[str, Any]
 ) -> dict[str, Any]:
-    existing = _get_writable_urgent(urgent_id, user)
+    existing = await _get_writable_urgent(urgent_id, user)
 
-    updated = urgent_db.reject_urgent_match_candidate(
+    updated = await urgent_db.reject_urgent_match_candidate(
         urgent_id, request_id, int(user["id"]) if user.get("id") is not None else None
     )
     if not updated:
         raise NotFoundError("Urgent request not found")
 
-    _audit(
+    await _audit(
         "URGENT_MATCH_REJECTED",
         user,
         urgent_id,
@@ -508,26 +507,26 @@ def reject_match(
     return updated
 
 
-def check_ref_no(
+async def check_ref_no(
     ref_no: str,
     *,
     exclude_urgent_id: int | None = None,
 ) -> dict[str, Any]:
-    return urgent_db.lookup_portal_request_by_ref_no(
+    return await urgent_db.lookup_portal_request_by_ref_no(
         ref_no, exclude_urgent_id=exclude_urgent_id
     )
 
 
-def unlink_match(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
-    existing = _get_writable_urgent(urgent_id, user)
+async def unlink_match(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
+    existing = await _get_writable_urgent(urgent_id, user)
 
-    updated = urgent_db.unlink_urgent_match(
+    updated = await urgent_db.unlink_urgent_match(
         urgent_id, int(user["id"]) if user.get("id") is not None else None
     )
     if not updated:
         raise NotFoundError("Urgent request not found")
 
-    _audit(
+    await _audit(
         "URGENT_MATCH_UNLINKED",
         user,
         urgent_id,
@@ -539,12 +538,12 @@ def unlink_match(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
     return updated
 
 
-def delete_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
+async def delete_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
     """Deletes an urgent request permanently (Admin only) and removes any attached PDF."""
     if str(user.get("role", "")) != "admin":
         raise AuthorizationError("Only administrators can delete urgent requests")
 
-    deleted = urgent_db.delete_urgent_request(urgent_id)
+    deleted = await urgent_db.delete_urgent_request(urgent_id)
     if not deleted:
         raise NotFoundError("Urgent request not found")
 
@@ -552,7 +551,7 @@ def delete_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
     if pdf_storage_key:
         pdf_storage.delete_pdf_file(str(pdf_storage_key))
 
-    _audit(
+    await _audit(
         "URGENT_DELETE",
         user,
         urgent_id,

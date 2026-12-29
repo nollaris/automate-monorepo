@@ -11,23 +11,23 @@ from ..schemas.hospital import (
 )
 
 
-def list_hospitals() -> list[HospitalResponse]:
-    rows = db.list_hospitals()
+async def list_hospitals() -> list[HospitalResponse]:
+    rows = await db.list_hospitals()
     return [HospitalResponse(**row) for row in rows]
 
 
-def get_hospital(hospital_id: int) -> HospitalResponse:
-    row = db.get_hospital_by_id(hospital_id)
+async def get_hospital(hospital_id: int) -> HospitalResponse:
+    row = await db.get_hospital_by_id(hospital_id)
     if not row:
         raise NotFoundError("Hospital site not found")
     return HospitalResponse(**row)
 
 
-def create_hospital(
+async def create_hospital(
     payload: HospitalCreateRequest,
     actor: dict[str, Any],
 ) -> HospitalResponse:
-    created = db.create_hospital(
+    created = await db.create_hospital(
         code=payload.code,
         name_th=payload.name_th,
         name_en=payload.name_en,
@@ -36,7 +36,7 @@ def create_hospital(
         ref_no_patterns=payload.ref_no_patterns,
         is_active=payload.is_active,
     )
-    db.record_audit_log(
+    await db.record_audit_log(
         action="HOSPITAL_CREATE",
         user_id=actor.get("id"),
         username=actor.get("username", ""),
@@ -56,12 +56,12 @@ def create_hospital(
     return HospitalResponse(**created)
 
 
-def update_hospital(
+async def update_hospital(
     hospital_id: int,
     payload: HospitalUpdateRequest,
     actor: dict[str, Any],
 ) -> HospitalResponse:
-    updated = db.update_hospital(
+    updated = await db.update_hospital(
         hospital_id,
         code=payload.code,
         name_th=payload.name_th,
@@ -71,7 +71,7 @@ def update_hospital(
         ref_no_patterns=payload.ref_no_patterns,
         is_active=payload.is_active,
     )
-    db.record_audit_log(
+    await db.record_audit_log(
         action="HOSPITAL_UPDATE",
         user_id=actor.get("id"),
         username=actor.get("username", ""),
@@ -91,9 +91,9 @@ def update_hospital(
     return HospitalResponse(**updated)
 
 
-def delete_hospital(hospital_id: int, actor: dict[str, Any]) -> str:
-    deleted = db.delete_hospital(hospital_id)
-    db.record_audit_log(
+async def delete_hospital(hospital_id: int, actor: dict[str, Any]) -> str:
+    deleted = await db.delete_hospital(hospital_id)
+    await db.record_audit_log(
         action="HOSPITAL_DELETE",
         user_id=actor.get("id"),
         username=actor.get("username", ""),

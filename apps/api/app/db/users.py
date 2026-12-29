@@ -1,27 +1,30 @@
-"""User CRUD, hospital mappings, and password operations."""
+"""User CRUD, hospital mappings, and password operations via SQLAlchemy 2.0 Async."""
+
+from __future__ import annotations
 
 import logging
 import secrets
 from typing import Any
 
-import psycopg
+from sqlalchemy import delete, func, select, text, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.ext.asyncio import AsyncSession
 from werkzeug.security import generate_password_hash
 
 from .. import config
 from ..core.config import get_settings
 from ..core.exceptions import ValidationError
-from .common import (
-    _clean_text,
-)
-from .connection import ensure_db_initialized, get_db_connection
+from .common import _clean_text
+from .engine import ensure_db_initialized, get_session_context, normalize_row
+from .models.master import Hospital, SystemUser, UserHospital
 
 
-def seed_initial_admin(
+async def seed_initial_admin(
     admin_username: str | None = None,
     admin_password: str | None = None,
     dsn: str | None = None,
 ) -> None:
-    """Seeds default Admin from .env if system_users table has no admin."""
+    """Seeds default Admin from settings if system_users table has no admin."""
     config.load_env()
     uname = (admin_username or config.ADMIN_USERNAME).strip().lower()
     pword = (
@@ -30,140 +33,148 @@ def seed_initial_admin(
         else (get_settings().ADMIN_PASSWORD or config.ADMIN_PASSWORD)
     )
 
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT id FROM public.system_users WHERE username = %s", (uname,)
+    async with get_session_context(dsn) as s:
+        existing = (
+            await s.execute(select(SystemUser.id).where(SystemUser.username == uname))
+        ).scalar_one_or_none()
+        if existing is not None:
+            return
+
+        any_admin = (
+            await s.execute(
+                select(SystemUser.id).where(SystemUser.role == "admin").limit(1)
+            )
+        ).scalar_one_or_none()
+        if any_admin is not None:
+            return
+
+        generated_password = False
+        effective_password = pword.strip() if pword else ""
+        if not effective_password:
+            effective_password = secrets.token_urlsafe(12)
+            generated_password = True
+        pwd_hash = generate_password_hash(effective_password)
+        s.add(
+            SystemUser(
+                username=uname,
+                password_hash=pwd_hash,
+                full_name="Administrator (Default)",
+                role="admin",
+                must_change_password=True,
+                is_active=True,
+            )
         )
-        existing = cursor.fetchone()
+        await s.commit()
 
-        if not existing:
-            cursor.execute("SELECT id FROM public.system_users WHERE role = 'admin'")
-            any_admin = cursor.fetchone()
-            if not any_admin:
-                generated_password = False
-                effective_password = pword.strip() if pword else ""
-                if not effective_password:
-                    effective_password = secrets.token_urlsafe(12)
-                    generated_password = True
-                pwd_hash = generate_password_hash(effective_password)
-                cursor.execute(
-                    """
-                    INSERT INTO public.system_users (
-                        username, password_hash, full_name, role,
-                        must_change_password, is_active
-                    )
-                    VALUES (%s, %s, %s, 'admin', TRUE, TRUE)
-                    """,
-                    (uname, pwd_hash, "Administrator (Default)"),
-                )
-                conn.commit()
-                if generated_password:
-                    banner = (
-                        "\n====================================================================\n"
-                        "[AccessOps] Initial administrator account created\n"
-                        f"  Username : {uname}\n"
-                        f"  Password : {effective_password}\n"
-                        "Please log in and change this temporary password immediately.\n"
-                        "===================================================================="
-                    )
-                    logging.getLogger("uvicorn.error").warning(banner)
-                    print(banner, flush=True)
-    finally:
-        conn.close()
+        if generated_password:
+            banner = (
+                "\n====================================================================\n"
+                "[AccessOps] Initial administrator account created\n"
+                f"  Username : {uname}\n"
+                f"  Password : {effective_password}\n"
+                "Please log in and change this temporary password immediately.\n"
+                "===================================================================="
+            )
+            logging.getLogger("uvicorn.error").warning(banner)
+            print(banner, flush=True)
 
 
-def _sync_user_request_assignments_in_tx(
-    cursor: psycopg.Cursor[Any], user_id: int
+async def _sync_user_request_assignments_in_tx(
+    session: AsyncSession, user_id: int
 ) -> None:
-    """
-    Synchronizes 'auto' request_assignees for a user based on their current
-    user_hospitals and active status. Preserves any 'manual' assignments.
-    """
-    cursor.execute(
-        """
-        DELETE FROM public.request_assignees ra
-        WHERE ra.user_id = %s
-          AND ra.assignment_source = 'auto'
-          AND NOT EXISTS (
-              SELECT 1
-              FROM public.request_hospitals rh
-              INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
-              INNER JOIN public.system_users su ON su.id = uh.user_id
-              WHERE rh.request_id = ra.request_id
-                AND uh.user_id = %s
-                AND su.is_active = TRUE
-          )
-        """,
-        (user_id, user_id),
+    """Synchronizes 'auto' request_assignees for a user based on user_hospitals."""
+    await session.execute(
+        text(
+            """
+            DELETE FROM public.request_assignees ra
+            WHERE ra.user_id = :user_id
+              AND ra.assignment_source = 'auto'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM public.request_hospitals rh
+                  INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
+                  INNER JOIN public.system_users su ON su.id = uh.user_id
+                  WHERE rh.request_id = ra.request_id
+                    AND uh.user_id = :user_id
+                    AND su.is_active = TRUE
+              )
+            """
+        ),
+        {"user_id": user_id},
     )
-    cursor.execute(
-        """
-        INSERT INTO public.request_assignees (request_id, user_id, assignment_source)
-        SELECT DISTINCT rh.request_id, %s, 'auto'
-        FROM public.request_hospitals rh
-        INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
-        INNER JOIN public.system_users su ON su.id = uh.user_id
-        WHERE uh.user_id = %s
-          AND su.is_active = TRUE
-        ON CONFLICT (request_id, user_id) DO NOTHING
-        """,
-        (user_id, user_id),
+    await session.execute(
+        text(
+            """
+            INSERT INTO public.request_assignees (request_id, user_id, assignment_source)
+            SELECT DISTINCT rh.request_id, :user_id, 'auto'
+            FROM public.request_hospitals rh
+            INNER JOIN public.user_hospitals uh ON uh.hospital_id = rh.hospital_id
+            INNER JOIN public.system_users su ON su.id = uh.user_id
+            WHERE uh.user_id = :user_id
+              AND su.is_active = TRUE
+            ON CONFLICT (request_id, user_id) DO NOTHING
+            """
+        ),
+        {"user_id": user_id},
     )
 
 
-def _sync_user_hospitals_in_tx(
-    cursor: psycopg.Cursor[Any], user_id: int, hospital_codes: list[str] | None
+async def _sync_user_hospitals_in_tx(
+    session: AsyncSession, user_id: int, hospital_codes: list[str] | None
 ) -> None:
-    """Replaces user_hospitals rows for a user based on hospital codes (e.g. ['PT1', 'PT2'])."""
+    """Replaces user_hospitals rows for a user based on hospital codes."""
     if hospital_codes is None:
         return
     clean_codes = list(
         dict.fromkeys(c.strip().upper() for c in hospital_codes if c and c.strip())
     )
-    cursor.execute("DELETE FROM public.user_hospitals WHERE user_id = %s", (user_id,))
+    await session.execute(delete(UserHospital).where(UserHospital.user_id == user_id))
     if not clean_codes:
         return
-    cursor.execute(
-        """
-        SELECT id, code
-        FROM public.hospitals
-        WHERE UPPER(code) = ANY(%s)
-        """,
-        (clean_codes,),
-    )
-    hospital_rows = cursor.fetchall()
-    if hospital_rows:
-        cursor.executemany(
-            """
-            INSERT INTO public.user_hospitals (user_id, hospital_id)
-            VALUES (%s, %s)
-            ON CONFLICT (user_id, hospital_id) DO NOTHING
-            """,
-            [(user_id, h_row["id"]) for h_row in hospital_rows],
+    hospital_rows = (
+        (
+            await session.execute(
+                select(Hospital.id).where(func.upper(Hospital.code).in_(clean_codes))
+            )
         )
+        .scalars()
+        .all()
+    )
+    if hospital_rows:
+        stmt = (
+            pg_insert(UserHospital)
+            .values([{"user_id": user_id, "hospital_id": hid} for hid in hospital_rows])
+            .on_conflict_do_nothing(index_elements=["user_id", "hospital_id"])
+        )
+        await session.execute(stmt)
 
 
-def _fetch_user_hospitals_map(
-    cursor: psycopg.Cursor[Any], user_ids: list[int]
+async def _fetch_user_hospitals_map(
+    session: AsyncSession, user_ids: list[int]
 ) -> dict[int, list[dict[str, str]]]:
     """Batch-fetches hospital responsibilities for a list of user IDs."""
     if not user_ids:
         return {}
-    cursor.execute(
-        """
-        SELECT uh.user_id, h.code, h.name_th, h.hospital_group
-        FROM public.user_hospitals uh
-        INNER JOIN public.hospitals h ON h.id = uh.hospital_id
-        WHERE uh.user_id = ANY(%s)
-        ORDER BY h.code ASC
-        """,
-        (user_ids,),
+    rows = (
+        (
+            await session.execute(
+                select(
+                    UserHospital.user_id,
+                    Hospital.code,
+                    Hospital.name_th,
+                    Hospital.hospital_group,
+                )
+                .join(Hospital, Hospital.id == UserHospital.hospital_id)
+                .where(UserHospital.user_id.in_(user_ids))
+                .order_by(Hospital.code.asc())
+            )
+        )
+        .mappings()
+        .all()
     )
     result: dict[int, list[dict[str, str]]] = {}
-    for row in cursor.fetchall():
-        result.setdefault(row["user_id"], []).append(
+    for row in rows:
+        result.setdefault(int(row["user_id"]), []).append(
             {
                 "code": row["code"],
                 "name_th": row["name_th"],
@@ -173,7 +184,7 @@ def _fetch_user_hospitals_map(
     return result
 
 
-def create_user(
+async def create_user(
     username: str,
     password: str,
     full_name: str,
@@ -181,9 +192,10 @@ def create_user(
     must_change_password: int | bool = True,
     hospital_codes: list[str] | None = None,
     dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> int:
     """Creates a new system user with hashed password."""
-    ensure_db_initialized(dsn)
+    await ensure_db_initialized(dsn)
     uname = (username or "").strip().lower()
     role = (role or "operator").strip().lower()
 
@@ -194,265 +206,318 @@ def create_user(
     if len(password) < 8:
         raise ValidationError("Password must be at least 8 characters long")
 
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT id FROM public.system_users WHERE username = %s", (uname,)
-        )
-        if cursor.fetchone():
+    async def _run(s: AsyncSession) -> int:
+        exists = (
+            await s.execute(select(SystemUser.id).where(SystemUser.username == uname))
+        ).scalar_one_or_none()
+        if exists is not None:
             raise ValidationError(f"Username '{uname}' already exists")
 
-        pwd_hash = generate_password_hash(password)
-        cursor.execute(
-            """
-            INSERT INTO public.system_users (
-                username, password_hash, full_name, role,
-                must_change_password, is_active
-            )
-            VALUES (%s, %s, %s, %s, %s, TRUE)
-            RETURNING id
-            """,
-            (
-                uname,
-                pwd_hash,
-                _clean_text(full_name),
-                role,
-                bool(must_change_password),
-            ),
+        user = SystemUser(
+            username=uname,
+            password_hash=generate_password_hash(password),
+            full_name=_clean_text(full_name),
+            role=role,
+            must_change_password=bool(must_change_password),
+            is_active=True,
         )
-        row = cursor.fetchone()
-        user_id = row["id"] if row else 0
-        if user_id and hospital_codes is not None:
-            _sync_user_hospitals_in_tx(cursor, user_id, hospital_codes)
-        conn.commit()
+        s.add(user)
+        await s.flush()
+        if hospital_codes is not None:
+            await _sync_user_hospitals_in_tx(s, int(user.id), hospital_codes)
+        return int(user.id)
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        user_id = await _run(s)
+        await s.commit()
         return user_id
-    finally:
-        conn.close()
 
 
-def get_user_by_id(user_id: int, dsn: str | None = None) -> dict[str, Any] | None:
+async def get_user_by_id(
+    user_id: int,
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
+) -> dict[str, Any] | None:
     """Fetches user details by user ID."""
-    ensure_db_initialized(dsn)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT id, username, COALESCE(full_name, '') AS full_name, role,
-                   must_change_password, is_active, created_at, updated_at
-            FROM public.system_users
-            WHERE id = %s
-            """,
-            (user_id,),
+    await ensure_db_initialized(dsn)
+
+    async def _run(s: AsyncSession) -> dict[str, Any] | None:
+        row = (
+            (
+                await s.execute(
+                    select(
+                        SystemUser.id,
+                        SystemUser.username,
+                        func.coalesce(SystemUser.full_name, "").label("full_name"),
+                        SystemUser.role,
+                        SystemUser.must_change_password,
+                        SystemUser.is_active,
+                        SystemUser.created_at,
+                        SystemUser.updated_at,
+                    ).where(SystemUser.id == user_id)
+                )
+            )
+            .mappings()
+            .first()
         )
-        row = cursor.fetchone()
         if not row:
             return None
-        user_dict = dict(row)
-        hosp_map = _fetch_user_hospitals_map(cursor, [user_id])
+        user_dict = normalize_row(row)
+        hosp_map = await _fetch_user_hospitals_map(s, [user_id])
         hospitals = hosp_map.get(user_id, [])
         user_dict["hospitals"] = hospitals
         user_dict["hospital_codes"] = [h["code"] for h in hospitals]
         return user_dict
-    finally:
-        conn.close()
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        return await _run(s)
 
 
-def get_user_by_username(
-    username: str, dsn: str | None = None
+async def get_user_by_username(
+    username: str,
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> dict[str, Any] | None:
     """Fetches user details by username."""
-    ensure_db_initialized(dsn)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT id, username, COALESCE(full_name, '') AS full_name, role,
-                   must_change_password, is_active, created_at, updated_at
-            FROM public.system_users
-            WHERE username = %s
-            """,
-            (username.strip().lower(),),
+    await ensure_db_initialized(dsn)
+
+    async def _run(s: AsyncSession) -> dict[str, Any] | None:
+        row = (
+            (
+                await s.execute(
+                    select(
+                        SystemUser.id,
+                        SystemUser.username,
+                        func.coalesce(SystemUser.full_name, "").label("full_name"),
+                        SystemUser.role,
+                        SystemUser.must_change_password,
+                        SystemUser.is_active,
+                        SystemUser.created_at,
+                        SystemUser.updated_at,
+                    ).where(SystemUser.username == username.strip().lower())
+                )
+            )
+            .mappings()
+            .first()
         )
-        row = cursor.fetchone()
         if not row:
             return None
-        user_dict = dict(row)
-        hosp_map = _fetch_user_hospitals_map(cursor, [user_dict["id"]])
-        hospitals = hosp_map.get(user_dict["id"], [])
+        user_dict = normalize_row(row)
+        hosp_map = await _fetch_user_hospitals_map(s, [int(user_dict["id"])])
+        hospitals = hosp_map.get(int(user_dict["id"]), [])
         user_dict["hospitals"] = hospitals
         user_dict["hospital_codes"] = [h["code"] for h in hospitals]
         return user_dict
-    finally:
-        conn.close()
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        return await _run(s)
 
 
-def get_all_users(dsn: str | None = None) -> list[dict[str, Any]]:
+async def get_all_users(
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
+) -> list[dict[str, Any]]:
     """Returns list of all registered users."""
-    ensure_db_initialized(dsn)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT id, username, COALESCE(full_name, '') AS full_name, role,
-                   must_change_password, is_active, created_at, updated_at
-            FROM public.system_users
-            ORDER BY id ASC
-            """
+    await ensure_db_initialized(dsn)
+
+    async def _run(s: AsyncSession) -> list[dict[str, Any]]:
+        rows = (
+            (
+                await s.execute(
+                    select(
+                        SystemUser.id,
+                        SystemUser.username,
+                        func.coalesce(SystemUser.full_name, "").label("full_name"),
+                        SystemUser.role,
+                        SystemUser.must_change_password,
+                        SystemUser.is_active,
+                        SystemUser.created_at,
+                        SystemUser.updated_at,
+                    ).order_by(SystemUser.id.asc())
+                )
+            )
+            .mappings()
+            .all()
         )
-        users = [dict(r) for r in cursor.fetchall()]
-        hosp_map = _fetch_user_hospitals_map(cursor, [u["id"] for u in users])
+        users = [normalize_row(r) for r in rows]
+        hosp_map = await _fetch_user_hospitals_map(s, [int(u["id"]) for u in users])
         for u in users:
-            hospitals = hosp_map.get(u["id"], [])
+            hospitals = hosp_map.get(int(u["id"]), [])
             u["hospitals"] = hospitals
             u["hospital_codes"] = [h["code"] for h in hospitals]
         return users
-    finally:
-        conn.close()
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        return await _run(s)
 
 
-def update_user_password(
+async def update_user_password(
     user_id: int,
     new_password: str,
     clear_must_change: bool = True,
     dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> bool:
     """Updates password for a user and optionally clears must_change_password flag."""
-    ensure_db_initialized(dsn)
+    await ensure_db_initialized(dsn)
     if len(new_password) < 8:
         raise ValidationError("New password must be at least 8 characters long")
 
     pwd_hash = generate_password_hash(new_password)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            UPDATE public.system_users
-            SET password_hash = %s, must_change_password = %s
-            WHERE id = %s
-            """,
-            (pwd_hash, not clear_must_change, user_id),
-        )
-        affected = cursor.rowcount
-        conn.commit()
-        return affected > 0
-    finally:
-        conn.close()
+    stmt = (
+        update(SystemUser)
+        .where(SystemUser.id == user_id)
+        .values(password_hash=pwd_hash, must_change_password=not clear_must_change)
+    )
+    if session is not None:
+        res = await session.execute(stmt)
+        return int(res.rowcount or 0) > 0
+    async with get_session_context(dsn) as s:
+        res = await s.execute(stmt)
+        await s.commit()
+        return int(res.rowcount or 0) > 0
 
 
-def update_user(
+async def update_user(
     user_id: int,
     full_name: str,
     role: str,
     is_active: int | bool,
     hospital_codes: list[str] | None = None,
     dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> bool:
     """Updates user full name, role, active status, and optional hospital responsibilities."""
-    ensure_db_initialized(dsn)
+    await ensure_db_initialized(dsn)
     role = (role or "operator").strip().lower()
     if role not in ("admin", "operator", "audit"):
         raise ValidationError("Role must be admin, operator, or audit")
 
     active_bool = bool(is_active)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
+
+    async def _run(s: AsyncSession) -> bool:
         if role != "admin" or not active_bool:
-            cursor.execute(
-                "SELECT id FROM public.system_users WHERE role = 'admin' AND is_active = TRUE AND id != %s",
-                (user_id,),
+            other_admins = (
+                (
+                    await s.execute(
+                        select(SystemUser.id).where(
+                            SystemUser.role == "admin",
+                            SystemUser.is_active.is_(True),
+                            SystemUser.id != user_id,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
             )
-            other_admins = cursor.fetchall()
-            cursor.execute(
-                "SELECT role FROM public.system_users WHERE id = %s", (user_id,)
-            )
-            cur = cursor.fetchone()
-            if cur and cur["role"] == "admin" and len(other_admins) == 0:
+            cur_role = (
+                await s.execute(select(SystemUser.role).where(SystemUser.id == user_id))
+            ).scalar_one_or_none()
+            if cur_role == "admin" and len(other_admins) == 0:
                 raise ValidationError(
                     "Cannot demote or deactivate the last Administrator"
                 )
 
-        cursor.execute(
-            """
-            UPDATE public.system_users
-            SET full_name = %s, role = %s, is_active = %s
-            WHERE id = %s
-            """,
-            (_clean_text(full_name), role, active_bool, user_id),
+        res = await s.execute(
+            update(SystemUser)
+            .where(SystemUser.id == user_id)
+            .values(
+                full_name=_clean_text(full_name),
+                role=role,
+                is_active=active_bool,
+            )
         )
-        affected = cursor.rowcount
+        affected = int(res.rowcount or 0)
         if affected > 0:
             if hospital_codes is not None:
-                _sync_user_hospitals_in_tx(cursor, user_id, hospital_codes)
-            _sync_user_request_assignments_in_tx(cursor, user_id)
-        conn.commit()
+                await _sync_user_hospitals_in_tx(s, user_id, hospital_codes)
+            await _sync_user_request_assignments_in_tx(s, user_id)
         return affected > 0
-    finally:
-        conn.close()
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        updated = await _run(s)
+        await s.commit()
+        return updated
 
 
-def reset_user_password(
+async def reset_user_password(
     user_id: int,
     temp_password: str,
     must_change_password: int | bool = True,
     dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> bool:
     """Resets user password and sets must_change_password flag."""
-    ensure_db_initialized(dsn)
+    await ensure_db_initialized(dsn)
     if len(temp_password) < 8:
         raise ValidationError("Temporary password must be at least 8 characters long")
 
     pwd_hash = generate_password_hash(temp_password)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            UPDATE public.system_users
-            SET password_hash = %s, must_change_password = %s
-            WHERE id = %s
-            """,
-            (pwd_hash, bool(must_change_password), user_id),
+    stmt = (
+        update(SystemUser)
+        .where(SystemUser.id == user_id)
+        .values(
+            password_hash=pwd_hash,
+            must_change_password=bool(must_change_password),
         )
-        affected = cursor.rowcount
-        conn.commit()
-        return affected > 0
-    finally:
-        conn.close()
+    )
+    if session is not None:
+        res = await session.execute(stmt)
+        return int(res.rowcount or 0) > 0
+    async with get_session_context(dsn) as s:
+        res = await s.execute(stmt)
+        await s.commit()
+        return int(res.rowcount or 0) > 0
 
 
-def delete_user(user_id: int, dsn: str | None = None) -> bool:
+async def delete_user(
+    user_id: int,
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
+) -> bool:
     """Deletes a user account, preventing deletion of the last admin."""
-    ensure_db_initialized(dsn)
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute("SELECT role FROM public.system_users WHERE id = %s", (user_id,))
-        target = cursor.fetchone()
-        if not target:
+    await ensure_db_initialized(dsn)
+
+    async def _run(s: AsyncSession) -> bool:
+        target_role = (
+            await s.execute(select(SystemUser.role).where(SystemUser.id == user_id))
+        ).scalar_one_or_none()
+        if target_role is None:
             return False
 
-        if target["role"] == "admin":
-            cursor.execute(
-                "SELECT id FROM public.system_users WHERE role = 'admin' AND is_active = TRUE AND id != %s",
-                (user_id,),
+        if target_role == "admin":
+            other_admins = (
+                (
+                    await s.execute(
+                        select(SystemUser.id).where(
+                            SystemUser.role == "admin",
+                            SystemUser.is_active.is_(True),
+                            SystemUser.id != user_id,
+                        )
+                    )
+                )
+                .scalars()
+                .all()
             )
-            if len(cursor.fetchall()) == 0:
+            if len(other_admins) == 0:
                 raise ValidationError("Cannot delete the last Administrator account")
 
-        cursor.execute("DELETE FROM public.system_users WHERE id = %s", (user_id,))
-        affected = cursor.rowcount
-        conn.commit()
-        return affected > 0
-    finally:
-        conn.close()
+        res = await s.execute(delete(SystemUser).where(SystemUser.id == user_id))
+        return int(res.rowcount or 0) > 0
 
-
-# ==============================================================================
-# User Sessions & Refresh Tokens Management
-# ==============================================================================
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        deleted = await _run(s)
+        await s.commit()
+        return deleted

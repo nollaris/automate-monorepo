@@ -10,7 +10,7 @@ from app import database as db
 from app.core.config import Settings, get_settings
 from app.core.error_handlers import register_exception_handlers
 from app.core.urgent_crypto import UrgentCryptoConfigError, validate_urgent_key
-from app.db.connection import close_db_pools
+from app.db.engine import dispose_engines
 from app.routers import (
     auth_router,
     export_router,
@@ -44,10 +44,9 @@ _DEFAULT_CORS_ORIGINS = (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure db tables exist; schedulers run in `app.worker` unless explicitly enabled here
     settings: Settings = app.state.settings
     if settings.RUN_DB_MIGRATIONS:
-        db.init_db()
+        await db.init_db()
     try:
         validate_urgent_key(settings.URGENT_PASSWORD_KEY)
     except UrgentCryptoConfigError as exc:
@@ -58,20 +57,20 @@ async def lifespan(app: FastAPI):
         try:
             from app.queue import sync_queue
 
-            if sync_queue.metrics().get("worker_alive"):
+            if (await sync_queue.metrics()).get("worker_alive"):
                 logging.getLogger(__name__).warning(
                     "ENABLE_INPROCESS_SCHEDULERS=true while a dedicated worker is alive; "
                     "schedulers may run in both processes."
                 )
         except Exception:
             pass
-        auto_sync_scheduler.start()
-        log_cleanup_scheduler.start()
+        await auto_sync_scheduler.start()
+        await log_cleanup_scheduler.start()
     yield
     if settings.ENABLE_INPROCESS_SCHEDULERS:
-        log_cleanup_scheduler.stop()
-        auto_sync_scheduler.stop()
-    close_db_pools()
+        await log_cleanup_scheduler.stop()
+        await auto_sync_scheduler.stop()
+    await dispose_engines()
 
 
 def _resolve_cors_origins(settings: Settings) -> list[str]:
@@ -109,7 +108,7 @@ def _register_health_routes(app: FastAPI) -> None:
 
         queue_info: dict[str, object] | None = None
         try:
-            m = sync_queue.metrics()
+            m = await sync_queue.metrics()
             queue_info = {
                 "waiting": m["waiting"],
                 "active": m["active"],

@@ -96,7 +96,7 @@ def test_write_validated_pdf_stream_checks_magic_size_and_empty(tmp_path: Path):
         )
 
 
-def test_parse_pdf_draft_maps_accounts_hospitals_and_cleans_no_data(
+async def test_parse_pdf_draft_maps_accounts_hospitals_and_cleans_no_data(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ):
     fake_pdf = tmp_path / "draft.pdf"
@@ -143,14 +143,17 @@ def test_parse_pdf_draft_maps_accounts_hospitals_and_cleans_no_data(
         },
     )
 
-    def _fake_match(labels: list[str]) -> list[int]:
+    async def _fake_match(labels: list[str]) -> list[int]:
         matched_calls.append(labels)
         return [1, 2]
 
-    monkeypatch.setattr(urgent_service, "match_hospital_ids_by_labels", _fake_match)
-    monkeypatch.setattr(urgent_service, "_audit", lambda *args, **kwargs: None)
+    async def _fake_audit(*args, **kwargs):
+        return None
 
-    result = urgent_service.parse_pdf_draft(
+    monkeypatch.setattr(urgent_service, "match_hospital_ids_by_labels", _fake_match)
+    monkeypatch.setattr(urgent_service, "_audit", _fake_audit)
+
+    result = await urgent_service.parse_pdf_draft(
         io.BytesIO(b"%PDF-1.7\n"),
         "form.pdf",
         {"id": 1, "username": "admin", "role": "admin"},
@@ -170,7 +173,7 @@ def test_parse_pdf_draft_maps_accounts_hospitals_and_cleans_no_data(
     assert result["account_codes"] == ["AD", "EMAIL"]
 
 
-def test_parse_pdf_draft_treats_all_no_data_as_unparsed(
+async def test_parse_pdf_draft_treats_all_no_data_as_unparsed(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ):
     fake_pdf = tmp_path / "blank.pdf"
@@ -215,9 +218,13 @@ def test_parse_pdf_draft_treats_all_no_data_as_unparsed(
             "VPN (เฉพาะรังสีแพทย์)": "",
         },
     )
-    monkeypatch.setattr(urgent_service, "_audit", lambda *args, **kwargs: None)
 
-    result = urgent_service.parse_pdf_draft(
+    async def _fake_audit(*args, **kwargs):
+        return None
+
+    monkeypatch.setattr(urgent_service, "_audit", _fake_audit)
+
+    result = await urgent_service.parse_pdf_draft(
         io.BytesIO(b"%PDF-1.7\n"),
         "blank.pdf",
         {"id": 1, "username": "admin", "role": "admin"},

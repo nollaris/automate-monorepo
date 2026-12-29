@@ -7,7 +7,7 @@ from ..core.exceptions import NotFoundError
 from ..schemas import AuditLogItem
 
 
-def list_audit_logs(
+async def list_audit_logs(
     *,
     page: int,
     limit: int,
@@ -17,7 +17,7 @@ def list_audit_logs(
     start_date: str | None = None,
     end_date: str | None = None,
 ) -> tuple[list[AuditLogItem], int, int]:
-    raw_logs, total = db.get_audit_logs(
+    raw_logs, total = await db.get_audit_logs(
         page=page,
         limit=limit,
         action=action,
@@ -31,16 +31,18 @@ def list_audit_logs(
     return items, total, total_pages
 
 
-def get_audit_log(log_id: int) -> AuditLogItem:
-    log = db.get_audit_log_by_id(log_id)
+async def get_audit_log(log_id: int) -> AuditLogItem:
+    log = await db.get_audit_log_by_id(log_id)
     if not log:
         raise NotFoundError(f"Audit log not found for ID: {log_id}")
     return AuditLogItem(**log)
 
 
-def clear_audit_logs(*, older_than_days: int | None, actor: dict[str, Any]) -> str:
-    deleted_count = db.clear_audit_logs(older_than_days=older_than_days)
-    db.record_audit_log(
+async def clear_audit_logs(
+    *, older_than_days: int | None, actor: dict[str, Any]
+) -> str:
+    deleted_count = await db.clear_audit_logs(older_than_days=older_than_days)
+    await db.record_audit_log(
         action="DB_CLEAR_LOGS",
         user_id=actor.get("id"),
         username=actor.get("username", ""),

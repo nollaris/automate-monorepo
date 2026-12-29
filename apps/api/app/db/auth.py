@@ -1,197 +1,253 @@
-"""Authentication, sessions, and refresh tokens."""
+"""Authentication, sessions, and refresh tokens via SQLAlchemy 2.0 Async ORM."""
 
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 from werkzeug.security import check_password_hash
 
-from .common import (
-    _clean_text,
-    _coerce_uuid_str,
-)
-from .connection import ensure_db_initialized, get_db_connection
+from .common import _clean_text, _coerce_uuid_str
+from .engine import ensure_db_initialized, get_session_context, normalize_row
+from .models.auth import RefreshToken, UserSession
+from .models.master import SystemUser
 
 
-def authenticate_user(
-    username: str, password: str, dsn: str | None = None
+def _parse_utc_datetime(value: str | datetime) -> datetime:
+    if isinstance(value, datetime):
+        return (
+            value.astimezone(UTC)
+            if value.tzinfo is not None
+            else value.replace(tzinfo=UTC)
+        )
+    dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    return dt.astimezone(UTC) if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
+
+
+async def authenticate_user(
+    username: str,
+    password: str,
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> dict[str, Any] | None:
     """Verifies username and password. Returns user dict or None."""
-    ensure_db_initialized(dsn)
+    await ensure_db_initialized(dsn)
     uname = (username or "").strip().lower()
     if not uname or not password:
         return None
 
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            SELECT id, username, password_hash, full_name, role,
-                   must_change_password, is_active, created_at
-            FROM public.system_users
-            WHERE username = %s
-            """,
-            (uname,),
+    async def _run(s: AsyncSession) -> SystemUser | None:
+        res = await s.execute(select(SystemUser).where(SystemUser.username == uname))
+        return res.scalar_one_or_none()
+
+    if session is not None:
+        user = await _run(session)
+    else:
+        async with get_session_context(dsn) as s:
+            user = await _run(s)
+
+    if not user or not user.is_active:
+        return None
+    if not check_password_hash(user.password_hash, password):
+        return None
+
+    created_at = user.created_at
+    if created_at is not None:
+        dt = (
+            created_at.astimezone(UTC)
+            if created_at.tzinfo is not None
+            else created_at.replace(tzinfo=UTC)
         )
-        row = cursor.fetchone()
-    finally:
-        conn.close()
-
-    if not row or not row["is_active"]:
-        return None
-
-    if not check_password_hash(row["password_hash"], password):
-        return None
+        created_at_val: str | None = dt.isoformat()
+    else:
+        created_at_val = None
 
     return {
-        "id": row["id"],
-        "username": row["username"],
-        "full_name": row["full_name"] or "",
-        "role": row["role"],
-        "must_change_password": bool(row["must_change_password"]),
-        "is_active": bool(row["is_active"]),
-        "created_at": row["created_at"],
+        "id": user.id,
+        "username": user.username,
+        "full_name": user.full_name or "",
+        "role": user.role,
+        "must_change_password": bool(user.must_change_password),
+        "is_active": bool(user.is_active),
+        "created_at": created_at_val,
     }
 
 
-def create_session(
+async def create_session(
     session_id: str,
     user_id: int,
     device_info: str,
-    expires_at: str,
+    expires_at: str | datetime,
     dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> None:
     """Inserts a new session into user_sessions (expires_at interpreted in UTC)."""
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        sid = _coerce_uuid_str(session_id)
-        cursor.execute(
-            """
-            INSERT INTO public.user_sessions (id, user_id, device_info, created_at, expires_at, status)
-            VALUES (
-                %s::uuid,
-                %s,
-                %s,
-                CURRENT_TIMESTAMP,
-                GREATEST((%s::timestamp AT TIME ZONE 'UTC'), CURRENT_TIMESTAMP + INTERVAL '1 minute'),
-                'active'
+    sid = uuid.UUID(_coerce_uuid_str(session_id))
+    exp_dt = _parse_utc_datetime(expires_at)
+    min_exp = datetime.now(UTC) + timedelta(minutes=1)
+    safe_exp = max(exp_dt, min_exp)
+
+    async def _run(s: AsyncSession) -> None:
+        s.add(
+            UserSession(
+                id=sid,
+                user_id=user_id,
+                device_info=_clean_text(device_info),
+                status="active",
+                expires_at=safe_exp,
             )
-            """,
-            (sid, user_id, _clean_text(device_info), expires_at),
         )
-        conn.commit()
-    finally:
-        conn.close()
+        await s.flush()
+
+    if session is not None:
+        await _run(session)
+        return
+    async with get_session_context(dsn) as s:
+        await _run(s)
+        await s.commit()
 
 
-def get_session(session_id: str, dsn: str | None = None) -> dict[str, Any] | None:
+async def get_session(
+    session_id: str,
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
+) -> dict[str, Any] | None:
     """Fetches a session by UUID session ID."""
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        sid = _coerce_uuid_str(session_id)
-        cursor.execute("SELECT * FROM public.user_sessions WHERE id = %s::uuid", (sid,))
-        row = cursor.fetchone()
-        return dict(row) if row else None
-    finally:
-        conn.close()
+    sid = uuid.UUID(_coerce_uuid_str(session_id))
+
+    async def _run(s: AsyncSession) -> dict[str, Any] | None:
+        res = await s.execute(
+            select(
+                UserSession.id,
+                UserSession.user_id,
+                UserSession.device_info,
+                UserSession.status,
+                UserSession.created_at,
+                UserSession.expires_at,
+                UserSession.revoked_at,
+            ).where(UserSession.id == sid)
+        )
+        row = res.mappings().first()
+        return normalize_row(row) if row else None
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        return await _run(s)
 
 
-def revoke_session(session_id: str, dsn: str | None = None) -> bool:
+async def revoke_session(
+    session_id: str,
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
+) -> bool:
     """Revokes a session and all its active refresh tokens."""
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        sid = _coerce_uuid_str(session_id)
-        cursor.execute(
-            """
-            UPDATE public.user_sessions
-            SET status = 'revoked', revoked_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid AND status = 'active'
-            """,
-            (sid,),
+    sid = uuid.UUID(_coerce_uuid_str(session_id))
+
+    async def _run(s: AsyncSession) -> bool:
+        res = await s.execute(
+            update(UserSession)
+            .where(UserSession.id == sid, UserSession.status == "active")
+            .values(status="revoked", revoked_at=func.current_timestamp())
         )
-        affected = cursor.rowcount
-        cursor.execute(
-            """
-            UPDATE public.refresh_tokens
-            SET revoked_at = CURRENT_TIMESTAMP
-            WHERE session_id = %s::uuid AND revoked_at IS NULL
-            """,
-            (sid,),
+        affected = int(res.rowcount or 0)
+        await s.execute(
+            update(RefreshToken)
+            .where(RefreshToken.session_id == sid, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=func.current_timestamp())
         )
-        conn.commit()
         return affected > 0
-    finally:
-        conn.close()
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        revoked = await _run(s)
+        await s.commit()
+        return revoked
 
 
-def save_refresh_token(
+async def save_refresh_token(
     session_id: str,
     token_hash: str,
-    expires_at: str,
+    expires_at: str | datetime,
     dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> int:
     """Inserts a new refresh token record."""
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        sid = _coerce_uuid_str(session_id)
-        cursor.execute(
-            """
-            INSERT INTO public.refresh_tokens (session_id, token_hash, expires_at)
-            VALUES (%s::uuid, %s, (%s::timestamp AT TIME ZONE 'UTC'))
-            RETURNING id
-            """,
-            (sid, token_hash.lower(), expires_at),
+    sid = uuid.UUID(_coerce_uuid_str(session_id))
+    exp_dt = _parse_utc_datetime(expires_at)
+
+    async def _run(s: AsyncSession) -> int:
+        rt = RefreshToken(
+            session_id=sid,
+            token_hash=token_hash.lower(),
+            expires_at=exp_dt,
         )
-        row = cursor.fetchone()
-        new_id = row["id"] if row else 0
-        conn.commit()
+        s.add(rt)
+        await s.flush()
+        return int(rt.id)
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        new_id = await _run(s)
+        await s.commit()
         return new_id
-    finally:
-        conn.close()
 
 
-def get_refresh_token(token_hash: str, dsn: str | None = None) -> dict[str, Any] | None:
+async def get_refresh_token(
+    token_hash: str,
+    dsn: str | None = None,
+    session: AsyncSession | None = None,
+) -> dict[str, Any] | None:
     """Fetches a refresh token by its SHA-256 hash."""
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            "SELECT * FROM public.refresh_tokens WHERE token_hash = %s",
-            (token_hash.lower(),),
+
+    async def _run(s: AsyncSession) -> dict[str, Any] | None:
+        res = await s.execute(
+            select(
+                RefreshToken.id,
+                RefreshToken.session_id,
+                RefreshToken.token_hash,
+                RefreshToken.created_at,
+                RefreshToken.expires_at,
+                RefreshToken.revoked_at,
+                RefreshToken.replaced_by_token_id,
+            ).where(RefreshToken.token_hash == token_hash.lower())
         )
-        row = cursor.fetchone()
-        return dict(row) if row else None
-    finally:
-        conn.close()
+        row = res.mappings().first()
+        return normalize_row(row) if row else None
+
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        return await _run(s)
 
 
-def revoke_refresh_token(
+async def revoke_refresh_token(
     token_id: int,
     replaced_by_token_id: int | None = None,
     dsn: str | None = None,
+    session: AsyncSession | None = None,
 ) -> bool:
     """Marks a refresh token as revoked, optionally linking to its replacement token."""
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            UPDATE public.refresh_tokens
-            SET revoked_at = CURRENT_TIMESTAMP, replaced_by_token_id = %s
-            WHERE id = %s
-            """,
-            (replaced_by_token_id, token_id),
+
+    async def _run(s: AsyncSession) -> bool:
+        res = await s.execute(
+            update(RefreshToken)
+            .where(RefreshToken.id == token_id)
+            .values(
+                revoked_at=func.current_timestamp(),
+                replaced_by_token_id=replaced_by_token_id,
+            )
         )
-        affected = cursor.rowcount
-        conn.commit()
-        return affected > 0
-    finally:
-        conn.close()
+        return int(res.rowcount or 0) > 0
 
-
-# ----------------------------------------------------------------------
-# Audit Logs (JSONB details)
-# ----------------------------------------------------------------------
+    if session is not None:
+        return await _run(session)
+    async with get_session_context(dsn) as s:
+        revoked = await _run(s)
+        await s.commit()
+        return revoked

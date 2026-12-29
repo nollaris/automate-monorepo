@@ -19,10 +19,7 @@ MAX_UPLOAD_FILE_BYTES = 20 * 1024 * 1024  # 20 MB per PDF
 def _write_validated_pdf(
     stream: BinaryIO, raw_filename: str | None, tmpdir_path: Path, index: int
 ) -> tuple[Path | None, str, str | None]:
-    """
-    Validates extension, path containment, PDF magic bytes, and size limit.
-    Returns (saved_path, display_filename, error_message).
-    """
+    """Validates extension, path containment, PDF magic bytes, and size limit."""
     safe_name = sanitize_pdf_filename(raw_filename)
     resolved_dir = tmpdir_path.resolve()
     saved_path = (resolved_dir / f"{index}_{safe_name}").resolve()
@@ -42,7 +39,7 @@ def _write_validated_pdf(
     return saved_path, safe_name, None
 
 
-def process_pdf_uploads(
+async def process_pdf_uploads(
     files: Sequence[tuple[BinaryIO, str | None]],
     *,
     actor: dict[str, Any],
@@ -95,10 +92,10 @@ def process_pdf_uploads(
             msg += ": " + "; ".join(errors)
         raise ValidationError(msg)
 
-    saved_count = db.save_or_update_batch(parsed_records)
-    all_records = db.get_all_records()
+    saved_count = await db.save_or_update_batch(parsed_records)
+    all_records = await db.get_all_records()
 
-    db.record_audit_log(
+    await db.record_audit_log(
         action="REQUEST_UPLOAD_PDF",
         user_id=actor.get("id"),
         username=actor.get("username", ""),

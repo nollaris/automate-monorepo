@@ -30,22 +30,36 @@ def _insert_portal_request(
     req_type: str = "ขอ Username",
     status: str = "pending",
 ) -> int:
-    conn = db.get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute(
-            """
-            INSERT INTO public.user_requests (ref_no, req_type, name_th, employee_id, status)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id
-            """,
-            (ref_no, req_type, name_th, employee_id, status),
-        )
-        req_id = int(cursor.fetchone()["id"])
-        conn.commit()
-        return req_id
-    finally:
-        conn.close()
+    import asyncio
+
+    from sqlalchemy import text
+
+    async def _do_insert() -> int:
+        try:
+            async with db.get_session_context(dsn) as session:
+                res = await session.execute(
+                    text(
+                        """
+                        INSERT INTO public.user_requests (ref_no, req_type, name_th, employee_id, status)
+                        VALUES (:ref_no, :req_type, :name_th, :employee_id, :status)
+                        RETURNING id
+                        """
+                    ),
+                    {
+                        "ref_no": ref_no,
+                        "req_type": req_type,
+                        "name_th": name_th,
+                        "employee_id": employee_id,
+                        "status": status,
+                    },
+                )
+                req_id = int(res.scalar_one())
+                await session.commit()
+                return req_id
+        finally:
+            await db.dispose_engines(dsn)
+
+    return asyncio.run(_do_insert())
 
 
 def test_create_get_update_urgent_with_request_id(isolated_postgres_db):

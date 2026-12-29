@@ -1,10 +1,4 @@
-"""
-Background sync jobs facade backed by the PostgreSQL durable queue (`app.queue.sync_queue`).
-
-The browser never holds a long-lived connection: it enqueues a job (returns 202)
-and polls its state from PostgreSQL. A dedicated worker process (`python -m app.worker`)
-claims and executes one job at a time.
-"""
+"""Background sync jobs facade backed by the PostgreSQL durable queue."""
 
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -94,17 +88,19 @@ class SyncJob:
 
 
 class SyncJobManager:
-    """Stateless facade over `app.queue.sync_queue`."""
+    """Stateless async facade over `app.queue.sync_queue`."""
 
-    def get(self, job_id: str, *, log_offset: int | None = None) -> SyncJob | None:
-        data = sync_queue.get(job_id, log_offset=log_offset)
+    async def get(
+        self, job_id: str, *, log_offset: int | None = None
+    ) -> SyncJob | None:
+        data = await sync_queue.get(job_id, log_offset=log_offset)
         return SyncJob.from_dict(data) if data else None
 
-    def current(self) -> SyncJob | None:
-        data = sync_queue.current()
+    async def current(self) -> SyncJob | None:
+        data = await sync_queue.current()
         return SyncJob.from_dict(data) if data else None
 
-    def start(
+    async def start(
         self,
         scope: str,
         username: str | None = None,
@@ -112,7 +108,7 @@ class SyncJobManager:
         source: str = "manual",
         triggered_by: str = "",
     ) -> SyncJob:
-        data = sync_queue.enqueue(
+        data = await sync_queue.enqueue(
             scope=scope,
             source=source,
             triggered_by=triggered_by,
@@ -121,12 +117,12 @@ class SyncJobManager:
         )
         return SyncJob.from_dict(data)
 
-    def cancel(self, job_id: str | None = None) -> SyncJob | None:
-        data = sync_queue.request_cancel(job_id)
+    async def cancel(self, job_id: str | None = None) -> SyncJob | None:
+        data = await sync_queue.request_cancel(job_id)
         return SyncJob.from_dict(data) if data else None
 
-    def metrics(self) -> dict[str, Any]:
-        return sync_queue.metrics()
+    async def metrics(self) -> dict[str, Any]:
+        return await sync_queue.metrics()
 
 
 job_manager = SyncJobManager()

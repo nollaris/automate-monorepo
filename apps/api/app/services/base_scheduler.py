@@ -1,12 +1,13 @@
-"""Reusable base class for periodic background schedulers."""
+"""Reusable base class for asyncio-native periodic background schedulers."""
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
-import threading
 from datetime import UTC, datetime
 
-from ..db.connection import notify_settings_updated
+from ..db.engine import notify_settings_updated
 
 logger = logging.getLogger(__name__)
 
@@ -29,63 +30,66 @@ def elapsed_seconds_since(raw_value: object) -> float | None:
 
 
 class BasePeriodicScheduler:
-    """Manages daemon thread lifecycle, local wake, and Postgres NOTIFY for a scheduler."""
+    """Manages asyncio task lifecycle, local wake, and Postgres NOTIFY for a scheduler."""
 
     thread_name: str
     notify_payload: str
 
     def __init__(self) -> None:
-        self._stop_event = threading.Event()
-        self._wake_event = threading.Event()
-        self._thread: threading.Thread | None = None
-        self._lock = threading.Lock()
+        self._stop_event: asyncio.Event | None = None
+        self._wake_event: asyncio.Event | None = None
+        self._task: asyncio.Task[None] | None = None
 
     def _get_poll_seconds(self) -> float:
         raise NotImplementedError
 
-    def tick(self) -> bool:
+    async def tick(self) -> bool:
         raise NotImplementedError
 
-    def start(self) -> None:
-        with self._lock:
-            if self._thread is not None and self._thread.is_alive():
-                return
-            self._stop_event.clear()
-            self._wake_event.clear()
-            self._thread = threading.Thread(
-                target=self._run_loop,
-                daemon=True,
-                name=self.thread_name,
-            )
-            self._thread.start()
+    async def start(self) -> None:
+        if self._task is not None and not self._task.done():
+            return
+        self._stop_event = asyncio.Event()
+        self._wake_event = asyncio.Event()
+        self._task = asyncio.create_task(self._run_loop(), name=self.thread_name)
 
-    def stop(self) -> None:
-        self._stop_event.set()
-        self._wake_event.set()
-        with self._lock:
-            thread = self._thread
-            self._thread = None
-        if thread is not None and thread.is_alive():
-            thread.join(timeout=3.0)
+    async def stop(self) -> None:
+        if self._stop_event is not None:
+            self._stop_event.set()
+        if self._wake_event is not None:
+            self._wake_event.set()
+        task = self._task
+        self._task = None
+        if task is not None and not task.done():
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
 
     def wake_local(self) -> None:
-        """Wakes the local scheduler thread without emitting a DB notification."""
-        self._wake_event.set()
+        """Wakes the local scheduler task without emitting a DB notification."""
+        if self._wake_event is not None:
+            self._wake_event.set()
 
-    def notify(self) -> None:
+    async def notify(self) -> None:
         """Wakes local and worker-process schedulers after settings are updated."""
-        self._wake_event.set()
+        self.wake_local()
         try:
-            notify_settings_updated(self.notify_payload)
+            await notify_settings_updated(self.notify_payload)
         except Exception:
             logger.debug("Best-effort NOTIFY settings_updated failed", exc_info=True)
 
-    def _run_loop(self) -> None:
+    async def _run_loop(self) -> None:
         poll_seconds = self._get_poll_seconds()
+        assert self._stop_event is not None and self._wake_event is not None
         while not self._stop_event.is_set():
             try:
-                self.tick()
+                await self.tick()
+            except asyncio.CancelledError:
+                raise
             except Exception:
                 logger.exception("%s tick failed", self.__class__.__name__)
-            self._wake_event.wait(timeout=poll_seconds)
+            try:
+                await asyncio.wait_for(self._wake_event.wait(), timeout=poll_seconds)
+            except TimeoutError:
+                pass
             self._wake_event.clear()

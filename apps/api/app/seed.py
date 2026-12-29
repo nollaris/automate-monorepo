@@ -1,20 +1,26 @@
 """
-Database Seeding Script for Automate.
+Database Seeding Script for Automate (SQLAlchemy 2.0 Async + asyncpg).
 Initializes PostgreSQL database schema, seeds default RBAC users, and optionally creates sample mock data.
 
 Usage:
   python -m app.seed [--db DSN] [--sample-data] [--reset] [-y] [--admin-only]
 """
 
+from __future__ import annotations
+
 import argparse
+import asyncio
 import sys
 from typing import Any
+
+from sqlalchemy import text
 
 from .config import DATABASE_URL
 from .database import (
     _mask_dsn,
     create_user,
-    get_db_connection,
+    dispose_engines,
+    get_session_context,
     get_user_by_username,
     init_db,
     save_or_update_record,
@@ -181,50 +187,56 @@ SAMPLE_REQUESTS: list[dict[str, Any]] = [
     },
 ]
 
+_DROP_TABLES = (
+    "urgent_match_links",
+    "urgent_request_assignees",
+    "urgent_request_accounts",
+    "urgent_request_hospitals",
+    "urgent_requests",
+    "log_retention_settings",
+    "auto_sync_settings",
+    "sync_job_logs",
+    "request_status_history",
+    "request_audit_trails",
+    "request_assignees",
+    "request_hospitals",
+    "request_accounts",
+    "user_hospitals",
+    "refresh_tokens",
+    "user_sessions",
+    "audit_logs",
+    "sync_history",
+    "user_requests",
+    "system_users",
+    "hospitals",
+    "account_types",
+)
 
-def reset_database(dsn: str | None = None) -> None:
-    """Drops all tables and re-initializes an empty schema."""
+
+async def reset_database(dsn: str | None = None) -> None:
+    """Drops all tables cleanly."""
     target_dsn = dsn or DATABASE_URL
-    conn = get_db_connection(target_dsn)
-    try:
-        cursor = conn.cursor()
-        cursor.execute("DROP TABLE IF EXISTS auto_sync_settings CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS request_status_history CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS request_audit_trails CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS request_assignees CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS request_hospitals CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS request_accounts CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS user_hospitals CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS refresh_tokens CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS user_sessions CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS audit_logs CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS sync_history CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS user_requests CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS system_users CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS hospitals CASCADE")
-        cursor.execute("DROP TABLE IF EXISTS account_types CASCADE")
-        conn.commit()
-    finally:
-        conn.close()
+    async with get_session_context(target_dsn) as s:
+        for table in _DROP_TABLES:
+            await s.execute(text(f"DROP TABLE IF EXISTS public.{table} CASCADE"))
+        await s.commit()
 
 
-def seed_default_users(dsn: str | None = None, quiet: bool = False) -> dict[str, int]:
-    """
-    Seeds default system users (operator and audit).
-    Admin is seeded automatically by database.init_db().
-    Returns dict with counts of created and skipped users.
-    """
+async def seed_default_users(
+    dsn: str | None = None, quiet: bool = False
+) -> dict[str, int]:
+    """Seeds default system users (operator and audit)."""
     created = 0
     skipped = 0
 
     for u in DEFAULT_USERS:
-        existing = get_user_by_username(u["username"], dsn=dsn)
+        existing = await get_user_by_username(u["username"], dsn=dsn)
         if existing:
             skipped += 1
             if not quiet:
                 print(f"  - User '{u['username']}' already exists (skipped).")
         else:
-            create_user(
+            await create_user(
                 username=u["username"],
                 password=u["password"],
                 full_name=u["full_name"],
@@ -239,32 +251,28 @@ def seed_default_users(dsn: str | None = None, quiet: bool = False) -> dict[str,
     return {"created": created, "skipped": skipped}
 
 
-def seed_sample_requests(dsn: str | None = None, quiet: bool = False) -> dict[str, int]:
-    """
-    Seeds sample hospital requests and associated credentials accounts.
-    Returns counts of saved requests and accounts.
-    """
+async def seed_sample_requests(
+    dsn: str | None = None, quiet: bool = False
+) -> dict[str, int]:
+    """Seeds sample hospital requests and updates statuses."""
     requests_count = 0
     accounts_count = 0
 
     for item in SAMPLE_REQUESTS:
-        save_or_update_record(item, dsn=dsn)
+        await save_or_update_record(item, dsn=dsn)
         requests_count += 1
 
-    # Update status in a separate transaction after all records are saved
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
+    async with get_session_context(dsn) as s:
         for item in SAMPLE_REQUESTS:
             status = item.get("status")
             if status and status != "pending":
-                cursor.execute(
-                    "UPDATE user_requests SET status = %s WHERE ref_no = %s",
-                    (status, item["Ref No"]),
+                await s.execute(
+                    text(
+                        "UPDATE public.user_requests SET status = :status WHERE ref_no = :ref_no"
+                    ),
+                    {"status": status, "ref_no": item["Ref No"]},
                 )
-        conn.commit()
-    finally:
-        conn.close()
+        await s.commit()
 
     if not quiet:
         print(f"  + Seeded {requests_count} sample user request(s).")
@@ -273,16 +281,14 @@ def seed_sample_requests(dsn: str | None = None, quiet: bool = False) -> dict[st
     return {"requests": requests_count, "accounts": accounts_count}
 
 
-def seed_database(
+async def seed_database(
     dsn: str | None = None,
     reset: bool = False,
     sample_data: bool = False,
     admin_only: bool = False,
     quiet: bool = False,
 ) -> dict[str, Any]:
-    """
-    Main orchestration function to initialize schema and seed data.
-    """
+    """Main orchestration coroutine to initialize schema and seed data."""
     target_dsn = dsn or DATABASE_URL
 
     if not quiet:
@@ -291,12 +297,11 @@ def seed_database(
     if reset:
         if not quiet:
             print("[SEED] Resetting existing tables...")
-        reset_database(target_dsn)
+        await reset_database(target_dsn)
 
-    # Initialize schema and default admin
     if not quiet:
         print("[SEED] Initializing schema and admin account...")
-    init_db(target_dsn)
+    await init_db(target_dsn)
 
     results = {
         "db_dsn": _mask_dsn(target_dsn),
@@ -305,22 +310,33 @@ def seed_database(
         "samples": {"requests": 0, "accounts": 0},
     }
 
-    # Seed operator and audit if not admin-only
     if not admin_only:
         if not quiet:
             print("[SEED] Seeding default RBAC users...")
-        results["users"] = seed_default_users(target_dsn, quiet=quiet)
+        results["users"] = await seed_default_users(target_dsn, quiet=quiet)
 
-    # Seed sample requests if requested
     if sample_data:
         if not quiet:
             print("[SEED] Seeding sample request forms and accounts...")
-        results["samples"] = seed_sample_requests(target_dsn, quiet=quiet)
+        results["samples"] = await seed_sample_requests(target_dsn, quiet=quiet)
 
     if not quiet:
         print("[SEED] Database seeding completed successfully!")
 
     return results
+
+
+async def _run_cli(args: argparse.Namespace) -> None:
+    try:
+        await seed_database(
+            dsn=args.db,
+            reset=args.reset,
+            sample_data=args.sample_data,
+            admin_only=args.admin_only,
+            quiet=args.quiet,
+        )
+    finally:
+        await dispose_engines()
 
 
 def main() -> None:
@@ -360,7 +376,6 @@ def main() -> None:
     )
 
     args = parser.parse_args()
-
     target_db = args.db or DATABASE_URL
 
     if args.reset and not args.yes:
@@ -372,13 +387,7 @@ def main() -> None:
             sys.exit(0)
 
     try:
-        seed_database(
-            dsn=args.db,
-            reset=args.reset,
-            sample_data=args.sample_data,
-            admin_only=args.admin_only,
-            quiet=args.quiet,
-        )
+        asyncio.run(_run_cli(args))
     except Exception as e:
         print(f"[ERROR] Failed to seed database: {e}", file=sys.stderr)
         sys.exit(1)

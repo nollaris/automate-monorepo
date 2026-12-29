@@ -150,10 +150,12 @@ def test_auto_sync_settings_crud_and_scheduler_tick(client: TestClient):
         mock_trigger.assert_called_once()
 
 
-def test_log_retention_settings_limits_cleanup_and_scheduler(client: TestClient):
+async def test_log_retention_settings_limits_cleanup_and_scheduler(client: TestClient):
     from datetime import UTC, datetime, timedelta
 
-    from app.database import create_session, get_db_connection, record_audit_log
+    from sqlalchemy import text
+
+    from app.database import create_session, get_session_context, record_audit_log
     from app.services.log_cleanup_scheduler import LogCleanupScheduler
 
     token = get_auth_token(client)
@@ -211,39 +213,37 @@ def test_log_retention_settings_limits_cleanup_and_scheduler(client: TestClient)
 
     # 4. Seed old audit logs (>30d), excess audit logs (>100), and old expired session
     for i in range(105):
-        record_audit_log(action="TEST_LOG", username="testadmin", details={"idx": i})
+        await record_audit_log(
+            action="TEST_LOG", username="testadmin", details={"idx": i}
+        )
 
-    conn = get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT id FROM public.system_users WHERE username = 'testadmin'")
-        uid = cur.fetchone()["id"]
-    finally:
-        conn.close()
+    async with get_session_context() as session:
+        uid = (
+            await session.execute(
+                text("SELECT id FROM public.system_users WHERE username = 'testadmin'")
+            )
+        ).scalar_one()
 
     old_exp = (datetime.now(UTC) - timedelta(days=15)).strftime("%Y-%m-%d %H:%M:%S")
-    create_session(
+    await create_session(
         session_id="11111111-1111-1111-1111-111111111111",
         user_id=uid,
         device_info="old-test-device",
         expires_at=old_exp,
     )
-    # Force session revoked_at & expires_at to 15 days ago in DB
-    conn = get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute(
-            """
-            UPDATE public.user_sessions
-            SET status = 'revoked',
-                revoked_at = NOW() - INTERVAL '15 days',
-                expires_at = NOW() - INTERVAL '15 days'
-            WHERE id = '11111111-1111-1111-1111-111111111111'::uuid
-            """
+    async with get_session_context() as session:
+        await session.execute(
+            text(
+                """
+                UPDATE public.user_sessions
+                SET status = 'revoked',
+                    revoked_at = NOW() - INTERVAL '15 days',
+                    expires_at = NOW() - INTERVAL '15 days'
+                WHERE id = '11111111-1111-1111-1111-111111111111'::uuid
+                """
+            )
         )
-        conn.commit()
-    finally:
-        conn.close()
+        await session.commit()
 
     # 5. Manual cleanup run prunes excess audit logs and old revoked session
     res_run = client.post("/api/v1/settings/log-retention/run", headers=headers)
@@ -252,19 +252,20 @@ def test_log_retention_settings_limits_cleanup_and_scheduler(client: TestClient)
     assert summary["audit_deleted"] >= 5
     assert summary["sessions_deleted"] >= 1
 
-    # Verify audit_logs count is capped at <= 101 (100 kept + 1 DB_LOG_RETENTION_CLEANUP log)
-    conn = get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute("SELECT COUNT(*) AS cnt FROM public.audit_logs")
-        assert cur.fetchone()["cnt"] <= 101
-        cur.execute(
-            "SELECT 1 FROM public.user_sessions WHERE id = '11111111-1111-1111-1111-111111111111'::uuid"
-        )
-        assert cur.fetchone() is None
-    finally:
-        conn.close()
+    async with get_session_context() as session:
+        cnt = (
+            await session.execute(text("SELECT COUNT(*) FROM public.audit_logs"))
+        ).scalar_one()
+        assert cnt <= 101
+        sess = (
+            await session.execute(
+                text(
+                    "SELECT 1 FROM public.user_sessions WHERE id = '11111111-1111-1111-1111-111111111111'::uuid"
+                )
+            )
+        ).first()
+        assert sess is None
 
     # 6. Scheduler tick respects clear_interval_hours (should skip immediately after run)
     scheduler = LogCleanupScheduler()
-    assert scheduler.tick() is False
+    assert await scheduler.tick() is False

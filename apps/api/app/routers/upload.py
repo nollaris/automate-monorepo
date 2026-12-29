@@ -22,12 +22,12 @@ router = APIRouter(prefix="/api/v1/uploads", tags=["uploads"])
     response_model=ApiResponse[UploadResultData],
     dependencies=[Depends(upload_rate_limit)],
 )
-def upload_pdf(
+async def upload_pdf(
     pdf_files: list[UploadFile] = File(...),
     user: dict[str, Any] = Depends(require_role("admin", "operator")),
 ):
     try:
-        upload_data = upload_service.process_pdf_uploads(
+        upload_data = await upload_service.process_pdf_uploads(
             [(f.file, f.filename) for f in pdf_files],
             actor=user,
         )

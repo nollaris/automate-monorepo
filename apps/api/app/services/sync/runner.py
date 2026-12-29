@@ -52,12 +52,20 @@ class AutomateSyncService:
         username: str | None = None,
         password: str | None = None,
         hospital_scope: str = "all",
+        loop: asyncio.AbstractEventLoop | None = None,
     ):
         self.username = username
         self.password = password
         self.hospital_scope = "all"
         self.session = AutomateSession(username=self.username, password=self.password)
         self._cancel_event = threading.Event()
+        self._loop = loop
+
+    def _run_db(self, coro: Any) -> Any:
+        """Executes an async DB coroutine on the owning event loop (or a fresh loop)."""
+        if self._loop is not None and self._loop.is_running():
+            return asyncio.run_coroutine_threadsafe(coro, self._loop).result()
+        return asyncio.run(coro)
 
     def cancel(self) -> None:
         """Signals the sync worker to stop immediately and closes the session."""
@@ -167,7 +175,7 @@ class AutomateSyncService:
             )
             return 0, 0, reason
 
-        open_cases = get_open_requests()
+        open_cases = self._run_db(get_open_requests())
         kept_open_count = 0
         missing_ids: list[int] = []
         for case in open_cases:
@@ -178,10 +186,12 @@ class AutomateSyncService:
 
         auto_closed_count = 0
         if missing_ids:
-            auto_closed_count = mark_requests_auto_closed(
-                missing_ids,
-                reason="ปิดเคสอัตโนมัติ",
-                note="ปิดเคสอัตโนมัติ",
+            auto_closed_count = self._run_db(
+                mark_requests_auto_closed(
+                    missing_ids,
+                    reason="ปิดเคสอัตโนมัติ",
+                    note="ปิดเคสอัตโนมัติ",
+                )
             )
             logger.info(
                 "Auto-closed %d pending request(s) missing from sync source (kept %d open)",
@@ -312,7 +322,9 @@ class AutomateSyncService:
         if parsed_ref_no:
             source_ref_nos.add(parsed_ref_no)
             if parsed_ref_no not in existing_statuses:
-                fetched = get_existing_request_statuses_by_ref_nos([parsed_ref_no])
+                fetched = self._run_db(
+                    get_existing_request_statuses_by_ref_nos([parsed_ref_no])
+                )
                 existing_statuses.update(fetched)
             existing_status = existing_statuses.get(parsed_ref_no)
             if existing_status == "completed":
@@ -346,12 +358,12 @@ class AutomateSyncService:
             record["โรงพยาบาล"] = hosp_name
         record["hospital"] = record.get("โรงพยาบาล") or hosp_name
 
-        saved = save_or_update_batch([record])
+        saved = self._run_db(save_or_update_batch([record]))
         if parsed_ref_no and not is_existing_open:
             existing_statuses[parsed_ref_no] = "pending"
         if parsed_ref_no and audit_trails:
             try:
-                save_request_audit_trails(parsed_ref_no, audit_trails)
+                self._run_db(save_request_audit_trails(parsed_ref_no, audit_trails))
             except Exception as ate:
                 logger.warning(
                     "Could not save audit trails for %s: %s",
@@ -597,7 +609,9 @@ class AutomateSyncService:
                     ]
                     if page_refs:
                         existing_statuses.update(
-                            get_existing_request_statuses_by_ref_nos(page_refs)
+                            self._run_db(
+                                get_existing_request_statuses_by_ref_nos(page_refs)
+                            )
                         )
 
                     for row in rows:
@@ -853,8 +867,14 @@ class AutomateSyncService:
             self.session.close()
             q.put(None)
 
-    def run_sync_events(self, event_queue: queue.Queue[dict[str, Any] | None]) -> None:
+    def run_sync_events(
+        self,
+        event_queue: queue.Queue[dict[str, Any] | None],
+        loop: asyncio.AbstractEventLoop | None = None,
+    ) -> None:
         """Public synchronous entry point that publishes progress events to a queue."""
+        if loop is not None:
+            self._loop = loop
         self._run_sync_worker(event_queue)
 
     async def run_sync_stream(self) -> AsyncGenerator[dict[str, Any], None]:
@@ -862,10 +882,11 @@ class AutomateSyncService:
         Asynchronous generator that runs the sync worker in a dedicated thread,
         streaming SSE events back to the async loop without blocking.
         """
+        self._loop = asyncio.get_running_loop()
         q: queue.Queue[dict[str, Any] | None] = queue.Queue(maxsize=512)
         worker_thread = threading.Thread(
             target=self.run_sync_events,
-            args=(q,),
+            args=(q, self._loop),
             daemon=True,
         )
         worker_thread.start()

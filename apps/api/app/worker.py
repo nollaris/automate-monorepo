@@ -1,6 +1,9 @@
-"""Dedicated PostgreSQL-backed background worker for portal synchronization."""
+"""Dedicated PostgreSQL-backed async background worker for portal synchronization."""
+
+from __future__ import annotations
 
 import argparse
+import asyncio
 import logging
 import os
 import queue
@@ -10,11 +13,12 @@ import threading
 import time
 from typing import Any
 
-import psycopg
+import asyncpg
+from sqlalchemy import text
 
 from . import config
 from . import database as db
-from .db.connection import close_db_pools, get_db_connection
+from .db.engine import dispose_engines, get_async_engine, to_asyncpg_url
 from .db.security import decrypt_portal_password
 from .queue import sync_queue
 from .services.auto_sync_scheduler import auto_sync_scheduler
@@ -25,7 +29,7 @@ from .services.urgent_match_service import run_post_sync_matching
 logger = logging.getLogger(__name__)
 
 
-def _record_sync_audit_best_effort(
+async def _record_sync_audit_best_effort(
     *,
     job_id: str,
     scope: str,
@@ -39,7 +43,7 @@ def _record_sync_audit_best_effort(
     action = "SYNC_COMPLETED" if status == "completed" else "SYNC_FAILED"
     audit_status = "success" if status == "completed" else "failure"
     try:
-        db.record_audit_log(
+        await db.record_audit_log(
             action=action,
             username=triggered_by or "system",
             target_type="sync_job",
@@ -59,14 +63,15 @@ def _record_sync_audit_best_effort(
         )
 
 
-def run_claimed_job(
+async def run_claimed_job(
     job: dict[str, Any],
     worker_id: str,
     *,
-    stop_event: threading.Event | None = None,
+    stop_event: asyncio.Event | None = None,
     dsn: str | None = None,
 ) -> str:
-    """Executes a claimed sync job in a worker thread while heartbeating on the caller thread."""
+    """Executes a claimed sync job in a worker thread while heartbeating asynchronously."""
+    loop = asyncio.get_running_loop()
     job_id = str(job["id"])
     scope = str(job.get("scope") or "all")
     triggered_by = str(job.get("triggered_by") or "")
@@ -75,7 +80,7 @@ def run_claimed_job(
     password: str | None = decrypt_portal_password(encrypted_pw) if encrypted_pw else ""
 
     if job.get("cancel_requested"):
-        sync_queue.finish(
+        await sync_queue.finish(
             job_id,
             worker_id,
             status="cancelled",
@@ -90,13 +95,14 @@ def run_claimed_job(
         username=portal_username,
         password=password or "",
         hospital_scope=scope,
+        loop=loop,
     )
-    password = None  # Drop plaintext reference as soon as service is constructed
+    password = None
 
     q: queue.Queue[dict[str, Any] | None] = queue.Queue(maxsize=512)
     scraper_thread = threading.Thread(
         target=service.run_sync_events,
-        args=(q,),
+        args=(q, loop),
         daemon=True,
         name=f"sync-exec-{job_id[:8]}",
     )
@@ -113,12 +119,12 @@ def run_claimed_job(
     finished_written = False
     shutdown_requested = False
 
-    def _flush_logs() -> None:
+    async def _flush_logs() -> None:
         if not log_buffer:
             return
         batch = list(log_buffer)
         log_buffer.clear()
-        sync_queue.append_logs(
+        await sync_queue.append_logs(
             job_id, batch, max_lines=config.SYNC_LOG_MAX_LINES, dsn=dsn
         )
 
@@ -154,7 +160,7 @@ def run_claimed_job(
             drained_any = False
             while True:
                 try:
-                    item = q.get(timeout=0.5 if not drained_any else 0.0)
+                    item = q.get_nowait()
                 except queue.Empty:
                     break
                 drained_any = True
@@ -166,12 +172,15 @@ def run_claimed_job(
             if not scraper_thread.is_alive() and q.empty():
                 break
 
+            if not drained_any:
+                await asyncio.sleep(0.25)
+
             now = time.monotonic()
             if (now - last_hb) >= config.SYNC_HEARTBEAT_SECONDS or len(
                 log_buffer
             ) >= 20:
-                _flush_logs()
-                cancel_req = sync_queue.heartbeat(
+                await _flush_logs()
+                cancel_req = await sync_queue.heartbeat(
                     job_id,
                     worker_id,
                     progress=progress,
@@ -183,7 +192,6 @@ def run_claimed_job(
                 if cancel_req:
                     service.cancel()
 
-        # Drain any trailing items after thread exit
         while not q.empty():
             item = q.get_nowait()
             if item is not None:
@@ -201,9 +209,9 @@ def run_claimed_job(
             message = error
             log_buffer.append(f"[{progress}%] {error}")
 
-        _flush_logs()
+        await _flush_logs()
         records_count = int(result.get("saved_count", 0)) if result else 0
-        sync_queue.finish(
+        await sync_queue.finish(
             job_id,
             worker_id,
             status=status,
@@ -216,7 +224,7 @@ def run_claimed_job(
             dsn=dsn,
         )
         finished_written = True
-        _record_sync_audit_best_effort(
+        await _record_sync_audit_best_effort(
             job_id=job_id,
             scope=scope,
             status=status,
@@ -226,7 +234,7 @@ def run_claimed_job(
         )
         if status == "completed":
             try:
-                run_post_sync_matching(
+                await run_post_sync_matching(
                     triggered_by=triggered_by or "system",
                     role="system",
                     dsn=dsn,
@@ -239,8 +247,8 @@ def run_claimed_job(
     finally:
         if not finished_written:
             try:
-                _flush_logs()
-                sync_queue.finish(
+                await _flush_logs()
+                await sync_queue.finish(
                     job_id,
                     worker_id,
                     status="cancelled" if shutdown_requested else "error",
@@ -262,58 +270,146 @@ def run_claimed_job(
                 )
 
 
-def _wait_for_notify_or_timeout(
-    listen_conn: psycopg.Connection[Any] | None,
-    timeout_seconds: float,
-    stop_event: threading.Event,
-) -> psycopg.Connection[Any] | None:
-    """Waits on PostgreSQL LISTEN `sync_jobs` or falls back to a timed sleep."""
-    if stop_event.is_set():
+async def _ensure_listen_connection(
+    listen_conn: asyncpg.Connection | None,
+    wake_event: asyncio.Event,
+) -> asyncpg.Connection | None:
+    """Opens or maintains a dedicated asyncpg connection for LISTEN notifications."""
+    if listen_conn is not None and not listen_conn.is_closed():
         return listen_conn
 
-    if listen_conn is None or listen_conn.closed:
-        try:
-            listen_conn = psycopg.connect(config.DATABASE_URL, autocommit=True)
-            listen_conn.execute("LISTEN sync_jobs")
-            listen_conn.execute("LISTEN settings_updated")
-        except Exception:
-            logger.warning("Unable to open LISTEN connection; falling back to polling")
-            stop_event.wait(timeout=timeout_seconds)
-            return None
+    def _on_sync_jobs(
+        _conn: asyncpg.Connection, _pid: int, _channel: str, _payload: str
+    ) -> None:
+        wake_event.set()
+
+    def _on_settings_updated(
+        _conn: asyncpg.Connection, _pid: int, _channel: str, payload: str
+    ) -> None:
+        if payload == "auto_sync":
+            auto_sync_scheduler.wake_local()
+        elif payload == "log_cleanup":
+            log_cleanup_scheduler.wake_local()
+        else:
+            auto_sync_scheduler.wake_local()
+            log_cleanup_scheduler.wake_local()
+        wake_event.set()
 
     try:
-        gen = listen_conn.notifies(timeout=timeout_seconds, stop_after=1)
-        for note in gen:
-            if note.channel == "settings_updated":
-                if note.payload == "auto_sync":
-                    auto_sync_scheduler.wake_local()
-                elif note.payload == "log_cleanup":
-                    log_cleanup_scheduler.wake_local()
-                else:
-                    auto_sync_scheduler.wake_local()
-                    log_cleanup_scheduler.wake_local()
-            break
-        return listen_conn
+        conn = await asyncpg.connect(to_asyncpg_url(config.DATABASE_URL))
+        await conn.add_listener("sync_jobs", _on_sync_jobs)
+        await conn.add_listener("settings_updated", _on_settings_updated)
+        return conn
     except Exception:
-        try:
-            listen_conn.close()
-        except Exception:
-            pass
-        stop_event.wait(timeout=min(1.0, timeout_seconds))
+        logger.warning("Unable to open LISTEN connection; falling back to polling")
         return None
 
 
-def _run_healthcheck() -> int:
+async def _run_healthcheck() -> int:
     try:
-        conn = get_db_connection()
-        try:
-            conn.execute("SELECT 1")
-        finally:
-            conn.close()
+        engine = get_async_engine()
+        async with engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
         return 0
     except Exception as exc:
         logger.error("Worker healthcheck failed: %s", exc)
         return 1
+    finally:
+        await dispose_engines()
+
+
+async def _async_main() -> int:
+    from .core.config import get_settings
+
+    if get_settings().RUN_DB_MIGRATIONS:
+        await db.init_db()
+
+    worker_id = f"{socket.gethostname()}:{os.getpid()}"
+    stop_event = asyncio.Event()
+    wake_event = asyncio.Event()
+    loop = asyncio.get_running_loop()
+
+    def _handle_signal(signum: int) -> None:
+        logger.info("Worker %s received signal %s; shutting down...", worker_id, signum)
+        stop_event.set()
+        wake_event.set()
+
+    for sig_name in ("SIGINT", "SIGTERM"):
+        sig = getattr(signal, sig_name, None)
+        if sig is None:
+            continue
+        try:
+            loop.add_signal_handler(sig, _handle_signal, sig)
+        except NotImplementedError:
+            signal.signal(
+                sig, lambda s, _f: loop.call_soon_threadsafe(_handle_signal, s)
+            )
+
+    recovered = await sync_queue.recover_stale(config.SYNC_STALE_SECONDS)
+    if recovered:
+        logger.warning("Recovered %d stale running sync job(s) on startup", recovered)
+
+    await auto_sync_scheduler.start()
+    await log_cleanup_scheduler.start()
+
+    listen_conn: asyncpg.Connection | None = None
+    last_recover = time.monotonic()
+
+    logger.info("Sync worker %s started", worker_id)
+    try:
+        while not stop_event.is_set():
+            now = time.monotonic()
+            if (now - last_recover) >= 30.0:
+                try:
+                    rec = await sync_queue.recover_stale(config.SYNC_STALE_SECONDS)
+                    if rec:
+                        logger.warning("Recovered %d stale sync job(s)", rec)
+                except Exception:
+                    logger.exception("Stale job recovery failed")
+                last_recover = now
+
+            try:
+                job = await sync_queue.claim_next(worker_id)
+            except Exception:
+                logger.exception("Failed to claim next sync job")
+                try:
+                    await asyncio.wait_for(
+                        stop_event.wait(), timeout=config.SYNC_POLL_SECONDS
+                    )
+                except TimeoutError:
+                    pass
+                continue
+
+            if job is None:
+                listen_conn = await _ensure_listen_connection(listen_conn, wake_event)
+                wake_event.clear()
+                try:
+                    await asyncio.wait_for(
+                        wake_event.wait(), timeout=config.SYNC_POLL_SECONDS
+                    )
+                except TimeoutError:
+                    pass
+                continue
+
+            logger.info(
+                "Worker %s claimed sync job %s (scope=%s)",
+                worker_id,
+                job["id"],
+                job["scope"],
+            )
+            await run_claimed_job(job, worker_id, stop_event=stop_event)
+    finally:
+        await log_cleanup_scheduler.stop()
+        await auto_sync_scheduler.stop()
+        if listen_conn is not None and not listen_conn.is_closed():
+            try:
+                await listen_conn.close()
+            except Exception:
+                pass
+        await dispose_engines()
+        logger.info("Sync worker %s exited", worker_id)
+
+    return 0
 
 
 def main() -> int:
@@ -331,78 +427,9 @@ def main() -> int:
     )
 
     if args.healthcheck:
-        return _run_healthcheck()
+        return asyncio.run(_run_healthcheck())
 
-    from .core.config import get_settings
-
-    if get_settings().RUN_DB_MIGRATIONS:
-        db.init_db()
-    worker_id = f"{socket.gethostname()}:{os.getpid()}"
-    stop_event = threading.Event()
-
-    def _handle_signal(signum: int, _frame: Any) -> None:
-        logger.info("Worker %s received signal %s; shutting down...", worker_id, signum)
-        stop_event.set()
-
-    signal.signal(signal.SIGINT, _handle_signal)
-    if hasattr(signal, "SIGTERM"):
-        signal.signal(signal.SIGTERM, _handle_signal)
-
-    recovered = sync_queue.recover_stale(config.SYNC_STALE_SECONDS)
-    if recovered:
-        logger.warning("Recovered %d stale running sync job(s) on startup", recovered)
-
-    auto_sync_scheduler.start()
-    log_cleanup_scheduler.start()
-
-    listen_conn: psycopg.Connection[Any] | None = None
-    last_recover = time.monotonic()
-
-    logger.info("Sync worker %s started", worker_id)
-    try:
-        while not stop_event.is_set():
-            now = time.monotonic()
-            if (now - last_recover) >= 30.0:
-                try:
-                    rec = sync_queue.recover_stale(config.SYNC_STALE_SECONDS)
-                    if rec:
-                        logger.warning("Recovered %d stale sync job(s)", rec)
-                except Exception:
-                    logger.exception("Stale job recovery failed")
-                last_recover = now
-
-            try:
-                job = sync_queue.claim_next(worker_id)
-            except Exception:
-                logger.exception("Failed to claim next sync job")
-                stop_event.wait(timeout=config.SYNC_POLL_SECONDS)
-                continue
-
-            if job is None:
-                listen_conn = _wait_for_notify_or_timeout(
-                    listen_conn, config.SYNC_POLL_SECONDS, stop_event
-                )
-                continue
-
-            logger.info(
-                "Worker %s claimed sync job %s (scope=%s)",
-                worker_id,
-                job["id"],
-                job["scope"],
-            )
-            run_claimed_job(job, worker_id, stop_event=stop_event)
-    finally:
-        log_cleanup_scheduler.stop()
-        auto_sync_scheduler.stop()
-        if listen_conn is not None and not listen_conn.closed:
-            try:
-                listen_conn.close()
-            except Exception:
-                pass
-        close_db_pools()
-        logger.info("Sync worker %s exited", worker_id)
-
-    return 0
+    return asyncio.run(_async_main())
 
 
 if __name__ == "__main__":

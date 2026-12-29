@@ -16,9 +16,9 @@ class AutoSyncScheduler(BasePeriodicScheduler):
     def _get_poll_seconds(self) -> float:
         return get_settings().AUTO_SYNC_POLL_SECONDS
 
-    def tick(self) -> bool:
+    async def tick(self) -> bool:
         """Evaluates auto-sync schedule once; returns True if a job was enqueued."""
-        cfg = db.get_auto_sync_credentials()
+        cfg = await db.get_auto_sync_credentials()
         if not cfg or not cfg["enabled"]:
             return False
         if not cfg["portal_username"] or not cfg["portal_password"]:
@@ -29,7 +29,7 @@ class AutoSyncScheduler(BasePeriodicScheduler):
             return False
 
         try:
-            job = job_manager.start(
+            job = await job_manager.start(
                 scope=cfg["scope"],
                 username=cfg["portal_username"],
                 password=cfg["portal_password"],
@@ -39,8 +39,8 @@ class AutoSyncScheduler(BasePeriodicScheduler):
         except DuplicateAutoJobError:
             return False
 
-        db.mark_auto_sync_last_run()
-        db.record_audit_log(
+        await db.mark_auto_sync_last_run()
+        await db.record_audit_log(
             action="SYNC_STARTED",
             username="auto-sync",
             role="system",

@@ -71,7 +71,7 @@ def verify_jwt_token(token: str, expected_type: str = "access") -> dict[str, Any
     return payload
 
 
-def get_current_user(
+async def get_current_user(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(security),
 ) -> CurrentUser:
@@ -93,7 +93,7 @@ def get_current_user(
     sid = payload.get("sid")
 
     if sid:
-        session = db.get_session(sid)
+        session = await db.get_session(sid)
         if (
             not session
             or session.get("status") != "active"
@@ -104,7 +104,7 @@ def get_current_user(
                 detail="Session has been revoked or expired. Please sign in again.",
             )
 
-    user = db.get_user_by_id(user_id)
+    user = await db.get_user_by_id(user_id)
     if not user or not user.get("is_active"):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -119,7 +119,7 @@ def get_current_user(
 
 
 def require_role(*allowed_roles: str):
-    def role_checker(
+    async def role_checker(
         user: CurrentUser = Depends(get_current_user),
     ) -> CurrentUser:
         if user.get("role") not in allowed_roles:

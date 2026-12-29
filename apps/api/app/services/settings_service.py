@@ -18,25 +18,29 @@ from .log_cleanup_scheduler import log_cleanup_scheduler
 from .sync_jobs import job_manager
 
 
-def get_database_stats() -> DatabaseStatsData:
-    stats = db.get_database_stats()
+async def get_database_stats() -> DatabaseStatsData:
+    stats = await db.get_database_stats()
     return DatabaseStatsData(**stats)
 
 
-def clear_all_requests(*, actor: dict[str, Any]) -> str:
-    request_service.clear_all_request_records(
+async def clear_all_requests(*, actor: dict[str, Any]) -> str:
+    await request_service.clear_all_request_records(
         actor, details="All request records cleared via Settings"
     )
     return "All user requests cleared successfully from database"
 
 
-def clear_audit_logs(*, older_than_days: int | None, actor: dict[str, Any]) -> str:
-    return audit_service.clear_audit_logs(older_than_days=older_than_days, actor=actor)
+async def clear_audit_logs(
+    *, older_than_days: int | None, actor: dict[str, Any]
+) -> str:
+    return await audit_service.clear_audit_logs(
+        older_than_days=older_than_days, actor=actor
+    )
 
 
-def clear_sync_history(*, actor: dict[str, Any]) -> str:
-    deleted = db.clear_sync_history()
-    db.record_audit_log(
+async def clear_sync_history(*, actor: dict[str, Any]) -> str:
+    deleted = await db.clear_sync_history()
+    await db.record_audit_log(
         action="DB_CLEAR_SYNC_HISTORY",
         user_id=actor.get("id"),
         username=actor.get("username", ""),
@@ -49,10 +53,10 @@ def clear_sync_history(*, actor: dict[str, Any]) -> str:
     return f"Cleared {deleted} sync history entries successfully"
 
 
-def reset_database(*, actor: dict[str, Any]) -> str:
-    db.clear_all_records()
-    db.clear_sync_history()
-    db.record_audit_log(
+async def reset_database(*, actor: dict[str, Any]) -> str:
+    await db.clear_all_records()
+    await db.clear_sync_history()
+    await db.record_audit_log(
         action="DB_RESET",
         user_id=actor.get("id"),
         username=actor.get("username", ""),
@@ -65,15 +69,15 @@ def reset_database(*, actor: dict[str, Any]) -> str:
     return "Database requests and sync history reset successfully"
 
 
-def get_auto_sync_settings() -> AutoSyncSettingsData:
-    return AutoSyncSettingsData(**db.get_auto_sync_settings())
+async def get_auto_sync_settings() -> AutoSyncSettingsData:
+    return AutoSyncSettingsData(**await db.get_auto_sync_settings())
 
 
-def update_auto_sync_settings(
+async def update_auto_sync_settings(
     payload: AutoSyncSettingsUpdateRequest, *, actor: dict[str, Any]
 ) -> AutoSyncSettingsData:
     if not payload.clear_credentials:
-        existing = db.get_auto_sync_settings()
+        existing = await db.get_auto_sync_settings()
         has_effective_password = bool(
             (payload.portal_password is not None and payload.portal_password != "")
             or existing["has_password"]
@@ -88,7 +92,7 @@ def update_auto_sync_settings(
                     "Portal password is required when auto-sync is enabled"
                 )
 
-    updated = db.upsert_auto_sync_settings(
+    updated = await db.upsert_auto_sync_settings(
         enabled=False if payload.clear_credentials else payload.enabled,
         scope=payload.scope,
         interval_minutes=payload.interval_minutes,
@@ -97,9 +101,9 @@ def update_auto_sync_settings(
         clear_credentials=payload.clear_credentials,
         updated_by=actor.get("id"),
     )
-    auto_sync_scheduler.notify()
+    await auto_sync_scheduler.notify()
 
-    db.record_audit_log(
+    await db.record_audit_log(
         action="SETTINGS_AUTO_SYNC_UPDATE",
         user_id=actor.get("id"),
         username=actor.get("username", ""),
@@ -119,22 +123,22 @@ def update_auto_sync_settings(
     return AutoSyncSettingsData(**updated)
 
 
-def trigger_auto_sync_now(*, actor: dict[str, Any]) -> dict[str, Any]:
-    cfg = db.get_auto_sync_credentials()
+async def trigger_auto_sync_now(*, actor: dict[str, Any]) -> dict[str, Any]:
+    cfg = await db.get_auto_sync_credentials()
     if not cfg or not cfg["portal_username"] or not cfg["portal_password"]:
         raise ValidationError(
             "Please save portal username and password before triggering sync"
         )
 
-    job = job_manager.start(
+    job = await job_manager.start(
         scope=cfg["scope"] or "all",
         username=cfg["portal_username"],
         password=cfg["portal_password"],
         source="auto",
         triggered_by=actor.get("username", "admin"),
     )
-    db.mark_auto_sync_last_run()
-    db.record_audit_log(
+    await db.mark_auto_sync_last_run()
+    await db.record_audit_log(
         action="SYNC_STARTED",
         user_id=actor.get("id"),
         username=actor.get("username", ""),
@@ -151,14 +155,14 @@ def trigger_auto_sync_now(*, actor: dict[str, Any]) -> dict[str, Any]:
     return job.to_dict()
 
 
-def get_log_retention_settings() -> LogRetentionSettingsData:
-    return LogRetentionSettingsData(**db.get_log_retention_settings())
+async def get_log_retention_settings() -> LogRetentionSettingsData:
+    return LogRetentionSettingsData(**await db.get_log_retention_settings())
 
 
-def update_log_retention_settings(
+async def update_log_retention_settings(
     payload: LogRetentionSettingsUpdateRequest, *, actor: dict[str, Any]
 ) -> LogRetentionSettingsData:
-    updated = db.upsert_log_retention_settings(
+    updated = await db.upsert_log_retention_settings(
         auto_clear_enabled=payload.auto_clear_enabled,
         clear_interval_hours=payload.clear_interval_hours,
         audit_retention_days=payload.audit_retention_days,
@@ -168,9 +172,9 @@ def update_log_retention_settings(
         session_retention_days=payload.session_retention_days,
         updated_by=actor.get("id"),
     )
-    log_cleanup_scheduler.notify()
+    await log_cleanup_scheduler.notify()
 
-    db.record_audit_log(
+    await db.record_audit_log(
         action="SETTINGS_LOG_RETENTION_UPDATE",
         user_id=actor.get("id"),
         username=actor.get("username", ""),
@@ -191,9 +195,11 @@ def update_log_retention_settings(
     return LogRetentionSettingsData(**updated)
 
 
-def run_log_retention_cleanup_now(*, actor: dict[str, Any]) -> LogCleanupResultData:
-    summary = db.run_log_retention_cleanup()
-    db.record_audit_log(
+async def run_log_retention_cleanup_now(
+    *, actor: dict[str, Any]
+) -> LogCleanupResultData:
+    summary = await db.run_log_retention_cleanup()
+    await db.record_audit_log(
         action="DB_LOG_RETENTION_CLEANUP",
         user_id=actor.get("id"),
         username=actor.get("username", ""),

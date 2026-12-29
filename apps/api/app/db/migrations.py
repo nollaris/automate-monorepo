@@ -1,37 +1,26 @@
-"""Schema creation and migrations, executed under advisory lock."""
+"""Schema creation and idempotent DDL initialization under PostgreSQL advisory lock."""
 
-from .connection import _INIT_DB_ADVISORY_LOCK_KEY, _initialized_dsns, get_db_connection
+from __future__ import annotations
+
+from sqlalchemy import text
+
+from .engine import (
+    _INIT_DB_ADVISORY_LOCK_KEY,
+    _initialized_dsns,
+    get_session_context,
+    to_sqlalchemy_async_url,
+)
 from .security import compute_citizen_id_hmac, encrypt_citizen_id
 
 
-def _seed_initial_admin(dsn: str) -> None:
-    from .users import seed_initial_admin
+def apply_schema_ddl(*, include_trgm_guard: bool = True) -> list[str]:
+    """Returns ordered, idempotent PostgreSQL DDL and master-seed statements."""
+    statements: list[str] = []
+    if include_trgm_guard:
+        statements.append("__TRGM_GUARD__")
 
-    seed_initial_admin(dsn=dsn)
-
-
-def _init_db_locked(dsn: str) -> None:
-    """Executes schema initialization under _init_db_lock and a PostgreSQL advisory lock."""
-    conn = get_db_connection(dsn)
-    try:
-        cursor = conn.cursor()
-        # Serialize DDL across processes/workers to prevent PostgreSQL "tuple concurrently updated"
-        cursor.execute(
-            "SELECT pg_advisory_xact_lock(%s)",
-            (_INIT_DB_ADVISORY_LOCK_KEY,),
-        )
-
-        # Enable pg_trgm if missing (guarded so non-superusers don't fail if already installed)
-        cursor.execute("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
-        if not cursor.fetchone():
-            try:
-                cursor.execute("SAVEPOINT sp_trgm")
-                cursor.execute("CREATE EXTENSION IF NOT EXISTS pg_trgm")
-                cursor.execute("RELEASE SAVEPOINT sp_trgm")
-            except Exception:
-                cursor.execute("ROLLBACK TO SAVEPOINT sp_trgm")
-
-        cursor.execute(
+    statements.extend(
+        [
             """
             CREATE OR REPLACE FUNCTION public.fn_set_updated_at()
             RETURNS TRIGGER
@@ -42,11 +31,8 @@ def _init_db_locked(dsn: str) -> None:
                 RETURN NEW;
             END;
             $$;
-            """
-        )
-
-        # 1. hospitals
-        cursor.execute(
+            """,
+            # 1. hospitals
             """
             CREATE TABLE IF NOT EXISTS public.hospitals (
                 id              INTEGER GENERATED ALWAYS AS IDENTITY,
@@ -67,26 +53,19 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT chk_hospitals_name_en_not_blank CHECK (name_en IS NULL OR btrim(name_en) <> ''),
                 CONSTRAINT chk_hospitals_group CHECK (hospital_group IN ('phyathai', 'paolo', 'prasit', 'other'))
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_hospitals_updated_at
             BEFORE UPDATE ON public.hospitals
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-        cursor.execute(
+            """,
             """
             ALTER TABLE public.hospitals
                 ADD COLUMN IF NOT EXISTS name_patterns TEXT[] NOT NULL DEFAULT '{}'::TEXT[],
                 ADD COLUMN IF NOT EXISTS ref_no_patterns TEXT[] NOT NULL DEFAULT '{}'::TEXT[]
-            """
-        )
-
-        # 2. account_types
-        cursor.execute(
+            """,
+            # 2. account_types
             """
             CREATE TABLE IF NOT EXISTS public.account_types (
                 id              INTEGER GENERATED ALWAYS AS IDENTITY,
@@ -105,19 +84,14 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT chk_account_types_name_en_not_blank CHECK (name_en IS NULL OR btrim(name_en) <> ''),
                 CONSTRAINT chk_account_types_sort_order CHECK (sort_order >= 0)
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_account_types_updated_at
             BEFORE UPDATE ON public.account_types
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 3. system_users
-        cursor.execute(
+            """,
+            # 3. system_users
             """
             CREATE TABLE IF NOT EXISTS public.system_users (
                 id                    INTEGER GENERATED ALWAYS AS IDENTITY,
@@ -136,19 +110,14 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT chk_system_users_full_name_not_blank CHECK (full_name IS NULL OR btrim(full_name) <> ''),
                 CONSTRAINT chk_system_users_role CHECK (role IN ('admin', 'operator', 'audit'))
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_system_users_updated_at
             BEFORE UPDATE ON public.system_users
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 4. user_requests
-        cursor.execute(
+            """,
+            # 4. user_requests
             """
             CREATE TABLE IF NOT EXISTS public.user_requests (
                 id                BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -200,76 +169,47 @@ def _init_db_locked(dsn: str) -> None:
                     OR (status <> 'completed' AND completed_at IS NULL AND completed_by IS NULL)
                 )
             )
-            """
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ALTER COLUMN req_type SET DEFAULT 'ไม่ระบุ'"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS citizen_id TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_th TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_en TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_employee_id TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS proxy_parse_warning TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS manually_edited_fields TEXT[] NOT NULL DEFAULT '{}'::TEXT[]"
-        )
-        cursor.execute(
+            """,
+            "ALTER TABLE public.user_requests ALTER COLUMN req_type SET DEFAULT 'ไม่ระบุ'",
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS citizen_id TEXT",
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_th TEXT",
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_name_en TEXT",
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS submitter_employee_id TEXT",
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS proxy_parse_warning TEXT",
+            "ALTER TABLE public.user_requests ADD COLUMN IF NOT EXISTS manually_edited_fields TEXT[] NOT NULL DEFAULT '{}'::TEXT[]",
             """
             ALTER TABLE public.user_requests
                 ADD COLUMN IF NOT EXISTS auto_closed BOOLEAN NOT NULL DEFAULT FALSE,
                 ADD COLUMN IF NOT EXISTS auto_closed_at TIMESTAMPTZ,
                 ADD COLUMN IF NOT EXISTS auto_closed_reason TEXT
-            """
-        )
-        cursor.execute(
+            """,
             """
             UPDATE public.user_requests
             SET status = 'pending'
             WHERE status = 'in_progress'
-            """
-        )
-        cursor.execute(
+            """,
             """
             UPDATE public.user_requests
             SET status = 'completed',
                 completed_at = COALESCE(completed_at, CURRENT_TIMESTAMP)
             WHERE status IN ('rejected', 'cancelled')
-            """
-        )
-        cursor.execute(
+            """,
             """
             ALTER TABLE public.user_requests
                 DROP CONSTRAINT IF EXISTS chk_user_requests_status
-            """
-        )
-        cursor.execute(
+            """,
             """
             ALTER TABLE public.user_requests
                 ADD CONSTRAINT chk_user_requests_status
                 CHECK (status IN ('pending', 'completed'))
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_user_requests_updated_at
             BEFORE UPDATE ON public.user_requests
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 5. request_hospitals
-        cursor.execute(
+            """,
+            # 5. request_hospitals
             """
             CREATE TABLE IF NOT EXISTS public.request_hospitals (
                 id           BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -284,11 +224,8 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_request_hospitals_hospital
                     FOREIGN KEY (hospital_id) REFERENCES public.hospitals(id) ON DELETE RESTRICT
             )
-            """
-        )
-
-        # 6. request_accounts
-        cursor.execute(
+            """,
+            # 6. request_accounts
             """
             CREATE TABLE IF NOT EXISTS public.request_accounts (
                 id                    BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -305,19 +242,14 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_request_accounts_account_type
                     FOREIGN KEY (account_type_id) REFERENCES public.account_types(id) ON DELETE RESTRICT
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_request_accounts_updated_at
             BEFORE UPDATE ON public.request_accounts
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 7. request_status_history + status triggers
-        cursor.execute(
+            """,
+            # 7. request_status_history + triggers
             """
             CREATE TABLE IF NOT EXISTS public.request_status_history (
                 id                   BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -334,9 +266,7 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_req_status_history_changed_by
                     FOREIGN KEY (changed_by) REFERENCES public.system_users(id) ON DELETE SET NULL
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE FUNCTION public.fn_handle_request_status_change()
             RETURNS TRIGGER
@@ -356,17 +286,13 @@ def _init_db_locked(dsn: str) -> None:
                 RETURN NEW;
             END;
             $$;
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_user_requests_before_status
             BEFORE INSERT OR UPDATE OF status ON public.user_requests
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_handle_request_status_change()
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE FUNCTION public.fn_log_request_status_history()
             RETURNS TRIGGER
@@ -402,19 +328,14 @@ def _init_db_locked(dsn: str) -> None:
                 RETURN NEW;
             END;
             $$;
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_user_requests_after_status_history
             AFTER INSERT OR UPDATE OF status ON public.user_requests
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_log_request_status_history()
-            """
-        )
-
-        # 8. user_sessions
-        cursor.execute(
+            """,
+            # 8. user_sessions
             """
             CREATE TABLE IF NOT EXISTS public.user_sessions (
                 id           UUID DEFAULT gen_random_uuid(),
@@ -430,11 +351,8 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT chk_user_sessions_status CHECK (status IN ('active', 'revoked', 'expired')),
                 CONSTRAINT chk_user_sessions_expires_order CHECK (expires_at > created_at)
             )
-            """
-        )
-
-        # 9. refresh_tokens
-        cursor.execute(
+            """,
+            # 9. refresh_tokens
             """
             CREATE TABLE IF NOT EXISTS public.refresh_tokens (
                 id                    BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -451,11 +369,8 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_refresh_tokens_replaced_by
                     FOREIGN KEY (replaced_by_token_id) REFERENCES public.refresh_tokens(id) ON DELETE SET NULL
             )
-            """
-        )
-
-        # 10. audit_logs
-        cursor.execute(
+            """,
+            # 10. audit_logs
             """
             CREATE TABLE IF NOT EXISTS public.audit_logs (
                 id           BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -473,12 +388,9 @@ def _init_db_locked(dsn: str) -> None:
                     FOREIGN KEY (user_id) REFERENCES public.system_users(id) ON DELETE SET NULL,
                 CONSTRAINT chk_audit_logs_status CHECK (status IN ('success', 'failed'))
             )
-            """
-        )
-        cursor.execute("ALTER TABLE public.audit_logs DROP COLUMN IF EXISTS ip_address")
-
-        # 11. sync_history
-        cursor.execute(
+            """,
+            "ALTER TABLE public.audit_logs DROP COLUMN IF EXISTS ip_address",
+            # 11. sync_history + sync_job_logs
             """
             CREATE TABLE IF NOT EXISTS public.sync_history (
                 id                    UUID DEFAULT gen_random_uuid(),
@@ -499,27 +411,17 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT chk_sync_history_source CHECK (source IN ('manual', 'auto')),
                 CONSTRAINT chk_sync_history_status CHECK (status IN ('queued', 'running', 'completed', 'error', 'cancelled'))
             )
-            """
-        )
-
-        # Durable sync queue extensions on sync_history + live log table
-        cursor.execute(
+            """,
             """
             ALTER TABLE public.sync_history
                 DROP CONSTRAINT IF EXISTS chk_sync_history_status
-            """
-        )
-        cursor.execute(
+            """,
             """
             ALTER TABLE public.sync_history
                 ADD CONSTRAINT chk_sync_history_status
                 CHECK (status IN ('queued', 'running', 'completed', 'error', 'cancelled'))
-            """
-        )
-        cursor.execute(
-            "ALTER TABLE public.sync_history ALTER COLUMN started_at DROP NOT NULL"
-        )
-        cursor.execute(
+            """,
+            "ALTER TABLE public.sync_history ALTER COLUMN started_at DROP NOT NULL",
             """
             ALTER TABLE public.sync_history
                 ADD COLUMN IF NOT EXISTS portal_username    TEXT,
@@ -533,30 +435,22 @@ def _init_db_locked(dsn: str) -> None:
                 ADD COLUMN IF NOT EXISTS log_total          INTEGER NOT NULL DEFAULT 0,
                 ADD COLUMN IF NOT EXISTS result             JSONB,
                 ADD COLUMN IF NOT EXISTS error              TEXT
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE UNIQUE INDEX IF NOT EXISTS uq_sync_history_single_running
                 ON public.sync_history ((true))
                 WHERE status = 'running'
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE UNIQUE INDEX IF NOT EXISTS uq_sync_history_auto_active
                 ON public.sync_history (scope)
                 WHERE source = 'auto' AND status IN ('queued', 'running')
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE INDEX IF NOT EXISTS ix_sync_history_queued
                 ON public.sync_history (queued_at)
                 WHERE status = 'queued'
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE TABLE IF NOT EXISTS public.sync_job_logs (
                 job_id  UUID NOT NULL REFERENCES public.sync_history(id) ON DELETE CASCADE,
@@ -565,11 +459,8 @@ def _init_db_locked(dsn: str) -> None:
                 line    TEXT NOT NULL,
                 PRIMARY KEY (job_id, seq)
             )
-            """
-        )
-
-        # 12. request_audit_trails (portal Audit Trails per request)
-        cursor.execute(
+            """,
+            # 12. request_audit_trails
             """
             CREATE TABLE IF NOT EXISTS public.request_audit_trails (
                 id          BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -587,23 +478,16 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_request_audit_trails_request
                     FOREIGN KEY (request_id) REFERENCES public.user_requests(id) ON DELETE CASCADE
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE INDEX IF NOT EXISTS idx_request_audit_trails_ref_no
             ON public.request_audit_trails (ref_no, seq)
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE INDEX IF NOT EXISTS idx_request_audit_trails_request_id
             ON public.request_audit_trails (request_id, seq)
-            """
-        )
-
-        # 13. user_hospitals (M:N responsibility mapping: system_users <-> hospitals)
-        cursor.execute(
+            """,
+            # 13. user_hospitals
             """
             CREATE TABLE IF NOT EXISTS public.user_hospitals (
                 id           BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -617,17 +501,12 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_user_hospitals_hospital
                     FOREIGN KEY (hospital_id) REFERENCES public.hospitals(id) ON DELETE CASCADE
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE INDEX IF NOT EXISTS idx_user_hospitals_hospital_user
             ON public.user_hospitals (hospital_id, user_id)
-            """
-        )
-
-        # 14. request_assignees (M:N assigned operators per request)
-        cursor.execute(
+            """,
+            # 14. request_assignees
             """
             CREATE TABLE IF NOT EXISTS public.request_assignees (
                 id                 BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -644,17 +523,12 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT chk_request_assignees_source
                     CHECK (assignment_source IN ('auto', 'manual'))
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE INDEX IF NOT EXISTS idx_request_assignees_user_request
             ON public.request_assignees (user_id, request_id)
-            """
-        )
-
-        # 15. auto_sync_settings (singleton schedule & encrypted portal credentials)
-        cursor.execute(
+            """,
+            # 15. auto_sync_settings
             """
             CREATE TABLE IF NOT EXISTS public.auto_sync_settings (
                 id                  INTEGER NOT NULL DEFAULT 1,
@@ -673,19 +547,14 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_auto_sync_settings_updated_by
                     FOREIGN KEY (updated_by) REFERENCES public.system_users(id) ON DELETE SET NULL
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_auto_sync_settings_updated_at
             BEFORE UPDATE ON public.auto_sync_settings
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 16. log_retention_settings (singleton retention limits & auto-cleanup schedule)
-        cursor.execute(
+            """,
+            # 16. log_retention_settings
             """
             CREATE TABLE IF NOT EXISTS public.log_retention_settings (
                 id                      INTEGER NOT NULL DEFAULT 1,
@@ -711,19 +580,14 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_log_retention_settings_updated_by
                     FOREIGN KEY (updated_by) REFERENCES public.system_users(id) ON DELETE SET NULL
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_log_retention_settings_updated_at
             BEFORE UPDATE ON public.log_retention_settings
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 17. urgent_requests
-        cursor.execute(
+            """,
+            # 17. urgent_requests
             """
             CREATE TABLE IF NOT EXISTS public.urgent_requests (
                 id                    BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -788,32 +652,21 @@ def _init_db_locked(dsn: str) -> None:
                     pdf_sha256 IS NULL OR pdf_sha256 ~ '^[0-9a-f]{64}$'
                 )
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_urgent_requests_updated_at
             BEFORE UPDATE ON public.urgent_requests
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-        cursor.execute(
-            "ALTER TABLE public.urgent_requests ADD COLUMN IF NOT EXISTS request_id TEXT"
-        )
-        cursor.execute(
-            "ALTER TABLE public.urgent_requests ADD COLUMN IF NOT EXISTS provisioned_email TEXT"
-        )
-        cursor.execute(
+            """,
+            "ALTER TABLE public.urgent_requests ADD COLUMN IF NOT EXISTS request_id TEXT",
+            "ALTER TABLE public.urgent_requests ADD COLUMN IF NOT EXISTS provisioned_email TEXT",
             """
             CREATE INDEX IF NOT EXISTS idx_urgent_requests_request_id_match
                 ON public.urgent_requests (upper(btrim(request_id)))
                 WHERE request_id IS NOT NULL AND btrim(request_id) <> ''
-            """
-        )
-
-        # 18. urgent_request_hospitals
-        cursor.execute(
+            """,
+            # 18. urgent_request_hospitals
             """
             CREATE TABLE IF NOT EXISTS public.urgent_request_hospitals (
                 id                 BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -828,11 +681,8 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_urgent_req_hospitals_hospital
                     FOREIGN KEY (hospital_id) REFERENCES public.hospitals(id) ON DELETE RESTRICT
             )
-            """
-        )
-
-        # 19. urgent_request_accounts
-        cursor.execute(
+            """,
+            # 19. urgent_request_accounts
             """
             CREATE TABLE IF NOT EXISTS public.urgent_request_accounts (
                 id                    BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -849,19 +699,14 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT fk_urgent_req_accounts_account_type
                     FOREIGN KEY (account_type_id) REFERENCES public.account_types(id) ON DELETE RESTRICT
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE OR REPLACE TRIGGER trg_urgent_request_accounts_updated_at
             BEFORE UPDATE ON public.urgent_request_accounts
             FOR EACH ROW
             EXECUTE FUNCTION public.fn_set_updated_at()
-            """
-        )
-
-        # 20. urgent_request_assignees
-        cursor.execute(
+            """,
+            # 20. urgent_request_assignees
             """
             CREATE TABLE IF NOT EXISTS public.urgent_request_assignees (
                 id                 BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -878,11 +723,8 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT chk_urgent_req_assignees_source
                     CHECK (assignment_source IN ('auto', 'manual'))
             )
-            """
-        )
-
-        # 21. urgent_match_links (post-sync match candidates / confirmed / rejected / unlinked)
-        cursor.execute(
+            """,
+            # 21. urgent_match_links
             """
             CREATE TABLE IF NOT EXISTS public.urgent_match_links (
                 id                 BIGINT GENERATED ALWAYS AS IDENTITY,
@@ -905,45 +747,32 @@ def _init_db_locked(dsn: str) -> None:
                 CONSTRAINT chk_urgent_match_links_status
                     CHECK (link_status IN ('suggested', 'confirmed', 'rejected', 'unlinked'))
             )
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE UNIQUE INDEX IF NOT EXISTS uq_urgent_match_confirmed_request
                 ON public.urgent_match_links (request_id)
                 WHERE link_status = 'confirmed'
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE UNIQUE INDEX IF NOT EXISTS uq_urgent_match_confirmed_urgent
                 ON public.urgent_match_links (urgent_request_id)
                 WHERE link_status = 'confirmed'
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE INDEX IF NOT EXISTS idx_urgent_requests_status_created_at
                 ON public.urgent_requests (status, created_at DESC)
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE INDEX IF NOT EXISTS idx_urgent_requests_emp_match
                 ON public.urgent_requests (employee_id_norm, req_type)
                 WHERE match_status <> 'matched' AND employee_id_norm IS NOT NULL
-            """
-        )
-        cursor.execute(
+            """,
             """
             CREATE INDEX IF NOT EXISTS idx_urgent_requests_pw_expires
                 ON public.urgent_requests (password_expires_at)
                 WHERE password_ciphertext IS NOT NULL
-            """
-        )
-
-        # Seed master tables if empty
-        cursor.execute(
+            """,
+            # Master seeds
             """
             INSERT INTO public.account_types (code, name_th, name_en, sort_order)
             VALUES
@@ -953,8 +782,52 @@ def _init_db_locked(dsn: str) -> None:
                 ('INTERNET',    'Internet',             'Internet Access',          40),
                 ('VPN',         'VPN (เฉพาะรังสีแพทย์)',  'VPN (Radiologist Only)',   50)
             ON CONFLICT (code) DO NOTHING
-            """
+            """,
+            # Indexes
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_at ON public.user_requests (status, created_at DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_id ON public.user_requests (status, created_at DESC, id DESC)",
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_open_pending ON public.user_requests (status) WHERE status = 'pending'",
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_citizen_hash ON public.user_requests (citizen_id_hash) WHERE citizen_id_hash IS NOT NULL",
+            "CREATE INDEX IF NOT EXISTS idx_user_requests_employee_id ON public.user_requests (employee_id) WHERE employee_id IS NOT NULL",
+            'CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp_id ON public.audit_logs ("timestamp" DESC, id DESC)',
+            "CREATE INDEX IF NOT EXISTS idx_sync_history_started_at ON public.sync_history (started_at DESC)",
+        ]
+    )
+    return statements
+
+
+async def _seed_initial_admin(dsn: str) -> None:
+    from .users import seed_initial_admin
+
+    await seed_initial_admin(dsn=dsn)
+
+
+async def _init_db_locked(dsn: str) -> None:
+    """Executes schema initialization under advisory lock using SQLAlchemy AsyncSession."""
+    target_url = to_sqlalchemy_async_url(dsn)
+    async with get_session_context(target_url) as session:
+        await session.execute(
+            text("SELECT pg_advisory_xact_lock(:lock_key)"),
+            {"lock_key": _INIT_DB_ADVISORY_LOCK_KEY},
         )
+
+        for stmt in apply_schema_ddl(include_trgm_guard=True):
+            if stmt == "__TRGM_GUARD__":
+                res = await session.execute(
+                    text("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
+                )
+                if not res.fetchone():
+                    await session.execute(text("SAVEPOINT sp_trgm"))
+                    try:
+                        await session.execute(
+                            text("CREATE EXTENSION IF NOT EXISTS pg_trgm")
+                        )
+                        await session.execute(text("RELEASE SAVEPOINT sp_trgm"))
+                    except Exception:
+                        await session.execute(text("ROLLBACK TO SAVEPOINT sp_trgm"))
+            else:
+                await session.execute(text(stmt))
+
         # Migrate legacy hospital codes before seeding
         for old_code, new_code in (
             ("PY1", "PT1"),
@@ -964,91 +837,82 @@ def _init_db_locked(dsn: str) -> None:
             ("PYS", "PTS"),
             ("PLP", "PLD"),
         ):
-            cursor.execute(
+            await session.execute(
+                text(
+                    """
+                    UPDATE public.hospitals
+                    SET code = :new_code
+                    WHERE code = :old_code
+                      AND NOT EXISTS (SELECT 1 FROM public.hospitals WHERE code = :new_code)
+                    """
+                ),
+                {"new_code": new_code, "old_code": old_code},
+            )
+
+        await session.execute(
+            text(
                 """
                 UPDATE public.hospitals
-                SET code = %s
-                WHERE code = %s
-                  AND NOT EXISTS (SELECT 1 FROM public.hospitals WHERE code = %s)
-                """,
-                (new_code, old_code, new_code),
+                SET is_active = FALSE
+                WHERE code = 'PPG'
+                  AND is_active = TRUE
+                """
             )
-        cursor.execute(
-            """
-            UPDATE public.hospitals
-            SET is_active = FALSE
-            WHERE code = 'PPG'
-              AND is_active = TRUE
-            """
         )
 
-        cursor.execute("SELECT COUNT(*) AS cnt FROM public.hospitals")
-        hospitals_count_row = cursor.fetchone()
+        cnt_res = await session.execute(
+            text("SELECT COUNT(*) AS cnt FROM public.hospitals")
+        )
+        hospitals_count_row = cnt_res.mappings().fetchone()
         if not hospitals_count_row or int(hospitals_count_row["cnt"]) == 0:
-            cursor.execute(
+            await session.execute(
+                text(
+                    """
+                    INSERT INTO public.hospitals (id, code, name_th, name_en, hospital_group, is_active)
+                    OVERRIDING SYSTEM VALUE
+                    VALUES
+                        (37,  'PTN', 'รพ. พญาไท นวมินทร์',    'Phyathai Nawamin Hospital',      'phyathai', TRUE),
+                        (50,  'PLK', 'รพ. เปาโล เกษตร',       'Paolo Kaset Hospital',           'paolo',    TRUE),
+                        (51,  'PLD', 'รพ. เปาโล พระประแดง',   'Paolo Phrapradaeng Hospital',    'paolo',    TRUE),
+                        (52,  'PLS', 'รพ. เปาโล สมุทรปราการ', 'Paolo Samutprakarn Hospital',    'paolo',    TRUE),
+                        (53,  'PLR', 'รพ. เปาโล รังสิต',      'Paolo Rangsit Hospital',         'paolo',    TRUE),
+                        (54,  'PLC', 'รพ. เปาโล โชคชัยสี่',    'Paolo Chokchai 4 Hospital',      'paolo',    TRUE),
+                        (115, 'PT2', 'รพ. พญาไท 2',           'Phyathai 2 Hospital',            'phyathai', TRUE),
+                        (116, 'PTS', 'รพ. พญาไท ศรีราชา',    'Phyathai Sriracha Hospital',     'phyathai', TRUE),
+                        (117, 'PTW', 'รพ. พญาไท บ่อวิน',      'Phyathai Bowin Hospital',        'phyathai', TRUE),
+                        (118, 'PTP', 'รพ. พญาไท พหลโยธิน',    'Phyathai Phaholyothin Hospital', 'prasit',   TRUE),
+                        (119, 'PT1', 'รพ. พญาไท 1',           'Phyathai 1 Hospital',            'phyathai', TRUE),
+                        (120, 'PT3', 'รพ. พญาไท 3',           'Phyathai 3 Hospital',            'phyathai', TRUE)
+                    ON CONFLICT (code) DO NOTHING
+                    """
+                )
+            )
+
+        await session.execute(
+            text(
                 """
-                INSERT INTO public.hospitals (id, code, name_th, name_en, hospital_group, is_active)
-                OVERRIDING SYSTEM VALUE
-                VALUES
-                    (37,  'PTN', 'รพ. พญาไท นวมินทร์',    'Phyathai Nawamin Hospital',      'phyathai', TRUE),
-                    (50,  'PLK', 'รพ. เปาโล เกษตร',       'Paolo Kaset Hospital',           'paolo',    TRUE),
-                    (51,  'PLD', 'รพ. เปาโล พระประแดง',   'Paolo Phrapradaeng Hospital',    'paolo',    TRUE),
-                    (52,  'PLS', 'รพ. เปาโล สมุทรปราการ', 'Paolo Samutprakarn Hospital',    'paolo',    TRUE),
-                    (53,  'PLR', 'รพ. เปาโล รังสิต',      'Paolo Rangsit Hospital',         'paolo',    TRUE),
-                    (54,  'PLC', 'รพ. เปาโล โชคชัยสี่',    'Paolo Chokchai 4 Hospital',      'paolo',    TRUE),
-                    (115, 'PT2', 'รพ. พญาไท 2',           'Phyathai 2 Hospital',            'phyathai', TRUE),
-                    (116, 'PTS', 'รพ. พญาไท ศรีราชา',    'Phyathai Sriracha Hospital',     'phyathai', TRUE),
-                    (117, 'PTW', 'รพ. พญาไท บ่อวิน',      'Phyathai Bowin Hospital',        'phyathai', TRUE),
-                    (118, 'PTP', 'รพ. พญาไท พหลโยธิน',    'Phyathai Phaholyothin Hospital', 'prasit',   TRUE),
-                    (119, 'PT1', 'รพ. พญาไท 1',           'Phyathai 1 Hospital',            'phyathai', TRUE),
-                    (120, 'PT3', 'รพ. พญาไท 3',           'Phyathai 3 Hospital',            'phyathai', TRUE)
-                ON CONFLICT (code) DO NOTHING
+                SELECT setval(
+                    pg_get_serial_sequence('public.hospitals', 'id'),
+                    GREATEST((SELECT COALESCE(MAX(id), 1) FROM public.hospitals), 1),
+                    TRUE
+                )
                 """
             )
-        cursor.execute(
-            """
-            SELECT setval(
-                pg_get_serial_sequence('public.hospitals', 'id'),
-                GREATEST((SELECT COALESCE(MAX(id), 1) FROM public.hospitals), 1),
-                TRUE
+        )
+
+        # Encrypt any legacy plaintext citizen_id rows in-place
+        legacy_res = await session.execute(
+            text(
+                """
+                SELECT id, citizen_id, citizen_id_hash, citizen_id_last4
+                FROM public.user_requests
+                WHERE citizen_id IS NOT NULL
+                  AND citizen_id <> ''
+                  AND citizen_id NOT LIKE 'gAAAAA%'
+                """
             )
-            """
         )
-
-        # Indexes
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_at ON public.user_requests (status, created_at DESC)"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_user_requests_status_created_id ON public.user_requests (status, created_at DESC, id DESC)"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_user_requests_open_pending ON public.user_requests (status) WHERE status = 'pending'"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_user_requests_citizen_hash ON public.user_requests (citizen_id_hash) WHERE citizen_id_hash IS NOT NULL"
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_user_requests_employee_id ON public.user_requests (employee_id) WHERE employee_id IS NOT NULL"
-        )
-        cursor.execute(
-            'CREATE INDEX IF NOT EXISTS idx_audit_logs_timestamp_id ON public.audit_logs ("timestamp" DESC, id DESC)'
-        )
-        cursor.execute(
-            "CREATE INDEX IF NOT EXISTS idx_sync_history_started_at ON public.sync_history (started_at DESC)"
-        )
-
-        # Encrypt any legacy plaintext citizen_id rows in-place so raw citizen IDs are never kept in DB
-        cursor.execute(
-            """
-            SELECT id, citizen_id, citizen_id_hash, citizen_id_last4
-            FROM public.user_requests
-            WHERE citizen_id IS NOT NULL
-              AND citizen_id <> ''
-              AND citizen_id NOT LIKE 'gAAAAA%'
-            """
-        )
-        for legacy_row in cursor.fetchall():
+        for legacy_row in legacy_res.mappings().fetchall():
             legacy_raw = legacy_row["citizen_id"]
             encrypted_cid = (
                 None if "•" in legacy_raw else encrypt_citizen_id(legacy_raw)
@@ -1057,20 +921,25 @@ def _init_db_locked(dsn: str) -> None:
             cid_last4 = legacy_row["citizen_id_last4"]
             if not cid_hash:
                 cid_hash, cid_last4 = compute_citizen_id_hmac(legacy_raw)
-            cursor.execute(
-                """
-                UPDATE public.user_requests
-                SET citizen_id = %s,
-                    citizen_id_hash = %s,
-                    citizen_id_last4 = %s
-                WHERE id = %s
-                """,
-                (encrypted_cid, cid_hash, cid_last4, legacy_row["id"]),
+            await session.execute(
+                text(
+                    """
+                    UPDATE public.user_requests
+                    SET citizen_id = :citizen_id,
+                        citizen_id_hash = :cid_hash,
+                        citizen_id_last4 = :cid_last4
+                    WHERE id = :row_id
+                    """
+                ),
+                {
+                    "citizen_id": encrypted_cid,
+                    "cid_hash": cid_hash,
+                    "cid_last4": cid_last4,
+                    "row_id": legacy_row["id"],
+                },
             )
 
-        conn.commit()
-    finally:
-        conn.close()
+        await session.commit()
 
-    _seed_initial_admin(dsn=dsn)
-    _initialized_dsns.add(dsn)
+    await _seed_initial_admin(dsn=target_url)
+    _initialized_dsns.add(target_url)

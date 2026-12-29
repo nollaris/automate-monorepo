@@ -28,7 +28,7 @@ router = APIRouter(prefix="/api/v1/logs", tags=["Audit Logs"])
     response_model=ApiResponse[AuditLogListData],
     dependencies=[Depends(data_table_rate_limit)],
 )
-def list_audit_logs(
+async def list_audit_logs(
     page: int = Query(default=1, ge=1),
     limit: int = Query(default=50, ge=1, le=200),
     action: str | None = Query(default=None),
@@ -38,11 +38,8 @@ def list_audit_logs(
     end_date: str | None = Query(default=None),
     user: dict[str, Any] = Depends(require_role("admin", "audit")),
 ):
-    """
-    Returns paginated audit log events.
-    Accessible to users with role 'admin' or 'audit'.
-    """
-    items, total, total_pages = audit_service.list_audit_logs(
+    """Returns paginated audit log events. Accessible to 'admin' or 'audit'."""
+    items, total, total_pages = await audit_service.list_audit_logs(
         page=page,
         limit=limit,
         action=action,
@@ -64,16 +61,13 @@ def list_audit_logs(
 
 
 @router.get("/{log_id}", response_model=ApiResponse[AuditLogItem])
-def get_audit_log(
+async def get_audit_log(
     log_id: int,
     user: dict[str, Any] = Depends(require_role("admin", "audit")),
 ):
-    """
-    Returns a single audit log event by ID.
-    Accessible to users with role 'admin' or 'audit'.
-    """
+    """Returns a single audit log event by ID. Accessible to 'admin' or 'audit'."""
     try:
-        item = audit_service.get_audit_log(log_id)
+        item = await audit_service.get_audit_log(log_id)
     except NotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -84,12 +78,12 @@ def get_audit_log(
 
 @router.delete("", response_model=ApiResponse[MessageData])
 @router.delete("/", response_model=ApiResponse[MessageData])
-def clear_logs(
+async def clear_logs(
     older_than_days: int | None = Query(default=None, ge=1),
     admin: dict[str, Any] = Depends(require_role("admin")),
 ):
-    """
-    Clears audit logs (admin only).
-    """
-    msg = audit_service.clear_audit_logs(older_than_days=older_than_days, actor=admin)
+    """Clears audit logs (admin only)."""
+    msg = await audit_service.clear_audit_logs(
+        older_than_days=older_than_days, actor=admin
+    )
     return api_success(data=MessageData(message=msg))

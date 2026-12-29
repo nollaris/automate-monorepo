@@ -76,9 +76,9 @@ def _extract_bearer_token(request: Request) -> str | None:
     response_model=ApiResponse[TokenData],
     dependencies=[Depends(login_rate_limit)],
 )
-def login(request: Request, payload: LoginRequest, response: Response):
+async def login(request: Request, payload: LoginRequest, response: Response):
     device_info = request.headers.get("user-agent", "")
-    token_data = auth_service.login_user(
+    token_data = await auth_service.login_user(
         payload.username,
         payload.password,
         device_info=device_info,
@@ -94,7 +94,7 @@ def login(request: Request, payload: LoginRequest, response: Response):
     response_model=ApiResponse[TokenData],
     dependencies=[Depends(refresh_rate_limit)],
 )
-def refresh(
+async def refresh(
     request: Request, response: Response, payload: RefreshTokenRequest | None = None
 ):
     token = (
@@ -103,7 +103,7 @@ def refresh(
         or _extract_bearer_token(request)
     )
     try:
-        token_data = auth_service.refresh_session_tokens(token)
+        token_data = await auth_service.refresh_session_tokens(token)
     except AuthenticationError:
         _clear_auth_cookies(request, response)
         raise
@@ -115,7 +115,7 @@ def refresh(
 
 
 @router.post("/logout", response_model=ApiResponse[MessageData])
-def logout(
+async def logout(
     request: Request,
     response: Response,
     payload: RefreshTokenRequest | None = None,
@@ -126,7 +126,7 @@ def logout(
         if payload and payload.refresh_token
         else request.cookies.get("refresh_token")
     )
-    auth_service.logout_session(
+    await auth_service.logout_session(
         access_token=access_token,
         refresh_token=refresh_token,
     )
@@ -135,16 +135,16 @@ def logout(
 
 
 @router.get("/me", response_model=ApiResponse[UserInfo])
-def me(current_user: CurrentUser = Depends(get_current_user)):
+async def me(current_user: CurrentUser = Depends(get_current_user)):
     return api_success(data=auth_service.build_user_info(current_user))
 
 
 @router.post("/change-password", response_model=ApiResponse[MessageData])
-def change_password(
+async def change_password(
     payload: ChangePasswordRequest,
     current_user: CurrentUser = Depends(get_current_user),
 ):
-    auth_service.change_user_password(
+    await auth_service.change_user_password(
         current_user, payload.new_password, payload.confirm_password
     )
     return api_success(data=MessageData(message="Password changed successfully"))

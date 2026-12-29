@@ -82,8 +82,13 @@ class Settings(BaseSettings):
     DATABASE_URL: str | None = None
     DB_POOL_MIN_SIZE: int = 1
     DB_POOL_MAX_SIZE: int = 10
+    DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 1800
+    DB_ECHO: bool = False
 
     PAOLO_BASE_URL: str = "https://automate.paolohospital.com"
+    PHYATHAI_BASE_URL: str = "https://automate.phyathai.com"
+    SYNC_AUTH_URL: str = "https://automate-auth.phyathai.com"
     PAOLO_AUTH_URL: str = "https://automate-auth.phyathai.com"
     PAOLO_SKIP_EXISTING: bool = True
 
@@ -137,6 +142,18 @@ class Settings(BaseSettings):
             )
 
         return self
+
+    @property
+    def async_database_url(self) -> str:
+        """Returns DATABASE_URL normalized to the postgresql+asyncpg:// driver scheme."""
+        raw = (self.DATABASE_URL or "").strip()
+        if raw.startswith("postgresql+asyncpg://"):
+            return raw
+        if raw.startswith("postgres://"):
+            return "postgresql+asyncpg://" + raw[len("postgres://") :]
+        if raw.startswith("postgresql://"):
+            return "postgresql+asyncpg://" + raw[len("postgresql://") :]
+        return raw
 
 
 @lru_cache(maxsize=1)
