@@ -238,7 +238,78 @@ def delete_request_record(ref_no: str, admin: dict[str, Any]) -> None:
     )
 
 
-def clear_all_request_records(admin: dict[str, Any]) -> None:
+def list_paginated_requests(
+    *,
+    current_user: dict[str, Any],
+    search_query: str = "",
+    status_filter: str = "all",
+    scope_filter: str = "all",
+    hospital_filter: str | None = None,
+    assignee: str | None = None,
+    page: int = 1,
+    limit: int = 20,
+    sort_by: str = "ref_no",
+    order: str = "asc",
+) -> dict[str, Any]:
+    operator_user_id = resolve_operator_user_id(current_user)
+    assigned_user_id = (
+        None
+        if operator_user_id is not None
+        else resolve_assigned_user_id(current_user, assignee)
+    )
+    return db.get_paginated_records(
+        search_query=search_query,
+        status_filter=status_filter,
+        scope_filter=scope_filter,
+        hospital_filter=hospital_filter,
+        assigned_user_id=assigned_user_id,
+        operator_user_id=operator_user_id,
+        page=page,
+        limit=limit,
+        sort_by=sort_by,
+        order=order,
+    )
+
+
+def get_requests_summary(
+    *,
+    current_user: dict[str, Any],
+    search_query: str | None = None,
+    status_filter: str = "all",
+    hospital_filter: str | None = None,
+    assignee: str | None = None,
+) -> dict[str, Any]:
+    operator_user_id = resolve_operator_user_id(current_user)
+    assigned_user_id = (
+        None
+        if operator_user_id is not None
+        else resolve_assigned_user_id(current_user, assignee)
+    )
+    return db.get_requests_summary(
+        search_query=search_query,
+        status_filter=status_filter,
+        hospital_filter=hospital_filter,
+        assigned_user_id=assigned_user_id,
+        operator_user_id=operator_user_id,
+    )
+
+
+def get_request_filter_options(current_user: dict[str, Any]) -> dict[str, Any]:
+    operator_user_id = resolve_operator_user_id(current_user)
+    return db.get_request_filter_options(operator_user_id=operator_user_id)
+
+
+def iter_export_csv_chunks(current_user: dict[str, Any]):
+    operator_user_id = resolve_operator_user_id(current_user)
+    records = db.get_all_records(operator_user_id=operator_user_id)
+    return db.iter_records_csv_chunks(records)
+
+
+def clear_all_request_records(
+    admin: dict[str, Any],
+    *,
+    details: str = "All records in PostgreSQL database cleared",
+) -> None:
     db.clear_all_records()
     db.record_audit_log(
         action="DB_CLEAR_REQUESTS",
@@ -247,7 +318,7 @@ def clear_all_request_records(admin: dict[str, Any]) -> None:
         role=admin.get("role", "admin"),
         target_type="database",
         target_id="user_requests",
-        details="All records in PostgreSQL database cleared",
+        details=details,
         status="success",
     )
 

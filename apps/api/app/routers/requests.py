@@ -4,7 +4,6 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query
 
-from .. import database as db
 from ..core.rate_limit import data_table_rate_limit
 from ..dependencies import get_current_user, require_role
 from ..form_parser import COLUMNS
@@ -53,19 +52,13 @@ def get_requests(
     """
     List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.
     """
-    operator_user_id = request_service.resolve_operator_user_id(current_user)
-    assigned_user_id = (
-        None
-        if operator_user_id is not None
-        else request_service.resolve_assigned_user_id(current_user, assignee)
-    )
-    paginated = db.get_paginated_records(
+    paginated = request_service.list_paginated_requests(
+        current_user=current_user,
         search_query=q or "",
         status_filter=status_filter,
         scope_filter=scope,
         hospital_filter=hospital,
-        assigned_user_id=assigned_user_id,
-        operator_user_id=operator_user_id,
+        assignee=assignee,
         page=page,
         limit=limit,
         sort_by=sort_by,
@@ -98,18 +91,12 @@ def get_requests_summary(
     """
     Returns aggregate counts (total, completed, pending, entitlement_counts) and top 10 recent records.
     """
-    operator_user_id = request_service.resolve_operator_user_id(current_user)
-    assigned_user_id = (
-        None
-        if operator_user_id is not None
-        else request_service.resolve_assigned_user_id(current_user, assignee)
-    )
-    summary = db.get_requests_summary(
+    summary = request_service.get_requests_summary(
+        current_user=current_user,
         search_query=q,
         status_filter=status_filter,
         hospital_filter=hospital,
-        assigned_user_id=assigned_user_id,
-        operator_user_id=operator_user_id,
+        assignee=assignee,
     )
     return api_success(data=summary)
 
@@ -125,10 +112,7 @@ def get_request_filters(
     """
     Returns available hospital and scope filter options from the database.
     """
-    operator_user_id = request_service.resolve_operator_user_id(current_user)
-    return api_success(
-        data=db.get_request_filter_options(operator_user_id=operator_user_id)
-    )
+    return api_success(data=request_service.get_request_filter_options(current_user))
 
 
 @router.post("/auto-assign", response_model=ApiResponse[AutoAssignResultData])

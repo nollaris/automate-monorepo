@@ -2,7 +2,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from .. import database as db
+from ..core.exceptions import NotFoundError
 from ..core.rate_limit import data_table_rate_limit
 from ..dependencies import require_role
 from ..schemas import (
@@ -13,6 +13,7 @@ from ..schemas import (
     MessageData,
     api_success,
 )
+from ..services import audit_service
 
 router = APIRouter(prefix="/api/v1/logs", tags=["Audit Logs"])
 
@@ -41,7 +42,7 @@ def list_audit_logs(
     Returns paginated audit log events.
     Accessible to users with role 'admin' or 'audit'.
     """
-    raw_logs, total = db.get_audit_logs(
+    items, total, total_pages = audit_service.list_audit_logs(
         page=page,
         limit=limit,
         action=action,
@@ -50,9 +51,6 @@ def list_audit_logs(
         start_date=start_date,
         end_date=end_date,
     )
-
-    items = [AuditLogItem(**log) for log in raw_logs]
-    total_pages = max(1, (total + limit - 1) // limit) if total > 0 else 1
 
     return api_success(
         data=AuditLogListData(logs=items),
@@ -74,13 +72,14 @@ def get_audit_log(
     Returns a single audit log event by ID.
     Accessible to users with role 'admin' or 'audit'.
     """
-    log = db.get_audit_log_by_id(log_id)
-    if not log:
+    try:
+        item = audit_service.get_audit_log(log_id)
+    except NotFoundError as exc:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Audit log not found for ID: {log_id}",
+            detail=exc.message,
         )
-    return api_success(data=AuditLogItem(**log))
+    return api_success(data=item)
 
 
 @router.delete("", response_model=ApiResponse[MessageData])
@@ -92,25 +91,5 @@ def clear_logs(
     """
     Clears audit logs (admin only).
     """
-    deleted_count = db.clear_audit_logs(older_than_days=older_than_days)
-
-    db.record_audit_log(
-        action="DB_CLEAR_LOGS",
-        user_id=admin.get("id"),
-        username=admin.get("username", ""),
-        role=admin.get("role", "admin"),
-        target_type="database",
-        target_id="audit_logs",
-        details={
-            "deleted_count": deleted_count,
-            "older_than_days": older_than_days,
-        },
-        status="success",
-    )
-
-    msg = (
-        f"Cleared {deleted_count} logs older than {older_than_days} days"
-        if older_than_days
-        else f"All {deleted_count} audit logs cleared successfully"
-    )
+    msg = audit_service.clear_audit_logs(older_than_days=older_than_days, actor=admin)
     return api_success(data=MessageData(message=msg))

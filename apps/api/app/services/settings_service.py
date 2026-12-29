@@ -12,6 +12,7 @@ from ..schemas import (
     LogRetentionSettingsData,
     LogRetentionSettingsUpdateRequest,
 )
+from . import audit_service, request_service
 from .auto_sync_scheduler import auto_sync_scheduler
 from .log_cleanup_scheduler import log_cleanup_scheduler
 from .sync_jobs import job_manager
@@ -23,40 +24,14 @@ def get_database_stats() -> DatabaseStatsData:
 
 
 def clear_all_requests(*, actor: dict[str, Any]) -> str:
-    db.clear_all_records()
-    db.record_audit_log(
-        action="DB_CLEAR_REQUESTS",
-        user_id=actor.get("id"),
-        username=actor.get("username", ""),
-        role=actor.get("role", "admin"),
-        target_type="database",
-        target_id="user_requests",
-        details="All request records cleared via Settings",
-        status="success",
+    request_service.clear_all_request_records(
+        actor, details="All request records cleared via Settings"
     )
     return "All user requests cleared successfully from database"
 
 
 def clear_audit_logs(*, older_than_days: int | None, actor: dict[str, Any]) -> str:
-    deleted = db.clear_audit_logs(older_than_days=older_than_days)
-    db.record_audit_log(
-        action="DB_CLEAR_LOGS",
-        user_id=actor.get("id"),
-        username=actor.get("username", ""),
-        role=actor.get("role", "admin"),
-        target_type="database",
-        target_id="audit_logs",
-        details={
-            "deleted_count": deleted,
-            "older_than_days": older_than_days,
-        },
-        status="success",
-    )
-    return (
-        f"Cleared {deleted} logs older than {older_than_days} days"
-        if older_than_days
-        else f"All {deleted} audit logs cleared successfully"
-    )
+    return audit_service.clear_audit_logs(older_than_days=older_than_days, actor=actor)
 
 
 def clear_sync_history(*, actor: dict[str, Any]) -> str:
