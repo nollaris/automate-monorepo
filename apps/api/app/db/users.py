@@ -133,14 +133,15 @@ def _sync_user_hospitals_in_tx(
         """,
         (clean_codes,),
     )
-    for h_row in cursor.fetchall():
-        cursor.execute(
+    hospital_rows = cursor.fetchall()
+    if hospital_rows:
+        cursor.executemany(
             """
             INSERT INTO public.user_hospitals (user_id, hospital_id)
             VALUES (%s, %s)
             ON CONFLICT (user_id, hospital_id) DO NOTHING
             """,
-            (user_id, h_row["id"]),
+            [(user_id, h_row["id"]) for h_row in hospital_rows],
         )
 
 

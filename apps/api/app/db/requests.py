@@ -196,34 +196,40 @@ def _save_or_update_record_in_tx(
             ref_no,
             unmatched_labels,
         )
-    for hospital_id, raw_label in matched_hospitals:
-        cursor.execute(
+    if matched_hospitals:
+        cursor.executemany(
             """
             INSERT INTO public.request_hospitals (request_id, hospital_id, raw_label)
             VALUES (%s, %s, %s)
             ON CONFLICT (request_id, hospital_id) DO NOTHING
             """,
-            (request_id, hospital_id, raw_label),
+            [
+                (request_id, hospital_id, raw_label)
+                for hospital_id, raw_label in matched_hospitals
+            ],
         )
 
     # Sync M:N requested accounts
     cursor.execute(
         "DELETE FROM public.request_accounts WHERE request_id = %s", (request_id,)
     )
-    for code, form_key in ACCOUNT_TYPE_KEY_MAP.items():
-        raw_val = _clean_text(record.get(form_key))
-        if raw_val:
-            cursor.execute(
-                """
-                INSERT INTO public.request_accounts (request_id, account_type_id, raw_value)
-                SELECT %s, id, %s
-                FROM public.account_types
-                WHERE code = %s
-                ON CONFLICT (request_id, account_type_id)
-                DO UPDATE SET raw_value = EXCLUDED.raw_value
-                """,
-                (request_id, raw_val, code),
-            )
+    account_params = [
+        (request_id, raw_val, code)
+        for code, form_key in ACCOUNT_TYPE_KEY_MAP.items()
+        if (raw_val := _clean_text(record.get(form_key)))
+    ]
+    if account_params:
+        cursor.executemany(
+            """
+            INSERT INTO public.request_accounts (request_id, account_type_id, raw_value)
+            SELECT %s, id, %s
+            FROM public.account_types
+            WHERE code = %s
+            ON CONFLICT (request_id, account_type_id)
+            DO UPDATE SET raw_value = EXCLUDED.raw_value
+            """,
+            account_params,
+        )
 
     # Auto-assign responsible operators based on request hospitals
     _auto_assign_request_in_tx(cursor, request_id)
@@ -274,15 +280,14 @@ def _auto_assign_request_in_tx(cursor: psycopg.Cursor[Any], request_id: int) -> 
             """,
             (request_id, target_user_ids),
         )
-        for uid in target_user_ids:
-            cursor.execute(
-                """
-                INSERT INTO public.request_assignees (request_id, user_id, assignment_source)
-                VALUES (%s, %s, 'auto')
-                ON CONFLICT (request_id, user_id) DO NOTHING
-                """,
-                (request_id, uid),
-            )
+        cursor.executemany(
+            """
+            INSERT INTO public.request_assignees (request_id, user_id, assignment_source)
+            VALUES (%s, %s, 'auto')
+            ON CONFLICT (request_id, user_id) DO NOTHING
+            """,
+            [(request_id, uid) for uid in target_user_ids],
+        )
     else:
         cursor.execute(
             """

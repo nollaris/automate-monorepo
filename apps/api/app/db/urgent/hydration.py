@@ -227,14 +227,15 @@ def _sync_hospitals_in_tx(
         "DELETE FROM public.urgent_request_hospitals WHERE urgent_request_id = %s",
         (urgent_id,),
     )
-    for hid in dict.fromkeys(int(x) for x in hospital_ids if x is not None):
-        cursor.execute(
+    unique_hids = list(dict.fromkeys(int(x) for x in hospital_ids if x is not None))
+    if unique_hids:
+        cursor.executemany(
             """
             INSERT INTO public.urgent_request_hospitals (urgent_request_id, hospital_id)
             VALUES (%s, %s)
             ON CONFLICT (urgent_request_id, hospital_id) DO NOTHING
             """,
-            (urgent_id, hid),
+            [(urgent_id, hid) for hid in unique_hids],
         )
 
 
@@ -252,14 +253,15 @@ def _sync_accounts_in_tx(
         "SELECT id, code FROM public.account_types WHERE code = ANY(%s)",
         (normalized,),
     )
-    for row in cursor.fetchall():
-        cursor.execute(
+    rows = cursor.fetchall()
+    if rows:
+        cursor.executemany(
             """
             INSERT INTO public.urgent_request_accounts (urgent_request_id, account_type_id)
             VALUES (%s, %s)
             ON CONFLICT (urgent_request_id, account_type_id) DO NOTHING
             """,
-            (urgent_id, int(row["id"])),
+            [(urgent_id, int(row["id"])) for row in rows],
         )
 
 
@@ -273,12 +275,13 @@ def _sync_assignees_in_tx(
         "DELETE FROM public.urgent_request_assignees WHERE urgent_request_id = %s",
         (urgent_id,),
     )
-    for uid in dict.fromkeys(int(x) for x in assignee_ids if x is not None):
-        cursor.execute(
+    unique_uids = list(dict.fromkeys(int(x) for x in assignee_ids if x is not None))
+    if unique_uids:
+        cursor.executemany(
             """
             INSERT INTO public.urgent_request_assignees (urgent_request_id, user_id, assignment_source)
             VALUES (%s, %s, %s)
             ON CONFLICT (urgent_request_id, user_id) DO NOTHING
             """,
-            (urgent_id, uid, source),
+            [(urgent_id, uid, source) for uid in unique_uids],
         )
