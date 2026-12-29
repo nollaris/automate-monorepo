@@ -5,25 +5,17 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 
 from .. import database as db
+from ..core.exceptions import ValidationError
 from ..core.rate_limit import upload_rate_limit
 from ..dependencies import require_role
 from ..form_parser import COLUMNS, is_allowed_ref_no, parse_form_pdf
 from ..schemas.common import ApiResponse, api_success
 from ..schemas.upload import UploadResultData
+from ..services.pdf_storage import sanitize_pdf_filename, write_validated_pdf_stream
 
 router = APIRouter(prefix="/api/v1/uploads", tags=["uploads"])
 
 MAX_UPLOAD_FILE_BYTES = 20 * 1024 * 1024  # 20 MB per PDF
-_CHUNK_SIZE = 64 * 1024
-
-
-def _sanitize_pdf_filename(raw_filename: str | None) -> str:
-    """Extracts a safe basename from client-supplied filename (handles POSIX and Windows separators)."""
-    normalized = (raw_filename or "uploaded.pdf").replace("\\", "/")
-    name = Path(normalized).name
-    if not name or name in {".", ".."}:
-        return "uploaded.pdf"
-    return name
 
 
 def _write_validated_pdf(
@@ -33,37 +25,21 @@ def _write_validated_pdf(
     Validates extension, path containment, PDF magic bytes, and size limit.
     Returns (saved_path, display_filename, error_message).
     """
-    safe_name = _sanitize_pdf_filename(upload.filename)
-    if not safe_name.lower().endswith(".pdf"):
-        return None, safe_name, f"{safe_name}: Not a valid PDF file (.pdf required)"
-
+    safe_name = sanitize_pdf_filename(upload.filename)
     resolved_dir = tmpdir_path.resolve()
     saved_path = (resolved_dir / f"{index}_{safe_name}").resolve()
     if not saved_path.is_relative_to(resolved_dir):
         return None, safe_name, f"{safe_name}: Invalid filename"
 
-    total_bytes = 0
-    header_checked = False
-    with open(saved_path, "wb") as buffer:
-        while True:
-            chunk = upload.file.read(_CHUNK_SIZE)
-            if not chunk:
-                break
-            if not header_checked:
-                header_checked = True
-                if not chunk.startswith(b"%PDF-"):
-                    return None, safe_name, f"{safe_name}: Invalid PDF file signature"
-            total_bytes += len(chunk)
-            if total_bytes > MAX_UPLOAD_FILE_BYTES:
-                return (
-                    None,
-                    safe_name,
-                    f"{safe_name}: File exceeds maximum size limit ({MAX_UPLOAD_FILE_BYTES // (1024 * 1024)} MB)",
-                )
-            buffer.write(chunk)
-
-    if total_bytes == 0:
-        return None, safe_name, f"{safe_name}: Empty file"
+    try:
+        safe_name, _size, _digest = write_validated_pdf_stream(
+            upload.file,
+            saved_path,
+            safe_name,
+            max_bytes=MAX_UPLOAD_FILE_BYTES,
+        )
+    except ValidationError as exc:
+        return None, safe_name, exc.message
 
     return saved_path, safe_name, None
 

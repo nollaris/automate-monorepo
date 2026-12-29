@@ -45,6 +45,14 @@ def _ensure_write_access(urgent_id: int, user: dict[str, Any]) -> None:
     _ensure_access(urgent_id, user)
 
 
+def _get_writable_urgent(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
+    existing = urgent_db.get_urgent_request_by_id(urgent_id)
+    if not existing:
+        raise NotFoundError("Urgent request not found")
+    _ensure_write_access(urgent_id, user)
+    return existing
+
+
 def _audit(
     action: str,
     user: dict[str, Any],
@@ -235,10 +243,7 @@ def list_urgent(
 def update_urgent(
     urgent_id: int, payload: dict[str, Any], user: dict[str, Any]
 ) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
-    if not existing:
-        raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    _get_writable_urgent(urgent_id, user)
 
     updated = urgent_db.update_urgent_request(urgent_id, payload)
     if not updated:
@@ -256,10 +261,7 @@ def update_urgent(
 def change_status(
     urgent_id: int, new_status: str, user: dict[str, Any]
 ) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
-    if not existing:
-        raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    existing = _get_writable_urgent(urgent_id, user)
 
     if existing["status"] == "completed" and new_status != "completed":
         if str(user.get("role", "")) != "admin":
@@ -292,10 +294,7 @@ def upload_pdf_for_urgent(
     raw_filename: str | None,
     user: dict[str, Any],
 ) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
-    if not existing:
-        raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    _get_writable_urgent(urgent_id, user)
 
     stored = pdf_storage.store_pdf_upload(stream, raw_filename)
     old_key, updated = urgent_db.set_urgent_pdf_metadata(
@@ -362,10 +361,7 @@ def set_password(
     *,
     retention_days: int | None = None,
 ) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
-    if not existing:
-        raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    existing = _get_writable_urgent(urgent_id, user)
 
     settings = get_settings()
     default_days = (
@@ -405,10 +401,7 @@ def set_password(
 def reveal_password(
     urgent_id: int, user: dict[str, Any], *, purpose: str = "view"
 ) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
-    if not existing:
-        raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    existing = _get_writable_urgent(urgent_id, user)
 
     row = urgent_db.get_urgent_password_ciphertext(urgent_id)
     if not row or not row.get("password_ciphertext"):
@@ -457,10 +450,7 @@ def reveal_password(
 
 
 def delete_password(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
-    if not existing:
-        raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    existing = _get_writable_urgent(urgent_id, user)
 
     urgent_db.purge_urgent_password(urgent_id)
     _audit(
@@ -478,10 +468,7 @@ def delete_password(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
 def confirm_match(
     urgent_id: int, request_id: int, user: dict[str, Any]
 ) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
-    if not existing:
-        raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    existing = _get_writable_urgent(urgent_id, user)
 
     try:
         updated = urgent_db.confirm_urgent_match(
@@ -504,10 +491,7 @@ def confirm_match(
 def reject_match(
     urgent_id: int, request_id: int, user: dict[str, Any]
 ) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
-    if not existing:
-        raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    existing = _get_writable_urgent(urgent_id, user)
 
     updated = urgent_db.reject_urgent_match_candidate(
         urgent_id, request_id, int(user["id"]) if user.get("id") is not None else None
@@ -535,10 +519,7 @@ def check_ref_no(
 
 
 def unlink_match(urgent_id: int, user: dict[str, Any]) -> dict[str, Any]:
-    existing = urgent_db.get_urgent_request_by_id(urgent_id)
-    if not existing:
-        raise NotFoundError("Urgent request not found")
-    _ensure_write_access(urgent_id, user)
+    existing = _get_writable_urgent(urgent_id, user)
 
     updated = urgent_db.unlink_urgent_match(
         urgent_id, int(user["id"]) if user.get("id") is not None else None

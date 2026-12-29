@@ -17,26 +17,26 @@ from ..schemas.user import (
 router = APIRouter(prefix="/api/v1/users", tags=["users"])
 
 
+def _to_user_response(u: dict[str, Any]) -> UserResponse:
+    return UserResponse(
+        id=u["id"],
+        username=u["username"],
+        full_name=u.get("full_name"),
+        role=u["role"],
+        must_change_password=bool(u["must_change_password"]),
+        is_active=bool(u["is_active"]),
+        hospital_codes=u.get("hospital_codes", []),
+        hospitals=u.get("hospitals", []),
+        created_at=u.get("created_at"),
+        updated_at=u.get("updated_at"),
+    )
+
+
 @router.get("", response_model=ApiResponse[list[UserResponse]])
 @router.get("/", response_model=ApiResponse[list[UserResponse]])
 def list_users(admin: dict[str, Any] = Depends(require_role("admin"))):
     users = db.get_all_users()
-    safe_users = [
-        UserResponse(
-            id=u["id"],
-            username=u["username"],
-            full_name=u.get("full_name"),
-            role=u["role"],
-            must_change_password=bool(u["must_change_password"]),
-            is_active=bool(u["is_active"]),
-            hospital_codes=u.get("hospital_codes", []),
-            hospitals=u.get("hospitals", []),
-            created_at=u.get("created_at"),
-            updated_at=u.get("updated_at"),
-        )
-        for u in users
-    ]
-    return api_success(data=safe_users)
+    return api_success(data=[_to_user_response(u) for u in users])
 
 
 @router.post(
@@ -92,20 +92,7 @@ def get_user(
     u = db.get_user_by_id(user_id)
     if not u:
         raise NotFoundError("User not found")
-    return api_success(
-        data=UserResponse(
-            id=u["id"],
-            username=u["username"],
-            full_name=u.get("full_name"),
-            role=u["role"],
-            must_change_password=bool(u["must_change_password"]),
-            is_active=bool(u["is_active"]),
-            hospital_codes=u.get("hospital_codes", []),
-            hospitals=u.get("hospitals", []),
-            created_at=u.get("created_at"),
-            updated_at=u.get("updated_at"),
-        )
-    )
+    return api_success(data=_to_user_response(u))
 
 
 @router.put("/{user_id}", response_model=ApiResponse[MessageData])

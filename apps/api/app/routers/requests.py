@@ -53,9 +53,7 @@ def get_requests(
     """
     List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.
     """
-    operator_user_id = (
-        int(current_user["id"]) if current_user.get("role") == "operator" else None
-    )
+    operator_user_id = request_service.resolve_operator_user_id(current_user)
     assigned_user_id = (
         None
         if operator_user_id is not None
@@ -100,9 +98,7 @@ def get_requests_summary(
     """
     Returns aggregate counts (total, completed, pending, entitlement_counts) and top 10 recent records.
     """
-    operator_user_id = (
-        int(current_user["id"]) if current_user.get("role") == "operator" else None
-    )
+    operator_user_id = request_service.resolve_operator_user_id(current_user)
     assigned_user_id = (
         None
         if operator_user_id is not None
@@ -129,9 +125,7 @@ def get_request_filters(
     """
     Returns available hospital and scope filter options from the database.
     """
-    operator_user_id = (
-        int(current_user["id"]) if current_user.get("role") == "operator" else None
-    )
+    operator_user_id = request_service.resolve_operator_user_id(current_user)
     return api_success(
         data=db.get_request_filter_options(operator_user_id=operator_user_id)
     )

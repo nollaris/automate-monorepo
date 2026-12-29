@@ -90,6 +90,11 @@ def generate_username_candidates(en_name: str, emp_id: str) -> list[str]:
     return candidates
 
 
+def resolve_operator_user_id(current_user: dict[str, Any]) -> int | None:
+    """Returns the user ID when the actor is an operator, otherwise None."""
+    return int(current_user["id"]) if current_user.get("role") == "operator" else None
+
+
 def resolve_assigned_user_id(
     current_user: dict[str, Any], assignee: str | None
 ) -> int | None:
