@@ -15,7 +15,6 @@ export const UPPERCASE = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const LOWERCASE = "abcdefghjkmnpqrstuvwxyz";
 export const NUMBERS = "23456789";
 export const SYMBOLS = "@#";
-export const AMBIGUOUS_GLYPHS = new Set(["i", "I", "1", "o", "O", "0", "l"]);
 
 export interface PasswordRuleItem {
   id: string;

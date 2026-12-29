@@ -72,9 +72,7 @@ class SyncJob:
             queue_position=data.get("queue_position"),
         )
 
-    def to_dict(
-        self, tail: int | None = None, log_offset: int | None = None
-    ) -> dict[str, Any]:
+    def to_dict(self, tail: int | None = None) -> dict[str, Any]:
         logs_slice = self.logs if tail is None else self.logs[-tail:]
         return {
             "id": self.id,

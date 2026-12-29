@@ -178,9 +178,3 @@ export function resolveBreadcrumbs(pathname: string): ResolvedBreadcrumbItem[] {
     };
   });
 }
-
-export function getSectionTitle(pathname: string): string {
-  const crumbs = resolveBreadcrumbs(pathname);
-  const first = crumbs[0];
-  return first ? first.label : NAV_LABELS.home;
-}

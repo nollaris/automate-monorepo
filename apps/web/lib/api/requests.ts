@@ -372,14 +372,6 @@ export const requestService = {
     return data;
   },
 
-  async clearAll() {
-    const { data, error } = await apiClient.DELETE("/api/v1/requests");
-    if (error || !data) {
-      throw new Error(extractErrorMessage(error, "ล้างฐานข้อมูลไม่สำเร็จ"));
-    }
-    return data;
-  },
-
   async uploadPdfs(files: File[]): Promise<
     components["schemas"]["ApiResponse_UploadResultData_"] & {
       message: string;

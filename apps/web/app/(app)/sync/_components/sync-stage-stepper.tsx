@@ -17,8 +17,6 @@ export const SYNC_STAGES = [
   { key: "completed", label: "ซิงก์ข้อมูลเสร็จสิ้น" },
 ] as const;
 
-export type SyncStageKey = (typeof SYNC_STAGES)[number]["key"];
-
 export interface ResolvedSyncStage {
   activeIndex: number;
   activeLabel: string;

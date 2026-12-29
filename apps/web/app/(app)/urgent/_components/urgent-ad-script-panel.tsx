@@ -32,7 +32,6 @@ export interface UrgentAdScriptPanelProps {
   accountCodes?: ReadonlyArray<string>;
   username?: string | null;
   password?: string | null;
-  onEmailSuggestion?: (email: string) => void;
 }
 
 export function UrgentAdScriptPanel({

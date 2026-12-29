@@ -95,26 +95,3 @@ export function DashboardTelemetrySkeleton() {
     </div>
   );
 }
-
-export function DashboardSkeleton() {
-  return (
-    <div
-      className="w-full min-w-0 space-y-6"
-      aria-busy="true"
-      aria-label="กำลังโหลดหน้าภาพรวมระบบ"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1.5">
-          <Skeleton className="h-7 w-40" />
-          <Skeleton className="h-4 w-56" />
-        </div>
-        <div className="flex items-center gap-2">
-          <Skeleton className="h-10 w-28" />
-          <Skeleton className="h-10 w-28" />
-        </div>
-      </div>
-
-      <DashboardTelemetrySkeleton />
-    </div>
-  );
-}

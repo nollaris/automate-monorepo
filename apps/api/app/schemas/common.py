@@ -17,17 +17,6 @@ class ApiResponse[T](BaseModel):
     meta: ApiMeta | None = None
 
 
-class ApiErrorDetail(BaseModel):
-    code: str
-    message: str
-    details: Any | None = None
-
-
-class ApiErrorResponse(BaseModel):
-    success: bool = False
-    error: ApiErrorDetail
-
-
 class MessageData(BaseModel):
     message: str
 

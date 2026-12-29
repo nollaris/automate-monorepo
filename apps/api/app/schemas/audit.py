@@ -16,7 +16,3 @@ class AuditLogItem(BaseModel):
 
 class AuditLogListData(BaseModel):
     logs: list[AuditLogItem]
-
-
-class ClearAuditLogsRequest(BaseModel):
-    older_than_days: int | None = None

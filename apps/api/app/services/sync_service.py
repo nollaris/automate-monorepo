@@ -76,7 +76,7 @@ def get_sync_job(job_id: str, *, log_offset: int | None = None) -> dict[str, Any
     job = job_manager.get(job_id, log_offset=log_offset)
     if not job:
         raise NotFoundError("Sync job not found")
-    return job.to_dict(log_offset=log_offset)
+    return job.to_dict()
 
 
 def get_sync_queue_status() -> dict[str, Any]:

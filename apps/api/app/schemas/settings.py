@@ -14,10 +14,6 @@ class DatabaseStatsData(BaseModel):
     db_dsn: str
 
 
-class ClearRequestsRequest(BaseModel):
-    confirm: bool = True
-
-
 class ClearLogsRequest(BaseModel):
     older_than_days: int | None = None
 

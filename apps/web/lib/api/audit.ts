@@ -61,34 +61,4 @@ export const auditService = {
       meta: data.meta as AuditLogResponse["meta"],
     };
   },
-
-  async getLog(id: number | string, signal?: AbortSignal): Promise<AuditLog> {
-    const { data, error, response } = await apiClient.GET(
-      "/api/v1/logs/{log_id}",
-      {
-        params: { path: { log_id: Number(id) } },
-        signal,
-      },
-    );
-    if (error || !data?.data) {
-      throw new ApiHttpError(
-        extractErrorMessage(error, "โหลดรายละเอียดบันทึกการใช้งานไม่สำเร็จ"),
-        response.status,
-      );
-    }
-    return data.data as unknown as AuditLog;
-  },
-
-  async clearLogs(olderThanDays?: number): Promise<{ message: string }> {
-    const { data, error, response } = await apiClient.DELETE("/api/v1/logs", {
-      params: { query: { older_than_days: olderThanDays } },
-    });
-    if (error || !data?.data) {
-      throw new ApiHttpError(
-        extractErrorMessage(error, "ล้างบันทึกการใช้งานไม่สำเร็จ"),
-        response.status,
-      );
-    }
-    return data.data;
-  },
 };

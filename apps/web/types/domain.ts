@@ -99,14 +99,3 @@ export interface KpiStats {
   pending: number;
   adCount?: number;
 }
-
-export interface RequestAccount {
-  id?: number;
-  ref_no: string;
-  username: string;
-  domain?: string;
-  status?: string;
-  created_by?: string;
-  created_at?: string;
-  updated_at?: string;
-}
