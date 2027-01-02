@@ -19,6 +19,13 @@ export const metadata: Metadata = {
 };
 
 async function UsersLoader() {
+  const { users } = await getServerUsers();
+  return (
+    <UsersManagement showHeader={false} initialUsers={users ?? undefined} />
+  );
+}
+
+export default async function UsersPage() {
   const user = await getServerCurrentUser();
   if (user?.role !== "admin") {
     return (
@@ -40,14 +47,21 @@ async function UsersLoader() {
     );
   }
 
-  const { users } = await getServerUsers();
-  return <UsersManagement initialUsers={users ?? undefined} />;
-}
-
-export default function UsersPage() {
   return (
-    <Suspense fallback={<UsersManagementSkeleton />}>
-      <UsersLoader />
-    </Suspense>
+    <div className="w-full space-y-4">
+      <div className="min-w-0">
+        <h1 className="text-lg font-semibold text-foreground">
+          จัดการผู้ใช้งาน
+        </h1>
+        <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
+          จัดการสิทธิ์ผู้ใช้งานระดับเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ
+          และผู้ดูแลระบบ
+        </p>
+      </div>
+
+      <Suspense fallback={<UsersManagementSkeleton showHeader={false} />}>
+        <UsersLoader />
+      </Suspense>
+    </div>
   );
 }

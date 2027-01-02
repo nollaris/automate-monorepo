@@ -15,7 +15,13 @@ import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
 import { StatusToast } from "@/components/status-toast";
 import Link from "next/link";
-import { AlertTriangle, Play, RefreshCw, Settings, SlidersHorizontal } from "lucide-react";
+import {
+  AlertTriangle,
+  Play,
+  RefreshCw,
+  Settings,
+  SlidersHorizontal,
+} from "lucide-react";
 import { getSyncErrorHint } from "../_lib/sync-status";
 import { SyncHistoryTable } from "./sync-history-table";
 import { SyncSettingsDialog } from "./sync-settings-dialog";
@@ -27,12 +33,14 @@ import {
 import { SyncSummaryCards } from "./sync-summary-cards";
 
 interface PortalSyncProps {
+  showHeader?: boolean;
   initialAutoSync?: AutoSyncSettings;
   initialCurrentJob?: SyncJob | null;
   initialHistory?: SyncHistoryItem[];
 }
 
 export default function SyncPage({
+  showHeader = true,
   initialAutoSync,
   initialCurrentJob,
   initialHistory,
@@ -178,25 +186,37 @@ export default function SyncPage({
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-foreground">ซิงก์ข้อมูล</h1>
-          <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-            ซิงก์รายการคำขอเปิดสิทธิ์ของพนักงานจากระบบพอร์ทัลโรงพยาบาล
-          </p>
-        </div>
+      <div
+        className={
+          showHeader
+            ? "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            : "flex flex-wrap items-center justify-end gap-2"
+        }
+      >
+        {showHeader && (
+          <div className="min-w-0">
+            <h1 className="text-lg font-semibold text-foreground">
+              ซิงก์ข้อมูล
+            </h1>
+            <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
+              ซิงก์รายการคำขอเปิดสิทธิ์ของพนักงานจากระบบพอร์ทัลโรงพยาบาล
+            </p>
+          </div>
+        )}
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={<Link href="/sync/patterns" />}
-          >
-            <SlidersHorizontal data-icon="inline-start" />
-            <span>รูปแบบการซิงก์</span>
-          </Button>
+          {showHeader && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/sync/patterns" />}
+            >
+              <SlidersHorizontal data-icon="inline-start" />
+              <span>รูปแบบการซิงก์</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
@@ -236,7 +256,7 @@ export default function SyncPage({
             </span>
           </Button>
         </div>
-      </header>
+      </div>
 
       {showMissingAccountBanner && (
         <Alert>

@@ -39,8 +39,10 @@ export default function RequestDetailPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <Suspense fallback={<RequestDetailSkeleton />}>
-      <RequestDetailLoader params={params} />
-    </Suspense>
+    <div className="w-full space-y-4">
+      <Suspense fallback={<RequestDetailSkeleton />}>
+        <RequestDetailLoader params={params} />
+      </Suspense>
+    </div>
   );
 }

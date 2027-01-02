@@ -1,24 +1,36 @@
 import { Card, CardContent, CardHeader } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
-export function UrgentQueueSkeleton() {
+export function UrgentQueueSkeleton({
+  showHeader = true,
+}: {
+  showHeader?: boolean;
+}) {
   return (
     <div
       className="w-full space-y-5"
       aria-busy="true"
       aria-label="กำลังโหลดรายการงานเร่งด่วน"
     >
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
-          <Skeleton className="h-6 w-36" />
-          <Skeleton className="h-3.5 w-full max-w-80" />
+      {showHeader ? (
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1.5">
+            <Skeleton className="h-6 w-36" />
+            <Skeleton className="h-3.5 w-full max-w-80" />
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Skeleton className="h-8 w-24" />
+            <Skeleton className="h-8 w-24" />
+            <Skeleton className="h-8 w-28" />
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
           <Skeleton className="h-8 w-24" />
           <Skeleton className="h-8 w-24" />
           <Skeleton className="h-8 w-28" />
         </div>
-      </div>
+      )}
 
       <div className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -47,6 +59,31 @@ export function UrgentQueueSkeleton() {
             </div>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+export function UrgentFormSkeleton() {
+  return (
+    <div
+      className="space-y-5 rounded-xl border border-border bg-card p-6"
+      aria-busy="true"
+      aria-label="กำลังโหลดฟอร์มงานเร่งด่วน"
+    >
+      <Skeleton className="h-4 w-72 max-w-full" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Skeleton className="h-9 w-full" />
+        <Skeleton className="h-9 w-full" />
+      </div>
+      <Skeleton className="h-24 w-full" />
+      <div className="flex justify-end gap-2">
+        <Skeleton className="h-9 w-24" />
+        <Skeleton className="h-9 w-32" />
       </div>
     </div>
   );

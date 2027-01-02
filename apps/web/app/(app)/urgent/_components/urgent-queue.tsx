@@ -93,6 +93,7 @@ function buildUrgentSearchParams(options: {
 }
 
 export interface UrgentQueueProps {
+  showHeader?: boolean;
   initialData?: UrgentListResponse;
   initialFilters?: RequestFilterOptionsResponse;
   initialParams?: {
@@ -107,6 +108,7 @@ export interface UrgentQueueProps {
 }
 
 export default function UrgentQueue({
+  showHeader = true,
   initialData,
   initialFilters,
   initialParams,
@@ -283,14 +285,24 @@ export default function UrgentQueue({
   return (
     <div className="w-full space-y-5">
       {/* Workbench Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-lg font-semibold text-foreground">งานเร่งด่วน</h1>
-          <p className="text-xs text-muted-foreground">
-            คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF
-            และจับคู่ย้อนหลังหลังซิงก์ได้
-          </p>
-        </div>
+      <div
+        className={
+          showHeader
+            ? "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+            : "flex flex-wrap items-center justify-end gap-2"
+        }
+      >
+        {showHeader && (
+          <div className="space-y-1">
+            <h1 className="text-lg font-semibold text-foreground">
+              งานเร่งด่วน
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF
+              และจับคู่ย้อนหลังหลังซิงก์ได้
+            </p>
+          </div>
+        )}
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {isAdmin && (

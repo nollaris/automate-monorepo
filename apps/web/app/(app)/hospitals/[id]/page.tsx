@@ -30,6 +30,16 @@ async function EditHospitalLoader({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
+  const { data } = await getServerHospital(id);
+  return <EditHospital initialHospital={data ?? undefined} />;
+}
+
+export default async function EditHospitalPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
   const user = await getServerCurrentUser();
   if (user?.role !== "admin") {
     return (
@@ -51,19 +61,11 @@ async function EditHospitalLoader({
     );
   }
 
-  const { id } = await params;
-  const { data } = await getServerHospital(id);
-  return <EditHospital initialHospital={data ?? undefined} />;
-}
-
-export default function EditHospitalPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
   return (
-    <Suspense fallback={<EditHospitalSkeleton />}>
-      <EditHospitalLoader params={params} />
-    </Suspense>
+    <div className="w-full space-y-4">
+      <Suspense fallback={<EditHospitalSkeleton />}>
+        <EditHospitalLoader params={params} />
+      </Suspense>
+    </div>
   );
 }

@@ -19,6 +19,11 @@ export const metadata: Metadata = {
 };
 
 async function CreateUserLoader() {
+  const { data } = await getServerRequestFilters();
+  return <CreateUser initialFilters={data ?? undefined} />;
+}
+
+export default async function CreateUserPage() {
   const user = await getServerCurrentUser();
   if (user?.role !== "admin") {
     return (
@@ -40,14 +45,20 @@ async function CreateUserLoader() {
     );
   }
 
-  const { data } = await getServerRequestFilters();
-  return <CreateUser initialFilters={data ?? undefined} />;
-}
-
-export default function CreateUserPage() {
   return (
-    <Suspense fallback={<CreateUserSkeleton />}>
-      <CreateUserLoader />
-    </Suspense>
+    <div className="w-full space-y-4">
+      <div className="min-w-0">
+        <h1 className="text-lg font-semibold text-foreground">
+          เพิ่มผู้ใช้งานใหม่
+        </h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          สร้างบัญชีใหม่พร้อมกำหนดบทบาทและโรงพยาบาลที่รับผิดชอบ
+        </p>
+      </div>
+
+      <Suspense fallback={<CreateUserSkeleton showHeader={false} />}>
+        <CreateUserLoader />
+      </Suspense>
+    </div>
   );
 }

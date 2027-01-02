@@ -3,8 +3,10 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 
 export function RequestsQueueSkeleton({
   mode = "pending",
+  showHeader = true,
 }: {
   mode?: "pending" | "history";
+  showHeader?: boolean;
 }) {
   const isHistory = mode === "history";
 
@@ -12,16 +14,26 @@ export function RequestsQueueSkeleton({
     <div
       className="w-full space-y-5"
       aria-busy="true"
-      aria-label={
-        isHistory ? "กำลังโหลดประวัติคำขอ" : "กำลังโหลดคิวคำขอ"
-      }
+      aria-label={isHistory ? "กำลังโหลดประวัติคำขอ" : "กำลังโหลดคิวคำขอ"}
     >
-      <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5">
-          <Skeleton className="h-6 w-40" />
-          <Skeleton className="h-3.5 w-full max-w-72" />
+      {showHeader ? (
+        <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1.5">
+            <Skeleton className="h-6 w-40" />
+            <Skeleton className="h-3.5 w-full max-w-72" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-8 w-24" />
+            {!isHistory && (
+              <>
+                <Skeleton className="h-8 w-24" />
+                <Skeleton className="h-8 w-28" />
+              </>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+      ) : (
+        <div className="flex items-center justify-end gap-2">
           <Skeleton className="h-8 w-24" />
           {!isHistory && (
             <>
@@ -30,7 +42,7 @@ export function RequestsQueueSkeleton({
             </>
           )}
         </div>
-      </div>
+      )}
 
       <div className="space-y-2.5">
         <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">

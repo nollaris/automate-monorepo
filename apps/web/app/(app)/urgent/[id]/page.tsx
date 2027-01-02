@@ -31,8 +31,10 @@ export default function UrgentDetailPage({
   params: Promise<{ id: string }>;
 }) {
   return (
-    <Suspense fallback={<UrgentDetailSkeleton />}>
-      <UrgentDetailLoader params={params} />
-    </Suspense>
+    <div className="w-full space-y-4">
+      <Suspense fallback={<UrgentDetailSkeleton />}>
+        <UrgentDetailLoader params={params} />
+      </Suspense>
+    </div>
   );
 }

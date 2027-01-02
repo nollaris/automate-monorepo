@@ -133,11 +133,13 @@ function hasAnyPattern(hospital: HospitalSite): boolean {
 }
 
 interface HospitalsManagementProps {
+  showHeader?: boolean;
   initialHospitals?: HospitalSite[];
   initialError?: string;
 }
 
 export default function HospitalsManagement({
+  showHeader = true,
   initialHospitals,
   initialError,
 }: HospitalsManagementProps = {}) {
@@ -504,15 +506,23 @@ export default function HospitalsManagement({
   return (
     <TooltipProvider delay={150}>
       <div className="w-full space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h1 className="text-lg font-semibold text-foreground">
-              ไซต์โรงพยาบาล
-            </h1>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              จัดการข้อมูลไซต์และรูปแบบจับคู่เอกสาร
-            </p>
-          </div>
+        <div
+          className={
+            showHeader
+              ? "flex items-start justify-between gap-3"
+              : "flex justify-end"
+          }
+        >
+          {showHeader && (
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold text-foreground">
+                ไซต์โรงพยาบาล
+              </h1>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                จัดการข้อมูลไซต์และรูปแบบจับคู่เอกสาร
+              </p>
+            </div>
+          )}
           <Button
             size="sm"
             className="shrink-0"

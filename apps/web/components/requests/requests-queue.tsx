@@ -113,6 +113,7 @@ export interface RequestsQueueInitialData {
 
 export interface RequestsQueueProps {
   mode?: "pending" | "history";
+  showHeader?: boolean;
   initialData?: RequestsQueueInitialData;
   initialSummary?: RequestsSummaryResponse;
   initialFilters?: RequestFilterOptionsResponse;
@@ -131,6 +132,7 @@ export interface RequestsQueueProps {
 
 export default function RequestsPage({
   mode = "pending",
+  showHeader = true,
   initialData,
   initialSummary,
   initialFilters,
@@ -473,21 +475,29 @@ export default function RequestsPage({
   return (
     <div className="w-full space-y-5">
       {/* Workbench Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-lg font-semibold text-foreground">
-            {isHistory ? "ประวัติคำขอ" : "คิวคำขอ"}
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            {isHistory
-              ? isOperator
-                ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
-                : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"
-              : isOperator
-                ? "คำขอที่รอดำเนินการในโรงพยาบาลที่คุณรับผิดชอบ"
-                : "คิวคำขอเปิดสิทธิ์บัญชีโดเมนและกล่องจดหมายที่รอดำเนินการ"}
-          </p>
-        </div>
+      <div
+        className={
+          showHeader
+            ? "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+            : "flex flex-wrap items-center justify-end gap-2"
+        }
+      >
+        {showHeader && (
+          <div className="space-y-1">
+            <h1 className="text-lg font-semibold text-foreground">
+              {isHistory ? "ประวัติคำขอ" : "คิวคำขอ"}
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              {isHistory
+                ? isOperator
+                  ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
+                  : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"
+                : isOperator
+                  ? "คำขอที่รอดำเนินการในโรงพยาบาลที่คุณรับผิดชอบ"
+                  : "คิวคำขอเปิดสิทธิ์บัญชีโดเมนและกล่องจดหมายที่รอดำเนินการ"}
+            </p>
+          </div>
+        )}
 
         {/* Primary Workbench Actions */}
         <div className="flex flex-wrap items-center gap-2 shrink-0">

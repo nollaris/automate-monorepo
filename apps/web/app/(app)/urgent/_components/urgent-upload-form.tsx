@@ -50,8 +50,10 @@ const REQ_TYPES = URGENT_REQ_TYPES;
 const ACCOUNT_OPTIONS = URGENT_ACCOUNT_OPTIONS;
 
 export default function UrgentUploadForm({
+  showHeader = true,
   initialHospitals,
 }: {
+  showHeader?: boolean;
   initialHospitals?: HospitalSite[];
 } = {}) {
   const { user } = useAuth();
@@ -272,18 +274,26 @@ export default function UrgentUploadForm({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold text-foreground">
-          {step === "upload"
-            ? "อัปโหลด PDF งานเร่งด่วน"
-            : "ข้อมูลที่ดึงได้จาก PDF"}
-        </h1>
-        <p className="text-xs text-muted-foreground">
-          {step === "upload"
-            ? "อัปโหลดแบบฟอร์ม PDF เพื่อให้ระบบดึงข้อมูลผู้ขอสิทธิ์มาแสดงให้ตรวจสอบก่อนบันทึก"
-            : "ตรวจสอบและแก้ไขข้อมูลที่ระบบดึงได้จากไฟล์ PDF จากนั้นกดบันทึกงานเร่งด่วน"}
-        </p>
-      </div>
+      {(showHeader || step === "result") && (
+        <div className="space-y-1">
+          {showHeader ? (
+            <h1 className="text-lg font-semibold text-foreground">
+              {step === "upload"
+                ? "อัปโหลด PDF งานเร่งด่วน"
+                : "ข้อมูลที่ดึงได้จาก PDF"}
+            </h1>
+          ) : (
+            <h2 className="text-sm font-semibold text-foreground">
+              ข้อมูลที่ดึงได้จาก PDF
+            </h2>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {step === "upload"
+              ? "อัปโหลดแบบฟอร์ม PDF เพื่อให้ระบบดึงข้อมูลผู้ขอสิทธิ์มาแสดงให้ตรวจสอบก่อนบันทึก"
+              : "ตรวจสอบและแก้ไขข้อมูลที่ระบบดึงได้จากไฟล์ PDF จากนั้นกดบันทึกงานเร่งด่วน"}
+          </p>
+        </div>
+      )}
 
       {errorMsg && (
         <StatusToast

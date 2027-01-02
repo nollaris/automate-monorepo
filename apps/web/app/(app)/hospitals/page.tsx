@@ -19,6 +19,17 @@ export const metadata: Metadata = {
 };
 
 async function HospitalsLoader() {
+  const { hospitals, error } = await getServerHospitals();
+  return (
+    <HospitalsManagement
+      showHeader={false}
+      initialHospitals={hospitals ?? undefined}
+      initialError={error ?? undefined}
+    />
+  );
+}
+
+export default async function HospitalsPage() {
   const user = await getServerCurrentUser();
   if (user?.role !== "admin") {
     return (
@@ -40,19 +51,18 @@ async function HospitalsLoader() {
     );
   }
 
-  const { hospitals, error } = await getServerHospitals();
   return (
-    <HospitalsManagement
-      initialHospitals={hospitals ?? undefined}
-      initialError={error ?? undefined}
-    />
-  );
-}
+    <div className="w-full space-y-4">
+      <div className="min-w-0">
+        <h1 className="text-lg font-semibold text-foreground">ไซต์โรงพยาบาล</h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          จัดการข้อมูลไซต์และรูปแบบจับคู่เอกสาร
+        </p>
+      </div>
 
-export default function HospitalsPage() {
-  return (
-    <Suspense fallback={<HospitalsManagementSkeleton />}>
-      <HospitalsLoader />
-    </Suspense>
+      <Suspense fallback={<HospitalsManagementSkeleton showHeader={false} />}>
+        <HospitalsLoader />
+      </Suspense>
+    </div>
   );
 }

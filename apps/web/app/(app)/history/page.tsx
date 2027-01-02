@@ -14,9 +14,7 @@ export const metadata: Metadata = {
   title: "ประวัติคำขอ",
 };
 
-function readSingle(
-  value: string | string[] | undefined,
-): string | undefined {
+function readSingle(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
@@ -25,10 +23,7 @@ async function HistoryLoader({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [user, sp] = await Promise.all([
-    getServerCurrentUser(),
-    searchParams,
-  ]);
+  const [user, sp] = await Promise.all([getServerCurrentUser(), searchParams]);
   const isOperator = user?.role === "operator";
   const rawPage = Number(readSingle(sp.page));
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
@@ -54,6 +49,7 @@ async function HistoryLoader({
   return (
     <RequestsQueue
       mode="history"
+      showHeader={false}
       initialData={initialData.list ?? undefined}
       initialSummary={initialData.summary ?? undefined}
       initialFilters={initialData.filters ?? undefined}
@@ -72,14 +68,30 @@ async function HistoryLoader({
   );
 }
 
-export default function HistoryPage({
+export default async function HistoryPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const user = await getServerCurrentUser();
+  const isOperator = user?.role === "operator";
+
   return (
-    <Suspense fallback={<RequestsQueueSkeleton mode="history" />}>
-      <HistoryLoader searchParams={searchParams} />
-    </Suspense>
+    <div className="w-full space-y-5">
+      <div className="space-y-1">
+        <h1 className="text-lg font-semibold text-foreground">ประวัติคำขอ</h1>
+        <p className="text-xs text-muted-foreground">
+          {isOperator
+            ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
+            : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"}
+        </p>
+      </div>
+
+      <Suspense
+        fallback={<RequestsQueueSkeleton mode="history" showHeader={false} />}
+      >
+        <HistoryLoader searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }

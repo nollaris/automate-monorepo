@@ -9,9 +9,7 @@ export const metadata: Metadata = {
   title: "งานเร่งด่วน",
 };
 
-function readSingle(
-  value: string | string[] | undefined,
-): string | undefined {
+function readSingle(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
@@ -20,10 +18,7 @@ async function UrgentLoader({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [user, sp] = await Promise.all([
-    getServerCurrentUser(),
-    searchParams,
-  ]);
+  const [user, sp] = await Promise.all([getServerCurrentUser(), searchParams]);
   const isOperator = user?.role === "operator";
   const rawPage = Number(readSingle(sp.page));
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
@@ -45,6 +40,7 @@ async function UrgentLoader({
 
   return (
     <UrgentQueue
+      showHeader={false}
       initialData={initial.list ?? undefined}
       initialFilters={initial.filters ?? undefined}
       initialParams={{
@@ -66,8 +62,18 @@ export default function UrgentPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   return (
-    <Suspense fallback={<UrgentQueueSkeleton />}>
-      <UrgentLoader searchParams={searchParams} />
-    </Suspense>
+    <div className="w-full space-y-5">
+      <div className="space-y-1">
+        <h1 className="text-lg font-semibold text-foreground">งานเร่งด่วน</h1>
+        <p className="text-xs text-muted-foreground">
+          คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF
+          และจับคู่ย้อนหลังหลังซิงก์ได้
+        </p>
+      </div>
+
+      <Suspense fallback={<UrgentQueueSkeleton showHeader={false} />}>
+        <UrgentLoader searchParams={searchParams} />
+      </Suspense>
+    </div>
   );
 }

@@ -39,8 +39,10 @@ const REQ_TYPES = URGENT_REQ_TYPES;
 const ACCOUNT_OPTIONS = URGENT_ACCOUNT_OPTIONS;
 
 export default function UrgentNewForm({
+  showHeader = true,
   initialHospitals,
 }: {
+  showHeader?: boolean;
   initialHospitals?: HospitalSite[];
 } = {}) {
   const { user } = useAuth();
@@ -161,16 +163,18 @@ export default function UrgentNewForm({
 
   return (
     <div className="space-y-4">
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold text-foreground">
-          สร้างงานเร่งด่วน (กรอกข้อมูลเอง)
-        </h1>
-        <p className="text-xs text-muted-foreground">
-          กรอกข้อมูลผู้ขอสิทธิ์สำหรับงานเร่งด่วนที่ยังไม่มีในระบบ Portal
-          สามารถแนบไฟล์ PDF
-          และตั้งรหัสผ่านเพิ่มเติมได้ในหน้ารายละเอียดหลังบันทึก
-        </p>
-      </div>
+      {showHeader && (
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold text-foreground">
+            สร้างงานเร่งด่วน (กรอกข้อมูลเอง)
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            กรอกข้อมูลผู้ขอสิทธิ์สำหรับงานเร่งด่วนที่ยังไม่มีในระบบ Portal
+            สามารถแนบไฟล์ PDF
+            และตั้งรหัสผ่านเพิ่มเติมได้ในหน้ารายละเอียดหลังบันทึก
+          </p>
+        </div>
+      )}
 
       {errorMsg && (
         <StatusToast

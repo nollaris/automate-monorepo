@@ -1,23 +1,34 @@
 import { Card, CardContent, CardHeader } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
-export function PortalSyncSkeleton() {
+export function PortalSyncSkeleton({
+  showHeader = true,
+}: {
+  showHeader?: boolean;
+}) {
   return (
     <div
       className="w-full min-w-0 space-y-4"
       aria-busy="true"
       aria-label="กำลังโหลดหน้าซิงก์ข้อมูล"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1.5">
-          <Skeleton className="h-5 w-44" />
-          <Skeleton className="h-3.5 w-full max-w-72" />
+      {showHeader ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1.5">
+            <Skeleton className="h-5 w-44" />
+            <Skeleton className="h-3.5 w-full max-w-72" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="h-8 w-24" />
+            <Skeleton className="h-8 w-28" />
+          </div>
         </div>
-        <div className="flex items-center gap-2">
+      ) : (
+        <div className="flex items-center justify-end gap-2">
           <Skeleton className="h-8 w-24" />
           <Skeleton className="h-8 w-28" />
         </div>
-      </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }).map((_, i) => (

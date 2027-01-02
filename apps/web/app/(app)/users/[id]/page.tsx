@@ -28,7 +28,22 @@ export async function generateMetadata({
   };
 }
 
-async function EditUserLoader({
+async function EditUserLoader({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const [userRes, filtersRes] = await Promise.all([
+    getServerUser(id),
+    getServerRequestFilters(),
+  ]);
+
+  return (
+    <EditUser
+      initialUser={userRes.data ?? undefined}
+      initialFilters={filtersRes.data ?? undefined}
+    />
+  );
+}
+
+export default async function EditUserPage({
   params,
 }: {
   params: Promise<{ id: string }>;
@@ -54,28 +69,11 @@ async function EditUserLoader({
     );
   }
 
-  const { id } = await params;
-  const [userRes, filtersRes] = await Promise.all([
-    getServerUser(id),
-    getServerRequestFilters(),
-  ]);
-
   return (
-    <EditUser
-      initialUser={userRes.data ?? undefined}
-      initialFilters={filtersRes.data ?? undefined}
-    />
-  );
-}
-
-export default function EditUserPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
-  return (
-    <Suspense fallback={<EditUserSkeleton />}>
-      <EditUserLoader params={params} />
-    </Suspense>
+    <div className="w-full space-y-4">
+      <Suspense fallback={<EditUserSkeleton />}>
+        <EditUserLoader params={params} />
+      </Suspense>
+    </div>
   );
 }
