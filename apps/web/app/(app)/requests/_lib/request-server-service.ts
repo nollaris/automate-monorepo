@@ -38,9 +38,9 @@ export interface ServerRequestsQueueData {
   filters: RequestFilterOptionsResponse | null;
 }
 
-export async function getServerRequestsQueue(
+export async function getServerRequestsList(
   params: ServerRequestsListParams,
-): Promise<ServerRequestsQueueData> {
+): Promise<ServerRequestsQueueData["list"]> {
   const listQs = buildServerQueryString({
     page: params.page,
     limit: params.limit,
@@ -59,50 +59,95 @@ export async function getServerRequestsQueue(
     order: params.order,
   });
 
-  const summaryQs = buildServerQueryString({
-    q: params.q,
-    status: params.status,
-    hospital:
-      params.hospital && params.hospital !== "all"
-        ? params.hospital
-        : undefined,
-    assignee:
-      params.assignee && params.assignee !== "all"
-        ? params.assignee
-        : undefined,
-  });
-
-  const [listRes, summaryRes, filtersRes] = await Promise.all([
-    serverApiFetchEnvelope<
-      RequestRecord[],
-      {
-        page: number;
-        limit: number;
-        total: number;
-        total_pages: number;
-        columns: string[];
-      }
-    >(`/api/v1/requests${listQs}`),
-    serverApiFetch<RequestsSummaryResponse>(
-      `/api/v1/requests/summary${summaryQs}`,
-    ),
-    serverApiFetch<RequestFilterOptionsResponse>("/api/v1/requests/filters"),
-  ]);
+  const listRes = await serverApiFetchEnvelope<
+    RequestRecord[],
+    {
+      page: number;
+      limit: number;
+      total: number;
+      total_pages: number;
+      columns: string[];
+    }
+  >(`/api/v1/requests${listQs}`);
 
   const records = listRes.data ?? [];
   const meta = listRes.meta ?? undefined;
 
+  return listRes.error
+    ? null
+    : {
+        records,
+        columns: meta?.columns ?? [],
+        total: meta?.total ?? records.length,
+        meta,
+      };
+}
+
+export async function getServerRequestsFilters(): Promise<RequestFilterOptionsResponse | null> {
+  const filtersRes = await serverApiFetch<RequestFilterOptionsResponse>(
+    "/api/v1/requests/filters",
+  );
+  return filtersRes.data;
+}
+
+export async function getServerRequestsQueue(
+  params: ServerRequestsListParams,
+): Promise<ServerRequestsQueueData> {
+  const [list, filters] = await Promise.all([
+    getServerRequestsList(params),
+    getServerRequestsFilters(),
+  ]);
+
   return {
-    list: listRes.error
-      ? null
-      : {
-          records,
-          columns: meta?.columns ?? [],
-          total: meta?.total ?? records.length,
-          meta,
-        },
-    summary: summaryRes.data,
-    filters: filtersRes.data,
+    list,
+    summary: null,
+    filters,
+  };
+}
+
+export async function getServerRequestRecord(refNo: string): Promise<{
+  record: RequestRecord | null;
+  columns: string[];
+  error: string | null;
+}> {
+  if (!refNo) {
+    return {
+      record: null,
+      columns: [],
+      error: "เลขที่คำขอไม่ถูกต้อง",
+    };
+  }
+  const encoded = encodeURIComponent(refNo);
+  const reqRes = await serverApiFetch<{
+    record?: RequestRecord;
+    columns?: string[];
+  }>(`/api/v1/requests/${encoded}`);
+
+  return {
+    record: reqRes.data?.record ?? null,
+    columns: reqRes.data?.columns ?? [],
+    error: reqRes.error,
+  };
+}
+
+export async function getServerRequestAuditTrail(refNo: string): Promise<{
+  auditTrail: RequestAuditTrailItem[] | null;
+  error: string | null;
+}> {
+  if (!refNo) {
+    return {
+      auditTrail: null,
+      error: "เลขที่คำขอไม่ถูกต้อง",
+    };
+  }
+  const encoded = encodeURIComponent(refNo);
+  const auditRes = await serverApiFetch<RequestAuditTrailItem[]>(
+    `/api/v1/requests/${encoded}/audit-trail`,
+  );
+
+  return {
+    auditTrail: auditRes.data,
+    error: auditRes.error,
   };
 }
 
@@ -112,29 +157,16 @@ export async function getServerRequestDetail(refNo: string): Promise<{
   auditTrail: RequestAuditTrailItem[] | null;
   error: string | null;
 }> {
-  if (!refNo) {
-    return {
-      record: null,
-      columns: [],
-      auditTrail: null,
-      error: "เลขที่คำขอไม่ถูกต้อง",
-    };
-  }
-  const encoded = encodeURIComponent(refNo);
-  const [reqRes, auditRes] = await Promise.all([
-    serverApiFetch<{ record?: RequestRecord; columns?: string[] }>(
-      `/api/v1/requests/${encoded}`,
-    ),
-    serverApiFetch<RequestAuditTrailItem[]>(
-      `/api/v1/requests/${encoded}/audit-trail`,
-    ),
+  const [recordRes, auditRes] = await Promise.all([
+    getServerRequestRecord(refNo),
+    getServerRequestAuditTrail(refNo),
   ]);
 
   return {
-    record: reqRes.data?.record ?? null,
-    columns: reqRes.data?.columns ?? [],
-    auditTrail: auditRes.data,
-    error: reqRes.error,
+    record: recordRes.record,
+    columns: recordRes.columns,
+    auditTrail: auditRes.auditTrail,
+    error: recordRes.error,
   };
 }
 

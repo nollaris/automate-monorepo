@@ -23,6 +23,7 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 import { getSyncErrorHint } from "../_lib/sync-status";
+import { SyncControlsProvider } from "./sync-controls-context";
 import { SyncHistoryTable } from "./sync-history-table";
 import { SyncSettingsDialog } from "./sync-settings-dialog";
 import {
@@ -37,6 +38,7 @@ interface PortalSyncProps {
   initialAutoSync?: AutoSyncSettings;
   initialCurrentJob?: SyncJob | null;
   initialHistory?: SyncHistoryItem[];
+  historySlot?: React.ReactNode;
 }
 
 export default function SyncPage({
@@ -44,6 +46,7 @@ export default function SyncPage({
   initialAutoSync,
   initialCurrentJob,
   initialHistory,
+  historySlot,
 }: PortalSyncProps = {}) {
   const { user } = useAuth();
   const canSync = user?.role === "admin";
@@ -75,7 +78,7 @@ export default function SyncPage({
     queryKey: syncKeys.history(30),
     queryFn: () => syncService.getHistory(30),
     initialData: initialHistory,
-    enabled: canSync,
+    enabled: canSync && !historySlot,
   });
 
   const resolvedJobId = activeJobId ?? currentJobQuery.data?.id ?? null;
@@ -185,6 +188,12 @@ export default function SyncPage({
     autoSyncQuery.isLoading || !hasCredentials || isRunning || isStarting;
 
   return (
+    <SyncControlsProvider
+      value={{
+        hasCredentials: hasCredentials || autoSyncQuery.isLoading,
+        openSettings: () => setIsSettingsOpen(true),
+      }}
+    >
     <div className="w-full min-w-0 space-y-4">
       <div
         className={
@@ -335,21 +344,23 @@ export default function SyncPage({
         isRunning={isRunning || isStarting}
       />
 
-      <SyncHistoryTable
-        items={historyQuery.data ?? []}
-        isLoading={historyQuery.isLoading}
-        isFetching={historyQuery.isFetching}
-        hasCredentials={hasCredentials || autoSyncQuery.isLoading}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-        errorMessage={
-          historyQuery.isError
-            ? historyQuery.error instanceof Error
-              ? historyQuery.error.message
-              : "ไม่สามารถโหลดประวัติการซิงก์ข้อมูลได้"
-            : undefined
-        }
-        onRefresh={() => historyQuery.refetch()}
-      />
+      {historySlot ?? (
+        <SyncHistoryTable
+          items={historyQuery.data ?? []}
+          isLoading={historyQuery.isLoading}
+          isFetching={historyQuery.isFetching}
+          hasCredentials={hasCredentials || autoSyncQuery.isLoading}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          errorMessage={
+            historyQuery.isError
+              ? historyQuery.error instanceof Error
+                ? historyQuery.error.message
+                : "ไม่สามารถโหลดประวัติการซิงก์ข้อมูลได้"
+              : undefined
+          }
+          onRefresh={() => historyQuery.refetch()}
+        />
+      )}
 
       <SyncSettingsDialog
         open={isSettingsOpen}
@@ -360,5 +371,6 @@ export default function SyncPage({
         onError={(msg) => setActionError(msg)}
       />
     </div>
+    </SyncControlsProvider>
   );
 }

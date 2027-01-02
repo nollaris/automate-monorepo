@@ -13,7 +13,6 @@ import { ASCII_CODE_PATTERN } from "@/lib/validation-patterns";
 import {
   requestService,
   type RequestFilterOptionsResponse,
-  type RequestsSummaryResponse,
 } from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
 import { useDebounce } from "use-debounce";
@@ -105,8 +104,8 @@ export interface RequestsQueueInitialData {
 export interface RequestsQueueProps {
   mode?: "pending" | "history";
   showHeader?: boolean;
+  showActions?: boolean;
   initialData?: RequestsQueueInitialData;
-  initialSummary?: RequestsSummaryResponse;
   initialFilters?: RequestFilterOptionsResponse;
   initialParams?: {
     page: number;
@@ -124,8 +123,8 @@ export interface RequestsQueueProps {
 export default function RequestsPage({
   mode = "pending",
   showHeader = true,
+  showActions = true,
   initialData,
-  initialSummary,
   initialFilters,
   initialParams,
 }: RequestsQueueProps = {}) {
@@ -274,37 +273,6 @@ export default function RequestsPage({
       refetchInterval: 45_000,
       refetchIntervalInBackground: false,
     });
-
-  const summaryParams = useMemo(
-    () => ({
-      q: debouncedSearch,
-      status: fixedStatus,
-      hospital: hospitalFilter,
-      assignee: isOperator ? undefined : assigneeFilter,
-    }),
-    [debouncedSearch, fixedStatus, hospitalFilter, isOperator, assigneeFilter],
-  );
-
-  const matchesInitialSummary =
-    Boolean(initialSummary) &&
-    Boolean(initialParams) &&
-    summaryParams.q === initialParams!.q &&
-    summaryParams.status === initialParams!.status &&
-    summaryParams.hospital === initialParams!.hospital &&
-    summaryParams.assignee === initialParams!.assignee;
-
-  const { data: summaryData } = useQuery({
-    queryKey: requestKeys.summary(summaryParams),
-    queryFn: ({ signal }) =>
-      requestService.getSummary({
-        ...summaryParams,
-        signal,
-      }),
-    initialData: matchesInitialSummary ? initialSummary : undefined,
-    placeholderData: keepPreviousData,
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
-  });
 
   const { data: filterOptions } = useQuery({
     queryKey: requestKeys.filters(),
@@ -466,64 +434,68 @@ export default function RequestsPage({
   return (
     <div className="w-full space-y-5">
       {/* Workbench Header */}
-      <div
-        className={
-          showHeader
-            ? "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
-            : "flex flex-wrap items-center justify-end gap-2"
-        }
-      >
-        {showHeader && (
-          <div className="space-y-1">
-            <h1 className="text-lg font-semibold text-foreground">
-              {isHistory ? "ประวัติคำขอ" : "คิวคำขอ"}
-            </h1>
-            <p className="text-xs text-muted-foreground">
-              {isHistory
-                ? isOperator
-                  ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
-                  : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"
-                : isOperator
-                  ? "คำขอที่รอดำเนินการในโรงพยาบาลที่คุณรับผิดชอบ"
-                  : "คิวคำขอเปิดสิทธิ์บัญชีโดเมนและกล่องจดหมายที่รอดำเนินการ"}
-            </p>
-          </div>
-        )}
-
-        {/* Primary Workbench Actions */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {!isHistory && isAdmin && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={autoAssignMutation.isPending}
-              onClick={() => autoAssignMutation.mutate()}
-              title="มอบหมายคำขอที่ยังไม่มีผู้รับผิดชอบตามโรงพยาบาลอัตโนมัติ"
-            >
-              {autoAssignMutation.isPending ? (
-                <Spinner data-icon="inline-start" />
-              ) : (
-                <UserCheck data-icon="inline-start" />
-              )}
-              <span>
-                {autoAssignMutation.isPending
-                  ? "กำลังมอบหมาย..."
-                  : "มอบหมายอัตโนมัติ"}
-              </span>
-            </Button>
+      {(showHeader || showActions) && (
+        <div
+          className={
+            showHeader
+              ? "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+              : "flex flex-wrap items-center justify-end gap-2"
+          }
+        >
+          {showHeader && (
+            <div className="space-y-1">
+              <h1 className="text-lg font-semibold text-foreground">
+                {isHistory ? "ประวัติคำขอ" : "คิวคำขอ"}
+              </h1>
+              <p className="text-xs text-muted-foreground">
+                {isHistory
+                  ? isOperator
+                    ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
+                    : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"
+                  : isOperator
+                    ? "คำขอที่รอดำเนินการในโรงพยาบาลที่คุณรับผิดชอบ"
+                    : "คิวคำขอเปิดสิทธิ์บัญชีโดเมนและกล่องจดหมายที่รอดำเนินการ"}
+              </p>
+            </div>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={<a href={exportUrl} download />}
-          >
-            <FileSpreadsheet data-icon="inline-start" />
-            <span>ส่งออกข้อมูล</span>
-          </Button>
+
+          {/* Primary Workbench Actions */}
+          {showActions && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {!isHistory && isAdmin && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={autoAssignMutation.isPending}
+                  onClick={() => autoAssignMutation.mutate()}
+                  title="มอบหมายคำขอที่ยังไม่มีผู้รับผิดชอบตามโรงพยาบาลอัตโนมัติ"
+                >
+                  {autoAssignMutation.isPending ? (
+                    <Spinner data-icon="inline-start" />
+                  ) : (
+                    <UserCheck data-icon="inline-start" />
+                  )}
+                  <span>
+                    {autoAssignMutation.isPending
+                      ? "กำลังมอบหมาย..."
+                      : "มอบหมายอัตโนมัติ"}
+                  </span>
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<a href={exportUrl} download />}
+              >
+                <FileSpreadsheet data-icon="inline-start" />
+                <span>ส่งออกข้อมูล</span>
+              </Button>
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       {/* Feedback & Error Alerts */}
       {actionNotice && (
@@ -566,7 +538,6 @@ export default function RequestsPage({
           records={records}
           isLoading={isLoading || isPlaceholderData}
           isFetching={isFetching}
-          summary={summaryData}
           onToggleStatus={handleToggleStatus}
           onRequestStatusChange={(record) => setPendingStatusRecord(record)}
           onDeleteRecord={handleDeleteRecord}

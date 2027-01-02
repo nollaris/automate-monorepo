@@ -4,9 +4,11 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 export function RequestsQueueSkeleton({
   mode = "pending",
   showHeader = true,
+  showActions = true,
 }: {
   mode?: "pending" | "history";
   showHeader?: boolean;
+  showActions?: boolean;
 }) {
   const isHistory = mode === "history";
 
@@ -22,7 +24,21 @@ export function RequestsQueueSkeleton({
             <Skeleton className="h-6 w-40" />
             <Skeleton className="h-3.5 w-full max-w-72" />
           </div>
-          <div className="flex items-center gap-2">
+          {showActions && (
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-8 w-24" />
+              {!isHistory && (
+                <>
+                  <Skeleton className="h-8 w-24" />
+                  <Skeleton className="h-8 w-28" />
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      ) : (
+        showActions && (
+          <div className="flex items-center justify-end gap-2">
             <Skeleton className="h-8 w-24" />
             {!isHistory && (
               <>
@@ -31,17 +47,7 @@ export function RequestsQueueSkeleton({
               </>
             )}
           </div>
-        </div>
-      ) : (
-        <div className="flex items-center justify-end gap-2">
-          <Skeleton className="h-8 w-24" />
-          {!isHistory && (
-            <>
-              <Skeleton className="h-8 w-24" />
-              <Skeleton className="h-8 w-28" />
-            </>
-          )}
-        </div>
+        )
       )}
 
       <div className="space-y-2.5">
@@ -142,5 +148,34 @@ export function RequestDetailSkeleton({
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+export function RequestAuditTrailSkeleton() {
+  return (
+    <Card
+      className="w-full gap-0 overflow-hidden py-0"
+      aria-busy="true"
+      aria-label="กำลังโหลดประวัติสถานะ"
+    >
+      <div className="flex items-center justify-between px-5 py-4">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-5 w-7 rounded-full" />
+        </div>
+        <Skeleton className="size-4" />
+      </div>
+      <CardContent className="space-y-3 border-t border-border p-4 sm:p-5">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="flex items-start gap-3">
+            <Skeleton className="mt-1 size-2.5 shrink-0 rounded-full" />
+            <div className="flex-1 space-y-1.5">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3 w-32" />
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
   );
 }

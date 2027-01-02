@@ -1,8 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { getServerRequestDetail } from "@/app/(app)/requests/_lib/request-server-service";
+import {
+  getServerRequestAuditTrail,
+  getServerRequestRecord,
+} from "@/app/(app)/requests/_lib/request-server-service";
+import { RequestAuditTrailSection } from "@/components/requests/request-audit-trail-section";
 import RequestDetail from "@/components/requests/request-detail";
-import { RequestDetailSkeleton } from "@/components/requests/requests-skeleton";
+import {
+  RequestAuditTrailSkeleton,
+  RequestDetailSkeleton,
+} from "@/components/requests/requests-skeleton";
 
 export async function generateMetadata({
   params,
@@ -15,20 +22,32 @@ export async function generateMetadata({
   };
 }
 
-async function HistoryDetailLoader({
-  params,
+async function HistoryAuditTrailLoader({ refNo }: { refNo: string }) {
+  const { auditTrail } = await getServerRequestAuditTrail(refNo);
+  return (
+    <RequestAuditTrailSection
+      refNo={refNo}
+      initialAuditTrails={auditTrail ?? undefined}
+      sortOrder="asc"
+      scrollable={false}
+    />
+  );
+}
+
+async function HistoryRecordLoader({
+  refNo,
+  auditTrailSlot,
 }: {
-  params: Promise<{ id: string }>;
+  refNo: string;
+  auditTrailSlot: React.ReactNode;
 }) {
-  const { id } = await params;
-  const refNo = decodeURIComponent(id);
-  const { record, auditTrail } = await getServerRequestDetail(refNo);
+  const { record } = await getServerRequestRecord(refNo);
 
   return (
     <RequestDetail
       refNoOverride={refNo}
       initialRecord={record}
-      initialAuditTrails={auditTrail ?? undefined}
+      auditTrailSlot={auditTrailSlot}
       allowRequesterEdit={false}
       auditSortOrder="asc"
       auditScrollable={false}
@@ -36,15 +55,25 @@ async function HistoryDetailLoader({
   );
 }
 
-export default function HistoryDetailPage({
+export default async function HistoryDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
+  const refNo = decodeURIComponent(id);
+
   return (
     <div className="w-full space-y-4">
       <Suspense fallback={<RequestDetailSkeleton />}>
-        <HistoryDetailLoader params={params} />
+        <HistoryRecordLoader
+          refNo={refNo}
+          auditTrailSlot={
+            <Suspense fallback={<RequestAuditTrailSkeleton />}>
+              <HistoryAuditTrailLoader refNo={refNo} />
+            </Suspense>
+          }
+        />
       </Suspense>
     </div>
   );

@@ -266,6 +266,7 @@ export interface RequestDetailViewProps {
   refNoOverride?: string;
   initialRecord?: RequestRecord | null;
   initialAuditTrails?: RequestAuditTrailItem[];
+  auditTrailSlot?: React.ReactNode;
   onStatusUpdated?: (refNo: string, newStatus: "pending" | "completed") => void;
   isInline?: boolean;
   allowRequesterEdit?: boolean;
@@ -277,6 +278,7 @@ export default function RequestDetailPage({
   refNoOverride,
   initialRecord,
   initialAuditTrails,
+  auditTrailSlot,
   onStatusUpdated,
   isInline = false,
   allowRequesterEdit = true,
@@ -341,7 +343,7 @@ export default function RequestDetailPage({
     queryFn: ({ signal }) =>
       requestService.getAuditTrails(targetAuditRef, signal),
     initialData: initialAuditTrails,
-    enabled: !!targetAuditRef,
+    enabled: !auditTrailSlot && !!targetAuditRef,
     refetchOnWindowFocus: false,
     refetchInterval: false,
   });
@@ -1450,43 +1452,45 @@ export default function RequestDetailPage({
       </Tabs>
 
       {/* Collapsible Status History (Automate Audit Trails) */}
-      <Card className="w-full gap-0 overflow-hidden py-0">
-        <button
-          type="button"
-          onClick={() => setIsStatusHistoryOpen((prev) => !prev)}
-          aria-expanded={isStatusHistoryOpen}
-          className="flex w-full items-center justify-between gap-2 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        >
-          <div className="flex items-center gap-2">
-            <h2 className="text-sm font-semibold text-foreground">
-              ประวัติสถานะ
-            </h2>
-            {!auditTrailsLoading && (
-              <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                {auditTrails.length}
-              </span>
-            )}
-          </div>
-          <ChevronDown
-            className={cn(
-              "size-4 text-muted-foreground transition-transform duration-200",
-              isStatusHistoryOpen && "rotate-180",
-            )}
-          />
-        </button>
-
-        {isStatusHistoryOpen && (
-          <CardContent className="border-t border-border p-4 sm:p-5">
-            <AuditTrailCard
-              auditTrails={auditTrails}
-              isLoading={auditTrailsLoading}
-              embedded
-              sortOrder={auditSortOrder}
-              scrollable={auditScrollable}
+      {auditTrailSlot ?? (
+        <Card className="w-full gap-0 overflow-hidden py-0">
+          <button
+            type="button"
+            onClick={() => setIsStatusHistoryOpen((prev) => !prev)}
+            aria-expanded={isStatusHistoryOpen}
+            className="flex w-full items-center justify-between gap-2 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          >
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm font-semibold text-foreground">
+                ประวัติสถานะ
+              </h2>
+              {!auditTrailsLoading && (
+                <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                  {auditTrails.length}
+                </span>
+              )}
+            </div>
+            <ChevronDown
+              className={cn(
+                "size-4 text-muted-foreground transition-transform duration-200",
+                isStatusHistoryOpen && "rotate-180",
+              )}
             />
-          </CardContent>
-        )}
-      </Card>
+          </button>
+
+          {isStatusHistoryOpen && (
+            <CardContent className="border-t border-border p-4 sm:p-5">
+              <AuditTrailCard
+                auditTrails={auditTrails}
+                isLoading={auditTrailsLoading}
+                embedded
+                sortOrder={auditSortOrder}
+                scrollable={auditScrollable}
+              />
+            </CardContent>
+          )}
+        </Card>
+      )}
 
       <StatusConfirmModal
         record={record}

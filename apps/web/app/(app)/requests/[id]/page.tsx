@@ -1,8 +1,15 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { RequestAuditTrailSection } from "@/components/requests/request-audit-trail-section";
 import RequestDetail from "@/components/requests/request-detail";
-import { RequestDetailSkeleton } from "@/components/requests/requests-skeleton";
-import { getServerRequestDetail } from "../_lib/request-server-service";
+import {
+  RequestAuditTrailSkeleton,
+  RequestDetailSkeleton,
+} from "@/components/requests/requests-skeleton";
+import {
+  getServerRequestAuditTrail,
+  getServerRequestRecord,
+} from "../_lib/request-server-service";
 
 export async function generateMetadata({
   params,
@@ -15,33 +22,53 @@ export async function generateMetadata({
   };
 }
 
-async function RequestDetailLoader({
+async function RequestAuditTrailLoader({ refNo }: { refNo: string }) {
+  const { auditTrail } = await getServerRequestAuditTrail(refNo);
+  return (
+    <RequestAuditTrailSection
+      refNo={refNo}
+      initialAuditTrails={auditTrail ?? undefined}
+    />
+  );
+}
+
+async function RequestRecordLoader({
+  refNo,
+  auditTrailSlot,
+}: {
+  refNo: string;
+  auditTrailSlot: React.ReactNode;
+}) {
+  const { record } = await getServerRequestRecord(refNo);
+
+  return (
+    <RequestDetail
+      refNoOverride={refNo}
+      initialRecord={record}
+      auditTrailSlot={auditTrailSlot}
+    />
+  );
+}
+
+export default async function RequestDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
   const refNo = decodeURIComponent(id);
-  const { record, auditTrail } = await getServerRequestDetail(refNo);
 
-  return (
-    <RequestDetail
-      refNoOverride={refNo}
-      initialRecord={record}
-      initialAuditTrails={auditTrail ?? undefined}
-    />
-  );
-}
-
-export default function RequestDetailPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
   return (
     <div className="w-full space-y-4">
       <Suspense fallback={<RequestDetailSkeleton />}>
-        <RequestDetailLoader params={params} />
+        <RequestRecordLoader
+          refNo={refNo}
+          auditTrailSlot={
+            <Suspense fallback={<RequestAuditTrailSkeleton />}>
+              <RequestAuditTrailLoader refNo={refNo} />
+            </Suspense>
+          }
+        />
       </Suspense>
     </div>
   );

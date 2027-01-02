@@ -8,21 +8,44 @@ export interface ServerSyncOverview {
   history: SyncHistoryItem[] | null;
 }
 
-export async function getServerSyncOverview(
-  historyLimit = 30,
-): Promise<ServerSyncOverview> {
-  const [autoSyncRes, currentJobRes, historyRes] = await Promise.all([
+export interface ServerSyncControls {
+  autoSync: AutoSyncSettings | null;
+  currentJob: SyncJob | null;
+}
+
+export async function getServerSyncControls(): Promise<ServerSyncControls> {
+  const [autoSyncRes, currentJobRes] = await Promise.all([
     serverApiFetch<AutoSyncSettings>("/api/v1/settings/auto-sync"),
     serverApiFetch<SyncJob | null>("/api/v1/sync/jobs/current"),
-    serverApiFetch<SyncHistoryItem[]>(
-      `/api/v1/sync/history?limit=${historyLimit}`,
-    ),
   ]);
 
   return {
     autoSync: autoSyncRes.data,
     currentJob: currentJobRes.data,
-    history: historyRes.data,
+  };
+}
+
+export async function getServerSyncHistory(
+  historyLimit = 30,
+): Promise<SyncHistoryItem[] | null> {
+  const historyRes = await serverApiFetch<SyncHistoryItem[]>(
+    `/api/v1/sync/history?limit=${historyLimit}`,
+  );
+  return historyRes.data;
+}
+
+export async function getServerSyncOverview(
+  historyLimit = 30,
+): Promise<ServerSyncOverview> {
+  const [controls, history] = await Promise.all([
+    getServerSyncControls(),
+    getServerSyncHistory(historyLimit),
+  ]);
+
+  return {
+    autoSync: controls.autoSync,
+    currentJob: controls.currentJob,
+    history,
   };
 }
 

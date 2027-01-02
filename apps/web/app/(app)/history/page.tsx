@@ -9,6 +9,8 @@ import {
   parseRequestSort,
   parseRequestSortOption,
 } from "@/lib/request-filters";
+import { buttonVariants } from "@repo/ui/components/button";
+import { FileSpreadsheet } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "ประวัติคำขอ",
@@ -50,8 +52,8 @@ async function HistoryLoader({
     <RequestsQueue
       mode="history"
       showHeader={false}
+      showActions={false}
       initialData={initialData.list ?? undefined}
-      initialSummary={initialData.summary ?? undefined}
       initialFilters={initialData.filters ?? undefined}
       initialParams={{
         page,
@@ -78,17 +80,36 @@ export default async function HistoryPage({
 
   return (
     <div className="w-full space-y-5">
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold text-foreground">ประวัติคำขอ</h1>
-        <p className="text-xs text-muted-foreground">
-          {isOperator
-            ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
-            : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"}
-        </p>
-      </div>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold text-foreground">ประวัติคำขอ</h1>
+          <p className="text-xs text-muted-foreground">
+            {isOperator
+              ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
+              : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <a
+            href="/api/v1/exports"
+            download
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <FileSpreadsheet data-icon="inline-start" />
+            <span>ส่งออกข้อมูล</span>
+          </a>
+        </div>
+      </header>
 
       <Suspense
-        fallback={<RequestsQueueSkeleton mode="history" showHeader={false} />}
+        fallback={
+          <RequestsQueueSkeleton
+            mode="history"
+            showHeader={false}
+            showActions={false}
+          />
+        }
       >
         <HistoryLoader searchParams={searchParams} />
       </Suspense>
