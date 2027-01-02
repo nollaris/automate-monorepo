@@ -4,14 +4,6 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Spinner } from "@repo/ui/components/spinner";
@@ -159,24 +151,24 @@ export function LogRetentionCard({
   };
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <ShieldCheck className="size-4 text-muted-foreground" />
-          <span>นโยบายจัดเก็บและล้างข้อมูลอัตโนมัติ</span>
-        </CardTitle>
-        <CardDescription className="text-xs">
-          กำหนดขีดจำกัดการเก็บข้อมูลและล้างประวัติเก่าของบันทึกการใช้งาน
-          ประวัติการซิงก์ และเซสชันที่หมดอายุอัตโนมัติ
-        </CardDescription>
-        <CardAction>
-          <Badge variant={form.auto_clear_enabled ? "default" : "secondary"}>
-            {form.auto_clear_enabled ? "เปิดล้างอัตโนมัติ" : "ปิดล้างอัตโนมัติ"}
-          </Badge>
-        </CardAction>
-      </CardHeader>
+    <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-4">
+        <div className="space-y-0.5">
+          <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
+            <ShieldCheck className="size-4 text-muted-foreground" />
+            <span>นโยบายจัดเก็บและล้างข้อมูลอัตโนมัติ</span>
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            กำหนดขีดจำกัดการเก็บข้อมูลและล้างประวัติเก่าของบันทึกการใช้งาน
+            ประวัติการซิงก์ และเซสชันที่หมดอายุอัตโนมัติ
+          </p>
+        </div>
+        <Badge variant={form.auto_clear_enabled ? "default" : "secondary"}>
+          {form.auto_clear_enabled ? "เปิดล้างอัตโนมัติ" : "ปิดล้างอัตโนมัติ"}
+        </Badge>
+      </div>
 
-      <CardContent className="p-0">
+      <div>
         <form onSubmit={handleSubmit} className="divide-y">
           {/* Auto-clear schedule */}
           <div className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center">
@@ -464,7 +456,7 @@ export function LogRetentionCard({
             </Button>
           </div>
         </form>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

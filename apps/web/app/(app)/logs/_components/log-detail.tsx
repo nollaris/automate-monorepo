@@ -9,24 +9,11 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { badgeVariants } from "@repo/ui/components/badge";
 import { cn } from "@repo/ui/lib/utils";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
+import { AccessDeniedCard } from "@/components/access-denied-card";
 import { CopyButton } from "@/components/copy-button";
+import { StatusBadge } from "@/components/status-badge";
 import { BreadcrumbLabel } from "@/providers/breadcrumb-provider";
-import { AlertTriangle, ShieldAlert } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { getServerAuditLog } from "../_lib/log-server-service";
 
 function serializeDetails(
@@ -60,21 +47,7 @@ export async function LogDetail({ id }: { id: string }) {
     return (
       <>
         <BreadcrumbLabel label="ไม่มีสิทธิ์เข้าถึง" isError />
-        <Card className="mx-auto my-12 max-w-md">
-          <CardContent>
-            <Empty className="py-8">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ShieldAlert />
-                </EmptyMedia>
-                <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-                <EmptyDescription>
-                  บันทึกการใช้งานเปิดให้ดูได้เฉพาะผู้ดูแลระบบและผู้ตรวจสอบเท่านั้น
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          </CardContent>
-        </Card>
+        <AccessDeniedCard description="บันทึกการใช้งานเปิดให้ดูได้เฉพาะผู้ดูแลระบบและผู้ตรวจสอบเท่านั้น" />
       </>
     );
   }
@@ -101,32 +74,29 @@ export async function LogDetail({ id }: { id: string }) {
   return (
     <div className="w-full space-y-4">
       <BreadcrumbLabel label={`เหตุการณ์ #${log.id}`} />
-      <Card>
-        <CardHeader className="border-b">
+      <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="space-y-1 border-b border-border px-6 py-4">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="text-sm font-semibold">
-              บันทึกเหตุการณ์ #{log.id}
-            </CardTitle>
+            <h2 className="font-heading text-sm font-semibold text-foreground">
+              บันทึกเหตุการณ์ <span className="font-mono">#{log.id}</span>
+            </h2>
             <span
               data-slot="badge"
               className={badgeVariants({ variant: "outline" })}
             >
               {getAuditActionLabel(log.action)}
             </span>
-            <span
-              data-slot="badge"
-              className={badgeVariants({
-                variant: log.status === "success" ? "secondary" : "destructive",
-              })}
-            >
-              {getLogStatusLabel(log.status)}
-            </span>
+            <StatusBadge
+              status={log.status}
+              size="xs"
+              label={getLogStatusLabel(log.status)}
+            />
           </div>
-          <CardDescription className="font-mono text-xs">
+          <p className="font-mono text-xs text-muted-foreground">
             {formatThaiDateTime(log.timestamp, { includeSeconds: true })}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 md:grid-cols-4">
+          </p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 p-6 text-xs sm:grid-cols-2 md:grid-cols-4">
           <div className="space-y-1">
             <span className="block text-xs text-muted-foreground">
               รหัสเหตุการณ์
@@ -166,31 +136,29 @@ export async function LogDetail({ id }: { id: string }) {
               {log.target_id ? `:${log.target_id}` : ""}
             </span>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle className="text-sm font-semibold">
+      <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="flex items-center justify-between gap-2 border-b border-border px-6 py-4">
+          <h2 className="font-heading text-sm font-semibold text-foreground">
             ข้อมูลเพิ่มเติม
-          </CardTitle>
+          </h2>
           {log.details && (
-            <CardAction>
-              <CopyButton
-                text={serializedPayload}
-                label="คัดลอกข้อมูล"
-                variant="ghost"
-                size="xs"
-              />
-            </CardAction>
+            <CopyButton
+              text={serializedPayload}
+              label="คัดลอกข้อมูล"
+              variant="ghost"
+              size="xs"
+            />
           )}
-        </CardHeader>
-        <CardContent>
-          <pre className="max-h-96 overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
+        </div>
+        <div className="p-6">
+          <pre className="max-h-96 overflow-x-auto whitespace-pre-wrap break-all rounded-[var(--radius-panel)] border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
             {log.details ? formatJson(log.details) : "(ไม่มีข้อมูลเพิ่มเติม)"}
           </pre>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

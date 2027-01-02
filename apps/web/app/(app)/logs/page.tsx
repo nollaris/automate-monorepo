@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { AccessDeniedCard } from "@/components/access-denied-card";
+import { PageHeader } from "@/components/page-header";
 import { LogsDataTable } from "./_components/logs-data-table";
 import { LogsTableSkeleton } from "./_components/logs-skeleton";
 import { getServerAuditLogs } from "./_lib/log-server-service";
@@ -56,18 +57,11 @@ export default async function LogsPage({
   }
 
   return (
-    <div className="w-full space-y-4">
-      <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-lg font-semibold text-foreground">
-            บันทึกการใช้งาน
-          </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            บันทึกประวัติการเข้าสู่ระบบ การจัดการผู้ใช้งาน การซิงก์ข้อมูล
-            และกิจกรรมฐานข้อมูล
-          </p>
-        </div>
-      </header>
+    <div className="w-full space-y-5">
+      <PageHeader
+        title="บันทึกการใช้งาน"
+        description="บันทึกประวัติการเข้าสู่ระบบ การจัดการผู้ใช้งาน การซิงก์ข้อมูล และกิจกรรมฐานข้อมูล"
+      />
 
       <Suspense fallback={<LogsTableSkeleton />}>
         <LogsTableLoader searchParams={searchParams} />

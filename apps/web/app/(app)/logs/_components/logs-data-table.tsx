@@ -13,23 +13,17 @@ import {
   readSearchParam,
   writeSearchParam,
 } from "@/lib/url-state";
+import { AccessDeniedCard } from "@/components/access-denied-card";
 import { DataTablePagination } from "@/components/data-table-pagination";
+import { DataTableShell } from "@/components/data-table-shell";
+import { EmptyState } from "@/components/empty-state";
 import { SearchInput } from "@/components/search-input";
 import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
-import { Card, CardContent } from "@repo/ui/components/card";
 import {
-  DataTable,
   DataTableToolbar,
   DataTableViewOptions,
 } from "@repo/ui/components/data-table";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import {
   Select,
   SelectContent,
@@ -38,7 +32,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { getLogColumns, LOG_COLUMN_LABELS } from "./columns";
-import { Logs, RotateCcw, ShieldAlert } from "lucide-react";
+import { Logs, RotateCcw } from "lucide-react";
 
 const VALID_LIMITS = [20, 50, 100] as const;
 
@@ -167,21 +161,7 @@ export function LogsDataTable({
 
   if (!canViewLogs) {
     return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardContent>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                บันทึกการใช้งานเปิดให้ดูได้เฉพาะผู้ดูแลระบบและผู้ตรวจสอบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardContent>
-      </Card>
+      <AccessDeniedCard description="บันทึกการใช้งานเปิดให้ดูได้เฉพาะผู้ดูแลระบบและผู้ตรวจสอบเท่านั้น" />
     );
   }
 
@@ -207,7 +187,7 @@ export function LogsDataTable({
           }
         }}
       >
-        <DataTable
+        <DataTableShell
           columns={columns}
           data={logs}
           getRowId={(log) => String(log.id)}
@@ -308,17 +288,11 @@ export function LogsDataTable({
             </DataTableToolbar>
           )}
           emptyState={
-            <Empty className="py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Logs />
-                </EmptyMedia>
-                <EmptyTitle>ไม่พบข้อมูลบันทึกการใช้งาน</EmptyTitle>
-                <EmptyDescription>
-                  ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหาที่เลือก
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            <EmptyState
+              icon={<Logs />}
+              title="ไม่พบข้อมูลบันทึกการใช้งาน"
+              description="ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหาที่เลือก"
+            />
           }
           footer={() => (
             <DataTablePagination

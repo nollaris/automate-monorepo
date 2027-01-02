@@ -3,14 +3,8 @@ import type { Metadata } from "next";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { getRoleLabel } from "@/lib/display-labels";
 import { Badge } from "@repo/ui/components/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
 import { ChangePasswordForm } from "@/components/change-password-form";
+import { PageHeader } from "@/components/page-header";
 import { Users } from "lucide-react";
 import { AdminSettingsSection } from "./_components/settings-content";
 import { AdminSettingsSkeleton } from "./_components/settings-skeleton";
@@ -36,48 +30,48 @@ export default async function SettingsPage() {
   const isAdmin = user?.role === "admin";
 
   return (
-    <div className="w-full space-y-4">
-      <div>
-        <h1 className="text-lg font-semibold text-foreground">ตั้งค่าระบบ</h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {isAdmin
+    <div className="w-full space-y-5">
+      <PageHeader
+        title="ตั้งค่าระบบ"
+        description={
+          isAdmin
             ? "ข้อมูลบัญชีผู้ใช้งาน การเปลี่ยนรหัสผ่าน และการบำรุงรักษาระบบ"
-            : "จัดการข้อมูลบัญชีและความปลอดภัยของคุณ"}
-        </p>
-      </div>
+            : "จัดการข้อมูลบัญชีและความปลอดภัยของคุณ"
+        }
+      />
 
       <div className="space-y-4">
-        <Card>
-          <CardHeader className="border-b">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+        <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+          <div className="space-y-0.5 border-b border-border px-6 py-4">
+            <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
               <Users className="size-4 text-muted-foreground" />
               <span>ข้อมูลบัญชี</span>
-            </CardTitle>
-            <CardDescription className="text-xs">
+            </h2>
+            <p className="text-xs text-muted-foreground">
               รายละเอียดบัญชีที่กำลังเข้าใช้งาน
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid divide-y p-0 text-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
+            </p>
+          </div>
+          <div className="grid divide-y divide-border text-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:block sm:space-y-1">
               <span className="block text-muted-foreground">ชื่อผู้ใช้</span>
               <span className="font-mono font-medium text-foreground">
-                {user?.username || "—"}
+                {user?.username || "-"}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
+            <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:block sm:space-y-1">
               <span className="block text-muted-foreground">ชื่อ-นามสกุล</span>
               <span className="block truncate font-medium text-foreground">
-                {user?.full_name || "—"}
+                {user?.full_name || "-"}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:block sm:space-y-1">
+            <div className="flex items-center justify-between gap-3 px-6 py-3.5 sm:block sm:space-y-1">
               <span className="block text-muted-foreground">บทบาท</span>
               <Badge variant="secondary">
-                {user?.role ? getRoleLabel(user.role) : "—"}
+                {user?.role ? getRoleLabel(user.role) : "-"}
               </Badge>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
 
         <ChangePasswordForm variant="section" />
 

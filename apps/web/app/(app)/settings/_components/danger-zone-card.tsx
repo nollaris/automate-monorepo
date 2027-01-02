@@ -9,14 +9,6 @@ import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -130,21 +122,21 @@ export function DangerZoneCard({
 
   return (
     <>
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <Database className="size-4 text-muted-foreground" />
-            <span>การบำรุงรักษาระบบ</span>
-          </CardTitle>
-          <CardDescription className="text-xs">
-            ล้างข้อมูลและรีเซ็ตฐานข้อมูลของระบบ
-          </CardDescription>
-          <CardAction>
-            <Badge variant="outline">ผู้ดูแลระบบ</Badge>
-          </CardAction>
-        </CardHeader>
+      <section className="overflow-hidden rounded-[var(--radius-panel)] border border-status-rejected-border bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-l-2 border-b-border border-l-destructive px-6 py-4">
+          <div className="space-y-0.5">
+            <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
+              <Database className="size-4 text-muted-foreground" />
+              <span>การบำรุงรักษาระบบ</span>
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              ล้างข้อมูลและรีเซ็ตฐานข้อมูลของระบบ
+            </p>
+          </div>
+          <Badge variant="outline">ผู้ดูแลระบบ</Badge>
+        </div>
 
-        <CardContent className="divide-y p-0">
+        <div className="divide-y divide-border">
           <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
             <div className="min-w-0 space-y-0.5">
               <h3 className="text-xs font-semibold">ล้างข้อมูลคำขอทั้งหมด</h3>
@@ -234,8 +226,8 @@ export function DangerZoneCard({
               <span>รีเซ็ตฐานข้อมูล</span>
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
       <Dialog
         open={isClearRequestsOpen}

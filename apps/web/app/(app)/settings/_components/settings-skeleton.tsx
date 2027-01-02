@@ -1,4 +1,3 @@
-import { Card, CardContent, CardHeader } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 export function AdminSettingsSkeleton() {
@@ -8,28 +7,28 @@ export function AdminSettingsSkeleton() {
       aria-busy="true"
       aria-label="กำลังโหลดการตั้งค่าผู้ดูแลระบบ"
     >
-      <Card>
-        <CardHeader className="border-b">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="space-y-1.5 border-b border-border px-6 py-4">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-3.5 w-48" />
-        </CardHeader>
-        <CardContent className="space-y-4 pt-5">
+        </div>
+        <div className="space-y-4 p-6">
           <Skeleton className="h-9 w-full max-w-lg" />
           <Skeleton className="h-9 w-full max-w-lg" />
           <Skeleton className="h-9 w-32" />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      <Card>
-        <CardHeader className="border-b">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="space-y-1.5 border-b border-border px-6 py-4">
           <Skeleton className="h-4 w-28" />
           <Skeleton className="h-3.5 w-52" />
-        </CardHeader>
-        <CardContent className="space-y-3 pt-4">
+        </div>
+        <div className="space-y-3 p-6">
           <Skeleton className="h-9 w-full max-w-md" />
           <Skeleton className="h-9 w-32" />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
@@ -41,34 +40,34 @@ export function SettingsSkeleton() {
       aria-busy="true"
       aria-label="กำลังโหลดการตั้งค่า"
     >
-      <div className="space-y-1.5">
+      <div className="space-y-1.5 border-b border-border pb-4">
         <Skeleton className="h-5 w-28" />
         <Skeleton className="h-3.5 w-full max-w-72" />
       </div>
 
-      <Card>
-        <CardHeader className="border-b">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="space-y-1.5 border-b border-border px-6 py-4">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-3.5 w-40" />
-        </CardHeader>
-        <CardContent className="grid gap-4 pt-4 sm:grid-cols-3">
+        </div>
+        <div className="grid gap-4 p-6 sm:grid-cols-3">
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
           <Skeleton className="h-8 w-full" />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      <Card>
-        <CardHeader className="border-b">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="space-y-1.5 border-b border-border px-6 py-4">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-3.5 w-48" />
-        </CardHeader>
-        <CardContent className="space-y-4 pt-5">
+        </div>
+        <div className="space-y-4 p-6">
           <Skeleton className="h-9 w-full max-w-lg" />
           <Skeleton className="h-9 w-full max-w-lg" />
           <Skeleton className="h-9 w-32" />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
