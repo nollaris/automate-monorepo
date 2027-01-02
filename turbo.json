@@ -61,6 +61,11 @@
       "cache": false,
       "persistent": true
     },
+    "worker": {
+      "dependsOn": ["@repo/api#build"],
+      "cache": false,
+      "persistent": true
+    },
     "start": {
       "dependsOn": ["^build"],
       "cache": false,

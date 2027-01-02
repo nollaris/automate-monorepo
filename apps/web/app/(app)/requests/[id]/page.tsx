@@ -1,5 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
-import RequestDetail from "../_components/request-detail";
+import RequestDetail from "@/components/requests/request-detail";
+import { RequestDetailSkeleton } from "@/components/requests/requests-skeleton";
+import { getServerRequestDetail } from "../_lib/request-server-service";
 
 export async function generateMetadata({
   params,
@@ -8,10 +11,36 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { id } = await params;
   return {
-    title: `Request #${decodeURIComponent(id)}`,
+    title: `คำขอ #${decodeURIComponent(id)}`,
   };
 }
 
-export default function RequestDetailPage() {
-  return <RequestDetail />;
+async function RequestDetailLoader({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
+  const refNo = decodeURIComponent(id);
+  const { record, auditTrail } = await getServerRequestDetail(refNo);
+
+  return (
+    <RequestDetail
+      refNoOverride={refNo}
+      initialRecord={record}
+      initialAuditTrails={auditTrail ?? undefined}
+    />
+  );
+}
+
+export default function RequestDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense fallback={<RequestDetailSkeleton />}>
+      <RequestDetailLoader params={params} />
+    </Suspense>
+  );
 }

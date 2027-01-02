@@ -115,6 +115,7 @@ export interface DataTableProps<TData, TValue> {
   manualSorting?: boolean;
   manualFiltering?: boolean;
   manualPagination?: boolean;
+  autoResetPageIndex?: boolean;
   isLoading?: boolean;
   loadingRows?: number;
   toolbar?: (table: TanStackTable<TData>) => React.ReactNode;
@@ -155,6 +156,7 @@ export function DataTable<TData, TValue>({
   manualSorting,
   manualFiltering,
   manualPagination,
+  autoResetPageIndex,
   isLoading = false,
   loadingRows = 5,
   toolbar,
@@ -216,6 +218,7 @@ export function DataTable<TData, TValue>({
     manualSorting: resolvedFeatures.manualSorting,
     manualFiltering: resolvedFeatures.manualFiltering,
     manualPagination: resolvedFeatures.manualPagination,
+    autoResetPageIndex,
     pageCount,
     rowCount,
     getCoreRowModel: getCoreRowModel(),
@@ -667,7 +670,7 @@ export function DataTablePagination<TData = unknown>({
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums text-muted-foreground">
         {showRowSelection && table ? (
           <span>
             {table.getFilteredSelectedRowModel().rows.length} of{" "}

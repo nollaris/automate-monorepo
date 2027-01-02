@@ -2,8 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
-import type { AuditLog } from "@/lib/api";
+import type { AuditLog } from "@/lib/api/audit";
 import { formatThaiDateTime } from "@/lib/date";
+import { getAuditActionLabel, getLogStatusLabel } from "@/lib/display-labels";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -13,12 +14,12 @@ import {
 import { Eye } from "lucide-react";
 
 export const LOG_COLUMN_LABELS: Record<string, string> = {
-  timestamp: "Timestamp",
-  action: "Action",
-  username: "Actor",
-  target: "Target",
-  status: "Status",
-  details: "Details",
+  timestamp: "วันเวลา",
+  action: "กิจกรรม",
+  username: "ผู้ดำเนินการ",
+  target: "เป้าหมาย",
+  status: "สถานะ",
+  details: "รายละเอียด",
 };
 
 export interface GetLogColumnsOptions {
@@ -35,12 +36,12 @@ export function getLogColumns(
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title="Timestamp"
+          title="วันเวลา"
           className="font-mono"
         />
       ),
       cell: ({ row }) => (
-        <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap">
+        <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
           {formatThaiDateTime(row.original.timestamp, { includeSeconds: true })}
         </span>
       ),
@@ -48,33 +49,33 @@ export function getLogColumns(
     {
       accessorKey: "action",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Action" />
+        <DataTableColumnHeader column={column} title="กิจกรรม" />
       ),
       cell: ({ row }) => (
-        <span className="font-mono text-xs font-medium text-foreground whitespace-nowrap">
-          {row.original.action}
+        <span className="text-xs font-medium text-foreground whitespace-nowrap">
+          {getAuditActionLabel(row.original.action)}
         </span>
       ),
     },
     {
       accessorKey: "username",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Actor" />
+        <DataTableColumnHeader column={column} title="ผู้ดำเนินการ" />
       ),
       cell: ({ row }) => (
         <span className="font-mono font-medium text-foreground whitespace-nowrap">
-          {row.original.username || "System"}
+          {row.original.username || "ระบบ"}
         </span>
       ),
     },
     {
       id: "target",
       enableSorting: false,
-      header: () => <span className="font-mono">Target</span>,
+      header: () => <span className="font-mono">เป้าหมาย</span>,
       cell: ({ row }) => {
         const log = row.original;
         return (
-          <span className="font-mono text-[11px] text-muted-foreground">
+          <span className="font-mono text-xs text-muted-foreground">
             {log.target_type
               ? `${log.target_type}:${log.target_id || ""}`
               : "-"}
@@ -85,7 +86,7 @@ export function getLogColumns(
     {
       accessorKey: "status",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Status" />
+        <DataTableColumnHeader column={column} title="สถานะ" />
       ),
       meta: {
         headerClassName: "text-center",
@@ -96,7 +97,7 @@ export function getLogColumns(
         const isSuccess = status === "success";
         return (
           <Badge variant={isSuccess ? "secondary" : "destructive"}>
-            {status}
+            {getLogStatusLabel(status)}
           </Badge>
         );
       },
@@ -105,7 +106,7 @@ export function getLogColumns(
       id: "details",
       enableSorting: false,
       enableHiding: false,
-      header: "Details",
+      header: "รายละเอียด",
       meta: {
         headerClassName: "text-right",
         cellClassName: "text-right whitespace-nowrap",
@@ -120,8 +121,8 @@ export function getLogColumns(
             size="icon-xs"
             nativeButton={false}
             render={<Link href={href} />}
-            aria-label={`View details for event ${row.original.id}`}
-            title="View details"
+            aria-label={`ดูรายละเอียดเหตุการณ์ ${row.original.id}`}
+            title="ดูรายละเอียด"
           >
             <Eye />
           </Button>

@@ -14,10 +14,6 @@ class DatabaseStatsData(BaseModel):
     db_dsn: str
 
 
-class ClearRequestsRequest(BaseModel):
-    confirm: bool = True
-
-
 class ClearLogsRequest(BaseModel):
     older_than_days: int | None = None
 
@@ -38,6 +34,7 @@ class AutoSyncSettingsUpdateRequest(BaseModel):
     interval_minutes: int = Field(default=60, ge=5, le=1440)
     portal_username: str = ""
     portal_password: str | None = None
+    clear_credentials: bool = False
 
 
 class RetentionFieldRange(BaseModel):

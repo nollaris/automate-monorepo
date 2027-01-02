@@ -25,6 +25,7 @@ next-env.d.ts
 
 # Testing / Coverage
 coverage/
+test-results/
 .coverage
 .coverage.*
 htmlcov/
@@ -71,6 +72,7 @@ Thumbs.db
 Desktop.ini
 
 # Project
+.agents/plans/
 .implement_plan/*.md
 
 # api-client
@@ -102,6 +104,9 @@ pip-wheel-metadata/
 *.sqlite3
 *.db
 
+# Local private uploads (urgent PDFs)
+apps/api/data/
+
 # Secrets / certificates
 *.pem
 *.key
@@ -109,3 +114,6 @@ pip-wheel-metadata/
 
 # Docker local overrides
 docker-compose.override.y*ml
+
+# Others
+.agents/plans/*.md

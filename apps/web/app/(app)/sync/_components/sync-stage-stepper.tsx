@@ -1,20 +1,21 @@
-"use client";
-
 import React from "react";
-import type { SyncJob } from "@/lib/api";
+import type { SyncJob } from "@/lib/api/sync";
 import { cn } from "@repo/ui/lib/utils";
 import { Card, CardContent } from "@repo/ui/components/card";
+import {
+  Progress,
+  ProgressLabel,
+  ProgressValue,
+} from "@repo/ui/components/progress";
 import { Check, Loader2, XCircle } from "lucide-react";
 
 export const SYNC_STAGES = [
-  { key: "connecting", label: "Connecting to portal" },
-  { key: "authenticating", label: "Authenticating" },
-  { key: "fetching", label: "Fetching access requests" },
-  { key: "processing", label: "Processing requests" },
-  { key: "completed", label: "Synchronization completed" },
+  { key: "connecting", label: "กำลังเชื่อมต่อพอร์ทัล" },
+  { key: "authenticating", label: "กำลังเข้าสู่ระบบ" },
+  { key: "fetching", label: "กำลังดึงรายการคำขอ" },
+  { key: "processing", label: "กำลังประมวลผลข้อมูล" },
+  { key: "completed", label: "ซิงก์ข้อมูลเสร็จสิ้น" },
 ] as const;
-
-export type SyncStageKey = (typeof SYNC_STAGES)[number]["key"];
 
 export interface ResolvedSyncStage {
   activeIndex: number;
@@ -28,7 +29,10 @@ export function resolveSyncStage(
   job: SyncJob | null,
   isSubmitting: boolean,
 ): ResolvedSyncStage | null {
-  if (isSubmitting && (!job || job.status !== "running")) {
+  if (
+    isSubmitting &&
+    (!job || (job.status !== "running" && job.status !== "queued"))
+  ) {
     return {
       activeIndex: 0,
       activeLabel: SYNC_STAGES[0].label,
@@ -39,6 +43,18 @@ export function resolveSyncStage(
   }
 
   if (!job) return null;
+
+  if (job.status === "queued") {
+    return {
+      activeIndex: 0,
+      activeLabel: job.queue_position
+        ? `อยู่ในคิว (ลำดับที่ ${job.queue_position}) รอเริ่มทำงาน`
+        : "อยู่ในคิว รอเริ่มทำงาน",
+      isCompleted: false,
+      isFailed: false,
+      isCancelled: false,
+    };
+  }
 
   if (job.status === "completed") {
     return {
@@ -88,21 +104,6 @@ export function resolveSyncStage(
   };
 }
 
-export function sanitizeSyncLogLine(
-  line: string,
-  secretValue?: string,
-): string {
-  let sanitized = line;
-  if (secretValue && secretValue.length >= 2) {
-    sanitized = sanitized.split(secretValue).join("********");
-  }
-  sanitized = sanitized.replace(
-    /((?:password|passwd|pwd|secret|token|authorization)\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;]+)/gi,
-    "$1********",
-  );
-  return sanitized;
-}
-
 export function isAuthErrorMessage(message?: string | null): boolean {
   if (!message) return false;
   return /(auth|login|credential|password|username|unauthorized|forbidden|invalid user|401|403)/i.test(
@@ -112,13 +113,34 @@ export function isAuthErrorMessage(message?: string | null): boolean {
 
 interface SyncStageStepperProps {
   stage: ResolvedSyncStage;
+  progress?: number;
+  message?: string;
 }
 
-export function SyncStageStepper({ stage }: SyncStageStepperProps) {
+export function SyncStageStepper({
+  stage,
+  progress,
+  message,
+}: SyncStageStepperProps) {
+  const clampedProgress =
+    typeof progress === "number"
+      ? Math.max(0, Math.min(100, Math.round(progress)))
+      : stage.isCompleted
+        ? 100
+        : undefined;
+
   return (
-    <nav aria-label="Synchronization progress">
+    <nav aria-label="ความคืบหน้าการซิงก์ข้อมูล">
       <Card size="sm">
-        <CardContent>
+        <CardContent className="space-y-3">
+          {clampedProgress !== undefined && (
+            <Progress value={clampedProgress} className="gap-1.5">
+              <ProgressLabel className="text-xs font-medium text-foreground">
+                {message || stage.activeLabel}
+              </ProgressLabel>
+              <ProgressValue className="font-mono text-xs tabular-nums" />
+            </Progress>
+          )}
           <ol className="grid grid-cols-1 gap-2 sm:grid-cols-5">
             {SYNC_STAGES.map((item, idx) => {
               const isDone =
@@ -149,7 +171,7 @@ export function SyncStageStepper({ stage }: SyncStageStepperProps) {
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-[10px] tabular-nums",
+                      "flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-xs tabular-nums",
                       isDone &&
                         "border-primary bg-primary text-primary-foreground",
                       isCurrent &&

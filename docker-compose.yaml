@@ -1,70 +1,69 @@
-x-logging: &default-logging
-  driver: json-file
-  options:
-    max-size: "10m"
-    max-file: "5"
-
-x-security: &default-security
-  init: true
+x-defaults: &defaults
   restart: unless-stopped
   security_opt:
     - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+x-api-shared-env: &api-shared-env
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+  PORTAL_SECRET_KEY: ${PORTAL_SECRET_KEY:-}
+  CITIZEN_ID_KEY: ${CITIZEN_ID_KEY:-}
+  RUN_DB_MIGRATIONS: ${RUN_DB_MIGRATIONS:-true}
+  DATABASE_HOST: ${DATABASE_HOST:-postgres}
+  DATABASE_PORT: ${DATABASE_PORT:-5432}
+  DATABASE_USER: ${DATABASE_USER:-automate}
+  DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+  DATABASE_NAME: ${DATABASE_NAME:-automate}
+  TZ: ${TIMEZONE:-Asia/Bangkok}
 
 services:
   postgres:
-    <<: *default-security
+    <<: *defaults
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${DATABASE_USER:?DATABASE_USER is required}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD is required}
-      POSTGRES_DB: ${DATABASE_NAME:?DATABASE_NAME is required}
-      TZ: ${TZ:-Asia/Bangkok}
-    shm_size: "256mb"
-    stop_grace_period: 30s
+      POSTGRES_USER: ${DATABASE_USER:-automate}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+      POSTGRES_DB: ${DATABASE_NAME:-automate}
+      TZ: ${TIMEZONE:-Asia/Bangkok}
     volumes:
       - postgres-data:/var/lib/postgresql/data
     networks:
       - backend
-    logging: *default-logging
     healthcheck:
-      test:
-        ["CMD-SHELL", 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
       interval: 5s
-      timeout: 5s
       retries: 10
-      start_period: 5s
 
   api:
-    <<: *default-security
+    <<: *defaults
     image: automate-api:latest
+    build:
+      context: ./apps/api
+      dockerfile: ../../docker/api/Dockerfile
     environment:
-      SECRET_KEY: ${SECRET_KEY:?SECRET_KEY is required}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      <<: *api-shared-env
+      URGENT_PASSWORD_KEY: ${URGENT_PASSWORD_KEY:-}
+      URGENT_PDF_STORAGE_DIR: /app/data/urgent_pdfs
+      NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:?Set NEXT_PUBLIC_URL in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:-}
-      CORS_ORIGINS: ${CORS_ORIGINS:-}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
-      DATABASE_HOST: postgres
-      DATABASE_PORT: "5432"
-      DATABASE_USER: ${DATABASE_USER}
-      DATABASE_PASSWORD: ${DATABASE_PASSWORD}
-      DATABASE_NAME: ${DATABASE_NAME}
-      DATABASE_URL: postgresql://${DATABASE_USER}:${DATABASE_PASSWORD}@postgres:5432/${DATABASE_NAME}
-      TZ: ${TZ:-Asia/Bangkok}
-    shm_size: "1gb"
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      ENABLE_INPROCESS_SCHEDULERS: "false"
+    volumes:
+      - urgent-pdfs:/app/data/urgent_pdfs
     depends_on:
       postgres:
         condition: service_healthy
     networks:
       - backend
-      - frontend
     cap_drop:
       - ALL
-    # ถ้าแอปไม่เขียนไฟล์นอก /tmp ให้เปิดสองบรรทัดนี้ (ทดสอบก่อน)
-    # read_only: true
-    # tmpfs:
-    #   - /tmp
-    logging: *default-logging
     healthcheck:
       test:
         [
@@ -78,30 +77,61 @@ services:
       retries: 5
       start_period: 10s
 
-  web:
-    <<: *default-security
-    image: automate-web:latest
-    ports:
-      - "${WEB_BIND_IP:-127.0.0.1}:${WEB_PORT:-${PORT:-3000}}:3000"
+  worker:
+    <<: *defaults
+    image: automate-api:latest
+    build:
+      context: ./apps/api
+      dockerfile: ../../docker/api/Dockerfile
+    command: ["python", "-m", "app.worker"]
     environment:
-      API_URL: ${API_URL:-http://api:8000}
-      PORT: ${PORT:-3000}
-      TZ: ${TZ:-Asia/Bangkok}
+      <<: *api-shared-env
+      PAOLO_BASE_URL: ${PAOLO_BASE_URL:?Set PAOLO_BASE_URL in .env}
+      PHYATHAI_BASE_URL: ${PHYATHAI_BASE_URL:?Set PHYATHAI_BASE_URL in .env}
+      SYNC_AUTH_URL: ${SYNC_AUTH_URL:?Set SYNC_AUTH_URL in .env}
+      PAOLO_SKIP_EXISTING: ${PAOLO_SKIP_EXISTING:-true}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+      - public
+    cap_drop:
+      - ALL
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD", "python", "-m", "app.worker", "--healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web:
+    <<: *defaults
+    image: automate-web:latest
+    build:
+      context: .
+      dockerfile: docker/web/Dockerfile
+    ports:
+      - "${WEB_PORT:-3000}:3000"
+    environment:
+      API_URL: http://api:8000
+      TZ: ${TIMEZONE:-Asia/Bangkok}
     depends_on:
       api:
         condition: service_healthy
     networks:
-      - frontend
+      - public
+      - backend
     cap_drop:
       - ALL
-    logging: *default-logging
     healthcheck:
       test:
         [
           "CMD",
           "node",
           "-e",
-          "require('http').get('http://127.0.0.1:' + (process.env.PORT || 3000), (res) => { process.exit(res.statusCode < 400 ? 0 : 1); }).on('error', () => process.exit(1));",
+          "require('http').get('http://127.0.0.1:3000', r => process.exit(r.statusCode < 400 ? 0 : 1)).on('error', () => process.exit(1))",
         ]
       interval: 15s
       timeout: 5s
@@ -109,10 +139,12 @@ services:
       start_period: 15s
 
 networks:
-  frontend:
+  public:
   backend:
     internal: true
 
 volumes:
   postgres-data:
     name: automate_data
+  urgent-pdfs:
+    name: automate_urgent_pdfs

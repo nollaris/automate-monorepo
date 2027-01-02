@@ -1,121 +1,77 @@
-"""Direct unit tests for SyncJobManager lifecycle, cancellation, and persistence logging."""
+"""Direct async unit tests for SyncJobManager facade and sync_service."""
 
-import logging
-import threading
-import time
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
-from app.services.automate_sync_service import AutomateSyncService
-from app.services.sync_jobs import SyncJobManager, SyncJobStatus
+import pytest
 
-
-def _wait_for(predicate, timeout: float = 3.0) -> None:
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if predicate():
-            return
-        time.sleep(0.02)
-    raise AssertionError("Timed out waiting for condition")
+from app.core.exceptions import NotFoundError, ValidationError
+from app.services import sync_service
+from app.services.sync_jobs import SyncJob, SyncJobManager, SyncJobStatus
 
 
-def test_cancel_clears_active_state_and_does_not_clobber_next_job():
+async def test_sync_job_manager_delegates_to_async_queue():
     mgr = SyncJobManager()
-    gate = threading.Event()
-
-    def slow_worker(self, q):
-        q.put({"step": "auth", "progress": 10, "message": "working"})
-        gate.wait(2.0)
-        q.put(None)
+    sample = {
+        "id": "job-1",
+        "scope": "all",
+        "source": "manual",
+        "status": "queued",
+        "step": "queued",
+        "progress": 0,
+        "message": "Waiting...",
+        "logs": [],
+        "log_total": 0,
+        "result": None,
+        "error": None,
+        "triggered_by": "admin",
+        "created_at": 100.0,
+        "finished_at": None,
+        "queue_position": 1,
+    }
 
     with (
-        patch.object(AutomateSyncService, "_run_sync_worker", slow_worker),
-        patch("app.services.sync_jobs.db.record_sync_history"),
-        patch("app.services.sync_jobs.db.record_audit_log"),
-    ):
-        job1 = mgr.start(
-            scope="paolo", username="u", password="p", triggered_by="admin"
-        )
-        cancelled = mgr.cancel(job1.id)
-        assert cancelled is not None
-        assert cancelled.status == SyncJobStatus.CANCELLED
-        assert mgr._active_id is None
-        assert mgr._active_service is None
-
-        # Start a second job immediately while job1's worker thread hasn't exited yet
-        job2 = mgr.start(
-            scope="paolo", username="u", password="p", triggered_by="admin"
-        )
-        assert mgr._active_id == job2.id
-
-        gate.set()
-        _wait_for(lambda: mgr.get(job2.id).status != SyncJobStatus.RUNNING)
-        assert mgr._active_id is None
-        assert mgr._active_service is None
-        assert "password" not in job2.to_dict()
-
-
-def test_persistence_failures_are_logged_not_silenced(caplog):
-    mgr = SyncJobManager()
-
-    def ok_worker(self, q):
-        q.put(
-            {
-                "step": "completed",
-                "progress": 100,
-                "message": "done",
-                "data": {"saved_count": 2},
-            }
-        )
-        q.put(None)
-
-    with (
-        caplog.at_level(logging.ERROR, logger="app.services.sync_jobs"),
-        patch.object(AutomateSyncService, "_run_sync_worker", ok_worker),
         patch(
-            "app.services.sync_jobs.db.record_sync_history",
-            side_effect=RuntimeError("db down"),
-        ),
+            "app.services.sync_jobs.sync_queue.enqueue",
+            new=AsyncMock(return_value=sample),
+        ) as mock_enq,
         patch(
-            "app.services.sync_jobs.db.record_audit_log",
-            side_effect=RuntimeError("audit down"),
-        ),
+            "app.services.sync_jobs.sync_queue.get", new=AsyncMock(return_value=sample)
+        ) as mock_get,
+        patch(
+            "app.services.sync_jobs.sync_queue.request_cancel",
+            new=AsyncMock(return_value={**sample, "status": "cancelled"}),
+        ) as mock_cancel,
     ):
-        job = mgr.start(scope="paolo", username="u", password="p", triggered_by="admin")
-        _wait_for(
-            lambda: (
-                mgr.get(job.id).status == SyncJobStatus.COMPLETED
-                and "Failed to record audit log for sync job" in caplog.text
-            )
+        started = await mgr.start(
+            scope="all", username="u", password="p", triggered_by="admin"
         )
+        assert isinstance(started, SyncJob)
+        assert started.status == SyncJobStatus.QUEUED
+        assert "password" not in started.to_dict()
+        mock_enq.assert_awaited_once()
 
-    assert "Failed to persist sync_history" in caplog.text
+        fetched = await mgr.get("job-1")
+        assert fetched is not None and fetched.id == "job-1"
+        mock_get.assert_awaited_once()
+
+        cancelled = await mgr.cancel("job-1")
+        assert cancelled is not None and cancelled.status == SyncJobStatus.CANCELLED
+        mock_cancel.assert_awaited_once()
 
 
-def test_sync_service_validation_and_not_found():
-    from unittest.mock import MagicMock
-
-    import pytest
-
-    from app.core.exceptions import NotFoundError, ValidationError
-    from app.services import sync_service
-
+async def test_sync_service_validation_and_not_found():
     actor = {"id": 1, "username": "admin", "role": "admin"}
 
-    with pytest.raises(ValidationError, match="Unknown hospital scope"):
-        sync_service.start_sync_job(
-            scope="invalid", username="u", password="p", actor=actor
-        )
-
     with pytest.raises(ValidationError, match="required"):
-        sync_service.start_sync_job(
-            scope="paolo", username="   ", password="p", actor=actor
+        await sync_service.start_sync_job(
+            scope="all", username="   ", password="p", actor=actor
         )
 
-    fake_mgr = MagicMock()
+    fake_mgr = AsyncMock()
     fake_mgr.cancel.return_value = None
     fake_mgr.get.return_value = None
     with patch("app.services.sync_service.job_manager", fake_mgr):
         with pytest.raises(NotFoundError):
-            sync_service.cancel_sync_job(None, actor=actor)
+            await sync_service.cancel_sync_job(None, actor=actor)
         with pytest.raises(NotFoundError):
-            sync_service.get_sync_job("missing-id")
+            await sync_service.get_sync_job("missing-id")

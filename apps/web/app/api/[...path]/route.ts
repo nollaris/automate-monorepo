@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getServerApiBaseUrl } from "@/lib/api/server-client";
 
 export const dynamic = "force-dynamic";
 
@@ -17,21 +18,13 @@ const HOP_BY_HOP_RESPONSE_HEADERS = new Set([
   "set-cookie",
 ]);
 
-function getApiBaseUrl(): string {
-  return (
-    process.env.API_URL ||
-    process.env.NEXT_PUBLIC_API_URL ||
-    process.env.NEXT_PUBLIC_API ||
-    "http://127.0.0.1:8000"
-  ).replace(/\/+$/, "");
-}
-
 function getTimeoutMs(pathSegments: string[]): number {
   const joined = pathSegments.join("/");
   if (
     joined.includes("uploads") ||
     joined.includes("exports") ||
-    joined.includes("sync/paolo")
+    joined.includes("urgent/parse-pdf") ||
+    /^v1\/urgent\/[^/]+\/pdf$/.test(joined)
   ) {
     return 120_000;
   }
@@ -43,7 +36,7 @@ async function proxyRequest(
   context: { params: Promise<{ path: string[] }> },
 ): Promise<NextResponse> {
   const { path } = await context.params;
-  const targetUrl = new URL(`${getApiBaseUrl()}/api/${path.join("/")}`);
+  const targetUrl = new URL(`${getServerApiBaseUrl()}/api/${path.join("/")}`);
   targetUrl.search = request.nextUrl.search;
 
   const headers = new Headers();

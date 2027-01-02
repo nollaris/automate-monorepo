@@ -1,4 +1,4 @@
-from .audit import AuditLogItem, AuditLogListData, ClearAuditLogsRequest
+from .audit import AuditLogItem, AuditLogListData
 from .auth import (
     ChangePasswordRequest,
     LoginRequest,
@@ -7,8 +7,6 @@ from .auth import (
     UserInfo,
 )
 from .common import (
-    ApiErrorDetail,
-    ApiErrorResponse,
     ApiMeta,
     ApiResponse,
     HealthData,
@@ -18,35 +16,25 @@ from .common import (
     api_success,
 )
 from .request import (
-    AccountPayload,
     CandidatesData,
-    CheckUsernameData,
-    RequestAccountData,
-    RequestRecord,
     StatusUpdateData,
 )
 from .settings import (
     AutoSyncSettingsData,
     AutoSyncSettingsUpdateRequest,
     ClearLogsRequest,
-    ClearRequestsRequest,
     DatabaseStatsData,
     LogCleanupResultData,
     LogRetentionSettingsData,
     LogRetentionSettingsUpdateRequest,
 )
 from .sync import (
-    SyncEventData,
-    SyncHistoryItem,
-    SyncHistoryListData,
     SyncRequest,
-    SyncScopeItem,
 )
 from .upload import UploadResultData
 from .user import (
     UserCreatedData,
     UserCreateRequest,
-    UserResetPasswordData,
     UserResetPasswordRequest,
     UserResponse,
     UserUpdateRequest,
@@ -55,8 +43,6 @@ from .user import (
 __all__ = [
     "ApiMeta",
     "ApiResponse",
-    "ApiErrorDetail",
-    "ApiErrorResponse",
     "MessageData",
     "RootHealthResponse",
     "HealthData",
@@ -64,17 +50,13 @@ __all__ = [
     "api_error",
     "AuditLogItem",
     "AuditLogListData",
-    "ClearAuditLogsRequest",
     "AutoSyncSettingsData",
     "AutoSyncSettingsUpdateRequest",
     "DatabaseStatsData",
     "LogCleanupResultData",
     "LogRetentionSettingsData",
     "LogRetentionSettingsUpdateRequest",
-    "ClearRequestsRequest",
     "ClearLogsRequest",
-    "SyncHistoryItem",
-    "SyncHistoryListData",
     "LoginRequest",
     "ChangePasswordRequest",
     "RefreshTokenRequest",
@@ -85,15 +67,8 @@ __all__ = [
     "UserResetPasswordRequest",
     "UserResponse",
     "UserCreatedData",
-    "UserResetPasswordData",
-    "AccountPayload",
-    "RequestAccountData",
     "CandidatesData",
-    "CheckUsernameData",
     "StatusUpdateData",
-    "RequestRecord",
     "UploadResultData",
-    "SyncScopeItem",
     "SyncRequest",
-    "SyncEventData",
 ]

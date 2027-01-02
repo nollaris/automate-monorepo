@@ -2,79 +2,71 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/app/_lib/auth-context";
-import { settingsService, syncService, type SyncJob } from "@/lib/api";
-import { requestKeys, syncKeys } from "@/lib/query-keys";
-import { cn } from "@repo/ui/lib/utils";
+import { useAuth } from "@/providers/auth-provider";
+import { settingsService, type AutoSyncSettings } from "@/lib/api/settings";
+import {
+  syncService,
+  type SyncHistoryItem,
+  type SyncJob,
+} from "@/lib/api/sync";
+import { requestKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/components/alert-dialog";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import { Progress } from "@repo/ui/components/progress";
-import { Switch } from "@repo/ui/components/switch";
+import { Spinner } from "@repo/ui/components/spinner";
 import { StatusToast } from "@/components/status-toast";
-import { AutoSyncCard } from "./auto-sync-card";
+import Link from "next/link";
+import { AlertTriangle, Play, RefreshCw, Settings, SlidersHorizontal } from "lucide-react";
+import { getSyncErrorHint } from "../_lib/sync-status";
+import { SyncHistoryTable } from "./sync-history-table";
+import { SyncSettingsDialog } from "./sync-settings-dialog";
 import {
   SyncStageStepper,
   isAuthErrorMessage,
   resolveSyncStage,
-  sanitizeSyncLogLine,
 } from "./sync-stage-stepper";
-import { SyncHistoryTable } from "./sync-history-table";
-import {
-  AlertTriangle,
-  Check,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Terminal,
-  XCircle,
-} from "lucide-react";
+import { SyncSummaryCards } from "./sync-summary-cards";
 
-export default function SyncPage() {
+interface PortalSyncProps {
+  initialAutoSync?: AutoSyncSettings;
+  initialCurrentJob?: SyncJob | null;
+  initialHistory?: SyncHistoryItem[];
+}
+
+export default function SyncPage({
+  initialAutoSync,
+  initialCurrentJob,
+  initialHistory,
+}: PortalSyncProps = {}) {
   const { user } = useAuth();
   const canSync = user?.role === "admin";
   const queryClient = useQueryClient();
 
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
   const [toastableJobId, setToastableJobId] = useState<string | null>(null);
-  const [isMonitorExpanded, setIsMonitorExpanded] = useState(false);
-  const [isCancelConfirmOpen, setIsCancelConfirmOpen] = useState(false);
   const [actionError, setActionError] = useState("");
-  const [autoSyncSuccess, setAutoSyncSuccess] = useState("");
-  const [autoScroll, setAutoScroll] = useState(true);
-  const [copiedLogs, setCopiedLogs] = useState(false);
+  const [actionSuccess, setActionSuccess] = useState("");
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
-  const terminalContainerRef = useRef<HTMLDivElement>(null);
-  const isFirstMount = useRef(true);
   const lastTerminalStatusRef = useRef<string | null>(null);
+
+  const autoSyncQuery = useQuery({
+    queryKey: settingsKeys.autoSync(),
+    queryFn: () => settingsService.getAutoSyncSettings(),
+    initialData: initialAutoSync,
+    enabled: canSync,
+  });
 
   const currentJobQuery = useQuery({
     queryKey: syncKeys.current(),
     queryFn: ({ signal }) => syncService.getCurrentJob(signal),
+    initialData: initialCurrentJob,
     enabled: canSync,
   });
 
   const historyQuery = useQuery({
     queryKey: syncKeys.history(30),
     queryFn: () => syncService.getHistory(30),
+    initialData: initialHistory,
     enabled: canSync,
   });
 
@@ -82,7 +74,7 @@ export default function SyncPage() {
 
   const jobQuery = useQuery({
     queryKey: syncKeys.job(resolvedJobId ?? "none"),
-    queryFn: ({ signal }) => syncService.getJob(resolvedJobId!, { signal }),
+    queryFn: ({ signal }) => syncService.getJob(resolvedJobId!, signal),
     enabled: canSync && Boolean(resolvedJobId),
     initialData: () => {
       if (
@@ -95,23 +87,24 @@ export default function SyncPage() {
       return undefined;
     },
     refetchInterval: (query) =>
-      query.state.data?.status === "running" ? 2500 : false,
+      query.state.data?.status === "queued" ||
+      query.state.data?.status === "running"
+        ? 2500
+        : false,
     refetchIntervalInBackground: false,
   });
 
   const currentJob: SyncJob | null =
     jobQuery.data ?? currentJobQuery.data ?? null;
 
-  const isRunning = currentJob?.status === "running";
+  const isRunning =
+    currentJob?.status === "running" || currentJob?.status === "queued";
 
   useEffect(() => {
-    if (currentJob?.status === "running" && currentJob.id) {
+    if (isRunning && currentJob?.id) {
       setToastableJobId(currentJob.id);
     }
-    if (currentJob?.status === "running" || currentJob?.status === "error") {
-      setIsMonitorExpanded(true);
-    }
-  }, [currentJob?.id, currentJob?.status]);
+  }, [currentJob?.id, isRunning]);
 
   useEffect(() => {
     const status = currentJob?.status;
@@ -125,6 +118,7 @@ export default function SyncPage() {
     ) {
       lastTerminalStatusRef.current = jobKey;
       queryClient.invalidateQueries({ queryKey: syncKeys.history() });
+      queryClient.invalidateQueries({ queryKey: settingsKeys.autoSync() });
       if (status === "completed") {
         queryClient.invalidateQueries({ queryKey: requestKeys.lists() });
         queryClient.invalidateQueries({ queryKey: requestKeys.summary() });
@@ -132,22 +126,11 @@ export default function SyncPage() {
     }
   }, [currentJob?.id, currentJob?.status, queryClient]);
 
-  useEffect(() => {
-    if (isFirstMount.current) {
-      isFirstMount.current = false;
-      return;
-    }
-    if (autoScroll && isMonitorExpanded && terminalContainerRef.current) {
-      terminalContainerRef.current.scrollTop =
-        terminalContainerRef.current.scrollHeight;
-    }
-  }, [currentJob?.logs, autoScroll, isMonitorExpanded]);
-
   const triggerSyncMutation = useMutation({
     mutationFn: () => settingsService.triggerAutoSync(),
     onSuccess: (job) => {
       setActionError("");
-      setIsMonitorExpanded(true);
+      setActionSuccess("");
       setActiveJobId(job.id);
       setToastableJobId(job.id);
       queryClient.setQueryData(syncKeys.current(), job);
@@ -155,39 +138,26 @@ export default function SyncPage() {
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to trigger sync job.",
-      );
-    },
-  });
-
-  const cancelSyncMutation = useMutation({
-    mutationFn: (id: string) => syncService.cancelJob(id),
-    onSuccess: (updated) => {
-      setActionError("");
-      setIsCancelConfirmOpen(false);
-      queryClient.setQueryData(syncKeys.current(), updated);
-      queryClient.setQueryData(syncKeys.job(updated.id), updated);
-      queryClient.invalidateQueries({ queryKey: syncKeys.history() });
-    },
-    onError: (err: unknown) => {
-      setActionError(
-        err instanceof Error ? err.message : "Failed to cancel sync job.",
+        err instanceof Error ? err.message : "ไม่สามารถเริ่มงานซิงก์ข้อมูลได้",
       );
     },
   });
 
   const isStarting = triggerSyncMutation.isPending;
-  const cancelling = cancelSyncMutation.isPending;
 
   const activeStage = useMemo(
     () => resolveSyncStage(currentJob, isStarting),
     [currentJob, isStarting],
   );
 
-  const sanitizedLogs = useMemo(
-    () => (currentJob?.logs ?? []).map((line) => sanitizeSyncLogLine(line, "")),
-    [currentJob?.logs],
-  );
+  const settings = autoSyncQuery.data;
+  const hasCredentials =
+    Boolean(settings?.portal_username?.trim()) &&
+    Boolean(settings?.has_password);
+  const showMissingAccountBanner =
+    !autoSyncQuery.isLoading && !autoSyncQuery.isError && !hasCredentials;
+
+  const latestRun = historyQuery.data?.[0] ?? null;
 
   const jobError =
     currentJob?.status === "error" && currentJob.id === toastableJobId
@@ -195,254 +165,180 @@ export default function SyncPage() {
       : "";
   const rawError = actionError || jobError;
   const hasAuthError = isAuthErrorMessage(rawError);
-  const nonAuthError = !hasAuthError ? rawError : "";
+  const errorHint = rawError ? getSyncErrorHint(rawError) : "";
 
-  const handleCancelSync = () => {
-    if (!currentJob) return;
-    cancelSyncMutation.mutate(currentJob.id);
-  };
+  const settingsLoadError = autoSyncQuery.isError
+    ? autoSyncQuery.error instanceof Error
+      ? autoSyncQuery.error.message
+      : "ไม่สามารถโหลดการตั้งค่าการซิงก์ได้"
+    : "";
 
-  const handleCopyLogs = () => {
-    navigator.clipboard.writeText(sanitizedLogs.join("\n"));
-    setCopiedLogs(true);
-    setTimeout(() => setCopiedLogs(false), 2000);
-  };
-
-  const statusBadgeVariant:
-    "default" | "secondary" | "destructive" | "outline" = isRunning
-    ? "default"
-    : currentJob?.status === "completed"
-      ? "secondary"
-      : currentJob?.status === "error"
-        ? "destructive"
-        : "outline";
+  const triggerDisabled =
+    autoSyncQuery.isLoading || !hasCredentials || isRunning || isStarting;
 
   return (
-    <div className="w-full space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-            Portal Synchronization
-          </h1>
+    <div className="w-full min-w-0 space-y-4">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold text-foreground">ซิงก์ข้อมูล</h1>
           <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-            Synchronize employee IT access requests from Paolo and Phyathai
-            portals
+            ซิงก์รายการคำขอเปิดสิทธิ์ของพนักงานจากระบบพอร์ทัลโรงพยาบาล
           </p>
         </div>
 
-        {currentJob && (
-          <Badge variant={statusBadgeVariant} className="font-mono">
-            {currentJob.status}
-          </Badge>
-        )}
-      </div>
-
-      {activeStage && (isRunning || isStarting || activeJobId) && (
-        <SyncStageStepper stage={activeStage} />
-      )}
-
-      {nonAuthError && (
-        <StatusToast
-          tone="error"
-          message={nonAuthError}
-          onClose={actionError ? () => setActionError("") : undefined}
-        />
-      )}
-
-      {autoSyncSuccess && (
-        <StatusToast
-          tone="success"
-          message={autoSyncSuccess}
-          onClose={() => setAutoSyncSuccess("")}
-        />
-      )}
-
-      {hasAuthError && (
-        <StatusToast
-          tone="error"
-          title="Portal authentication failed"
-          message={`${rawError}. Verify your portal username and password, then retry.`}
-          onClose={actionError ? () => setActionError("") : undefined}
-        />
-      )}
-
-      <AutoSyncCard
-        onSuccess={(msg) => setAutoSyncSuccess(msg)}
-        onError={(msg) => setActionError(msg)}
-        onTriggerSync={() => triggerSyncMutation.mutate()}
-        isRunning={isRunning}
-        isTriggering={isStarting}
-      />
-
-      <Card size="sm">
-        <CardHeader className={cn(isMonitorExpanded && "border-b")}>
-          <CardTitle className="flex items-center gap-2 text-xs font-semibold">
-            <Terminal className="size-4 text-muted-foreground" />
-            <span>Live execution monitor</span>
-          </CardTitle>
-          <CardDescription className="font-mono text-xs">
-            {currentJob
-              ? `#${currentJob.id.slice(0, 8)} · ${currentJob.scope}`
-              : "Idle"}
-          </CardDescription>
-          <CardAction className="flex items-center gap-2">
-            {currentJob && (
-              <Badge variant="secondary" className="font-mono tabular-nums">
-                {currentJob.progress ?? 0}%
-              </Badge>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            nativeButton={false}
+            render={<Link href="/sync/patterns" />}
+          >
+            <SlidersHorizontal data-icon="inline-start" />
+            <span>รูปแบบการซิงก์</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setIsSettingsOpen(true)}
+            disabled={autoSyncQuery.isLoading}
+          >
+            <Settings data-icon="inline-start" />
+            <span>ตั้งค่า</span>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => triggerSyncMutation.mutate()}
+            disabled={triggerDisabled}
+            title={
+              !hasCredentials
+                ? "กรุณาตั้งค่าชื่อผู้ใช้และรหัสผ่านพอร์ทัลก่อน"
+                : isRunning
+                  ? "กำลังซิงก์ข้อมูล กรุณารอสักครู่"
+                  : "สั่งซิงก์ข้อมูลทันที"
+            }
+          >
+            {isStarting ? (
+              <Spinner data-icon="inline-start" />
+            ) : isRunning ? (
+              <RefreshCw data-icon="inline-start" className="animate-spin" />
+            ) : (
+              <Play data-icon="inline-start" />
             )}
+            <span>
+              {isStarting
+                ? "กำลังเริ่ม..."
+                : isRunning
+                  ? "กำลังซิงก์..."
+                  : "ซิงก์ทันที"}
+            </span>
+          </Button>
+        </div>
+      </header>
 
-            {isRunning && (
-              <Button
-                type="button"
-                variant="destructive"
-                size="xs"
-                onClick={() => setIsCancelConfirmOpen(true)}
-              >
-                <XCircle data-icon="inline-start" />
-                <span>Cancel sync</span>
-              </Button>
-            )}
-
+      {showMissingAccountBanner && (
+        <Alert>
+          <AlertTriangle />
+          <AlertTitle>ยังไม่ได้ตั้งค่าบัญชีพอร์ทัล</AlertTitle>
+          <AlertDescription className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              กรุณาระบุชื่อผู้ใช้และรหัสผ่านพอร์ทัลก่อนสั่งซิงก์ข้อมูลหรือเปิดซิงก์อัตโนมัติ
+            </span>
             <Button
               type="button"
               variant="outline"
               size="xs"
-              onClick={() => setIsMonitorExpanded((prev) => !prev)}
-              aria-expanded={isMonitorExpanded}
+              onClick={() => setIsSettingsOpen(true)}
+              className="shrink-0 self-start sm:self-auto"
             >
-              <span>{isMonitorExpanded ? "Collapse" : "Expand"}</span>
-              {isMonitorExpanded ? (
-                <ChevronUp data-icon="inline-end" />
-              ) : (
-                <ChevronDown data-icon="inline-end" />
-              )}
+              <Settings data-icon="inline-start" />
+              <span>ตั้งค่าบัญชีพอร์ทัล</span>
             </Button>
-          </CardAction>
-        </CardHeader>
+          </AlertDescription>
+        </Alert>
+      )}
 
-        {isMonitorExpanded && (
-          <CardContent className="space-y-3">
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs text-muted-foreground">
-                <span className="max-w-md truncate">
-                  {currentJob?.message || "Ready"}
-                </span>
-                <span className="font-mono font-semibold text-foreground tabular-nums">
-                  {currentJob?.progress ?? 0}%
-                </span>
-              </div>
-              <Progress value={currentJob?.progress ?? 0} />
-            </div>
+      {settingsLoadError && (
+        <Alert variant="destructive">
+          <AlertTriangle />
+          <AlertTitle>โหลดการตั้งค่าการซิงก์ไม่สำเร็จ</AlertTitle>
+          <AlertDescription className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              {settingsLoadError} — กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => autoSyncQuery.refetch()}
+              className="shrink-0 self-start sm:self-auto"
+            >
+              <RefreshCw data-icon="inline-start" />
+              <span>ลองใหม่</span>
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
 
-            <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950 font-mono text-xs">
-              <div className="flex items-center justify-between border-b border-zinc-800 bg-zinc-900 px-3 py-1.5 text-[11px] text-zinc-400">
-                <span>crawler.stdout</span>
-                <div className="flex items-center gap-3">
-                  <label className="flex cursor-pointer items-center gap-1.5 text-[11px] select-none">
-                    <Switch
-                      size="sm"
-                      checked={autoScroll}
-                      onCheckedChange={setAutoScroll}
-                    />
-                    <span>Auto-scroll</span>
-                  </label>
-                  {sanitizedLogs.length > 0 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="xs"
-                      onClick={handleCopyLogs}
-                      className="text-zinc-400 hover:text-zinc-100"
-                    >
-                      {copiedLogs ? (
-                        <Check data-icon="inline-start" />
-                      ) : (
-                        <Copy data-icon="inline-start" />
-                      )}
-                      <span>{copiedLogs ? "Copied" : "Copy"}</span>
-                    </Button>
-                  )}
-                </div>
-              </div>
+      {activeStage && (isRunning || isStarting || Boolean(activeJobId)) && (
+        <SyncStageStepper
+          stage={activeStage}
+          progress={isRunning ? currentJob?.progress : undefined}
+          message={isRunning ? currentJob?.message : undefined}
+        />
+      )}
 
-              <div
-                ref={terminalContainerRef}
-                className="h-48 space-y-0.5 overflow-y-auto p-3 text-[11px] leading-relaxed text-zinc-100"
-              >
-                {sanitizedLogs.length > 0 ? (
-                  sanitizedLogs.map((line, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded px-1 py-0.5 hover:bg-zinc-900/60"
-                    >
-                      <span className="mr-2 select-none text-zinc-500">›</span>
-                      <span
-                        className={
-                          line.includes("ERROR") ? "text-destructive" : ""
-                        }
-                      >
-                        {line}
-                      </span>
-                    </div>
-                  ))
-                ) : (
-                  <div className="py-6 text-center italic text-zinc-400">
-                    Awaiting crawler events. Start synchronization to stream
-                    logs.
-                  </div>
-                )}
-              </div>
-            </div>
-          </CardContent>
-        )}
-      </Card>
+      {rawError && (
+        <StatusToast
+          tone="error"
+          title={hasAuthError ? "ยืนยันตัวตนไม่สำเร็จ" : "ซิงก์ข้อมูลไม่สำเร็จ"}
+          message={`${rawError} — ${errorHint}`}
+          onClose={actionError ? () => setActionError("") : undefined}
+        />
+      )}
+
+      {actionSuccess && (
+        <StatusToast
+          tone="success"
+          message={actionSuccess}
+          onClose={() => setActionSuccess("")}
+        />
+      )}
+
+      <SyncSummaryCards
+        settings={settings}
+        settingsLoading={autoSyncQuery.isLoading}
+        latestRun={latestRun}
+        historyLoading={historyQuery.isLoading}
+        isRunning={isRunning || isStarting}
+      />
 
       <SyncHistoryTable
         items={historyQuery.data ?? []}
         isLoading={historyQuery.isLoading}
         isFetching={historyQuery.isFetching}
+        hasCredentials={hasCredentials || autoSyncQuery.isLoading}
+        onOpenSettings={() => setIsSettingsOpen(true)}
         errorMessage={
           historyQuery.isError
             ? historyQuery.error instanceof Error
               ? historyQuery.error.message
-              : "Failed to load synchronization history"
+              : "ไม่สามารถโหลดประวัติการซิงก์ข้อมูลได้"
             : undefined
         }
         onRefresh={() => historyQuery.refetch()}
       />
 
-      <AlertDialog
-        open={isCancelConfirmOpen}
-        onOpenChange={(open) => !cancelling && setIsCancelConfirmOpen(open)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Confirm cancellation</AlertDialogTitle>
-            <AlertDialogDescription>
-              The crawler will immediately halt fetching remaining records and
-              safely disconnect. Records imported so far remain saved in the
-              database.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <Alert>
-            <AlertTriangle />
-            <AlertTitle>In-flight pages</AlertTitle>
-            <AlertDescription>
-              In-flight portal pages may not be recorded until the next
-              synchronization run.
-            </AlertDescription>
-          </Alert>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={cancelling}>
-              Keep running
-            </AlertDialogCancel>
-            <AlertDialogAction disabled={cancelling} onClick={handleCancelSync}>
-              {cancelling ? "Cancelling..." : "Cancel sync"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <SyncSettingsDialog
+        open={isSettingsOpen}
+        onOpenChange={setIsSettingsOpen}
+        settings={settings}
+        isRunning={isRunning || isStarting}
+        onSuccess={(msg) => setActionSuccess(msg)}
+        onError={(msg) => setActionError(msg)}
+      />
     </div>
   );
 }

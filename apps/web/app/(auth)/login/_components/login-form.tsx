@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useAuth } from "@/app/_lib/auth-context";
+import { useAuth } from "@/providers/auth-provider";
 import { loginSchema, type LoginFormValues } from "@/lib/schemas/auth";
 import {
   Card,
@@ -58,7 +58,7 @@ export function LoginForm() {
       const msg =
         apiErr?.message ||
         apiErr?.response?.data?.detail ||
-        "Invalid credentials. Please verify your username and password.";
+        "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
       setServerError(msg);
     },
   });
@@ -79,9 +79,9 @@ export function LoginForm() {
 
       <Card>
         <CardHeader className="text-center">
-          <CardTitle className="text-xl">Welcome back</CardTitle>
-          <CardDescription>
-            Sign in to your Automate Monorepo account
+          <CardTitle className="text-lg font-semibold">เข้าสู่ระบบ</CardTitle>
+          <CardDescription className="text-xs">
+            ลงชื่อเข้าใช้งานบัญชีระบบของคุณ
           </CardDescription>
         </CardHeader>
 
@@ -100,11 +100,11 @@ export function LoginForm() {
             )}
 
             <div className="grid gap-2">
-              <Label htmlFor="login-username">Username</Label>
+              <Label htmlFor="login-username">ชื่อผู้ใช้</Label>
               <Input
                 id="login-username"
                 type="text"
-                placeholder="e.g. operator"
+                placeholder="ระบุชื่อผู้ใช้"
                 autoComplete="username"
                 autoFocus
                 aria-invalid={Boolean(errors.username)}
@@ -118,7 +118,7 @@ export function LoginForm() {
             </div>
 
             <div className="grid gap-2">
-              <Label htmlFor="login-password">Password</Label>
+              <Label htmlFor="login-password">รหัสผ่าน</Label>
               <InputGroup>
                 <InputGroupInput
                   id="login-password"
@@ -132,9 +132,7 @@ export function LoginForm() {
                   <InputGroupButton
                     size="icon-xs"
                     onClick={() => setShowPassword(!showPassword)}
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
+                    aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
                   >
                     {showPassword ? <EyeOff /> : <Eye />}
                   </InputGroupButton>
@@ -154,14 +152,14 @@ export function LoginForm() {
               isLoading={loginMutation.isPending}
               className="w-full"
             >
-              <span>Sign in</span>
+              <span>เข้าสู่ระบบ</span>
             </LoadingButton>
           </form>
         </CardContent>
       </Card>
 
       <p className="px-6 text-center text-xs text-muted-foreground">
-        Authorized IT administration personnel only.
+        สำหรับเจ้าหน้าที่ฝ่ายเทคโนโลยีสารสนเทศที่ได้รับอนุญาตเท่านั้น
       </p>
     </div>
   );

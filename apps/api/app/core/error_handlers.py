@@ -2,10 +2,11 @@
 
 import logging
 
-import psycopg
+import asyncpg
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from ..schemas.common import api_error
 from .exceptions import AppError, DatabaseOperationError
@@ -51,7 +52,9 @@ async def app_error_handler(request: Request, exc: AppError):
     return JSONResponse(status_code=exc.status_code, content=payload)
 
 
-async def database_error_handler(request: Request, exc: psycopg.Error):
+async def database_error_handler(
+    request: Request, exc: SQLAlchemyError | asyncpg.PostgresError
+):
     logger.exception("Database error on %s %s", request.method, request.url.path)
     return await app_error_handler(request, DatabaseOperationError())
 
@@ -66,5 +69,6 @@ def register_exception_handlers(app: FastAPI) -> None:
     app.add_exception_handler(HTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
     app.add_exception_handler(AppError, app_error_handler)
-    app.add_exception_handler(psycopg.Error, database_error_handler)
+    app.add_exception_handler(SQLAlchemyError, database_error_handler)
+    app.add_exception_handler(asyncpg.PostgresError, database_error_handler)
     app.add_exception_handler(Exception, unexpected_error_handler)

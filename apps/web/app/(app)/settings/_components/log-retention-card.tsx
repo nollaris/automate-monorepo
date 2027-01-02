@@ -19,6 +19,7 @@ import { Switch } from "@repo/ui/components/switch";
 import {
   settingsService,
   type DatabaseStats,
+  type LogRetentionSettings,
   type LogRetentionUpdatePayload,
 } from "@/lib/api/settings";
 import { logKeys, settingsKeys, syncKeys } from "@/lib/query-keys";
@@ -27,6 +28,7 @@ import { Clock, Play, Save, ShieldCheck } from "lucide-react";
 
 interface LogRetentionCardProps {
   stats: DatabaseStats | null;
+  initialRetention?: LogRetentionSettings;
   onSuccess: (message: string) => void;
   onError: (message: string) => void;
 }
@@ -49,15 +51,29 @@ function clampInt(raw: string, min: number, max: number, fallback: number) {
 
 export function LogRetentionCard({
   stats,
+  initialRetention,
   onSuccess,
   onError,
 }: LogRetentionCardProps) {
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<LogRetentionUpdatePayload>(DEFAULT_FORM);
+  const [form, setForm] = useState<LogRetentionUpdatePayload>(() =>
+    initialRetention
+      ? {
+          auto_clear_enabled: initialRetention.auto_clear_enabled,
+          clear_interval_hours: initialRetention.clear_interval_hours,
+          audit_retention_days: initialRetention.audit_retention_days,
+          audit_max_records: initialRetention.audit_max_records,
+          sync_retention_days: initialRetention.sync_retention_days,
+          sync_max_records: initialRetention.sync_max_records,
+          session_retention_days: initialRetention.session_retention_days,
+        }
+      : DEFAULT_FORM,
+  );
 
   const retentionQuery = useQuery({
     queryKey: settingsKeys.logRetention(),
     queryFn: () => settingsService.getLogRetentionSettings(),
+    initialData: initialRetention,
   });
 
   const cfg = retentionQuery.data;
@@ -82,13 +98,13 @@ export function LogRetentionCard({
     onSuccess: (updated) => {
       queryClient.setQueryData(settingsKeys.logRetention(), updated);
       onError("");
-      onSuccess("Log retention and auto-cleanup settings saved.");
+      onSuccess("บันทึกนโยบายการจัดเก็บและล้างข้อมูลอัตโนมัติแล้ว");
     },
     onError: (err: unknown) => {
       onError(
         err instanceof Error
           ? err.message
-          : "Failed to save log retention settings",
+          : "ไม่สามารถบันทึกการตั้งค่าการจัดเก็บข้อมูลได้",
       );
     },
   });
@@ -102,14 +118,12 @@ export function LogRetentionCard({
       queryClient.invalidateQueries({ queryKey: syncKeys.all });
       onError("");
       onSuccess(
-        `Cleanup completed: removed ${res.total_deleted.toLocaleString()} records (Audit: ${res.audit_deleted.toLocaleString()}, Sync: ${res.sync_deleted.toLocaleString()}, Sessions: ${res.sessions_deleted.toLocaleString()}, Tokens: ${res.refresh_tokens_deleted.toLocaleString()}).`,
+        `ล้างข้อมูลเสร็จสิ้น ลบแล้ว ${res.total_deleted.toLocaleString("th-TH")} รายการ`,
       );
     },
     onError: (err: unknown) => {
       onError(
-        err instanceof Error
-          ? err.message
-          : "Failed to run log retention cleanup",
+        err instanceof Error ? err.message : "ไม่สามารถรันการล้างข้อมูลได้",
       );
     },
   });
@@ -147,17 +161,17 @@ export function LogRetentionCard({
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2 text-sm">
+        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
           <ShieldCheck className="size-4 text-muted-foreground" />
-          <span>Log Retention &amp; Auto Cleanup</span>
+          <span>นโยบายจัดเก็บและล้างข้อมูลอัตโนมัติ</span>
         </CardTitle>
-        <CardDescription>
-          Configure maximum retention limits and automatic cleanup for logs,
-          sync history, and expired sessions to prevent database growth
+        <CardDescription className="text-xs">
+          กำหนดขีดจำกัดการเก็บข้อมูลและล้างประวัติเก่าของบันทึกการใช้งาน
+          ประวัติการซิงก์ และเซสชันที่หมดอายุอัตโนมัติ
         </CardDescription>
         <CardAction>
           <Badge variant={form.auto_clear_enabled ? "default" : "secondary"}>
-            {form.auto_clear_enabled ? "Auto Clear On" : "Auto Clear Off"}
+            {form.auto_clear_enabled ? "เปิดล้างอัตโนมัติ" : "ปิดล้างอัตโนมัติ"}
           </Badge>
         </CardAction>
       </CardHeader>
@@ -180,11 +194,11 @@ export function LogRetentionCard({
                   htmlFor="auto-clear-enabled"
                   className="text-xs font-semibold"
                 >
-                  Automatic Background Cleanup
+                  ล้างข้อมูลอัตโนมัติเบื้องหลัง
                 </Label>
                 <p className="text-xs text-muted-foreground">
-                  Periodically prunes old audit logs, sync history, and expired
-                  or revoked user sessions.
+                  ลบบันทึกการใช้งาน ประวัติการซิงก์
+                  และเซสชันที่หมดอายุหรือถูกเพิกถอนเป็นระยะโดยอัตโนมัติ
                 </p>
               </div>
             </div>
@@ -195,7 +209,7 @@ export function LogRetentionCard({
                   htmlFor="clear-interval-hours"
                   className="text-xs text-muted-foreground"
                 >
-                  Every
+                  ทุกๆ
                 </Label>
                 <Input
                   id="clear-interval-hours"
@@ -218,7 +232,7 @@ export function LogRetentionCard({
                   className="h-8 w-20 font-mono text-xs"
                 />
                 <span className="text-xs text-muted-foreground">
-                  hrs (max {intervalRange.max})
+                  ชม. (สูงสุด {intervalRange.max})
                 </span>
               </div>
 
@@ -234,7 +248,7 @@ export function LogRetentionCard({
                 ) : (
                   <Play data-icon="inline-start" />
                 )}
-                <span>Run Cleanup Now</span>
+                <span>ล้างข้อมูลทันที</span>
               </Button>
             </div>
           </div>
@@ -243,20 +257,20 @@ export function LogRetentionCard({
           <div className="grid gap-3 p-4 sm:grid-cols-3 sm:items-center">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold">Audit Logs</h3>
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  {stats?.logs_count.toLocaleString() ?? 0} rows
+                <h3 className="text-xs font-semibold">บันทึกการใช้งาน</h3>
+                <Badge variant="outline" className="font-mono text-xs">
+                  {stats?.logs_count.toLocaleString("th-TH") ?? 0} รายการ
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Keep up to {auditDaysRange.max} days and at most{" "}
-                {auditMaxRange.max.toLocaleString()} records.
+                เก็บได้สูงสุด {auditDaysRange.max} วัน และไม่เกิน{" "}
+                {auditMaxRange.max.toLocaleString("th-TH")} รายการ
               </p>
             </div>
 
             <div className="space-y-1">
               <Label htmlFor="audit-retention-days" className="text-xs">
-                Retention (days, max {auditDaysRange.max})
+                ระยะเวลาเก็บ (วัน, สูงสุด {auditDaysRange.max})
               </Label>
               <Input
                 id="audit-retention-days"
@@ -282,7 +296,7 @@ export function LogRetentionCard({
 
             <div className="space-y-1">
               <Label htmlFor="audit-max-records" className="text-xs">
-                Max records (max {auditMaxRange.max.toLocaleString()})
+                จำนวนสูงสุด (สูงสุด {auditMaxRange.max.toLocaleString("th-TH")})
               </Label>
               <Input
                 id="audit-max-records"
@@ -311,20 +325,20 @@ export function LogRetentionCard({
           <div className="grid gap-3 p-4 sm:grid-cols-3 sm:items-center">
             <div className="space-y-0.5">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold">Sync History</h3>
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  {stats?.sync_history_count.toLocaleString() ?? 0} rows
+                <h3 className="text-xs font-semibold">ประวัติการซิงก์</h3>
+                <Badge variant="outline" className="font-mono text-xs">
+                  {stats?.sync_history_count.toLocaleString("th-TH") ?? 0} รายการ
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Keep up to {syncDaysRange.max} days and at most{" "}
-                {syncMaxRange.max.toLocaleString()} runs (active jobs kept).
+                เก็บได้สูงสุด {syncDaysRange.max} วัน และไม่เกิน{" "}
+                {syncMaxRange.max.toLocaleString("th-TH")} รอบ (ไม่ลบงานที่กำลังทำงาน)
               </p>
             </div>
 
             <div className="space-y-1">
               <Label htmlFor="sync-retention-days" className="text-xs">
-                Retention (days, max {syncDaysRange.max})
+                ระยะเวลาเก็บ (วัน, สูงสุด {syncDaysRange.max})
               </Label>
               <Input
                 id="sync-retention-days"
@@ -350,7 +364,7 @@ export function LogRetentionCard({
 
             <div className="space-y-1">
               <Label htmlFor="sync-max-records" className="text-xs">
-                Max records (max {syncMaxRange.max.toLocaleString()})
+                จำนวนสูงสุด (สูงสุด {syncMaxRange.max.toLocaleString("th-TH")})
               </Label>
               <Input
                 id="sync-max-records"
@@ -380,22 +394,21 @@ export function LogRetentionCard({
             <div className="space-y-0.5 sm:col-span-2">
               <div className="flex items-center gap-2">
                 <h3 className="text-xs font-semibold">
-                  Expired &amp; Revoked Sessions
+                  เซสชันที่หมดอายุหรือถูกยกเลิก
                 </h3>
-                <Badge variant="outline" className="font-mono text-[10px]">
-                  {stats?.sessions_count.toLocaleString() ?? 0} sessions
+                <Badge variant="outline" className="font-mono text-xs">
+                  {stats?.sessions_count.toLocaleString("th-TH") ?? 0} รายการ
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground">
-                Automatically removes expired or revoked user sessions and
-                refresh tokens older than the retention window (active sessions
-                are never removed).
+                ลบเซสชันและรหัสยืนยันตัวตนที่หมดอายุหรือถูกเพิกถอนที่เก่ากว่าระยะเวลาที่กำหนดอัตโนมัติ
+                (เซสชันที่ใช้งานอยู่จะไม่ถูกลบ)
               </p>
             </div>
 
             <div className="space-y-1">
               <Label htmlFor="session-retention-days" className="text-xs">
-                Retention (days, max {sessionDaysRange.max})
+                ระยะเวลาเก็บ (วัน, สูงสุด {sessionDaysRange.max})
               </Label>
               <Input
                 id="session-retention-days"
@@ -425,14 +438,14 @@ export function LogRetentionCard({
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <Clock className="size-3.5 shrink-0" />
               <span>
-                Last cleanup:{" "}
+                ล้างข้อมูลล่าสุด:{" "}
                 <strong className="font-medium text-foreground">
                   {cfg?.last_cleared_at
                     ? formatThaiDateTime(cfg.last_cleared_at)
-                    : "Never"}
+                    : "ยังไม่เคยทำงาน"}
                 </strong>
                 {cfg?.last_clear_summary &&
-                  ` (${cfg.last_clear_summary.total_deleted.toLocaleString()} removed)`}
+                  ` (ลบออก ${cfg.last_clear_summary.total_deleted.toLocaleString("th-TH")} รายการ)`}
               </span>
             </div>
 
@@ -447,7 +460,7 @@ export function LogRetentionCard({
               ) : (
                 <Save data-icon="inline-start" />
               )}
-              <span>Save Retention Policy</span>
+              <span>บันทึกนโยบายการจัดเก็บ</span>
             </Button>
           </div>
         </form>

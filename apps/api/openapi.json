@@ -622,13 +622,299 @@
         }
       }
     },
+    "/api/v1/hospitals/": {
+      "get": {
+        "tags": [
+          "hospitals"
+        ],
+        "summary": "List Hospitals",
+        "operationId": "list_hospitals_api_v1_hospitals__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_HospitalResponse__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "hospitals"
+        ],
+        "summary": "Create Hospital",
+        "operationId": "create_hospital_api_v1_hospitals__post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HospitalCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_HospitalResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hospitals": {
+      "get": {
+        "tags": [
+          "hospitals"
+        ],
+        "summary": "List Hospitals",
+        "operationId": "list_hospitals_api_v1_hospitals_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_HospitalResponse__"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "hospitals"
+        ],
+        "summary": "Create Hospital",
+        "operationId": "create_hospital_api_v1_hospitals_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HospitalCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_HospitalResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/hospitals/{hospital_id}": {
+      "get": {
+        "tags": [
+          "hospitals"
+        ],
+        "summary": "Get Hospital",
+        "operationId": "get_hospital_api_v1_hospitals__hospital_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hospital_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Hospital Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_HospitalResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "hospitals"
+        ],
+        "summary": "Update Hospital",
+        "operationId": "update_hospital_api_v1_hospitals__hospital_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hospital_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Hospital Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HospitalUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_HospitalResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "hospitals"
+        ],
+        "summary": "Delete Hospital",
+        "operationId": "delete_hospital_api_v1_hospitals__hospital_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "hospital_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Hospital Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MessageData_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/requests/": {
       "get": {
         "tags": [
           "requests"
         ],
         "summary": "Get Requests",
-        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests__get",
         "security": [
           {
@@ -790,7 +1076,6 @@
           "requests"
         ],
         "summary": "Clear All Requests",
-        "description": "Deletes all user request records in bulk. (Admin only)",
         "operationId": "clear_all_requests_api_v1_requests__delete",
         "security": [
           {
@@ -817,7 +1102,6 @@
           "requests"
         ],
         "summary": "Get Requests",
-        "description": "List user requests with server-side pagination, search filtering, status/scope/hospital/assignee filtering, and sorting.",
         "operationId": "get_requests_api_v1_requests_get",
         "security": [
           {
@@ -979,7 +1263,6 @@
           "requests"
         ],
         "summary": "Clear All Requests",
-        "description": "Deletes all user request records in bulk. (Admin only)",
         "operationId": "clear_all_requests_api_v1_requests_delete",
         "security": [
           {
@@ -1006,7 +1289,6 @@
           "requests"
         ],
         "summary": "Get Requests Summary",
-        "description": "Returns aggregate counts (total, completed, pending, entitlement_counts) and top 10 recent records.",
         "operationId": "get_requests_summary_api_v1_requests_summary_get",
         "security": [
           {
@@ -1108,7 +1390,6 @@
           "requests"
         ],
         "summary": "Get Request Filters",
-        "description": "Returns available hospital and scope filter options from the database.",
         "operationId": "get_request_filters_api_v1_requests_filters_get",
         "responses": {
           "200": {
@@ -1135,7 +1416,6 @@
           "requests"
         ],
         "summary": "Auto Assign Unassigned Requests",
-        "description": "Auto-assigns existing unassigned requests based on user_hospitals mapping. (Admin only)",
         "operationId": "auto_assign_unassigned_requests_api_v1_requests_auto_assign_post",
         "responses": {
           "200": {
@@ -1209,7 +1489,6 @@
           "requests"
         ],
         "summary": "Get Request Audit Trails",
-        "description": "Returns portal Audit Trails synced for a given request Ref No.",
         "operationId": "get_request_audit_trails_api_v1_requests__ref_no__audit_trails_get",
         "security": [
           {
@@ -1255,7 +1534,6 @@
           "requests"
         ],
         "summary": "Patch Status",
-        "description": "Toggles the request status between pending and completed and tracks who closed the case.",
         "operationId": "patch_status_api_v1_requests__ref_no__status_patch",
         "security": [
           {
@@ -1298,6 +1576,61 @@
       }
     },
     "/api/v1/requests/{ref_no}": {
+      "patch": {
+        "tags": [
+          "requests"
+        ],
+        "summary": "Patch Request Requester",
+        "operationId": "patch_request_requester_api_v1_requests__ref_no__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ref_no",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ref No"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequesterUpdatePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_dict_str__Any__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
       "get": {
         "tags": [
           "requests"
@@ -1348,7 +1681,6 @@
           "requests"
         ],
         "summary": "Delete Request",
-        "description": "Deletes a specific user request by Ref No. (Admin only)",
         "operationId": "delete_request_api_v1_requests__ref_no__delete",
         "security": [
           {
@@ -1390,40 +1722,12 @@
         }
       }
     },
-    "/api/v1/sync/scopes": {
-      "get": {
-        "tags": [
-          "sync"
-        ],
-        "summary": "Get Sync Scopes",
-        "description": "Returns available hospital scopes for synchronization.",
-        "operationId": "get_sync_scopes_api_v1_sync_scopes_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiResponse_list_SyncScopeItem__"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ]
-      }
-    },
     "/api/v1/sync/jobs": {
       "post": {
         "tags": [
           "sync"
         ],
         "summary": "Start Sync Job",
-        "description": "Starts a background sync job and returns immediately. Poll\nGET /api/v1/sync/jobs/{id}. Only one job may run at a time.",
         "operationId": "start_sync_job_api_v1_sync_jobs_post",
         "requestBody": {
           "content": {
@@ -1463,13 +1767,12 @@
       }
     },
     "/api/v1/sync/cancel": {
-      "post": {
+      "delete": {
         "tags": [
           "sync"
         ],
         "summary": "Cancel Sync Job",
-        "description": "Cancels a running sync job.",
-        "operationId": "cancel_sync_job_api_v1_sync_cancel_post",
+        "operationId": "cancel_sync_job_api_v1_sync_cancel_delete",
         "security": [
           {
             "HTTPBearer": []
@@ -1516,13 +1819,12 @@
       }
     },
     "/api/v1/sync/jobs/{job_id}/cancel": {
-      "post": {
+      "delete": {
         "tags": [
           "sync"
         ],
         "summary": "Cancel Sync Job",
-        "description": "Cancels a running sync job.",
-        "operationId": "cancel_sync_job_api_v1_sync_jobs__job_id__cancel_post",
+        "operationId": "cancel_sync_job_api_v1_sync_jobs__job_id__cancel_delete",
         "security": [
           {
             "HTTPBearer": []
@@ -1574,7 +1876,6 @@
           "sync"
         ],
         "summary": "Get Sync History List",
-        "description": "Returns past sync history records from PostgreSQL.",
         "operationId": "get_sync_history_list_api_v1_sync_history_get",
         "security": [
           {
@@ -1623,7 +1924,6 @@
           "sync"
         ],
         "summary": "Get Sync History Detail",
-        "description": "Returns a single sync history record by ID.",
         "operationId": "get_sync_history_detail_api_v1_sync_history__job_id__get",
         "security": [
           {
@@ -1665,13 +1965,38 @@
         }
       }
     },
+    "/api/v1/sync/queue": {
+      "get": {
+        "tags": [
+          "sync"
+        ],
+        "summary": "Get Sync Queue Status",
+        "operationId": "get_sync_queue_status_api_v1_sync_queue_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncQueueStatusData_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/sync/jobs/current": {
       "get": {
         "tags": [
           "sync"
         ],
         "summary": "Get Current Sync Job",
-        "description": "Running job (or the latest finished one); null when nothing has run.",
         "operationId": "get_current_sync_job_api_v1_sync_jobs_current_get",
         "responses": {
           "200": {
@@ -1752,19 +2077,44 @@
         }
       }
     },
-    "/api/v1/sync/paolo": {
+    "/api/v1/sync-patterns/adscript-catalog": {
+      "get": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Get Adscript Catalog",
+        "operationId": "get_adscript_catalog_api_v1_sync_patterns_adscript_catalog_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdScriptCatalogResponse_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/sync-patterns/test": {
       "post": {
         "tags": [
-          "sync"
+          "sync-patterns"
         ],
-        "summary": "Start Paolo Sync",
-        "description": "Initiates synchronization from https://automate.paolohospital.com/\nStreams progress updates via Server-Sent Events (SSE).",
-        "operationId": "start_paolo_sync_api_v1_sync_paolo_post",
+        "summary": "Test Sync Patterns",
+        "operationId": "test_sync_patterns_api_v1_sync_patterns_test_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SyncRequest"
+                "$ref": "#/components/schemas/SyncPatternTestRequest"
               }
             }
           },
@@ -1775,7 +2125,9 @@
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternTestResponse_"
+                }
               }
             }
           },
@@ -1795,6 +2147,381 @@
             "HTTPBearer": []
           }
         ]
+      }
+    },
+    "/api/v1/sync-patterns/": {
+      "get": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "List Sync Patterns",
+        "operationId": "list_sync_patterns_api_v1_sync_patterns__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pattern Type"
+            }
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_SyncPatternResponse__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Create Sync Pattern",
+        "operationId": "create_sync_pattern_api_v1_sync_patterns__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPatternCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sync-patterns": {
+      "get": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "List Sync Patterns",
+        "operationId": "list_sync_patterns_api_v1_sync_patterns_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pattern Type"
+            }
+          },
+          {
+            "name": "is_active",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Active"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_SyncPatternResponse__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Create Sync Pattern",
+        "operationId": "create_sync_pattern_api_v1_sync_patterns_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPatternCreateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sync-patterns/{pattern_id}": {
+      "get": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Get Sync Pattern",
+        "operationId": "get_sync_pattern_api_v1_sync_patterns__pattern_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pattern Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Update Sync Pattern",
+        "operationId": "update_sync_pattern_api_v1_sync_patterns__pattern_id__put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pattern Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SyncPatternUpdateRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SyncPatternResponse_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "sync-patterns"
+        ],
+        "summary": "Delete Sync Pattern",
+        "operationId": "delete_sync_pattern_api_v1_sync_patterns__pattern_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "pattern_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Pattern Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MessageData_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/uploads/": {
@@ -1889,6 +2616,1179 @@
         ]
       }
     },
+    "/api/v1/urgent/parse-pdf": {
+      "post": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Parse Urgent Pdf",
+        "operationId": "parse_urgent_pdf_api_v1_urgent_parse_pdf_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_parse_urgent_pdf_api_v1_urgent_parse_pdf_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentPdfParseResult_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/urgent/": {
+      "get": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "List Urgent Requests",
+        "operationId": "list_urgent_requests_api_v1_urgent__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "pending",
+                "in_progress",
+                "completed",
+                "cancelled"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "match_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "unmatched",
+                "needs_review",
+                "matched"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Match Status"
+            }
+          },
+          {
+            "name": "hospital",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hospital"
+            }
+          },
+          {
+            "name": "assignee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignee"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_UrgentRequestItem__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Create Urgent Request",
+        "operationId": "create_urgent_request_api_v1_urgent__post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrgentCreatePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent": {
+      "get": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "List Urgent Requests",
+        "operationId": "list_urgent_requests_api_v1_urgent_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Q"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "pending",
+                "in_progress",
+                "completed",
+                "cancelled"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "match_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "unmatched",
+                "needs_review",
+                "matched"
+              ],
+              "type": "string",
+              "default": "all",
+              "title": "Match Status"
+            }
+          },
+          {
+            "name": "hospital",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hospital"
+            }
+          },
+          {
+            "name": "assignee",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignee"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_list_UrgentRequestItem__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Create Urgent Request",
+        "operationId": "create_urgent_request_api_v1_urgent_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrgentCreatePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/match/run": {
+      "post": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Run Urgent Matching",
+        "operationId": "run_urgent_matching_api_v1_urgent_match_run_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentMatchRunResult_"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/urgent/check-ref": {
+      "get": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Check Urgent Ref No",
+        "operationId": "check_urgent_ref_no_api_v1_urgent_check_ref_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "ref_no",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 120,
+              "default": "",
+              "title": "Ref No"
+            }
+          },
+          {
+            "name": "exclude_urgent_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Urgent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRefCheckResult_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/{urgent_id}": {
+      "delete": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Delete Urgent Request",
+        "operationId": "delete_urgent_request_api_v1_urgent__urgent_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_MessageData_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Get Urgent Request",
+        "operationId": "get_urgent_request_api_v1_urgent__urgent_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Update Urgent Request",
+        "operationId": "update_urgent_request_api_v1_urgent__urgent_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrgentUpdatePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/{urgent_id}/status": {
+      "patch": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Update Urgent Status",
+        "operationId": "update_urgent_status_api_v1_urgent__urgent_id__status_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrgentStatusUpdatePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/{urgent_id}/pdf": {
+      "post": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Upload Urgent Pdf",
+        "operationId": "upload_urgent_pdf_api_v1_urgent__urgent_id__pdf_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_urgent_pdf_api_v1_urgent__urgent_id__pdf_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Download Urgent Pdf",
+        "operationId": "download_urgent_pdf_api_v1_urgent__urgent_id__pdf_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          },
+          {
+            "name": "disposition",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "inline",
+                "attachment"
+              ],
+              "type": "string",
+              "default": "attachment",
+              "title": "Disposition"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/{urgent_id}/password": {
+      "put": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Set Urgent Password",
+        "operationId": "set_urgent_password_api_v1_urgent__urgent_id__password_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrgentPasswordSetPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Delete Urgent Password",
+        "operationId": "delete_urgent_password_api_v1_urgent__urgent_id__password_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/{urgent_id}/password/reveal": {
+      "post": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Reveal Urgent Password",
+        "operationId": "reveal_urgent_password_api_v1_urgent__urgent_id__password_reveal_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentPasswordRevealData_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/{urgent_id}/password/copy": {
+      "post": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Copy Urgent Password",
+        "operationId": "copy_urgent_password_api_v1_urgent__urgent_id__password_copy_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentPasswordRevealData_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/{urgent_id}/match/confirm": {
+      "post": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Confirm Urgent Match",
+        "operationId": "confirm_urgent_match_api_v1_urgent__urgent_id__match_confirm_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrgentMatchActionPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/{urgent_id}/match/reject": {
+      "post": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Reject Urgent Match",
+        "operationId": "reject_urgent_match_api_v1_urgent__urgent_id__match_reject_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UrgentMatchActionPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/urgent/{urgent_id}/match": {
+      "delete": {
+        "tags": [
+          "urgent"
+        ],
+        "summary": "Unlink Urgent Match",
+        "operationId": "unlink_urgent_match_api_v1_urgent__urgent_id__match_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "urgent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Urgent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UrgentRequestItem_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/exports/": {
       "get": {
         "tags": [
@@ -1945,7 +3845,7 @@
           "Audit Logs"
         ],
         "summary": "List Audit Logs",
-        "description": "Returns paginated audit log events.\nAccessible to users with role 'admin' or 'audit'.",
+        "description": "Returns paginated audit log events. Accessible to 'admin' or 'audit'.",
         "operationId": "list_audit_logs_api_v1_logs__get",
         "security": [
           {
@@ -2141,7 +4041,7 @@
           "Audit Logs"
         ],
         "summary": "List Audit Logs",
-        "description": "Returns paginated audit log events.\nAccessible to users with role 'admin' or 'audit'.",
+        "description": "Returns paginated audit log events. Accessible to 'admin' or 'audit'.",
         "operationId": "list_audit_logs_api_v1_logs_get",
         "security": [
           {
@@ -2337,7 +4237,7 @@
           "Audit Logs"
         ],
         "summary": "Get Audit Log",
-        "description": "Returns a single audit log event by ID.\nAccessible to users with role 'admin' or 'audit'.",
+        "description": "Returns a single audit log event by ID. Accessible to 'admin' or 'audit'.",
         "operationId": "get_audit_log_api_v1_logs__log_id__get",
         "security": [
           {
@@ -2385,7 +4285,6 @@
           "System Settings"
         ],
         "summary": "Get Db Stats",
-        "description": "Returns database counts and disk storage footprint (Admin only).",
         "operationId": "get_db_stats_api_v1_settings_database_stats_get",
         "responses": {
           "200": {
@@ -2412,7 +4311,6 @@
           "System Settings"
         ],
         "summary": "Clear All Requests Setting",
-        "description": "Clears all records in the user_requests table.\nAdmin only, audited.",
         "operationId": "clear_all_requests_setting_api_v1_settings_database_clear_requests_post",
         "responses": {
           "200": {
@@ -2439,7 +4337,6 @@
           "System Settings"
         ],
         "summary": "Clear Audit Logs Setting",
-        "description": "Clears audit logs, optionally filtered by age.\nAdmin only, audited.",
         "operationId": "clear_audit_logs_setting_api_v1_settings_database_clear_logs_post",
         "requestBody": {
           "content": {
@@ -2486,7 +4383,6 @@
           "System Settings"
         ],
         "summary": "Clear Sync History Setting",
-        "description": "Clears all sync job records from sync_history.\nAdmin only, audited.",
         "operationId": "clear_sync_history_setting_api_v1_settings_database_clear_sync_history_post",
         "responses": {
           "200": {
@@ -2513,7 +4409,6 @@
           "System Settings"
         ],
         "summary": "Reset Database Setting",
-        "description": "Resets application data (user_requests, sync_history).\nAdmin only, audited.",
         "operationId": "reset_database_setting_api_v1_settings_database_reset_post",
         "responses": {
           "200": {
@@ -2540,7 +4435,6 @@
           "System Settings"
         ],
         "summary": "Get Auto Sync Settings",
-        "description": "Returns persisted auto-sync schedule and credential status (Admin only).",
         "operationId": "get_auto_sync_settings_api_v1_settings_auto_sync_get",
         "responses": {
           "200": {
@@ -2565,7 +4459,6 @@
           "System Settings"
         ],
         "summary": "Update Auto Sync Settings",
-        "description": "Updates auto-sync schedule and encrypted portal credentials (Admin only).",
         "operationId": "update_auto_sync_settings_api_v1_settings_auto_sync_put",
         "requestBody": {
           "content": {
@@ -2612,7 +4505,6 @@
           "System Settings"
         ],
         "summary": "Trigger Auto Sync Now",
-        "description": "Immediately triggers a sync job using the saved auto-sync credentials (Admin only).",
         "operationId": "trigger_auto_sync_now_api_v1_settings_auto_sync_trigger_post",
         "responses": {
           "202": {
@@ -2637,7 +4529,6 @@
           "System Settings"
         ],
         "summary": "Get Log Retention Settings",
-        "description": "Returns persisted log retention limits and auto-cleanup schedule (Admin only).",
         "operationId": "get_log_retention_settings_api_v1_settings_log_retention_get",
         "responses": {
           "200": {
@@ -2662,7 +4553,6 @@
           "System Settings"
         ],
         "summary": "Update Log Retention Settings",
-        "description": "Updates log retention limits and auto-cleanup schedule (Admin only).",
         "operationId": "update_log_retention_settings_api_v1_settings_log_retention_put",
         "requestBody": {
           "content": {
@@ -2709,7 +4599,6 @@
           "System Settings"
         ],
         "summary": "Run Log Retention Cleanup Now",
-        "description": "Immediately runs log, sync history, and expired session cleanup (Admin only).",
         "operationId": "run_log_retention_cleanup_now_api_v1_settings_log_retention_run_post",
         "responses": {
           "200": {
@@ -2733,6 +4622,99 @@
   },
   "components": {
     "schemas": {
+      "AdScriptCatalogResponse": {
+        "properties": {
+          "hospitals": {
+            "items": {
+              "$ref": "#/components/schemas/AdScriptHospitalItem"
+            },
+            "type": "array",
+            "title": "Hospitals"
+          },
+          "hospital_name_prefixes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hospital Name Prefixes"
+          },
+          "multisite_ref_prefixes": {
+            "items": {
+              "$ref": "#/components/schemas/AdScriptMultisitePrefixItem"
+            },
+            "type": "array",
+            "title": "Multisite Ref Prefixes"
+          }
+        },
+        "type": "object",
+        "title": "AdScriptCatalogResponse"
+      },
+      "AdScriptHospitalItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name_th": {
+            "type": "string",
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "hospital_group": {
+            "type": "string",
+            "title": "Hospital Group"
+          },
+          "name_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Name Patterns"
+          },
+          "ref_no_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ref No Patterns"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name_th",
+          "hospital_group"
+        ],
+        "title": "AdScriptHospitalItem"
+      },
+      "AdScriptMultisitePrefixItem": {
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "title": "Prefix"
+          },
+          "office_code": {
+            "type": "string",
+            "title": "Office Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "prefix",
+          "office_code"
+        ],
+        "title": "AdScriptMultisitePrefixItem"
+      },
       "ApiMeta": {
         "properties": {
           "page": {
@@ -2796,6 +4778,37 @@
         },
         "type": "object",
         "title": "ApiMeta"
+      },
+      "ApiResponse_AdScriptCatalogResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdScriptCatalogResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[AdScriptCatalogResponse]"
       },
       "ApiResponse_AuditLogItem_": {
         "properties": {
@@ -3014,6 +5027,37 @@
         "type": "object",
         "title": "ApiResponse[HealthData]"
       },
+      "ApiResponse_HospitalResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HospitalResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[HospitalResponse]"
+      },
       "ApiResponse_LogCleanupResultData_": {
         "properties": {
           "success": {
@@ -3138,6 +5182,99 @@
         "type": "object",
         "title": "ApiResponse[StatusUpdateData]"
       },
+      "ApiResponse_SyncPatternResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncPatternResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[SyncPatternResponse]"
+      },
+      "ApiResponse_SyncPatternTestResponse_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncPatternTestResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[SyncPatternTestResponse]"
+      },
+      "ApiResponse_SyncQueueStatusData_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncQueueStatusData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[SyncQueueStatusData]"
+      },
       "ApiResponse_TokenData_": {
         "properties": {
           "success": {
@@ -3199,6 +5336,161 @@
         },
         "type": "object",
         "title": "ApiResponse[UploadResultData]"
+      },
+      "ApiResponse_UrgentMatchRunResult_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgentMatchRunResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[UrgentMatchRunResult]"
+      },
+      "ApiResponse_UrgentPasswordRevealData_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgentPasswordRevealData"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[UrgentPasswordRevealData]"
+      },
+      "ApiResponse_UrgentPdfParseResult_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgentPdfParseResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[UrgentPdfParseResult]"
+      },
+      "ApiResponse_UrgentRefCheckResult_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgentRefCheckResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[UrgentRefCheckResult]"
+      },
+      "ApiResponse_UrgentRequestItem_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgentRequestItem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[UrgentRequestItem]"
       },
       "ApiResponse_UserCreatedData_": {
         "properties": {
@@ -3326,7 +5618,7 @@
         "type": "object",
         "title": "ApiResponse[dict[str, Any]]"
       },
-      "ApiResponse_list_SyncScopeItem__": {
+      "ApiResponse_list_HospitalResponse__": {
         "properties": {
           "success": {
             "type": "boolean",
@@ -3337,7 +5629,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/SyncScopeItem"
+                  "$ref": "#/components/schemas/HospitalResponse"
                 },
                 "type": "array"
               },
@@ -3359,7 +5651,77 @@
           }
         },
         "type": "object",
-        "title": "ApiResponse[list[SyncScopeItem]]"
+        "title": "ApiResponse[list[HospitalResponse]]"
+      },
+      "ApiResponse_list_SyncPatternResponse__": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SyncPatternResponse"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[list[SyncPatternResponse]]"
+      },
+      "ApiResponse_list_UrgentRequestItem__": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success",
+            "default": true
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/UrgentRequestItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "meta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApiMeta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ApiResponse[list[UrgentRequestItem]]"
       },
       "ApiResponse_list_UserResponse__": {
         "properties": {
@@ -3628,6 +5990,11 @@
               }
             ],
             "title": "Portal Password"
+          },
+          "clear_credentials": {
+            "type": "boolean",
+            "title": "Clear Credentials",
+            "default": false
           }
         },
         "type": "object",
@@ -3635,6 +6002,20 @@
           "enabled"
         ],
         "title": "AutoSyncSettingsUpdateRequest"
+      },
+      "Body_parse_urgent_pdf_api_v1_urgent_parse_pdf_post": {
+        "properties": {
+          "pdf_file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Pdf File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pdf_file"
+        ],
+        "title": "Body_parse_urgent_pdf_api_v1_urgent_parse_pdf_post"
       },
       "Body_upload_pdf_api_v1_uploads__post": {
         "properties": {
@@ -3669,6 +6050,20 @@
           "pdf_files"
         ],
         "title": "Body_upload_pdf_api_v1_uploads_post"
+      },
+      "Body_upload_urgent_pdf_api_v1_urgent__urgent_id__pdf_post": {
+        "properties": {
+          "pdf_file": {
+            "type": "string",
+            "contentMediaType": "application/octet-stream",
+            "title": "Pdf File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pdf_file"
+        ],
+        "title": "Body_upload_urgent_pdf_api_v1_urgent__urgent_id__pdf_post"
       },
       "CandidatesData": {
         "properties": {
@@ -3806,6 +6201,18 @@
               }
             ],
             "title": "Api Standard"
+          },
+          "queue": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Queue"
           }
         },
         "type": "object",
@@ -3815,6 +6222,230 @@
           "version"
         ],
         "title": "HealthData"
+      },
+      "HospitalCreateRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "name_th": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "hospital_group": {
+            "type": "string",
+            "enum": [
+              "phyathai",
+              "paolo",
+              "prasit",
+              "other"
+            ],
+            "title": "Hospital Group",
+            "default": "other"
+          },
+          "name_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Name Patterns"
+          },
+          "ref_no_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ref No Patterns"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name_th"
+        ],
+        "title": "HospitalCreateRequest"
+      },
+      "HospitalResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name_th": {
+            "type": "string",
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "hospital_group": {
+            "type": "string",
+            "enum": [
+              "phyathai",
+              "paolo",
+              "prasit",
+              "other"
+            ],
+            "title": "Hospital Group"
+          },
+          "name_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Name Patterns"
+          },
+          "ref_no_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ref No Patterns"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "request_count": {
+            "type": "integer",
+            "title": "Request Count",
+            "default": 0
+          },
+          "user_count": {
+            "type": "integer",
+            "title": "User Count",
+            "default": 0
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name_th",
+          "hospital_group"
+        ],
+        "title": "HospitalResponse"
+      },
+      "HospitalUpdateRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "name_th": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "hospital_group": {
+            "type": "string",
+            "enum": [
+              "phyathai",
+              "paolo",
+              "prasit",
+              "other"
+            ],
+            "title": "Hospital Group",
+            "default": "other"
+          },
+          "name_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Name Patterns"
+          },
+          "ref_no_patterns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Ref No Patterns"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name_th"
+        ],
+        "title": "HospitalUpdateRequest"
       },
       "LogCleanupResultData": {
         "properties": {
@@ -4113,6 +6744,110 @@
         "type": "object",
         "title": "RefreshTokenRequest"
       },
+      "RequesterUpdatePayload": {
+        "properties": {
+          "name_th": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "citizen_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 32
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Citizen Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "department_affil": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Affil"
+          },
+          "division": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Division"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RequesterUpdatePayload",
+        "description": "Allowlisted requester fields that can be updated via PATCH /api/v1/requests/{ref_no}."
+      },
       "RetentionFieldRange": {
         "properties": {
           "min": {
@@ -4200,12 +6935,453 @@
         ],
         "title": "StatusUpdateData"
       },
+      "SyncPatternCreateRequest": {
+        "properties": {
+          "pattern_type": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "default": 0
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_type",
+          "pattern_value",
+          "match_mode"
+        ],
+        "title": "SyncPatternCreateRequest"
+      },
+      "SyncPatternDraft": {
+        "properties": {
+          "pattern_type": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_type",
+          "pattern_value",
+          "match_mode"
+        ],
+        "title": "SyncPatternDraft"
+      },
+      "SyncPatternResponse": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "pattern_type": {
+            "type": "string",
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order",
+            "default": 0
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "updated_by_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By Username"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "pattern_type",
+          "pattern_value",
+          "match_mode"
+        ],
+        "title": "SyncPatternResponse"
+      },
+      "SyncPatternTestMatch": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "pattern_type": {
+            "type": "string",
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order",
+            "default": 0
+          },
+          "matched_text": {
+            "type": "string",
+            "title": "Matched Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "pattern_type",
+          "pattern_value",
+          "match_mode",
+          "matched_text"
+        ],
+        "title": "SyncPatternTestMatch"
+      },
+      "SyncPatternTestRequest": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Sample"
+          },
+          "pattern_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 64
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern Type"
+          },
+          "draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncPatternDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample"
+        ],
+        "title": "SyncPatternTestRequest"
+      },
+      "SyncPatternTestResponse": {
+        "properties": {
+          "sample": {
+            "type": "string",
+            "title": "Sample"
+          },
+          "matched": {
+            "type": "boolean",
+            "title": "Matched"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/SyncPatternTestMatch"
+            },
+            "type": "array",
+            "title": "Matches"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sample",
+          "matched",
+          "matches"
+        ],
+        "title": "SyncPatternTestResponse"
+      },
+      "SyncPatternUpdateRequest": {
+        "properties": {
+          "pattern_type": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Pattern Type"
+          },
+          "pattern_value": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Pattern Value"
+          },
+          "match_mode": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Match Mode"
+          },
+          "target_value": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 128
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Value"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "default": 0
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "pattern_type",
+          "pattern_value",
+          "match_mode"
+        ],
+        "title": "SyncPatternUpdateRequest"
+      },
+      "SyncQueueStatusData": {
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "waiting": {
+            "type": "integer",
+            "title": "Waiting"
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "worker_alive": {
+            "type": "boolean",
+            "title": "Worker Alive"
+          },
+          "max_queued": {
+            "type": "integer",
+            "title": "Max Queued"
+          },
+          "current_job": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Job"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counts",
+          "waiting",
+          "active",
+          "worker_alive",
+          "max_queued"
+        ],
+        "title": "SyncQueueStatusData"
+      },
       "SyncRequest": {
         "properties": {
           "hospital": {
             "type": "string",
             "title": "Hospital",
-            "description": "Hospital scope: all, phyathai, paolo",
+            "description": "Deprecated: sync always runs all portals ('all').",
             "default": "all"
           },
           "username": {
@@ -4227,24 +7403,6 @@
           "password"
         ],
         "title": "SyncRequest"
-      },
-      "SyncScopeItem": {
-        "properties": {
-          "key": {
-            "type": "string",
-            "title": "Key"
-          },
-          "name": {
-            "type": "string",
-            "title": "Name"
-          }
-        },
-        "type": "object",
-        "required": [
-          "key",
-          "name"
-        ],
-        "title": "SyncScopeItem"
       },
       "TokenData": {
         "properties": {
@@ -4335,6 +7493,1277 @@
           "errors"
         ],
         "title": "UploadResultData"
+      },
+      "UrgentAccountItem": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name_th": {
+            "type": "string",
+            "title": "Name Th"
+          },
+          "provisioned_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name_th"
+        ],
+        "title": "UrgentAccountItem"
+      },
+      "UrgentAssigneeItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "assignment_source": {
+            "type": "string",
+            "title": "Assignment Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "username",
+          "full_name",
+          "assignment_source"
+        ],
+        "title": "UrgentAssigneeItem"
+      },
+      "UrgentCreatePayload": {
+        "properties": {
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "req_type": {
+            "type": "string",
+            "title": "Req Type",
+            "default": "\u0e44\u0e21\u0e48\u0e23\u0e30\u0e1a\u0e38"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "department_affil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Affil"
+          },
+          "division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Division"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "provisioned_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Username"
+          },
+          "provisioned_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Email"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "format": "password",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "additional_info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Additional Info"
+          },
+          "hospital_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Hospital Ids"
+          },
+          "account_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Account Codes"
+          },
+          "assignee_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Ids"
+          },
+          "pdf_temp_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Temp Token"
+          },
+          "pdf_original_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Original Name"
+          }
+        },
+        "type": "object",
+        "title": "UrgentCreatePayload"
+      },
+      "UrgentHospitalItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name_th": {
+            "type": "string",
+            "title": "Name Th"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name_th"
+        ],
+        "title": "UrgentHospitalItem"
+      },
+      "UrgentMatchActionPayload": {
+        "properties": {
+          "request_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id"
+        ],
+        "title": "UrgentMatchActionPayload"
+      },
+      "UrgentMatchCandidate": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "request_id": {
+            "type": "integer",
+            "title": "Request Id"
+          },
+          "ref_no": {
+            "type": "string",
+            "title": "Ref No"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "req_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Req Type"
+          },
+          "request_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Status"
+          },
+          "hospital_codes": {
+            "type": "string",
+            "title": "Hospital Codes",
+            "default": ""
+          },
+          "link_status": {
+            "type": "string",
+            "title": "Link Status"
+          },
+          "match_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Reason"
+          },
+          "match_score": {
+            "type": "integer",
+            "title": "Match Score",
+            "default": 0
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "request_id",
+          "ref_no",
+          "link_status"
+        ],
+        "title": "UrgentMatchCandidate"
+      },
+      "UrgentMatchRunResult": {
+        "properties": {
+          "checked": {
+            "type": "integer",
+            "title": "Checked"
+          },
+          "auto_matched": {
+            "type": "integer",
+            "title": "Auto Matched"
+          },
+          "needs_review": {
+            "type": "integer",
+            "title": "Needs Review"
+          },
+          "new_suggestions": {
+            "type": "integer",
+            "title": "New Suggestions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked",
+          "auto_matched",
+          "needs_review",
+          "new_suggestions"
+        ],
+        "title": "UrgentMatchRunResult"
+      },
+      "UrgentMatchedRequestSummary": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "ref_no": {
+            "type": "string",
+            "title": "Ref No"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "req_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Req Type"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "ref_no"
+        ],
+        "title": "UrgentMatchedRequestSummary"
+      },
+      "UrgentPasswordRevealData": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "title": "Password"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "UrgentPasswordRevealData"
+      },
+      "UrgentPasswordSetPayload": {
+        "properties": {
+          "password": {
+            "type": "string",
+            "maxLength": 256,
+            "minLength": 1,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          },
+          "retention_days": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 90.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Retention Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "UrgentPasswordSetPayload"
+      },
+      "UrgentPdfParseResult": {
+        "properties": {
+          "temp_token": {
+            "type": "string",
+            "title": "Temp Token"
+          },
+          "original_name": {
+            "type": "string",
+            "title": "Original Name"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "title": "Size Bytes"
+          },
+          "parsed_ok": {
+            "type": "boolean",
+            "title": "Parsed Ok"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id",
+            "default": ""
+          },
+          "req_type": {
+            "type": "string",
+            "title": "Req Type",
+            "default": "\u0e44\u0e21\u0e48\u0e23\u0e30\u0e1a\u0e38"
+          },
+          "name_th": {
+            "type": "string",
+            "title": "Name Th",
+            "default": ""
+          },
+          "name_en": {
+            "type": "string",
+            "title": "Name En",
+            "default": ""
+          },
+          "employee_id": {
+            "type": "string",
+            "title": "Employee Id",
+            "default": ""
+          },
+          "position": {
+            "type": "string",
+            "title": "Position",
+            "default": ""
+          },
+          "department_affil": {
+            "type": "string",
+            "title": "Department Affil",
+            "default": ""
+          },
+          "division": {
+            "type": "string",
+            "title": "Division",
+            "default": ""
+          },
+          "department": {
+            "type": "string",
+            "title": "Department",
+            "default": ""
+          },
+          "additional_info": {
+            "type": "string",
+            "title": "Additional Info",
+            "default": ""
+          },
+          "hospital_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Hospital Ids"
+          },
+          "hospital_labels": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Hospital Labels"
+          },
+          "account_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Account Codes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "temp_token",
+          "original_name",
+          "size_bytes",
+          "parsed_ok"
+        ],
+        "title": "UrgentPdfParseResult"
+      },
+      "UrgentRefCheckResult": {
+        "properties": {
+          "found": {
+            "type": "boolean",
+            "title": "Found"
+          },
+          "request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgentMatchedRequestSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "already_completed": {
+            "type": "boolean",
+            "title": "Already Completed",
+            "default": false
+          },
+          "already_matched_urgent_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Already Matched Urgent Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "found"
+        ],
+        "title": "UrgentRefCheckResult"
+      },
+      "UrgentRequestItem": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "urgent_code": {
+            "type": "string",
+            "title": "Urgent Code"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "req_type": {
+            "type": "string",
+            "title": "Req Type"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "department_affil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Affil"
+          },
+          "division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Division"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "provisioned_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Username"
+          },
+          "provisioned_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Email"
+          },
+          "additional_info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Additional Info"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "title": "Status"
+          },
+          "match_status": {
+            "type": "string",
+            "enum": [
+              "unmatched",
+              "needs_review",
+              "matched"
+            ],
+            "title": "Match Status"
+          },
+          "matched_request_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched Request Id"
+          },
+          "matched_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UrgentMatchedRequestSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "matched_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched At"
+          },
+          "has_pdf": {
+            "type": "boolean",
+            "title": "Has Pdf",
+            "default": false
+          },
+          "pdf_original_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Original Name"
+          },
+          "pdf_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Size Bytes"
+          },
+          "pdf_uploaded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pdf Uploaded At"
+          },
+          "has_password": {
+            "type": "boolean",
+            "title": "Has Password",
+            "default": false
+          },
+          "password_set_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Set At"
+          },
+          "password_expires_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Expires At"
+          },
+          "password_purged_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password Purged At"
+          },
+          "hospitals": {
+            "items": {
+              "$ref": "#/components/schemas/UrgentHospitalItem"
+            },
+            "type": "array",
+            "title": "Hospitals"
+          },
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/UrgentAccountItem"
+            },
+            "type": "array",
+            "title": "Accounts"
+          },
+          "assignees": {
+            "items": {
+              "$ref": "#/components/schemas/UrgentAssigneeItem"
+            },
+            "type": "array",
+            "title": "Assignees"
+          },
+          "match_candidates": {
+            "items": {
+              "$ref": "#/components/schemas/UrgentMatchCandidate"
+            },
+            "type": "array",
+            "title": "Match Candidates"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "completed_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed By"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "urgent_code",
+          "req_type",
+          "status",
+          "match_status"
+        ],
+        "title": "UrgentRequestItem"
+      },
+      "UrgentStatusUpdatePayload": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_progress",
+              "completed",
+              "cancelled"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "UrgentStatusUpdatePayload"
+      },
+      "UrgentUpdatePayload": {
+        "properties": {
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Id"
+          },
+          "req_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Req Type"
+          },
+          "name_th": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Th"
+          },
+          "name_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name En"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "department_affil": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department Affil"
+          },
+          "division": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Division"
+          },
+          "department": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Department"
+          },
+          "provisioned_username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Username"
+          },
+          "provisioned_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provisioned Email"
+          },
+          "additional_info": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Additional Info"
+          },
+          "hospital_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hospital Ids"
+          },
+          "account_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Codes"
+          },
+          "assignee_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee Ids"
+          }
+        },
+        "type": "object",
+        "title": "UrgentUpdatePayload"
       },
       "UserCreateRequest": {
         "properties": {

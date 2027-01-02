@@ -20,13 +20,6 @@ class UserCreatedData(BaseModel):
     role: str
 
 
-class UserResetPasswordData(BaseModel):
-    user_id: int
-    username: str
-    temp_password: str
-    must_change_password: bool
-
-
 class UserCreateRequest(BaseModel):
     username: str
     password: str

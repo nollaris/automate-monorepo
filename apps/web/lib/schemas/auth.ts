@@ -2,16 +2,16 @@ import { z } from "zod";
 import { validatePasswordPolicy } from "@/lib/password";
 
 export const loginSchema = z.object({
-  username: z.string().trim().min(1, "Username is required."),
-  password: z.string().min(1, "Password is required."),
+  username: z.string().trim().min(1, "กรุณาระบุชื่อผู้ใช้"),
+  password: z.string().min(1, "กรุณาระบุรหัสผ่าน"),
 });
 
 export type LoginFormValues = z.infer<typeof loginSchema>;
 
 export const changePasswordSchema = z
   .object({
-    newPassword: z.string().min(1, "New password is required."),
-    confirmPassword: z.string().min(1, "Please confirm your new password."),
+    newPassword: z.string().min(1, "กรุณาระบุรหัสผ่านใหม่"),
+    confirmPassword: z.string().min(1, "กรุณายืนยันรหัสผ่านใหม่"),
   })
   .superRefine((data, ctx) => {
     const policy = validatePasswordPolicy(data.newPassword, 8);
@@ -19,14 +19,14 @@ export const changePasswordSchema = z
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["newPassword"],
-        message: policy.errors[0] || "Password must be at least 8 characters.",
+        message: policy.errors[0] || "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร",
       });
     }
     if (data.newPassword !== data.confirmPassword) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["confirmPassword"],
-        message: "New password and confirmation password do not match.",
+        message: "รหัสผ่านใหม่และการยืนยันรหัสผ่านไม่ตรงกัน",
       });
     }
   });

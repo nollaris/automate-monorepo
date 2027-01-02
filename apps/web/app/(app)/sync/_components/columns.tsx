@@ -2,7 +2,9 @@
 
 import React from "react";
 import Link from "next/link";
-import type { SyncHistoryItem } from "@/lib/api";
+import type { SyncHistoryItem } from "@/lib/api/sync";
+import { formatThaiDateTime } from "@/lib/date";
+import { getSyncScopeLabel } from "@/lib/display-labels";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -11,79 +13,43 @@ import {
 } from "@repo/ui/components/data-table";
 import { Eye } from "lucide-react";
 
+import {
+  formatSyncTimestamp,
+  getStatusLabel,
+  getStatusVariant,
+  getSuccessFailureCounts,
+  getSyncSourceLabel,
+} from "../_lib/sync-status";
+
 export const SYNC_COLUMN_LABELS: Record<string, string> = {
-  id: "Execution ID",
-  scope: "Portal / Network",
-  started_at: "Started",
-  finished_at: "Completed",
-  records_count: "Requests",
-  counts: "Success / Failed",
-  status: "Status",
-  logs: "Details",
+  id: "รหัสงาน",
+  scope: "เครือข่าย / ที่มา",
+  started_at: "เวลาเริ่ม",
+  finished_at: "เวลาเสร็จ",
+  records_count: "คำขอ",
+  counts: "สำเร็จ / ล้มเหลว",
+  status: "สถานะ",
+  logs: "รายละเอียด",
 };
 
-export function formatSyncTimestamp(iso?: string | null): string {
-  if (!iso) return "-";
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const hh = String(d.getHours()).padStart(2, "0");
-  const min = String(d.getMinutes()).padStart(2, "0");
-  const ss = String(d.getSeconds()).padStart(2, "0");
-  return `${dd}/${mm} ${hh}:${min}:${ss}`;
-}
-
-export function getStatusVariant(
-  status: string,
-): "default" | "secondary" | "destructive" | "outline" {
-  switch (status.toLowerCase()) {
-    case "completed":
-      return "secondary";
-    case "running":
-      return "default";
-    case "error":
-    case "failed":
-      return "destructive";
-    default:
-      return "outline";
-  }
-}
-
-export function getStatusLabel(status: string): string {
-  switch (status.toLowerCase()) {
-    case "completed":
-      return "Completed";
-    case "running":
-      return "Running";
-    case "cancelled":
-      return "Cancelled";
-    case "error":
-    case "failed":
-      return "Failed";
-    default:
-      return status || "Unknown";
-  }
-}
-
-export function getSuccessFailureCounts(item: SyncHistoryItem): {
-  success: number;
-  failure: number;
-} {
-  const status = item.status.toLowerCase();
-  if (status === "error" || status === "failed") {
-    return { success: 0, failure: Math.max(1, item.records_count || 0) };
-  }
-  return { success: item.records_count ?? 0, failure: 0 };
-}
+export {
+  formatSyncTimestamp,
+  getStatusLabel,
+  getStatusVariant,
+  getSuccessFailureCounts,
+  getSyncSourceLabel,
+};
 
 export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
   return [
     {
       accessorKey: "id",
       enableHiding: false,
-      header: "Execution ID",
-      meta: { headerClassName: "text-left", cellClassName: "text-left" },
+      header: "รหัสงาน",
+      meta: {
+        headerClassName: "text-left whitespace-nowrap",
+        cellClassName: "text-left whitespace-nowrap",
+      },
       cell: ({ row }) => (
         <span
           className="font-mono text-xs font-semibold text-foreground"
@@ -95,40 +61,54 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
     },
     {
       accessorKey: "scope",
-      header: "Portal / Network",
-      meta: { headerClassName: "text-left", cellClassName: "text-left" },
-      cell: ({ row }) => (
-        <div className="flex items-center gap-1.5">
-          <Badge variant="outline" className="font-mono">
-            {row.original.scope || "-"}
-          </Badge>
-          {row.original.source && (
-            <span className="text-xs text-muted-foreground">
-              ({row.original.source})
+      header: "เครือข่าย / ที่มา",
+      meta: {
+        headerClassName: "text-left whitespace-nowrap",
+        cellClassName: "text-left whitespace-nowrap",
+      },
+      cell: ({ row }) => {
+        const sourceLabel = getSyncSourceLabel(row.original);
+        const triggeredBy = row.original.triggered_by?.trim();
+        return (
+          <div className="flex items-center gap-1.5">
+            <Badge variant="outline">
+              {getSyncScopeLabel(row.original.scope)}
+            </Badge>
+            <span
+              className="text-xs text-muted-foreground"
+              title={triggeredBy ? `สั่งงานโดย ${triggeredBy}` : undefined}
+            >
+              {sourceLabel}
             </span>
-          )}
-        </div>
-      ),
+          </div>
+        );
+      },
     },
     {
       accessorKey: "started_at",
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title="Started" />
+        <DataTableColumnHeader column={column} title="เวลาเริ่ม" />
       ),
-      meta: { headerClassName: "text-left", cellClassName: "text-left" },
+      meta: {
+        headerClassName: "text-left whitespace-nowrap",
+        cellClassName: "text-left whitespace-nowrap",
+      },
       cell: ({ row }) => (
         <span className="font-mono text-xs tabular-nums text-muted-foreground">
-          {formatSyncTimestamp(row.original.started_at)}
+          {formatThaiDateTime(row.original.started_at)}
         </span>
       ),
     },
     {
       accessorKey: "finished_at",
-      header: "Completed",
-      meta: { headerClassName: "text-left", cellClassName: "text-left" },
+      header: "เวลาเสร็จ",
+      meta: {
+        headerClassName: "text-left whitespace-nowrap",
+        cellClassName: "text-left whitespace-nowrap",
+      },
       cell: ({ row }) => (
         <span className="font-mono text-xs tabular-nums text-muted-foreground">
-          {formatSyncTimestamp(row.original.finished_at)}
+          {formatThaiDateTime(row.original.finished_at)}
         </span>
       ),
     },
@@ -137,27 +117,35 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
       header: ({ column }) => (
         <DataTableColumnHeader
           column={column}
-          title="Requests"
+          title="คำขอ"
           className="justify-end"
         />
       ),
-      meta: { headerClassName: "text-right", cellClassName: "text-right" },
+      meta: {
+        headerClassName: "text-right whitespace-nowrap",
+        cellClassName: "text-right whitespace-nowrap",
+      },
       cell: ({ row }) => (
         <span className="font-mono text-xs font-medium tabular-nums text-foreground">
-          {row.original.records_count ?? 0}
+          {(row.original.records_count ?? 0).toLocaleString("th-TH")}
         </span>
       ),
     },
     {
       id: "counts",
       enableSorting: false,
-      header: "Success / Failed",
-      meta: { headerClassName: "text-right", cellClassName: "text-right" },
+      header: "สำเร็จ / ล้มเหลว",
+      meta: {
+        headerClassName: "text-right whitespace-nowrap",
+        cellClassName: "text-right whitespace-nowrap",
+      },
       cell: ({ row }) => {
         const { success, failure } = getSuccessFailureCounts(row.original);
         return (
           <span className="font-mono text-xs tabular-nums">
-            <span className="font-medium text-foreground">{success}</span>
+            <span className="font-medium text-foreground">
+              {success.toLocaleString("th-TH")}
+            </span>
             <span className="mx-1 text-muted-foreground">/</span>
             <span
               className={
@@ -166,7 +154,7 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
                   : "text-muted-foreground"
               }
             >
-              {failure}
+              {failure.toLocaleString("th-TH")}
             </span>
           </span>
         );
@@ -174,8 +162,11 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
     },
     {
       accessorKey: "status",
-      header: "Status",
-      meta: { headerClassName: "text-left", cellClassName: "text-left" },
+      header: "สถานะ",
+      meta: {
+        headerClassName: "text-left whitespace-nowrap",
+        cellClassName: "text-left whitespace-nowrap",
+      },
       cell: ({ row }) => (
         <Badge
           variant={getStatusVariant(row.original.status)}
@@ -189,10 +180,10 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
       id: "logs",
       enableSorting: false,
       enableHiding: false,
-      header: "Details",
+      header: "ดู",
       meta: {
-        headerClassName: "w-16 text-right",
-        cellClassName: "text-right",
+        headerClassName: "w-12 text-right whitespace-nowrap",
+        cellClassName: "w-12 text-right whitespace-nowrap",
       },
       cell: ({ row }) => (
         <Button
@@ -202,8 +193,8 @@ export function getSyncHistoryColumns(): ColumnDef<SyncHistoryItem>[] {
           render={
             <Link href={`/sync/${encodeURIComponent(row.original.id)}`} />
           }
-          aria-label={`View details for execution ${row.original.id}`}
-          title="View details"
+          aria-label={`ดูรายละเอียดงานซิงก์ ${row.original.id}`}
+          title="ดูรายละเอียด"
         >
           <Eye />
         </Button>

@@ -77,6 +77,7 @@ export interface AutoSyncSettingsUpdatePayload {
   interval_minutes: number;
   portal_username: string;
   portal_password?: string | null;
+  clear_credentials?: boolean;
 }
 
 export const settingsService = {
@@ -86,7 +87,7 @@ export const settingsService = {
     );
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to fetch database statistics"),
+        extractErrorMessage(error, "โหลดสถิติฐานข้อมูลไม่สำเร็จ"),
       );
     }
     return data.data as DatabaseStats;
@@ -98,7 +99,7 @@ export const settingsService = {
     );
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to clear requests from database"),
+        extractErrorMessage(error, "ล้างคำขอทั้งหมดไม่สำเร็จ"),
       );
     }
     return data.data;
@@ -112,7 +113,7 @@ export const settingsService = {
       },
     );
     if (error || !data?.data) {
-      throw new Error(extractErrorMessage(error, "Failed to clear audit logs"));
+      throw new Error(extractErrorMessage(error, "ล้างบันทึกการใช้งานไม่สำเร็จ"));
     }
     return data.data;
   },
@@ -123,7 +124,7 @@ export const settingsService = {
     );
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to clear sync history"),
+        extractErrorMessage(error, "ล้างประวัติการซิงก์ไม่สำเร็จ"),
       );
     }
     return data.data;
@@ -134,7 +135,7 @@ export const settingsService = {
       "/api/v1/settings/database/reset",
     );
     if (error || !data?.data) {
-      throw new Error(extractErrorMessage(error, "Failed to reset database"));
+      throw new Error(extractErrorMessage(error, "รีเซ็ตฐานข้อมูลไม่สำเร็จ"));
     }
     return data.data;
   },
@@ -143,7 +144,7 @@ export const settingsService = {
     const { data, error } = await apiClient.GET("/api/v1/settings/auto-sync");
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to fetch auto-sync settings"),
+        extractErrorMessage(error, "โหลดการตั้งค่าซิงก์อัตโนมัติไม่สำเร็จ"),
       );
     }
     return data.data as AutoSyncSettings;
@@ -159,11 +160,12 @@ export const settingsService = {
         interval_minutes: payload.interval_minutes,
         portal_username: payload.portal_username,
         portal_password: payload.portal_password ?? null,
+        clear_credentials: payload.clear_credentials ?? false,
       },
     });
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to update auto-sync settings"),
+        extractErrorMessage(error, "บันทึกการตั้งค่าซิงก์อัตโนมัติไม่สำเร็จ"),
       );
     }
     return data.data as AutoSyncSettings;
@@ -175,7 +177,7 @@ export const settingsService = {
     );
     if (error || !data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to trigger synchronization"),
+        extractErrorMessage(error, "เริ่มซิงก์ข้อมูลไม่สำเร็จ"),
       );
     }
     return (data as { data: SyncJob }).data;
@@ -187,7 +189,7 @@ export const settingsService = {
     );
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to fetch log retention settings"),
+        extractErrorMessage(error, "โหลดการตั้งค่าการเก็บประวัติไม่สำเร็จ"),
       );
     }
     return data.data as LogRetentionSettings;
@@ -204,7 +206,7 @@ export const settingsService = {
     );
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to update log retention settings"),
+        extractErrorMessage(error, "บันทึกการตั้งค่าการเก็บประวัติไม่สำเร็จ"),
       );
     }
     return data.data as LogRetentionSettings;
@@ -216,7 +218,7 @@ export const settingsService = {
     );
     if (error || !data?.data) {
       throw new Error(
-        extractErrorMessage(error, "Failed to run log retention cleanup"),
+        extractErrorMessage(error, "ล้างประวัติตามกำหนดไม่สำเร็จ"),
       );
     }
     return data.data as LogCleanupResult;

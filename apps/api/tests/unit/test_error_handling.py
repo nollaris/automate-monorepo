@@ -1,8 +1,8 @@
 """Tests for central domain exceptions and FastAPI error envelope handlers."""
 
-import psycopg
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError
 
 from app.core.error_handlers import register_exception_handlers
 from app.core.exceptions import (
@@ -46,7 +46,7 @@ def _build_test_client() -> TestClient:
 
     @app.get("/db-error")
     def _db_error():
-        raise psycopg.OperationalError("secret-dsn-or-sql-details")
+        raise OperationalError("SELECT 1", {}, Exception("secret-dsn-or-sql-details"))
 
     @app.get("/db-op-error")
     def _db_op_error():
@@ -63,7 +63,7 @@ def _build_test_client() -> TestClient:
     return TestClient(app, raise_server_exceptions=False)
 
 
-def test_domain_exceptions_map_to_standard_envelope(monkeypatch):
+def test_domain_exceptions_map_to_standard_envelope():
     client = _build_test_client()
 
     cases = [

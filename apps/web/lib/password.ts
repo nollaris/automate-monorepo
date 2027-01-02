@@ -15,7 +15,6 @@ export const UPPERCASE = "ABCDEFGHJKLMNPQRSTUVWXYZ";
 export const LOWERCASE = "abcdefghjkmnpqrstuvwxyz";
 export const NUMBERS = "23456789";
 export const SYMBOLS = "@#";
-export const AMBIGUOUS_GLYPHS = new Set(["i", "I", "1", "o", "O", "0", "l"]);
 
 export interface PasswordRuleItem {
   id: string;
@@ -41,14 +40,14 @@ export function validatePasswordPolicy(
   const isMinLength = !!password && password.length >= minLength;
 
   if (!isMinLength) {
-    errors.push(`Password must be at least ${minLength} characters`);
+    errors.push(`รหัสผ่านต้องมีอย่างน้อย ${minLength} ตัวอักษร`);
   }
 
   const rules: PasswordRuleItem[] = [
     {
       id: "minLength",
-      label: `At least ${minLength} characters`,
-      labelTh: `At least ${minLength} characters`,
+      label: `อย่างน้อย ${minLength} ตัวอักษร`,
+      labelTh: `อย่างน้อย ${minLength} ตัวอักษร`,
       valid: isMinLength,
     },
   ];
@@ -117,14 +116,4 @@ export function generateRandomPassword(length: number = 8): string {
   }
 
   return firstLetter + restChars.join("");
-}
-
-/**
- * Generates the default compliant password.
- *
- * @param _employeeId Optional employee ID
- * @returns Compliant password string
- */
-export function generateDefaultPassword(_employeeId?: string | null): string {
-  return generateRandomPassword(8);
 }

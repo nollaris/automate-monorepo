@@ -1,6 +1,7 @@
-import type { User } from "@/types";
+import type { User } from "@/types/domain";
 import {
   API_BASE,
+  ApiHttpError,
   apiClient,
   clearLegacyLocalAuth,
   extractErrorMessage,
@@ -9,11 +10,17 @@ import {
 
 export const authService = {
   async login(username: string, password: string) {
-    const { data, error } = await apiClient.POST("/api/v1/auth/login", {
-      body: { username, password },
-    });
+    const { data, error, response } = await apiClient.POST(
+      "/api/v1/auth/login",
+      {
+        body: { username, password },
+      },
+    );
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to sign in"));
+      throw new ApiHttpError(
+        extractErrorMessage(error, "เข้าสู่ระบบไม่สำเร็จ"),
+        response.status,
+      );
     }
 
     const user = (data.data?.user ?? null) as unknown as User;
@@ -24,15 +31,18 @@ export const authService = {
   async refreshToken(): Promise<{ user: User }> {
     const user = await requestRefreshToken();
     if (!user) {
-      throw new Error("Failed to refresh session");
+      throw new Error("ต่ออายุเซสชันไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่");
     }
     return { user };
   },
 
   async me(): Promise<{ user: User }> {
-    const { data, error } = await apiClient.GET("/api/v1/auth/me");
+    const { data, error, response } = await apiClient.GET("/api/v1/auth/me");
     if (error || !data?.data) {
-      throw new Error(extractErrorMessage(error, "Not authenticated"));
+      throw new ApiHttpError(
+        extractErrorMessage(error, "กรุณาเข้าสู่ระบบ"),
+        response.status,
+      );
     }
     return { user: data.data as unknown as User };
   },
@@ -51,17 +61,20 @@ export const authService = {
   },
 
   async changePassword(new_password: string, confirm_password: string) {
-    const { data, error } = await apiClient.POST(
+    const { data, error, response } = await apiClient.POST(
       "/api/v1/auth/change-password",
       {
         body: { new_password, confirm_password },
       },
     );
     if (error || !data) {
-      throw new Error(extractErrorMessage(error, "Failed to change password"));
+      throw new ApiHttpError(
+        extractErrorMessage(error, "เปลี่ยนรหัสผ่านไม่สำเร็จ"),
+        response.status,
+      );
     }
     return {
-      message: data.data?.message || "Password changed successfully",
+      message: data.data?.message || "เปลี่ยนรหัสผ่านสำเร็จ",
       ...data,
     };
   },

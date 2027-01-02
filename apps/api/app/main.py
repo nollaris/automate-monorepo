@@ -1,14 +1,7 @@
 """FastAPI application composition root."""
 
-import asyncio
-import sys
+import logging
 from contextlib import asynccontextmanager
-
-if sys.platform == "win32":
-    try:
-        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
-    except Exception:
-        pass
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -16,15 +9,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import database as db
 from app.core.config import Settings, get_settings
 from app.core.error_handlers import register_exception_handlers
-from app.db.connection import close_db_pools
+from app.core.urgent_crypto import UrgentCryptoConfigError, validate_urgent_key
+from app.db.engine import dispose_engines
 from app.routers import (
     auth_router,
     export_router,
+    hospitals_router,
     logs_router,
     requests_router,
     settings_router,
+    sync_patterns_router,
     sync_router,
     upload_router,
+    urgent_router,
     users_router,
 )
 from app.schemas.common import (
@@ -48,14 +45,33 @@ _DEFAULT_CORS_ORIGINS = (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: ensure db tables exist and start background schedulers
-    db.init_db()
-    auto_sync_scheduler.start()
-    log_cleanup_scheduler.start()
+    settings: Settings = app.state.settings
+    if settings.RUN_DB_MIGRATIONS:
+        await db.init_db()
+    try:
+        validate_urgent_key(settings.URGENT_PASSWORD_KEY)
+    except UrgentCryptoConfigError as exc:
+        logging.getLogger(__name__).warning(
+            "Urgent password encryption disabled: %s", exc.message
+        )
+    if settings.ENABLE_INPROCESS_SCHEDULERS:
+        try:
+            from app.queue import sync_queue
+
+            if (await sync_queue.metrics()).get("worker_alive"):
+                logging.getLogger(__name__).warning(
+                    "ENABLE_INPROCESS_SCHEDULERS=true while a dedicated worker is alive; "
+                    "schedulers may run in both processes."
+                )
+        except Exception:
+            pass
+        await auto_sync_scheduler.start()
+        await log_cleanup_scheduler.start()
     yield
-    log_cleanup_scheduler.stop()
-    auto_sync_scheduler.stop()
-    close_db_pools()
+    if settings.ENABLE_INPROCESS_SCHEDULERS:
+        await log_cleanup_scheduler.stop()
+        await auto_sync_scheduler.stop()
+    await dispose_engines()
 
 
 def _resolve_cors_origins(settings: Settings) -> list[str]:
@@ -89,11 +105,25 @@ def _register_health_routes(app: FastAPI) -> None:
     @app.get("/api/health", response_model=ApiResponse[HealthData], tags=["system"])
     @app.get("/api/v1/health", response_model=ApiResponse[HealthData], tags=["system"])
     async def health_check():
+        from app.queue import sync_queue
+
+        queue_info: dict[str, object] | None = None
+        try:
+            m = await sync_queue.metrics()
+            queue_info = {
+                "waiting": m["waiting"],
+                "active": m["active"],
+                "worker_alive": m["worker_alive"],
+            }
+        except Exception:
+            queue_info = None
+
         health_data = {
             "status": "ok",
             "app": "automate-fastapi",
             "version": "2.0.0",
             "api_standard": "Postman REST API Best Practices v1",
+            "queue": queue_info,
         }
         return api_success(data=health_data)
 
@@ -102,9 +132,12 @@ def _register_routers(app: FastAPI) -> None:
     for router in (
         auth_router,
         users_router,
+        hospitals_router,
         requests_router,
         sync_router,
+        sync_patterns_router,
         upload_router,
+        urgent_router,
         export_router,
         logs_router,
         settings_router,

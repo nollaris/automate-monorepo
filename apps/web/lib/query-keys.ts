@@ -52,12 +52,18 @@ export const logKeys = {
 
 export const syncKeys = {
   all: ["sync"] as const,
-  scopes: () => [...syncKeys.all, "scopes"] as const,
   history: (limit = 30) => [...syncKeys.all, "history", limit] as const,
-  historyDetail: (id: string) =>
-    [...syncKeys.all, "history", "detail", id] as const,
   current: () => [...syncKeys.all, "current"] as const,
   job: (id: string) => [...syncKeys.all, "job", id] as const,
+};
+
+export const syncPatternKeys = {
+  all: ["sync-patterns"] as const,
+  list: (filters?: { pattern_type?: string; is_active?: boolean }) =>
+    filters
+      ? ([...syncPatternKeys.all, "list", filters] as const)
+      : ([...syncPatternKeys.all, "list"] as const),
+  adscriptCatalog: () => [...syncPatternKeys.all, "adscript-catalog"] as const,
 };
 
 export const userKeys = {
@@ -67,9 +73,37 @@ export const userKeys = {
   detail: (id: number | string) => [...userKeys.details(), String(id)] as const,
 };
 
+export const hospitalKeys = {
+  all: ["hospitals"] as const,
+  list: () => [...hospitalKeys.all, "list"] as const,
+  details: () => [...hospitalKeys.all, "detail"] as const,
+  detail: (id: number | string) =>
+    [...hospitalKeys.details(), String(id)] as const,
+};
+
 export const settingsKeys = {
   all: ["settings"] as const,
   dbStats: () => [...settingsKeys.all, "db-stats"] as const,
   autoSync: () => [...settingsKeys.all, "auto-sync"] as const,
   logRetention: () => [...settingsKeys.all, "log-retention"] as const,
+};
+
+export interface UrgentListQueryParams {
+  page?: number;
+  limit?: number;
+  q?: string;
+  status?: "all" | "pending" | "in_progress" | "completed" | "cancelled";
+  match_status?: "all" | "unmatched" | "needs_review" | "matched";
+  hospital?: string;
+  assignee?: string;
+}
+
+export const urgentKeys = {
+  all: ["urgent"] as const,
+  lists: () => [...urgentKeys.all, "list"] as const,
+  list: (params: UrgentListQueryParams) =>
+    [...urgentKeys.lists(), params] as const,
+  details: () => [...urgentKeys.all, "detail"] as const,
+  detail: (id: number | string) =>
+    [...urgentKeys.details(), String(id)] as const,
 };

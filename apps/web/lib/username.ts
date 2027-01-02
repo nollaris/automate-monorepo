@@ -1,4 +1,4 @@
-import { cleanDoctorName, isMissingOrNoData } from "./adscript";
+import { cleanDoctorName, isMissingOrNoData } from "@/lib/adscript";
 
 export { isMissingOrNoData };
 

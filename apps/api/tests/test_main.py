@@ -88,16 +88,16 @@ def test_settings_encodes_postgres_password_and_fails_fast(monkeypatch):
         )
 
 
-def test_seed_initial_admin_generates_random_password_when_empty(capsys):
-    conn = db.get_db_connection()
-    cur = conn.cursor()
-    cur.execute("DELETE FROM refresh_tokens")
-    cur.execute("DELETE FROM user_sessions")
-    cur.execute("DELETE FROM system_users")
-    conn.commit()
-    conn.close()
+async def test_seed_initial_admin_generates_random_password_when_empty(capsys):
+    from sqlalchemy import text
 
-    db.seed_initial_admin(admin_username="freshadmin", admin_password="")
+    async with db.get_session_context() as session:
+        await session.execute(text("DELETE FROM public.refresh_tokens"))
+        await session.execute(text("DELETE FROM public.user_sessions"))
+        await session.execute(text("DELETE FROM public.system_users"))
+        await session.commit()
+
+    await db.seed_initial_admin(admin_username="freshadmin", admin_password="")
 
     captured = capsys.readouterr()
     assert "Username : freshadmin" in captured.out
@@ -107,7 +107,7 @@ def test_seed_initial_admin_generates_random_password_when_empty(capsys):
     generated_pw = password_line.split("Password : ", 1)[1].strip()
     assert len(generated_pw) >= 12
 
-    user = db.authenticate_user("freshadmin", generated_pw)
+    user = await db.authenticate_user("freshadmin", generated_pw)
     assert user is not None
     assert user["must_change_password"] is True
 
@@ -130,7 +130,9 @@ def test_single_secret_key_no_citizen_id_pepper(monkeypatch):
     assert after_last4 == baseline_last4
 
 
-def test_citizen_id_encrypted_at_rest_and_decrypted_on_read():
+async def test_citizen_id_encrypted_at_rest_and_decrypted_on_read():
+    from sqlalchemy import text
+
     raw_cid = "1100501234567"
     encrypted = db.encrypt_citizen_id(raw_cid)
     assert encrypted is not None
@@ -140,7 +142,7 @@ def test_citizen_id_encrypted_at_rest_and_decrypted_on_read():
     assert db.decrypt_citizen_id(encrypted) == raw_cid
     assert db.decrypt_citizen_id("not-a-valid-fernet-token") is None
 
-    db.save_or_update_record(
+    await db.save_or_update_record(
         {
             "Ref No": "ENC-TEST-001",
             "ประเภทการขอ": "ขอ Username",
@@ -150,16 +152,19 @@ def test_citizen_id_encrypted_at_rest_and_decrypted_on_read():
         }
     )
 
-    conn = db.get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT citizen_id, citizen_id_last4 FROM public.user_requests WHERE ref_no = %s",
-            ("ENC-TEST-001",),
+    async with db.get_session_context() as session:
+        row = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT citizen_id, citizen_id_last4 FROM public.user_requests WHERE ref_no = :ref_no"
+                    ),
+                    {"ref_no": "ENC-TEST-001"},
+                )
+            )
+            .mappings()
+            .first()
         )
-        row = cur.fetchone()
-    finally:
-        conn.close()
 
     assert row is not None
     assert row["citizen_id"] is not None
@@ -168,39 +173,46 @@ def test_citizen_id_encrypted_at_rest_and_decrypted_on_read():
     assert row["citizen_id"].startswith("gAAAAA")
     assert row["citizen_id_last4"] == "4567"
 
-    hydrated = db.get_record_by_ref_no("ENC-TEST-001")
+    hydrated = await db.get_record_by_ref_no("ENC-TEST-001")
     assert hydrated is not None
     assert hydrated["เลขที่บัตรประชาชน"] == raw_cid
 
 
-def test_init_db_encrypts_legacy_plaintext_citizen_id():
+async def test_init_db_encrypts_legacy_plaintext_citizen_id():
+    from sqlalchemy import text
+
     raw_cid = "1234567890123"
-    conn = db.get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute(
-            """
-            INSERT INTO public.user_requests (ref_no, req_type, citizen_id)
-            VALUES (%s, %s, %s)
-            """,
-            ("LEGACY-PLAIN-001", "ขอ Username", raw_cid),
+    async with db.get_session_context() as session:
+        await session.execute(
+            text(
+                """
+                INSERT INTO public.user_requests (ref_no, req_type, citizen_id)
+                VALUES (:ref_no, :req_type, :citizen_id)
+                """
+            ),
+            {
+                "ref_no": "LEGACY-PLAIN-001",
+                "req_type": "ขอ Username",
+                "citizen_id": raw_cid,
+            },
         )
-        conn.commit()
-    finally:
-        conn.close()
+        await session.commit()
 
-    db.init_db()
+    await db.init_db()
 
-    conn = db.get_db_connection()
-    try:
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT citizen_id, citizen_id_hash, citizen_id_last4 FROM public.user_requests WHERE ref_no = %s",
-            ("LEGACY-PLAIN-001",),
+    async with db.get_session_context() as session:
+        row = (
+            (
+                await session.execute(
+                    text(
+                        "SELECT citizen_id, citizen_id_hash, citizen_id_last4 FROM public.user_requests WHERE ref_no = :ref_no"
+                    ),
+                    {"ref_no": "LEGACY-PLAIN-001"},
+                )
+            )
+            .mappings()
+            .first()
         )
-        row = cur.fetchone()
-    finally:
-        conn.close()
 
     assert row is not None
     assert row["citizen_id"].startswith("gAAAAA")

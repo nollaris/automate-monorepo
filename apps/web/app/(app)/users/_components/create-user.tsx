@@ -1,19 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/app/_lib/auth-context";
-import { requestService, userService } from "@/lib/api";
-import { requestKeys, userKeys } from "@/lib/query-keys";
-import { generateRandomPassword } from "@/lib/password";
+import { useAuth } from "@/providers/auth-provider";
 import {
-  createUserSchema,
-  type CreateUserFormValues,
-} from "@/lib/schemas/user";
+  requestService,
+  type RequestFilterOptionsResponse,
+} from "@/lib/api/requests";
+import { userService } from "@/lib/api/users";
+import { requestKeys, userKeys } from "@/lib/query-keys";
+import { getListReturnUrl } from "@/lib/list-return-url";
+import { generateRandomPassword } from "@/lib/password";
+import { copyToClipboard } from "@/lib/clipboard";
+import { createUserSchema, type CreateUserFormValues } from "../_lib/user";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -49,7 +52,6 @@ import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
 import {
-  ArrowLeft,
   Check,
   Copy,
   Eye,
@@ -61,7 +63,13 @@ import {
 
 type UserRole = CreateUserFormValues["role"];
 
-export default function CreateUserPage() {
+interface CreateUserProps {
+  initialFilters?: RequestFilterOptionsResponse;
+}
+
+export default function CreateUserPage({
+  initialFilters,
+}: CreateUserProps = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
@@ -70,10 +78,16 @@ export default function CreateUserPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [cancelHref, setCancelHref] = useState("/users");
+
+  useEffect(() => {
+    setCancelHref(getListReturnUrl("/users"));
+  }, []);
 
   const filtersQuery = useQuery({
     queryKey: requestKeys.filters(),
     queryFn: () => requestService.getFilterOptions(),
+    initialData: initialFilters,
     enabled: isAdmin,
   });
 
@@ -106,11 +120,11 @@ export default function CreateUserPage() {
       userService.createUser(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: userKeys.all });
-      router.push("/users");
+      router.replace(getListReturnUrl("/users"));
     },
     onError: (err: unknown) => {
       setServerError(
-        err instanceof Error ? err.message : "Failed to create user",
+        err instanceof Error ? err.message : "ไม่สามารถสร้างบัญชีผู้ใช้งานได้",
       );
     },
   });
@@ -127,7 +141,7 @@ export default function CreateUserPage() {
 
   const handleCopy = () => {
     if (!passwordValue) return;
-    navigator.clipboard.writeText(passwordValue);
+    void copyToClipboard(passwordValue);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -153,9 +167,9 @@ export default function CreateUserPage() {
               <EmptyMedia variant="icon">
                 <ShieldAlert />
               </EmptyMedia>
-              <EmptyTitle>Access restricted</EmptyTitle>
+              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
               <EmptyDescription>
-                User account creation is restricted to administrators.
+                การสร้างบัญชีผู้ใช้งานจำกัดเฉพาะผู้ดูแลระบบเท่านั้น
               </EmptyDescription>
             </EmptyHeader>
           </Empty>
@@ -166,26 +180,14 @@ export default function CreateUserPage() {
 
   return (
     <div className="w-full space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          nativeButton={false}
-          render={<Link href="/users" />}
-        >
-          <ArrowLeft data-icon="inline-start" />
-          <span>Back to Users</span>
-        </Button>
-      </div>
-
       <Card>
         <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
             <UserPlus className="size-4 text-muted-foreground" />
-            <span>Create New User</span>
+            <span>สร้างบัญชีผู้ใช้งานใหม่</span>
           </CardTitle>
-          <CardDescription>
-            Create a new account with role and hospital access scope.
+          <CardDescription className="text-xs">
+            สร้างบัญชีใหม่พร้อมกำหนดบทบาทและโรงพยาบาลที่รับผิดชอบ
           </CardDescription>
         </CardHeader>
 
@@ -200,11 +202,11 @@ export default function CreateUserPage() {
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <div className="flex min-h-5 items-center">
-                  <Label htmlFor="user-username">Username</Label>
+                  <Label htmlFor="user-username">ชื่อผู้ใช้</Label>
                 </div>
                 <Input
                   id="user-username"
-                  placeholder="e.g. john.doe"
+                  placeholder="ระบุชื่อผู้ใช้"
                   aria-invalid={Boolean(errors.username)}
                   {...register("username")}
                 />
@@ -217,7 +219,7 @@ export default function CreateUserPage() {
 
               <div className="space-y-1.5">
                 <div className="flex min-h-5 items-center justify-between gap-2">
-                  <Label htmlFor="user-password">Default Password</Label>
+                  <Label htmlFor="user-password">รหัสผ่านเริ่มต้น</Label>
                   <div className="flex items-center gap-1">
                     <Button
                       type="button"
@@ -226,7 +228,7 @@ export default function CreateUserPage() {
                       onClick={handleGeneratePassword}
                     >
                       <Sparkles data-icon="inline-start" />
-                      <span>Generate</span>
+                      <span>สุ่มรหัสผ่าน</span>
                     </Button>
                     {passwordValue && (
                       <Button
@@ -240,7 +242,7 @@ export default function CreateUserPage() {
                         ) : (
                           <Copy data-icon="inline-start" />
                         )}
-                        <span>{copied ? "Copied" : "Copy"}</span>
+                        <span>{copied ? "คัดลอกแล้ว" : "คัดลอก"}</span>
                       </Button>
                     )}
                   </div>
@@ -250,7 +252,7 @@ export default function CreateUserPage() {
                   <InputGroupInput
                     id="user-password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="At least 8 characters"
+                    placeholder="อย่างน้อย 8 ตัวอักษร"
                     aria-invalid={Boolean(errors.password)}
                     {...register("password")}
                   />
@@ -259,7 +261,7 @@ export default function CreateUserPage() {
                       size="icon-xs"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={
-                        showPassword ? "Hide password" : "Show password"
+                        showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"
                       }
                     >
                       {showPassword ? <EyeOff /> : <Eye />}
@@ -276,10 +278,10 @@ export default function CreateUserPage() {
 
             <div className="grid items-start gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="user-fullname">Full Name</Label>
+                <Label htmlFor="user-fullname">ชื่อ-นามสกุล</Label>
                 <Input
                   id="user-fullname"
-                  placeholder="e.g. John Doe"
+                  placeholder="เช่น สมชาย ใจดี"
                   aria-invalid={Boolean(errors.full_name)}
                   {...register("full_name")}
                 />
@@ -291,7 +293,7 @@ export default function CreateUserPage() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Role</Label>
+                <Label>บทบาท</Label>
                 <Controller
                   control={control}
                   name="role"
@@ -302,18 +304,19 @@ export default function CreateUserPage() {
                         if (val) field.onChange(val as UserRole);
                       }}
                     >
-                      <SelectTrigger className="w-full" aria-label="Role">
+                      <SelectTrigger className="w-full" aria-label="บทบาท">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="operator">
-                          Operator (Upload, view, toggle status)
+                          เจ้าหน้าที่ปฏิบัติการ (นำเข้าไฟล์ ดูข้อมูล
+                          อัปเดตสถานะ)
                         </SelectItem>
                         <SelectItem value="admin">
-                          Administrator (Manage users, full privileges)
+                          ผู้ดูแลระบบ (จัดการผู้ใช้ สิทธิ์เต็มระบบ)
                         </SelectItem>
                         <SelectItem value="audit">
-                          Auditor (Read-only access)
+                          ผู้ตรวจสอบ (ดูข้อมูลและตรวจสอบอย่างเดียว)
                         </SelectItem>
                       </SelectContent>
                     </Select>
@@ -330,9 +333,9 @@ export default function CreateUserPage() {
             {hospitals.length > 0 && (
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <Label>Responsible Hospitals</Label>
+                  <Label>โรงพยาบาลที่รับผิดชอบ</Label>
                   <Badge variant="secondary" className="font-mono">
-                    {selectedHospitalCodes.length} selected
+                    เลือกแล้ว {selectedHospitalCodes.length} แห่ง
                   </Badge>
                 </div>
                 <div className="grid max-h-44 grid-cols-1 gap-1.5 overflow-y-auto rounded-lg border p-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -380,7 +383,7 @@ export default function CreateUserPage() {
               render={({ field }) => (
                 <div className="flex items-center justify-between rounded-lg border px-3 py-2">
                   <Label htmlFor="mustChangeCheck" className="cursor-pointer">
-                    Require password change on first sign in
+                    บังคับเปลี่ยนรหัสผ่านเมื่อเข้าสู่ระบบครั้งแรก
                   </Label>
                   <Switch
                     id="mustChangeCheck"
@@ -395,15 +398,15 @@ export default function CreateUserPage() {
               <Button
                 variant="outline"
                 nativeButton={false}
-                render={<Link href="/users" />}
+                render={<Link href={cancelHref} />}
               >
-                Cancel
+                ยกเลิก
               </Button>
               <Button type="submit" disabled={createUserMutation.isPending}>
                 {createUserMutation.isPending && (
                   <Spinner data-icon="inline-start" />
                 )}
-                <span>Create User</span>
+                <span>สร้างบัญชีผู้ใช้งาน</span>
               </Button>
             </div>
           </form>

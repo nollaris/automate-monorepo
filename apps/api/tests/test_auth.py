@@ -154,3 +154,37 @@ def test_refresh_token_rotation_and_reuse_detection():
     ref_client3 = TestClient(app)
     rt2_res = ref_client3.post("/api/v1/auth/refresh", json={"refresh_token": rt2})
     assert rt2_res.status_code == 401
+
+
+def test_refresh_invalid_jwt_clears_auth_cookies():
+    bad_client = TestClient(app)
+    res = bad_client.post(
+        "/api/v1/auth/refresh",
+        cookies={"access_token": "old-access", "refresh_token": "not-a-valid-jwt"},
+    )
+    assert res.status_code == 401
+    set_cookies = res.headers.get_list("set-cookie")
+    assert any("access_token=" in c and "max-age=0" in c.lower() for c in set_cookies)
+    assert any("refresh_token=" in c and "max-age=0" in c.lower() for c in set_cookies)
+
+
+def test_refresh_concurrent_same_token_only_one_succeeds():
+    from concurrent.futures import ThreadPoolExecutor
+
+    login_client = TestClient(app)
+    login_res = login_client.post(
+        "/api/v1/auth/login",
+        json={"username": "operator", "password": "Operator@Automate2026"},
+    )
+    assert login_res.status_code == 200
+    rt1 = login_res.json()["data"]["refresh_token"]
+
+    def _call_refresh():
+        c = TestClient(app)
+        return c.post("/api/v1/auth/refresh", json={"refresh_token": rt1})
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(lambda _: _call_refresh(), range(2)))
+
+    statuses = sorted(r.status_code for r in results)
+    assert statuses == [200, 401]

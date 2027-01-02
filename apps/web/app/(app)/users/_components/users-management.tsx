@@ -1,12 +1,21 @@
 "use client";
 
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/app/_lib/auth-context";
-import { userService } from "@/lib/api";
+import { useDebounce } from "use-debounce";
+import {
+  parsePositiveIntParam,
+  readSearchParam,
+  replaceUrlQuery,
+  writeSearchParam,
+} from "@/lib/url-state";
+import { saveListReturnUrl } from "@/lib/list-return-url";
+import { useAuth } from "@/providers/auth-provider";
+import { userService } from "@/lib/api/users";
 import { userKeys } from "@/lib/query-keys";
-import type { User } from "@/types";
+import type { User } from "@/types/domain";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,6 +40,7 @@ import {
   DataTableToolbar,
   DataTableViewOptions,
   type ColumnFiltersState,
+  type PaginationState,
 } from "@repo/ui/components/data-table";
 import {
   Empty,
@@ -52,7 +62,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
-import { Tabs, TabsList, TabsTrigger } from "@repo/ui/components/tabs";
 import { StatusToast } from "@/components/status-toast";
 import { getUserColumns, USER_COLUMN_LABELS } from "./columns";
 import { ResetPasswordModal } from "./reset-password-modal";
@@ -69,13 +78,107 @@ import {
 type RoleFilter = "all" | "admin" | "operator" | "audit";
 type StatusFilter = "all" | "active" | "disabled";
 
-export default function UsersPage() {
+const VALID_ROLE_FILTERS: readonly RoleFilter[] = [
+  "all",
+  "admin",
+  "operator",
+  "audit",
+];
+const VALID_STATUS_FILTERS: readonly StatusFilter[] = [
+  "all",
+  "active",
+  "disabled",
+];
+const VALID_USER_LIMITS = [10, 20, 50] as const;
+
+function buildUsersSearchParams(options: {
+  pageIndex: number;
+  pageSize: number;
+  search: string;
+  roleFilter: RoleFilter;
+  statusFilter: StatusFilter;
+}): URLSearchParams {
+  const params = new URLSearchParams();
+  if (options.pageIndex > 0) params.set("page", String(options.pageIndex + 1));
+  if (options.pageSize !== 10) params.set("limit", String(options.pageSize));
+  writeSearchParam(params, options.search);
+  if (options.roleFilter !== "all") params.set("role", options.roleFilter);
+  if (options.statusFilter !== "all")
+    params.set("status", options.statusFilter);
+  return params;
+}
+
+interface UsersManagementProps {
+  initialUsers?: User[];
+}
+
+export default function UsersPage({
+  initialUsers,
+}: UsersManagementProps = {}) {
   const { user: currentUser } = useAuth();
+  const searchParams = useSearchParams();
   const queryClient = useQueryClient();
 
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [search, setSearch] = useState(() => readSearchParam(searchParams));
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>(() => {
+    const raw = searchParams.get("role");
+    return raw && (VALID_ROLE_FILTERS as readonly string[]).includes(raw)
+      ? (raw as RoleFilter)
+      : "all";
+  });
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>(() => {
+    const raw = searchParams.get("status");
+    return raw && (VALID_STATUS_FILTERS as readonly string[]).includes(raw)
+      ? (raw as StatusFilter)
+      : "all";
+  });
+  const [pagination, setPagination] = useState<PaginationState>(() => {
+    const urlPage = parsePositiveIntParam(searchParams.get("page"), 1);
+    const parsedLimit = Number(searchParams.get("limit"));
+    const pageSize = (VALID_USER_LIMITS as readonly number[]).includes(
+      parsedLimit,
+    )
+      ? parsedLimit
+      : 10;
+    return { pageIndex: urlPage - 1, pageSize };
+  });
+
+  const [debouncedSearch] = useDebounce(search, 300);
+
+  useEffect(() => {
+    const params = buildUsersSearchParams({
+      pageIndex: pagination.pageIndex,
+      pageSize: pagination.pageSize,
+      search: debouncedSearch,
+      roleFilter,
+      statusFilter,
+    });
+    replaceUrlQuery("/users", params);
+  }, [
+    pagination.pageIndex,
+    pagination.pageSize,
+    debouncedSearch,
+    roleFilter,
+    statusFilter,
+  ]);
+
+  const flushAndSaveReturnUrl = useCallback(() => {
+    const params = buildUsersSearchParams({
+      pageIndex: pagination.pageIndex,
+      pageSize: pagination.pageSize,
+      search,
+      roleFilter,
+      statusFilter,
+    });
+    const currentListUrl = replaceUrlQuery("/users", params);
+    saveListReturnUrl("/users", currentListUrl);
+  }, [
+    pagination.pageIndex,
+    pagination.pageSize,
+    search,
+    roleFilter,
+    statusFilter,
+  ]);
 
   const [resettingUser, setResettingUser] = useState<User | null>(null);
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
@@ -84,6 +187,7 @@ export default function UsersPage() {
   const usersQuery = useQuery({
     queryKey: userKeys.list(),
     queryFn: () => userService.listUsers(),
+    initialData: initialUsers ? { users: initialUsers } : undefined,
   });
 
   const users = usersQuery.data?.users ?? [];
@@ -124,6 +228,7 @@ export default function UsersPage() {
     setSearch("");
     setRoleFilter("all");
     setStatusFilter("all");
+    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
   };
 
   const resetPasswordMutation = useMutation({
@@ -151,7 +256,7 @@ export default function UsersPage() {
     },
     onError: (err: unknown) => {
       setActionError(
-        err instanceof Error ? err.message : "Failed to delete user account.",
+        err instanceof Error ? err.message : "ไม่สามารถลบบัญชีผู้ใช้ได้",
       );
     },
   });
@@ -166,7 +271,7 @@ export default function UsersPage() {
   const requestDeleteUser = useCallback(
     (userToDelete: User) => {
       if (userToDelete.id === currentUser?.id) {
-        setActionError("You cannot delete your own account.");
+        setActionError("ไม่สามารถลบบัญชีของตัวเองได้");
         return;
       }
       setActionError("");
@@ -194,21 +299,22 @@ export default function UsersPage() {
     <div className="w-full space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-            Users
+          <h1 className="text-lg font-semibold text-foreground">
+            จัดการผู้ใช้งาน
           </h1>
           <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-            Manage operator, audit, and administrator access scopes
+            จัดการสิทธิ์ผู้ใช้งานระดับเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ
+            และผู้ดูแลระบบ
           </p>
         </div>
         <Button
           size="sm"
           nativeButton={false}
-          render={<Link href="/users/new" />}
+          render={<Link href="/users/new" onClick={flushAndSaveReturnUrl} />}
           className="shrink-0"
         >
           <UserPlus data-icon="inline-start" />
-          <span>Add user</span>
+          <span>เพิ่มผู้ใช้งาน</span>
         </Button>
       </div>
 
@@ -216,7 +322,9 @@ export default function UsersPage() {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Accounts</CardDescription>
+              <CardDescription className="text-xs">
+                บัญชีทั้งหมด
+              </CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.total}
               </CardTitle>
@@ -228,7 +336,7 @@ export default function UsersPage() {
 
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Active</CardDescription>
+              <CardDescription className="text-xs">ใช้งานอยู่</CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.active}
               </CardTitle>
@@ -240,7 +348,7 @@ export default function UsersPage() {
 
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Disabled</CardDescription>
+              <CardDescription className="text-xs">ปิดใช้งาน</CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.disabled}
               </CardTitle>
@@ -252,7 +360,9 @@ export default function UsersPage() {
 
           <Card size="sm">
             <CardHeader>
-              <CardDescription>Must change password</CardDescription>
+              <CardDescription className="text-xs">
+                ต้องเปลี่ยนรหัสผ่าน
+              </CardDescription>
               <CardTitle className="text-2xl font-semibold tabular-nums">
                 {stats.mustChangePassword}
               </CardTitle>
@@ -271,163 +381,164 @@ export default function UsersPage() {
             actionError ||
             (usersQuery.error instanceof Error
               ? usersQuery.error.message
-              : "Failed to load user accounts")
+              : "ไม่สามารถโหลดข้อมูลผู้ใช้งานได้")
           }
           onClose={actionError ? () => setActionError("") : undefined}
         />
       )}
 
-      <DataTable
-        columns={columns}
-        data={users}
-        isLoading={loading}
-        loadingRows={5}
-        getRowId={(u) => String(u.id)}
-        globalFilter={search}
-        onGlobalFilterChange={setSearch}
-        columnFilters={columnFilters}
-        initialPagination={{ pageIndex: 0, pageSize: 10 }}
-        features={{
-          enableSorting: true,
-          enableFiltering: true,
-          enableHiding: true,
-          enablePagination: true,
+      <div
+        onClickCapture={(e) => {
+          const target = e.target as HTMLElement | null;
+          if (target?.closest("a[href^='/users/']")) {
+            flushAndSaveReturnUrl();
+          }
         }}
-        toolbar={(table) => (
-          <DataTableToolbar
-            actions={
-              <DataTableViewOptions
-                table={table}
-                columnLabels={USER_COLUMN_LABELS}
-              />
-            }
-          >
-            <InputGroup className="w-full sm:w-72">
-              <InputGroupAddon>
-                <Search />
-              </InputGroupAddon>
-              <InputGroupInput
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search username or full name..."
-                aria-label="Search username or full name"
-              />
-              {search && (
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    onClick={() => setSearch("")}
-                    aria-label="Clear search"
-                  >
-                    <X />
-                  </InputGroupButton>
-                </InputGroupAddon>
-              )}
-            </InputGroup>
-
-            <Tabs
-              value={roleFilter}
-              onValueChange={(val) => {
-                if (
-                  val === "all" ||
-                  val === "admin" ||
-                  val === "operator" ||
-                  val === "audit"
-                ) {
-                  setRoleFilter(val);
-                }
-              }}
+      >
+        <DataTable
+          columns={columns}
+          data={users}
+          isLoading={loading}
+          loadingRows={5}
+          getRowId={(u) => String(u.id)}
+          globalFilter={search}
+          onGlobalFilterChange={(next) => {
+            setSearch(next);
+            setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+          }}
+          columnFilters={columnFilters}
+          pagination={pagination}
+          onPaginationChange={setPagination}
+          autoResetPageIndex={false}
+          features={{
+            enableSorting: true,
+            enableFiltering: true,
+            enableHiding: true,
+            enablePagination: true,
+          }}
+          toolbar={(table) => (
+            <DataTableToolbar
+              actions={
+                <DataTableViewOptions
+                  table={table}
+                  columnLabels={USER_COLUMN_LABELS}
+                  label="คอลัมน์"
+                />
+              }
             >
-              <TabsList>
-                <TabsTrigger value="all">All</TabsTrigger>
-                <TabsTrigger value="admin">Admin</TabsTrigger>
-                <TabsTrigger value="operator">Operator</TabsTrigger>
-                <TabsTrigger value="audit">Audit</TabsTrigger>
-              </TabsList>
-            </Tabs>
-
-            <Select
-              value={statusFilter}
-              onValueChange={(val) => setStatusFilter(val as StatusFilter)}
-            >
-              <SelectTrigger
-                aria-label="Filter by account status"
-                className="w-35"
-              >
-                <SelectValue>
-                  {statusFilter === "all"
-                    ? "All statuses"
-                    : statusFilter === "active"
-                      ? "Active only"
-                      : "Disabled only"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All statuses</SelectItem>
-                <SelectItem value="active">Active only</SelectItem>
-                <SelectItem value="disabled">Disabled only</SelectItem>
-              </SelectContent>
-            </Select>
-          </DataTableToolbar>
-        )}
-        emptyState={
-          users.length === 0 ? (
-            <Empty className="py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <Users />
-                </EmptyMedia>
-                <EmptyTitle>No user accounts found</EmptyTitle>
-                <EmptyDescription>
-                  Create an operator, audit, or administrator account to grant
-                  access.
-                </EmptyDescription>
-              </EmptyHeader>
-              <Button
-                size="sm"
-                nativeButton={false}
-                render={<Link href="/users/new" />}
-              >
-                <UserPlus data-icon="inline-start" />
-                <span>Add user</span>
-              </Button>
-            </Empty>
-          ) : (
-            <Empty className="py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
+              <InputGroup className="w-full sm:w-72">
+                <InputGroupAddon>
                   <Search />
-                </EmptyMedia>
-                <EmptyTitle>No matching accounts</EmptyTitle>
-                <EmptyDescription>
-                  Adjust your search query or role and status filters to see
-                  accounts.
-                </EmptyDescription>
-              </EmptyHeader>
-              {hasActiveFilters && (
+                </InputGroupAddon>
+                <InputGroupInput
+                  type="search"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                  }}
+                  placeholder="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล..."
+                  aria-label="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล"
+                />
+                {search && (
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      size="icon-xs"
+                      onClick={() => {
+                        setSearch("");
+                        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                      }}
+                      aria-label="ล้างคำค้นหา"
+                    >
+                      <X />
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                )}
+              </InputGroup>
+
+              <Select
+                value={statusFilter}
+                onValueChange={(val) => {
+                  setStatusFilter(val as StatusFilter);
+                  setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                }}
+              >
+                <SelectTrigger aria-label="กรองตามสถานะบัญชี" className="w-35">
+                  <SelectValue>
+                    {statusFilter === "all"
+                      ? "สถานะทั้งหมด"
+                      : statusFilter === "active"
+                        ? "ใช้งานอยู่"
+                        : "ปิดใช้งาน"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">สถานะทั้งหมด</SelectItem>
+                  <SelectItem value="active">ใช้งานอยู่</SelectItem>
+                  <SelectItem value="disabled">ปิดใช้งาน</SelectItem>
+                </SelectContent>
+              </Select>
+            </DataTableToolbar>
+          )}
+          emptyState={
+            users.length === 0 ? (
+              <Empty className="py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Users />
+                  </EmptyMedia>
+                  <EmptyTitle>ยังไม่มีบัญชีผู้ใช้งาน</EmptyTitle>
+                  <EmptyDescription>
+                    สร้างบัญชีเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ หรือผู้ดูแลระบบ
+                    เพื่อกำหนดสิทธิ์เข้าใช้งาน
+                  </EmptyDescription>
+                </EmptyHeader>
                 <Button
-                  type="button"
-                  variant="outline"
                   size="sm"
-                  onClick={clearFilters}
+                  nativeButton={false}
+                  render={
+                    <Link href="/users/new" onClick={flushAndSaveReturnUrl} />
+                  }
                 >
-                  Clear filters
+                  <UserPlus data-icon="inline-start" />
+                  <span>เพิ่มผู้ใช้งาน</span>
                 </Button>
-              )}
-            </Empty>
-          )
-        }
-        footer={(table) =>
-          table.getFilteredRowModel().rows.length > 0 ? (
-            <DataTablePagination
-              table={table}
-              pageSizeOptions={[10, 20, 50]}
-              itemLabel="users"
-            />
-          ) : null
-        }
-      />
+              </Empty>
+            ) : (
+              <Empty className="py-10">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">
+                    <Search />
+                  </EmptyMedia>
+                  <EmptyTitle>ไม่พบบัญชีที่ตรงเงื่อนไข</EmptyTitle>
+                  <EmptyDescription>
+                    ลองปรับคำค้นหาหรือตัวกรองสถานะเพื่อดูรายการผู้ใช้งาน
+                  </EmptyDescription>
+                </EmptyHeader>
+                {hasActiveFilters && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={clearFilters}
+                  >
+                    ล้างตัวกรอง
+                  </Button>
+                )}
+              </Empty>
+            )
+          }
+          footer={(table) =>
+            table.getFilteredRowModel().rows.length > 0 ? (
+              <DataTablePagination
+                table={table}
+                pageSizeOptions={[10, 20, 50]}
+                itemLabel="บัญชี"
+              />
+            ) : null
+          }
+        />
+      </div>
 
       <ResetPasswordModal
         isOpen={!!resettingUser}
@@ -444,25 +555,25 @@ export default function UsersPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete user account</AlertDialogTitle>
+            <AlertDialogTitle>ยืนยันการลบบัญชีผู้ใช้งาน</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete 1 user account (
+              ระบบจะลบบัญชีผู้ใช้งาน 1 รายการ (
               <span className="font-mono font-semibold text-foreground">
                 {deletingUser?.username}
               </span>
-              ) and its hospital scope assignments. Active sessions for this
-              account will be invalidated.
+              ) รวมถึงสิทธิ์โรงพยาบาลที่ผูกไว้อย่างถาวร และเซสชัน
+              ที่ใช้งานอยู่จะถูกยกเลิกทันที
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteUserMutation.isPending}>
-              Cancel
+              ยกเลิก
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteUserMutation.isPending}
               onClick={confirmDeleteUser}
             >
-              {deleteUserMutation.isPending ? "Deleting..." : "Delete user"}
+              {deleteUserMutation.isPending ? "กำลังลบ..." : "ลบบัญชี"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
