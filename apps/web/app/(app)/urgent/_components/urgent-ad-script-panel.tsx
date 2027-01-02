@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { copyToClipboard } from "@/lib/clipboard";
 import { useAdScripts } from "@/hooks/use-ad-scripts";
 import { useAdScriptCatalog } from "@/hooks/use-ad-script-catalog";
 import {
@@ -163,7 +164,7 @@ export function UrgentAdScriptPanel({
           ? emailScript
           : exchangeHybridScript;
     if (err || !target) return;
-    navigator.clipboard.writeText(target);
+    void copyToClipboard(target);
     setCopiedTab(tab);
     setTimeout(() => setCopiedTab(null), 2000);
   };

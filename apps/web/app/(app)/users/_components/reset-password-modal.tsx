@@ -13,24 +13,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@repo/ui/components/dialog";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
 import { Label } from "@repo/ui/components/label";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
 import type { User } from "@/types/domain";
 import { generateRandomPassword } from "@/lib/password";
-import { copyToClipboard } from "@/lib/clipboard";
+import { CopyButton } from "@/components/copy-button";
+import { PasswordInput } from "@/components/password-input";
 import {
   resetPasswordSchema,
   type ResetPasswordFormValues,
 } from "../_lib/user";
-import { Check, Copy, Eye, EyeOff, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 
 interface ResetPasswordModalProps {
   isOpen: boolean;
@@ -50,7 +45,6 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
-  const [copied, setCopied] = useState(false);
 
   const {
     register,
@@ -82,7 +76,6 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
       });
       setShowPassword(false);
       setServerError("");
-      setCopied(false);
     }
   }, [isOpen, user, reset]);
 
@@ -96,13 +89,6 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
     });
     setShowPassword(true);
     setServerError("");
-  };
-
-  const handleCopy = () => {
-    if (!newPasswordValue) return;
-    void copyToClipboard(newPasswordValue);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const onFormSubmit = async (values: ResetPasswordFormValues) => {
@@ -157,41 +143,23 @@ export const ResetPasswordModal: React.FC<ResetPasswordModalProps> = ({
                   <span>สุ่มรหัสผ่าน</span>
                 </Button>
                 {newPasswordValue && (
-                  <Button
-                    type="button"
+                  <CopyButton
+                    text={newPasswordValue}
                     variant="ghost"
                     size="xs"
-                    onClick={handleCopy}
-                  >
-                    {copied ? (
-                      <Check data-icon="inline-start" />
-                    ) : (
-                      <Copy data-icon="inline-start" />
-                    )}
-                    <span>{copied ? "คัดลอกแล้ว" : "คัดลอก"}</span>
-                  </Button>
+                  />
                 )}
               </div>
             </div>
 
-            <InputGroup>
-              <InputGroupInput
-                id="reset-password"
-                type={showPassword ? "text" : "password"}
-                placeholder="อย่างน้อย 8 ตัวอักษร"
-                aria-invalid={Boolean(errors.new_password)}
-                {...register("new_password")}
-              />
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                >
-                  {showPassword ? <EyeOff /> : <Eye />}
-                </InputGroupButton>
-              </InputGroupAddon>
-            </InputGroup>
+            <PasswordInput
+              id="reset-password"
+              placeholder="อย่างน้อย 8 ตัวอักษร"
+              aria-invalid={Boolean(errors.new_password)}
+              visible={showPassword}
+              onVisibleChange={setShowPassword}
+              {...register("new_password")}
+            />
             {errors.new_password?.message && (
               <p className="text-xs text-destructive">
                 {errors.new_password.message}

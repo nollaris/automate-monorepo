@@ -17,10 +17,11 @@ import type {
   RequestScopeFilter,
   RequestSortOption,
 } from "@/lib/request-filters";
+import { DataTablePagination } from "@/components/data-table-pagination";
+import { SearchInput } from "@/components/search-input";
 import { Button } from "@repo/ui/components/button";
 import {
   DataTable,
-  DataTablePagination,
   DataTableToolbar,
   DataTableViewOptions,
   type SortingState,
@@ -34,12 +35,6 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -47,7 +42,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { Spinner } from "@repo/ui/components/spinner";
-import { Inbox, RotateCcw, Search, X } from "lucide-react";
+import { Inbox, RotateCcw } from "lucide-react";
 import { getRequestColumns, REQUEST_COLUMN_LABELS } from "./columns";
 
 interface RequestsTableProps {
@@ -449,36 +444,17 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
             </>
           }
         >
-          <InputGroup className="w-full sm:max-w-xs">
-            <InputGroupAddon>
-              <Search />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchInputRef}
-              type="text"
-              value={search}
-              onChange={(e) => handleSearchInputChange(e.target.value)}
-              placeholder="ค้นหาเลขที่คำขอ, ชื่อ, รหัสพนักงาน, แผนก..."
-              aria-label="ค้นหาคำขอ"
-            />
-            {search ? (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  onClick={handleClearSearch}
-                  aria-label="ล้างคำค้นหา"
-                >
-                  <X />
-                </InputGroupButton>
-              </InputGroupAddon>
-            ) : (
-              <InputGroupAddon align="inline-end" className="hidden sm:flex">
-                <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
-                  /
-                </kbd>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
+          <SearchInput
+            ref={searchInputRef}
+            containerClassName="sm:w-auto sm:max-w-xs"
+            type="text"
+            value={search}
+            onChange={handleSearchInputChange}
+            onClear={handleClearSearch}
+            placeholder="ค้นหาเลขที่คำขอ, ชื่อ, รหัสพนักงาน, แผนก..."
+            aria-label="ค้นหาคำขอ"
+            shortcutHint="/"
+          />
 
           {!hideStatusFilter && (
             <Select

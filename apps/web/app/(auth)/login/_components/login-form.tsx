@@ -15,20 +15,14 @@ import {
   CardTitle,
 } from "@repo/ui/components/card";
 import { Input } from "@repo/ui/components/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
 import { Label } from "@repo/ui/components/label";
 import { LoadingButton } from "@/components/loading-button";
+import { PasswordInput } from "@/components/password-input";
 import { StatusToast } from "@/components/status-toast";
-import { Eye, EyeOff, Server } from "lucide-react";
+import { Server } from "lucide-react";
 
 export function LoginForm() {
   const [serverError, setServerError] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const { login } = useAuth();
   const router = useRouter();
 
@@ -119,25 +113,13 @@ export function LoginForm() {
 
             <div className="grid gap-2">
               <Label htmlFor="login-password">รหัสผ่าน</Label>
-              <InputGroup>
-                <InputGroupInput
-                  id="login-password"
-                  type={showPassword ? "text" : "password"}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                  aria-invalid={Boolean(errors.password)}
-                  {...register("password")}
-                />
-                <InputGroupAddon align="inline-end">
-                  <InputGroupButton
-                    size="icon-xs"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                  >
-                    {showPassword ? <EyeOff /> : <Eye />}
-                  </InputGroupButton>
-                </InputGroupAddon>
-              </InputGroup>
+              <PasswordInput
+                id="login-password"
+                placeholder="••••••••"
+                autoComplete="current-password"
+                aria-invalid={Boolean(errors.password)}
+                {...register("password")}
+              />
               {errors.password?.message && (
                 <p className="text-xs text-destructive">
                   {errors.password.message}

@@ -34,16 +34,7 @@ import { requestKeys, urgentKeys } from "@/lib/query-keys";
 import { UrgentTable } from "./urgent-table";
 import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/components/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Plus, RefreshCw, Upload } from "lucide-react";
 
@@ -423,43 +414,29 @@ export default function UrgentQueue({
         />
       </div>
 
-      <AlertDialog
+      <ConfirmDialog
         open={deletingItem !== null}
         onOpenChange={(open) => {
-          if (!open && !deleteMutation.isPending) {
-            setDeletingItem(null);
-          }
+          if (!open) setDeletingItem(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>ยืนยันการลบงานเร่งด่วน</AlertDialogTitle>
-            <AlertDialogDescription>
-              ต้องการลบรายการ{" "}
-              <span className="font-mono font-semibold text-foreground">
-                {deletingItem?.urgent_code}
-              </span>
-              {deletingItem?.name_th || deletingItem?.name_en
-                ? ` (${deletingItem?.name_th || deletingItem?.name_en})`
-                : ""}{" "}
-              แบบถาวรหรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>
-              ยกเลิก
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleteMutation.isPending}
-              onClick={() =>
-                deletingItem && deleteMutation.mutate(deletingItem)
-              }
-            >
-              {deleteMutation.isPending ? "กำลังลบ..." : "ลบรายการ"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="ยืนยันการลบงานเร่งด่วน"
+        description={
+          <>
+            ต้องการลบรายการ{" "}
+            <span className="font-mono font-semibold text-foreground">
+              {deletingItem?.urgent_code}
+            </span>
+            {deletingItem?.name_th || deletingItem?.name_en
+              ? ` (${deletingItem?.name_th || deletingItem?.name_en})`
+              : ""}{" "}
+            แบบถาวรหรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้
+          </>
+        }
+        confirmLabel="ลบรายการ"
+        loadingLabel="กำลังลบ..."
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => deletingItem && deleteMutation.mutate(deletingItem)}
+      />
     </div>
   );
 }

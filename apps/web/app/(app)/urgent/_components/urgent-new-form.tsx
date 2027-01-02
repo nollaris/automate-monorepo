@@ -32,8 +32,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@repo/ui/components/select";
+import { PasswordInput } from "@/components/password-input";
 import { Textarea } from "@repo/ui/components/textarea";
-import { Eye, EyeOff, KeyRound } from "lucide-react";
+import { KeyRound } from "lucide-react";
 
 const REQ_TYPES = URGENT_REQ_TYPES;
 const ACCOUNT_OPTIONS = URGENT_ACCOUNT_OPTIONS;
@@ -66,7 +67,6 @@ export default function UrgentNewForm({
   const [isUsernameCustomized, setIsUsernameCustomized] = useState(false);
   const [isEmailCustomized, setIsEmailCustomized] = useState(false);
   const [initialPassword, setInitialPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [additionalInfo, setAdditionalInfo] = useState("");
   const [hospitalIds, setHospitalIds] = useState<number[]>([]);
   const [accountCodes, setAccountCodes] = useState<string[]>([]);
@@ -451,31 +451,15 @@ export default function UrgentNewForm({
               <Label htmlFor="urgent-new-password" className="text-xs">
                 รหัสผ่านชั่วคราว
               </Label>
-              <div className="relative">
-                <Input
-                  id="urgent-new-password"
-                  type={showPassword ? "text" : "password"}
-                  value={initialPassword}
-                  onChange={(e) => setInitialPassword(e.target.value)}
-                  placeholder="ระบุรหัสผ่านชั่วคราว (เว้นว่างได้)"
-                  autoComplete="new-password"
-                  className="h-9 pr-10 font-mono text-xs"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                  className="absolute top-1/2 right-1.5 -translate-y-1/2"
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-3.5" />
-                  ) : (
-                    <Eye className="size-3.5" />
-                  )}
-                </Button>
-              </div>
+              <PasswordInput
+                id="urgent-new-password"
+                value={initialPassword}
+                onChange={(e) => setInitialPassword(e.target.value)}
+                placeholder="ระบุรหัสผ่านชั่วคราว (เว้นว่างได้)"
+                autoComplete="new-password"
+                containerClassName="h-9"
+                className="font-mono text-xs"
+              />
             </div>
           </div>
 

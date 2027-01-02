@@ -13,12 +13,13 @@ import {
   readSearchParam,
   writeSearchParam,
 } from "@/lib/url-state";
+import { DataTablePagination } from "@/components/data-table-pagination";
+import { SearchInput } from "@/components/search-input";
 import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Card, CardContent } from "@repo/ui/components/card";
 import {
   DataTable,
-  DataTablePagination,
   DataTableToolbar,
   DataTableViewOptions,
 } from "@repo/ui/components/data-table";
@@ -30,12 +31,6 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -43,7 +38,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { getLogColumns, LOG_COLUMN_LABELS } from "./columns";
-import { Logs, RotateCcw, Search, ShieldAlert, X } from "lucide-react";
+import { Logs, RotateCcw, ShieldAlert } from "lucide-react";
 
 const VALID_LIMITS = [20, 50, 100] as const;
 
@@ -229,35 +224,17 @@ export function LogsDataTable({
                 />
               }
             >
-              <InputGroup className="w-full sm:w-72">
-                <InputGroupAddon>
-                  <Search />
-                </InputGroupAddon>
-                <InputGroupInput
-                  type="text"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder="ค้นหากิจกรรม ชื่อผู้ใช้ หรือที่อยู่เครือข่าย..."
-                  aria-label="ค้นหาบันทึกการใช้งาน"
-                />
-                {search && (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      onClick={() => {
-                        setSearch("");
-                        setPage(1);
-                      }}
-                      aria-label="ล้างคำค้นหา"
-                    >
-                      <X />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                )}
-              </InputGroup>
+              <SearchInput
+                containerClassName="sm:w-72"
+                type="text"
+                value={search}
+                onChange={(next) => {
+                  setSearch(next);
+                  setPage(1);
+                }}
+                placeholder="ค้นหากิจกรรม ชื่อผู้ใช้ หรือที่อยู่เครือข่าย..."
+                aria-label="ค้นหาบันทึกการใช้งาน"
+              />
 
               <Select
                 value={selectedAction || "__all__"}

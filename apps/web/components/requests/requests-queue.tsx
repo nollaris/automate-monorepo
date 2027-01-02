@@ -36,16 +36,7 @@ import { StatusConfirmModal } from "./status-confirm-modal";
 import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/components/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { FileSpreadsheet, UserCheck } from "lucide-react";
 
 function parseSortOption(sortOption: RequestSortOption): {
@@ -622,38 +613,28 @@ export default function RequestsPage({
         onConfirm={handleToggleStatus}
       />
 
-      <AlertDialog
+      <ConfirmDialog
         open={deletingRefNo !== null}
-        onOpenChange={(open) =>
-          !deleteRecordMutation.isPending && !open && setDeletingRefNo(null)
+        onOpenChange={(open) => {
+          if (!open) setDeletingRefNo(null);
+        }}
+        title="ยืนยันการลบคำขอ"
+        description={
+          <>
+            ต้องการลบคำขอ{" "}
+            <span className="font-mono font-semibold text-foreground">
+              {deletingRefNo}
+            </span>{" "}
+            แบบถาวรหรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้
+          </>
         }
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>ยืนยันการลบคำขอ</AlertDialogTitle>
-            <AlertDialogDescription>
-              ต้องการลบคำขอ{" "}
-              <span className="font-mono font-semibold text-foreground">
-                {deletingRefNo}
-              </span>{" "}
-              แบบถาวรหรือไม่? การดำเนินการนี้ไม่สามารถย้อนกลับได้
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteRecordMutation.isPending}>
-              ยกเลิก
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleteRecordMutation.isPending}
-              onClick={() =>
-                deletingRefNo && deleteRecordMutation.mutate(deletingRefNo)
-              }
-            >
-              {deleteRecordMutation.isPending ? "กำลังลบ..." : "ลบคำขอ"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        confirmLabel="ลบคำขอ"
+        loadingLabel="กำลังลบ..."
+        isLoading={deleteRecordMutation.isPending}
+        onConfirm={() =>
+          deletingRefNo && deleteRecordMutation.mutate(deletingRefNo)
+        }
+      />
     </div>
   );
 }

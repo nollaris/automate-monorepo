@@ -15,7 +15,8 @@ import { userService } from "@/lib/api/users";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import { getListReturnUrl } from "@/lib/list-return-url";
 import { generateRandomPassword } from "@/lib/password";
-import { copyToClipboard } from "@/lib/clipboard";
+import { CopyButton } from "@/components/copy-button";
+import { PasswordInput } from "@/components/password-input";
 import { createUserSchema, type CreateUserFormValues } from "../_lib/user";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
@@ -34,12 +35,6 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import { Input } from "@repo/ui/components/input";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
 import { Label } from "@repo/ui/components/label";
 import {
   Select,
@@ -52,10 +47,6 @@ import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
 import {
-  Check,
-  Copy,
-  Eye,
-  EyeOff,
   ShieldAlert,
   Sparkles,
   UserPlus,
@@ -77,7 +68,6 @@ export default function CreateUserPage({
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
-  const [copied, setCopied] = useState(false);
   const [cancelHref, setCancelHref] = useState("/users");
 
   useEffect(() => {
@@ -137,13 +127,6 @@ export default function CreateUserPage({
     });
     setShowPassword(true);
     setServerError("");
-  };
-
-  const handleCopy = () => {
-    if (!passwordValue) return;
-    void copyToClipboard(passwordValue);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const onSubmit = (values: CreateUserFormValues) => {
@@ -231,43 +214,23 @@ export default function CreateUserPage({
                       <span>สุ่มรหัสผ่าน</span>
                     </Button>
                     {passwordValue && (
-                      <Button
-                        type="button"
+                      <CopyButton
+                        text={passwordValue}
                         variant="ghost"
                         size="xs"
-                        onClick={handleCopy}
-                      >
-                        {copied ? (
-                          <Check data-icon="inline-start" />
-                        ) : (
-                          <Copy data-icon="inline-start" />
-                        )}
-                        <span>{copied ? "คัดลอกแล้ว" : "คัดลอก"}</span>
-                      </Button>
+                      />
                     )}
                   </div>
                 </div>
 
-                <InputGroup>
-                  <InputGroupInput
-                    id="user-password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="อย่างน้อย 8 ตัวอักษร"
-                    aria-invalid={Boolean(errors.password)}
-                    {...register("password")}
-                  />
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      onClick={() => setShowPassword(!showPassword)}
-                      aria-label={
-                        showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"
-                      }
-                    >
-                      {showPassword ? <EyeOff /> : <Eye />}
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                </InputGroup>
+                <PasswordInput
+                  id="user-password"
+                  placeholder="อย่างน้อย 8 ตัวอักษร"
+                  aria-invalid={Boolean(errors.password)}
+                  visible={showPassword}
+                  onVisibleChange={setShowPassword}
+                  {...register("password")}
+                />
                 {errors.password?.message && (
                   <p className="text-xs text-destructive">
                     {errors.password.message}

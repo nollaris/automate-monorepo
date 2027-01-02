@@ -10,10 +10,11 @@ import type {
   RequestAssigneeFilterOption,
   RequestHospitalFilterOption,
 } from "@/lib/api/requests";
+import { DataTablePagination } from "@/components/data-table-pagination";
+import { SearchInput } from "@/components/search-input";
 import { Button } from "@repo/ui/components/button";
 import {
   DataTable,
-  DataTablePagination,
   DataTableToolbar,
   DataTableViewOptions,
 } from "@repo/ui/components/data-table";
@@ -26,12 +27,6 @@ import {
   EmptyTitle,
 } from "@repo/ui/components/empty";
 import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -39,7 +34,7 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { Spinner } from "@repo/ui/components/spinner";
-import { Inbox, RotateCcw, Search, X } from "lucide-react";
+import { Inbox, RotateCcw } from "lucide-react";
 import {
   getUrgentColumns,
   URGENT_COLUMN_LABELS,
@@ -189,36 +184,16 @@ export const UrgentTable: React.FC<UrgentTableProps> = ({
             </>
           }
         >
-          <InputGroup className="w-full sm:max-w-xs">
-            <InputGroupAddon>
-              <Search />
-            </InputGroupAddon>
-            <InputGroupInput
-              ref={searchInputRef}
-              type="text"
-              value={searchValue}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="ค้นหารหัส, Request ID, ชื่อ, รหัสพนักงาน..."
-              aria-label="ค้นหางานเร่งด่วน"
-            />
-            {searchValue ? (
-              <InputGroupAddon align="inline-end">
-                <InputGroupButton
-                  size="icon-xs"
-                  onClick={() => onSearchChange("")}
-                  aria-label="ล้างคำค้นหา"
-                >
-                  <X />
-                </InputGroupButton>
-              </InputGroupAddon>
-            ) : (
-              <InputGroupAddon align="inline-end" className="hidden sm:flex">
-                <kbd className="pointer-events-none inline-flex h-5 select-none items-center rounded border border-border bg-muted px-1.5 font-mono text-xs font-medium text-muted-foreground">
-                  /
-                </kbd>
-              </InputGroupAddon>
-            )}
-          </InputGroup>
+          <SearchInput
+            ref={searchInputRef}
+            containerClassName="sm:w-auto sm:max-w-xs"
+            type="text"
+            value={searchValue}
+            onChange={onSearchChange}
+            placeholder="ค้นหารหัส, Request ID, ชื่อ, รหัสพนักงาน..."
+            aria-label="ค้นหางานเร่งด่วน"
+            shortcutHint="/"
+          />
 
           <Select
             value={statusFilter}

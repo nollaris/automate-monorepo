@@ -3,16 +3,8 @@
 import React, { useState } from "react";
 import type { UrgentRequestItem } from "@/lib/api/urgent";
 import { formatThaiDateTime } from "@/lib/date";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/components/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PasswordInput } from "@/components/password-input";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -23,7 +15,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@repo/ui/components/card";
-import { Input } from "@repo/ui/components/input";
 import { cn } from "@repo/ui/lib/utils";
 import { Check, Copy, Eye, EyeOff, KeyRound, Lock, Trash2 } from "lucide-react";
 
@@ -113,7 +104,6 @@ export function UrgentCredentialsCard({
   onCopyPassword,
   onDeletePassword,
 }: UrgentCredentialsCardProps) {
-  const [showNewPassword, setShowNewPassword] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   return (
@@ -243,33 +233,18 @@ export function UrgentCredentialsCard({
                 onSetPassword(newPassword);
               }}
             >
-              <div className="relative flex-1 sm:max-w-sm">
-                <Input
-                  type={showNewPassword ? "text" : "password"}
-                  value={newPassword}
-                  onChange={(e) => onNewPasswordChange(e.target.value)}
-                  placeholder={
-                    item.has_password
-                      ? "ตั้งรหัสผ่านใหม่..."
-                      : "ระบุรหัสผ่านชั่วคราว..."
-                  }
-                  autoComplete="new-password"
-                  className="h-8 pr-9 font-mono text-xs"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPassword((prev) => !prev)}
-                  className="absolute top-1/2 right-2 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded text-muted-foreground transition-colors hover:text-foreground"
-                  aria-label={showNewPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                  title={showNewPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                >
-                  {showNewPassword ? (
-                    <EyeOff className="size-3.5" />
-                  ) : (
-                    <Eye className="size-3.5" />
-                  )}
-                </button>
-              </div>
+              <PasswordInput
+                value={newPassword}
+                onChange={(e) => onNewPasswordChange(e.target.value)}
+                placeholder={
+                  item.has_password
+                    ? "ตั้งรหัสผ่านใหม่..."
+                    : "ระบุรหัสผ่านชั่วคราว..."
+                }
+                autoComplete="new-password"
+                containerClassName="h-8 flex-1 sm:max-w-sm"
+                className="font-mono text-xs"
+              />
               <Button
                 type="submit"
                 size="sm"
@@ -283,30 +258,21 @@ export function UrgentCredentialsCard({
         )}
       </CardContent>
 
-      <AlertDialog open={confirmDeleteOpen} onOpenChange={setConfirmDeleteOpen}>
-        <AlertDialogContent size="sm">
-          <AlertDialogHeader>
-            <AlertDialogTitle>ยืนยันการลบรหัสผ่าน</AlertDialogTitle>
-            <AlertDialogDescription>
-              รหัสผ่านชั่วคราวของรายการ {item.urgent_code} จะถูกลบออกจากระบบถาวร
-              และไม่สามารถกู้คืนได้
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={isDeletingPassword}
-              onClick={() => {
-                setConfirmDeleteOpen(false);
-                onDeletePassword();
-              }}
-            >
-              ลบรหัสผ่าน
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        size="sm"
+        destructive
+        title="ยืนยันการลบรหัสผ่าน"
+        description={`รหัสผ่านชั่วคราวของรายการ ${item.urgent_code} จะถูกลบออกจากระบบถาวร และไม่สามารถกู้คืนได้`}
+        confirmLabel="ลบรหัสผ่าน"
+        loadingLabel="กำลังลบ..."
+        isLoading={isDeletingPassword}
+        onConfirm={() => {
+          setConfirmDeleteOpen(false);
+          onDeletePassword();
+        }}
+      />
     </Card>
   );
 }

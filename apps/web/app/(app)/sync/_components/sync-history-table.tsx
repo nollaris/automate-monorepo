@@ -23,10 +23,8 @@ import {
 } from "@repo/ui/components/empty";
 import { AlertTriangle, History, RefreshCw, Settings } from "lucide-react";
 import { getSyncHistoryColumns, SYNC_COLUMN_LABELS } from "./columns";
-import {
-  SyncTablePagination,
-  SyncTableViewOptions,
-} from "./sync-table-controls";
+import { DataTablePagination } from "@/components/data-table-pagination";
+import { SyncTableViewOptions } from "./sync-table-controls";
 
 interface SyncHistoryTableProps {
   items: SyncHistoryItem[];
@@ -193,7 +191,7 @@ export function SyncHistoryTable({
           }
           footer={(table) =>
             items.length > 0 ? (
-              <SyncTablePagination
+              <DataTablePagination
                 table={table}
                 pageSizeOptions={[10, 20, 50]}
                 itemLabel="รายการ"

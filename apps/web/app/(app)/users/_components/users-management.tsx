@@ -16,16 +16,9 @@ import { useAuth } from "@/providers/auth-provider";
 import { userService } from "@/lib/api/users";
 import { userKeys } from "@/lib/query-keys";
 import type { User } from "@/types/domain";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/components/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DataTablePagination } from "@/components/data-table-pagination";
+import { SearchInput } from "@/components/search-input";
 import { Button } from "@repo/ui/components/button";
 import {
   Card,
@@ -36,7 +29,6 @@ import {
 } from "@repo/ui/components/card";
 import {
   DataTable,
-  DataTablePagination,
   DataTableToolbar,
   DataTableViewOptions,
   type ColumnFiltersState,
@@ -49,12 +41,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
 import {
   Select,
   SelectContent,
@@ -72,7 +58,6 @@ import {
   UserPlus,
   Users,
   UserX,
-  X,
 } from "lucide-react";
 
 type RoleFilter = "all" | "admin" | "operator" | "audit";
@@ -436,35 +421,16 @@ export default function UsersPage({
                 />
               }
             >
-              <InputGroup className="w-full sm:w-72">
-                <InputGroupAddon>
-                  <Search />
-                </InputGroupAddon>
-                <InputGroupInput
-                  type="search"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-                  }}
-                  placeholder="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล..."
-                  aria-label="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล"
-                />
-                {search && (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      onClick={() => {
-                        setSearch("");
-                        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-                      }}
-                      aria-label="ล้างคำค้นหา"
-                    >
-                      <X />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                )}
-              </InputGroup>
+              <SearchInput
+                containerClassName="sm:w-72"
+                value={search}
+                onChange={(next) => {
+                  setSearch(next);
+                  setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                }}
+                placeholder="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล..."
+                aria-label="ค้นหาชื่อผู้ใช้หรือชื่อ-นามสกุล"
+              />
 
               <Select
                 value={statusFilter}
@@ -557,37 +523,27 @@ export default function UsersPage({
         onSubmit={handleResetPassword}
       />
 
-      <AlertDialog
+      <ConfirmDialog
         open={!!deletingUser}
-        onOpenChange={(open) =>
-          !deleteUserMutation.isPending && !open && setDeletingUser(null)
+        onOpenChange={(open) => {
+          if (!open) setDeletingUser(null);
+        }}
+        title="ยืนยันการลบบัญชีผู้ใช้งาน"
+        description={
+          <>
+            ระบบจะลบบัญชีผู้ใช้งาน 1 รายการ (
+            <span className="font-mono font-semibold text-foreground">
+              {deletingUser?.username}
+            </span>
+            ) รวมถึงสิทธิ์โรงพยาบาลที่ผูกไว้อย่างถาวร และเซสชัน
+            ที่ใช้งานอยู่จะถูกยกเลิกทันที
+          </>
         }
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>ยืนยันการลบบัญชีผู้ใช้งาน</AlertDialogTitle>
-            <AlertDialogDescription>
-              ระบบจะลบบัญชีผู้ใช้งาน 1 รายการ (
-              <span className="font-mono font-semibold text-foreground">
-                {deletingUser?.username}
-              </span>
-              ) รวมถึงสิทธิ์โรงพยาบาลที่ผูกไว้อย่างถาวร และเซสชัน
-              ที่ใช้งานอยู่จะถูกยกเลิกทันที
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteUserMutation.isPending}>
-              ยกเลิก
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleteUserMutation.isPending}
-              onClick={confirmDeleteUser}
-            >
-              {deleteUserMutation.isPending ? "กำลังลบ..." : "ลบบัญชี"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        confirmLabel="ลบบัญชี"
+        loadingLabel="กำลังลบ..."
+        isLoading={deleteUserMutation.isPending}
+        onConfirm={confirmDeleteUser}
+      />
     </div>
   );
 }

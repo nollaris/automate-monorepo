@@ -15,6 +15,7 @@ import {
   generateUsernameCandidates,
   isMissingOrNoData,
 } from "@/lib/username";
+import { copyToClipboard as writeClipboard } from "@/lib/clipboard";
 import { formatThaiDateTime } from "@/lib/date";
 import type { RequestAuditTrailItem, RequestRecord } from "@/types/domain";
 import { useAuth } from "@/providers/auth-provider";
@@ -519,7 +520,7 @@ export default function RequestDetailPage({
   };
 
   const copyToClipboard = (text: string, field: string) => {
-    navigator.clipboard.writeText(text);
+    void writeClipboard(text);
     setCopiedField(field);
     setTimeout(() => setCopiedField(null), 2000);
   };

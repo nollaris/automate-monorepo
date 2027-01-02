@@ -15,16 +15,7 @@ import {
 } from "@/lib/api/hospitals";
 import { getListReturnUrl } from "@/lib/list-return-url";
 import { hospitalKeys, requestKeys } from "@/lib/query-keys";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/components/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -552,54 +543,42 @@ export default function EditHospital({
         </div>
       </div>
 
-      <AlertDialog
+      <ConfirmDialog
         open={deleteOpen}
-        onOpenChange={(open) =>
-          !deleteMutation.isPending && setDeleteOpen(open)
+        onOpenChange={setDeleteOpen}
+        title="ลบไซต์โรงพยาบาล"
+        description={
+          hospital.request_count > 0 ? (
+            <>
+              <span className="font-mono font-semibold text-foreground">
+                {hospital.code}
+              </span>{" "}
+              ({hospital.name_th}) ไม่สามารถลบได้ เนื่องจากเชื่อมโยงกับคำขอ{" "}
+              <span className="font-semibold text-foreground">
+                {hospital.request_count}
+              </span>{" "}
+              รายการ กรุณาเปลี่ยนสถานะเป็น{" "}
+              <span className="font-semibold text-foreground">ปิดใช้งาน</span>{" "}
+              แทน
+            </>
+          ) : (
+            <>
+              การดำเนินการนี้จะลบ{" "}
+              <span className="font-mono font-semibold text-foreground">
+                {hospital.code}
+              </span>{" "}
+              ({hospital.name_th}) ถาวร
+              และนำออกจากขอบเขตสิทธิ์ของผู้ใช้งานทั้งหมดที่อ้างอิงไซต์นี้
+            </>
+          )
         }
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>ลบไซต์โรงพยาบาล</AlertDialogTitle>
-            {hospital.request_count > 0 ? (
-              <AlertDialogDescription>
-                <span className="font-mono font-semibold text-foreground">
-                  {hospital.code}
-                </span>{" "}
-                ({hospital.name_th}) ไม่สามารถลบได้ เนื่องจากเชื่อมโยงกับคำขอ{" "}
-                <span className="font-semibold text-foreground">
-                  {hospital.request_count}
-                </span>{" "}
-                รายการ กรุณาเปลี่ยนสถานะเป็น{" "}
-                <span className="font-semibold text-foreground">ปิดใช้งาน</span>{" "}
-                แทน
-              </AlertDialogDescription>
-            ) : (
-              <AlertDialogDescription>
-                การดำเนินการนี้จะลบ{" "}
-                <span className="font-mono font-semibold text-foreground">
-                  {hospital.code}
-                </span>{" "}
-                ({hospital.name_th}) ถาวร
-                และนำออกจากขอบเขตสิทธิ์ของผู้ใช้งานทั้งหมดที่อ้างอิงไซต์นี้
-              </AlertDialogDescription>
-            )}
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>
-              {hospital.request_count > 0 ? "ปิด" : "ยกเลิก"}
-            </AlertDialogCancel>
-            {hospital.request_count === 0 && (
-              <AlertDialogAction
-                disabled={deleteMutation.isPending}
-                onClick={() => deleteMutation.mutate()}
-              >
-                {deleteMutation.isPending ? "กำลังลบ..." : "ลบโรงพยาบาล"}
-              </AlertDialogAction>
-            )}
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        cancelLabel={hospital.request_count > 0 ? "ปิด" : "ยกเลิก"}
+        showConfirm={hospital.request_count === 0}
+        confirmLabel="ลบโรงพยาบาล"
+        loadingLabel="กำลังลบ..."
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => deleteMutation.mutate()}
+      />
     </form>
   );
 }

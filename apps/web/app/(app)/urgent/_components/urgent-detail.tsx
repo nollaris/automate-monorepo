@@ -13,6 +13,7 @@ import {
   type UrgentRequestItem,
 } from "@/lib/api/urgent";
 import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
+import { copyToClipboard } from "@/lib/clipboard";
 import { formatThaiDateTime } from "@/lib/date";
 import { StatusToast } from "@/components/status-toast";
 import { UrgentAdScriptPanel } from "./urgent-ad-script-panel";
@@ -77,7 +78,7 @@ export default function UrgentDetail({
   const handleCopy = async (text: string, key: string) => {
     if (!text) return;
     try {
-      await navigator.clipboard.writeText(text);
+      await copyToClipboard(text);
       setCopiedKey(key);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedKey(null), 1800);

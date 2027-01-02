@@ -10,16 +10,9 @@ import {
   type SyncPatternItem,
 } from "@/lib/api/sync-patterns";
 import { syncPatternKeys } from "@/lib/query-keys";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/components/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DataTablePagination } from "@/components/data-table-pagination";
+import { SearchInput } from "@/components/search-input";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import {
@@ -36,12 +29,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
 import {
   Select,
   SelectContent,
@@ -63,10 +50,6 @@ import { formatThaiDateTime } from "@/lib/date";
 import {
   ArrowLeft,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   Pencil,
   Plus,
   Search,
@@ -324,35 +307,16 @@ export default function SyncPatternsManagement() {
       <SyncPatternTester />
 
       <div className="flex flex-wrap items-center gap-2">
-        <InputGroup className="w-full sm:w-64">
-          <InputGroupAddon>
-            <Search />
-          </InputGroupAddon>
-          <InputGroupInput
-            type="search"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPageIndex(0);
-            }}
-            placeholder="ค้นหาค่า ประเภท เป้าหมาย..."
-            aria-label="ค้นหารูปแบบการซิงก์"
-          />
-          {search && (
-            <InputGroupAddon align="inline-end">
-              <InputGroupButton
-                size="icon-xs"
-                onClick={() => {
-                  setSearch("");
-                  setPageIndex(0);
-                }}
-                aria-label="ล้างคำค้นหา"
-              >
-                <X />
-              </InputGroupButton>
-            </InputGroupAddon>
-          )}
-        </InputGroup>
+        <SearchInput
+          containerClassName="sm:w-64"
+          value={search}
+          onChange={(next) => {
+            setSearch(next);
+            setPageIndex(0);
+          }}
+          placeholder="ค้นหาค่า ประเภท เป้าหมาย..."
+          aria-label="ค้นหารูปแบบการซิงก์"
+        />
 
         <Select
           value={typeFilter}
@@ -555,92 +519,21 @@ export default function SyncPatternsManagement() {
         </Table>
 
         {!patternsQuery.isLoading && filtered.length > 0 && (
-          <div className="flex flex-col gap-3 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground tabular-nums">
-              แสดง {(pageStart + 1).toLocaleString("th-TH")}–
-              {pageEnd.toLocaleString("th-TH")} จาก{" "}
-              {filtered.length.toLocaleString("th-TH")} รายการ
-            </p>
-
-            <div className="flex flex-wrap items-center gap-4">
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-muted-foreground">
-                  ต่อหน้า
-                </span>
-                <Select
-                  value={String(pageSize)}
-                  onValueChange={(val) => {
-                    const nextSize = Number(val);
-                    if (!Number.isNaN(nextSize) && nextSize > 0) {
-                      setPageSize(nextSize);
-                      setPageIndex(0);
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label="จำนวนรายการต่อหน้า"
-                    className="h-8 w-20 text-xs"
-                  >
-                    <SelectValue>{String(pageSize)}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {VALID_PAGE_SIZES.map((size) => (
-                      <SelectItem key={size} value={String(size)}>
-                        {size}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="flex items-center gap-1">
-                <span className="mr-2 text-xs text-muted-foreground tabular-nums">
-                  หน้า {safePageIndex + 1} / {pageCount}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-xs"
-                  onClick={() => setPageIndex(0)}
-                  disabled={safePageIndex <= 0}
-                  aria-label="หน้าแรก"
-                >
-                  <ChevronsLeft className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-xs"
-                  onClick={() => setPageIndex(Math.max(0, safePageIndex - 1))}
-                  disabled={safePageIndex <= 0}
-                  aria-label="หน้าก่อนหน้า"
-                >
-                  <ChevronLeft className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-xs"
-                  onClick={() =>
-                    setPageIndex(Math.min(pageCount - 1, safePageIndex + 1))
-                  }
-                  disabled={safePageIndex >= pageCount - 1}
-                  aria-label="หน้าถัดไป"
-                >
-                  <ChevronRight className="size-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-xs"
-                  onClick={() => setPageIndex(pageCount - 1)}
-                  disabled={safePageIndex >= pageCount - 1}
-                  aria-label="หน้าสุดท้าย"
-                >
-                  <ChevronsRight className="size-3.5" />
-                </Button>
-              </div>
-            </div>
+          <div className="border-t border-border px-4 py-3">
+            <DataTablePagination
+              page={safePageIndex + 1}
+              totalPages={pageCount}
+              totalRecords={filtered.length}
+              visibleCount={paginatedRows.length}
+              pageSize={pageSize}
+              pageSizeOptions={[...VALID_PAGE_SIZES]}
+              onPageChange={(nextPage) => setPageIndex(nextPage - 1)}
+              onPageSizeChange={(nextSize) => {
+                setPageSize(nextSize);
+                setPageIndex(0);
+              }}
+              itemLabel="รายการ"
+            />
           </div>
         )}
       </div>
@@ -651,33 +544,18 @@ export default function SyncPatternsManagement() {
         editing={editing}
       />
 
-      <AlertDialog
+      <ConfirmDialog
         open={Boolean(deleting)}
         onOpenChange={(next) => {
-          if (!next && !deleteMutation.isPending) setDeleting(null);
+          if (!next) setDeleting(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>ยืนยันการลบ Pattern</AlertDialogTitle>
-            <AlertDialogDescription>
-              ต้องการลบรูปแบบ &quot;{deleting?.pattern_value}&quot; ({deleting?.pattern_type})
-              ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>
-              ยกเลิก
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={deleteMutation.isPending}
-              onClick={() => deleting && deleteMutation.mutate(deleting.id)}
-            >
-              {deleteMutation.isPending ? "กำลังลบ..." : "ยืนยันลบ"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title="ยืนยันการลบ Pattern"
+        description={`ต้องการลบรูปแบบ "${deleting?.pattern_value}" (${deleting?.pattern_type}) ใช่หรือไม่? การกระทำนี้ไม่สามารถย้อนกลับได้`}
+        confirmLabel="ยืนยันลบ"
+        loadingLabel="กำลังลบ..."
+        isLoading={deleteMutation.isPending}
+        onConfirm={() => deleting && deleteMutation.mutate(deleting.id)}
+      />
     </div>
   );
 }

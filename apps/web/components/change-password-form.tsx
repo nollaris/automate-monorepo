@@ -8,7 +8,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/providers/auth-provider";
 import { authService } from "@/lib/api/auth";
 import { generateRandomPassword } from "@/lib/password";
-import { copyToClipboard } from "@/lib/clipboard";
 import {
   changePasswordSchema,
   type ChangePasswordFormValues,
@@ -22,15 +21,13 @@ import {
   CardTitle,
 } from "@repo/ui/components/card";
 import { Label } from "@repo/ui/components/label";
+import { CopyButton } from "@/components/copy-button";
 import { FormField } from "@/components/form-field";
 import { LoadingButton } from "@/components/loading-button";
+import { PasswordInput } from "@/components/password-input";
 import { StatusToast } from "@/components/status-toast";
 import {
-  Check,
   CheckCheck,
-  Copy,
-  Eye,
-  EyeOff,
   KeyRound,
   Lock,
   Sparkles,
@@ -49,7 +46,6 @@ export function ChangePasswordForm({
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState("");
   const [success, setSuccess] = useState("");
-  const [copied, setCopied] = useState(false);
   const router = useRouter();
 
   const {
@@ -104,13 +100,6 @@ export function ChangePasswordForm({
     });
     setShowPassword(true);
     setServerError("");
-  };
-
-  const handleCopy = () => {
-    if (!newPasswordValue) return;
-    void copyToClipboard(newPasswordValue);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
   };
 
   const onSubmit = (values: ChangePasswordFormValues) => {
@@ -175,50 +164,31 @@ export function ChangePasswordForm({
                   </Button>
                 )}
                 {variant !== "section" && newPasswordValue && (
-                  <Button
-                    type="button"
+                  <CopyButton
+                    text={newPasswordValue}
                     variant="ghost"
                     size="xs"
-                    onClick={handleCopy}
-                    className="text-xs text-muted-foreground px-1.5"
-                    title="คัดลอกรหัสผ่าน"
-                  >
-                    {copied ? (
-                      <Check className="w-3 h-3 text-done" />
-                    ) : (
-                      <Copy className="w-3 h-3" />
-                    )}
-                    <span>{copied ? "คัดลอกแล้ว" : "คัดลอก"}</span>
-                  </Button>
+                    className="px-1.5 text-xs text-muted-foreground"
+                  />
                 )}
               </div>
             </div>
 
-            <FormField
+            <PasswordInput
               id="new-password-input"
-              type={showPassword ? "text" : "password"}
               placeholder="••••••••"
-              icon={<Lock className="w-3.5 h-3.5" />}
-              endAdornment={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
-                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                >
-                  {showPassword ? (
-                    <EyeOff className="w-3.5 h-3.5" />
-                  ) : (
-                    <Eye className="w-3.5 h-3.5" />
-                  )}
-                </Button>
-              }
-              error={errors.newPassword?.message}
+              startIcon={<Lock className="size-3.5" />}
+              visible={showPassword}
+              onVisibleChange={setShowPassword}
+              aria-invalid={Boolean(errors.newPassword)}
               autoFocus={variant === "modal"}
               {...register("newPassword")}
             />
+            {errors.newPassword?.message && (
+              <p role="alert" className="mt-1 text-xs font-medium text-destructive">
+                {errors.newPassword.message}
+              </p>
+            )}
             <p className="text-xs text-muted-foreground mt-1 font-mono">
               อย่างน้อย 8 ตัวอักษร ประกอบด้วยพิมพ์ใหญ่ พิมพ์เล็ก ตัวเลข
               และอักขระพิเศษ

@@ -4,16 +4,8 @@ import React, { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { settingsService, type AutoSyncSettings } from "@/lib/api/settings";
 import { settingsKeys } from "@/lib/query-keys";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/components/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { PasswordInput } from "@/components/password-input";
 import { Button } from "@repo/ui/components/button";
 import {
   Dialog,
@@ -27,7 +19,7 @@ import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
-import { Eye, EyeOff, KeyRound, Save, Trash2 } from "lucide-react";
+import { KeyRound, Save, Trash2 } from "lucide-react";
 
 interface SyncSettingsDialogProps {
   open: boolean;
@@ -238,41 +230,21 @@ export function SyncSettingsDialog({
                   ? "เปลี่ยนรหัสผ่านพอร์ทัล (เว้นว่างหากไม่ต้องการเปลี่ยน)"
                   : "รหัสผ่านพอร์ทัล"}
               </Label>
-              <div className="relative">
-                <KeyRound
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                />
-                <Input
-                  id="sync-dialog-password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="new-password"
-                  placeholder={
-                    hasSavedPassword
-                      ? "ตั้งค่าไว้แล้ว (เข้ารหัส) — กรอกเฉพาะเมื่อต้องการเปลี่ยน"
-                      : "ระบุรหัสผ่านพอร์ทัล"
-                  }
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  disabled={isBusy}
-                  className="pl-8 pr-9"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                  aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
-                  disabled={isBusy}
-                >
-                  {showPassword ? (
-                    <EyeOff className="size-3.5" />
-                  ) : (
-                    <Eye className="size-3.5" />
-                  )}
-                </Button>
-              </div>
+              <PasswordInput
+                id="sync-dialog-password"
+                startIcon={<KeyRound />}
+                autoComplete="new-password"
+                placeholder={
+                  hasSavedPassword
+                    ? "ตั้งค่าไว้แล้ว (เข้ารหัส) — กรอกเฉพาะเมื่อต้องการเปลี่ยน"
+                    : "ระบุรหัสผ่านพอร์ทัล"
+                }
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                disabled={isBusy}
+                visible={showPassword}
+                onVisibleChange={setShowPassword}
+              />
               <p className="text-xs text-muted-foreground">
                 ระบบจะไม่ส่งรหัสผ่านเดิมกลับมาแสดงที่หน้าเว็บเพื่อความปลอดภัย
               </p>
@@ -333,36 +305,16 @@ export function SyncSettingsDialog({
         </DialogContent>
       </Dialog>
 
-      <AlertDialog
+      <ConfirmDialog
         open={isClearConfirmOpen}
-        onOpenChange={(next) => {
-          if (!clearCredentialsMutation.isPending) setIsClearConfirmOpen(next);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>ยืนยันการล้างข้อมูลบัญชีพอร์ทัล</AlertDialogTitle>
-            <AlertDialogDescription>
-              ระบบจะลบชื่อผู้ใช้และรหัสผ่านพอร์ทัลที่บันทึกไว้ทั้งหมด
-              และปิดการทำงานซิงก์อัตโนมัติทันที
-              การดำเนินการนี้ไม่สามารถย้อนกลับได้
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={clearCredentialsMutation.isPending}>
-              ยกเลิก
-            </AlertDialogCancel>
-            <AlertDialogAction
-              disabled={clearCredentialsMutation.isPending}
-              onClick={() => clearCredentialsMutation.mutate()}
-            >
-              {clearCredentialsMutation.isPending
-                ? "กำลังล้างข้อมูล..."
-                : "ยืนยันล้างข้อมูล"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        onOpenChange={setIsClearConfirmOpen}
+        title="ยืนยันการล้างข้อมูลบัญชีพอร์ทัล"
+        description="ระบบจะลบชื่อผู้ใช้และรหัสผ่านพอร์ทัลที่บันทึกไว้ทั้งหมด และปิดการทำงานซิงก์อัตโนมัติทันที การดำเนินการนี้ไม่สามารถย้อนกลับได้"
+        confirmLabel="ยืนยันล้างข้อมูล"
+        loadingLabel="กำลังล้างข้อมูล..."
+        isLoading={clearCredentialsMutation.isPending}
+        onConfirm={() => clearCredentialsMutation.mutate()}
+      />
     </>
   );
 }

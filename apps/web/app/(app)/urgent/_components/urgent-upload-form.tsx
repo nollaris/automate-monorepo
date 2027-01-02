@@ -35,11 +35,10 @@ import {
   SelectValue,
 } from "@repo/ui/components/select";
 import { Textarea } from "@repo/ui/components/textarea";
+import { PasswordInput } from "@/components/password-input";
 import {
   AlertTriangle,
   CheckCircle2,
-  Eye,
-  EyeOff,
   FileText,
   KeyRound,
   UploadCloud,
@@ -751,33 +750,17 @@ export default function UrgentUploadForm({
                   <Label htmlFor="urgent-upload-password" className="text-xs">
                     รหัสผ่านชั่วคราว
                   </Label>
-                  <div className="relative">
-                    <Input
-                      id="urgent-upload-password"
-                      type={showPassword ? "text" : "password"}
-                      value={initialPassword}
-                      onChange={(e) => setInitialPassword(e.target.value)}
-                      placeholder="ระบุรหัสผ่านชั่วคราว (เว้นว่างได้)"
-                      autoComplete="new-password"
-                      className="h-9 pr-10 font-mono text-xs"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      aria-label={
-                        showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"
-                      }
-                      className="absolute top-1/2 right-1.5 -translate-y-1/2"
-                    >
-                      {showPassword ? (
-                        <EyeOff className="size-3.5" />
-                      ) : (
-                        <Eye className="size-3.5" />
-                      )}
-                    </Button>
-                  </div>
+                  <PasswordInput
+                    id="urgent-upload-password"
+                    value={initialPassword}
+                    onChange={(e) => setInitialPassword(e.target.value)}
+                    placeholder="ระบุรหัสผ่านชั่วคราว (เว้นว่างได้)"
+                    autoComplete="new-password"
+                    visible={showPassword}
+                    onVisibleChange={setShowPassword}
+                    containerClassName="h-9"
+                    className="font-mono text-xs"
+                  />
                 </div>
               </div>
 

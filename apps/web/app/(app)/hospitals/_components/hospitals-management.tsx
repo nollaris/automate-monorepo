@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useDebounce } from "use-debounce";
@@ -20,16 +20,9 @@ import {
 } from "@/lib/api/hospitals";
 import { saveListReturnUrl } from "@/lib/list-return-url";
 import { hospitalKeys, requestKeys } from "@/lib/query-keys";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@repo/ui/components/alert-dialog";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DataTablePagination } from "@/components/data-table-pagination";
+import { SearchInput } from "@/components/search-input";
 import { Button } from "@repo/ui/components/button";
 import {
   Card,
@@ -40,7 +33,6 @@ import {
 } from "@repo/ui/components/card";
 import {
   DataTable,
-  DataTablePagination,
   DataTableToolbar,
   DataTableViewOptions,
   type ColumnFiltersState,
@@ -53,12 +45,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@repo/ui/components/empty";
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@repo/ui/components/input-group";
 import {
   Select,
   SelectContent,
@@ -143,6 +129,7 @@ export default function HospitalsManagement({
   initialHospitals,
   initialError,
 }: HospitalsManagementProps = {}) {
+  const router = useRouter();
   const { user: currentUser } = useAuth();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -631,35 +618,16 @@ export default function HospitalsManagement({
                 />
               }
             >
-              <InputGroup className="w-full sm:w-64">
-                <InputGroupAddon>
-                  <Search />
-                </InputGroupAddon>
-                <InputGroupInput
-                  type="search"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-                  }}
-                  placeholder="ค้นหารหัส ชื่อ รูปแบบ..."
-                  aria-label="ค้นหาไซต์โรงพยาบาล"
-                />
-                {search && (
-                  <InputGroupAddon align="inline-end">
-                    <InputGroupButton
-                      size="icon-xs"
-                      onClick={() => {
-                        setSearch("");
-                        setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-                      }}
-                      aria-label="ล้างคำค้นหา"
-                    >
-                      <X />
-                    </InputGroupButton>
-                  </InputGroupAddon>
-                )}
-              </InputGroup>
+              <SearchInput
+                containerClassName="sm:w-64"
+                value={search}
+                onChange={(next) => {
+                  setSearch(next);
+                  setPagination((prev) => ({ ...prev, pageIndex: 0 }));
+                }}
+                placeholder="ค้นหารหัส ชื่อ รูปแบบ..."
+                aria-label="ค้นหาไซต์โรงพยาบาล"
+              />
 
               <Select
                 value={groupFilter}
@@ -814,70 +782,53 @@ export default function HospitalsManagement({
           onBeforeNavigateEdit={flushAndSaveReturnUrl}
         />
 
-        <AlertDialog
+        <ConfirmDialog
           open={!!deletingHospital}
-          onOpenChange={(open) =>
-            !deleteMutation.isPending && !open && setDeletingHospital(null)
+          onOpenChange={(open) => {
+            if (!open) setDeletingHospital(null);
+          }}
+          title="ลบไซต์โรงพยาบาล"
+          description={
+            deletingHospital && deletingHospital.request_count > 0 ? (
+              <>
+                <span className="font-mono font-semibold text-foreground">
+                  {deletingHospital.code}
+                </span>{" "}
+                เชื่อมโยงกับคำขอ{" "}
+                <span className="font-semibold text-foreground">
+                  {deletingHospital.request_count}
+                </span>{" "}
+                รายการ กรุณาปิดใช้งานแทน
+              </>
+            ) : (
+              <>
+                ยืนยันลบ{" "}
+                <span className="font-mono font-semibold text-foreground">
+                  {deletingHospital?.code}
+                </span>{" "}
+                ({deletingHospital?.name_th}) ถาวร?
+              </>
+            )
           }
-        >
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>ลบไซต์โรงพยาบาล</AlertDialogTitle>
-              {deletingHospital && deletingHospital.request_count > 0 ? (
-                <AlertDialogDescription>
-                  <span className="font-mono font-semibold text-foreground">
-                    {deletingHospital.code}
-                  </span>{" "}
-                  เชื่อมโยงกับคำขอ{" "}
-                  <span className="font-semibold text-foreground">
-                    {deletingHospital.request_count}
-                  </span>{" "}
-                  รายการ กรุณาปิดใช้งานแทน
-                </AlertDialogDescription>
-              ) : (
-                <AlertDialogDescription>
-                  ยืนยันลบ{" "}
-                  <span className="font-mono font-semibold text-foreground">
-                    {deletingHospital?.code}
-                  </span>{" "}
-                  ({deletingHospital?.name_th}) ถาวร?
-                </AlertDialogDescription>
-              )}
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={deleteMutation.isPending}>
-                ยกเลิก
-              </AlertDialogCancel>
-              {deletingHospital && deletingHospital.request_count > 0 ? (
-                <Button
-                  nativeButton={false}
-                  render={
-                    <Link
-                      href={`/hospitals/${deletingHospital.id}`}
-                      onClick={() => {
-                        flushAndSaveReturnUrl();
-                        setDeletingHospital(null);
-                      }}
-                    />
-                  }
-                >
-                  ไปหน้าแก้ไข
-                </Button>
-              ) : (
-                <AlertDialogAction
-                  disabled={deleteMutation.isPending}
-                  onClick={() => {
-                    if (deletingHospital) {
-                      deleteMutation.mutate(deletingHospital.id);
-                    }
-                  }}
-                >
-                  {deleteMutation.isPending ? "กำลังลบ..." : "ลบโรงพยาบาล"}
-                </AlertDialogAction>
-              )}
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+          confirmLabel={
+            deletingHospital && deletingHospital.request_count > 0
+              ? "ไปหน้าแก้ไข"
+              : "ลบโรงพยาบาล"
+          }
+          loadingLabel="กำลังลบ..."
+          isLoading={deleteMutation.isPending}
+          onConfirm={() => {
+            if (!deletingHospital) return;
+            if (deletingHospital.request_count > 0) {
+              flushAndSaveReturnUrl();
+              const targetId = deletingHospital.id;
+              setDeletingHospital(null);
+              router.push(`/hospitals/${targetId}`);
+              return;
+            }
+            deleteMutation.mutate(deletingHospital.id);
+          }}
+        />
       </div>
     </TooltipProvider>
   );
