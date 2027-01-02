@@ -53,7 +53,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ className = "" }) => {
         }
       >
         {isDark ? (
-          <Moon className="w-4 h-4 text-pending" />
+          <Moon className="w-4 h-4 text-status-pending" />
         ) : (
           <Sun className="w-4 h-4 text-primary" />
         )}

@@ -121,7 +121,7 @@ export function HeaderBreadcrumb() {
         <nav aria-label="เส้นทางนำทาง" className="flex min-w-0 md:hidden">
           <Link
             href={parentItem.href}
-            className="inline-flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex min-h-9 min-w-0 items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="size-3.5 shrink-0" aria-hidden="true" />
             <span className="max-w-[180px] truncate whitespace-nowrap">

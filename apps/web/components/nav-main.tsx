@@ -88,7 +88,7 @@ function CollapsibleNavItem({
               <SidebarMenuButton
                 isActive={isGroupActive}
                 tooltip={{ children: item.title, hidden: dropdownOpen }}
-                className="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
+                className="rounded-[var(--radius-panel)] border-l-2 border-transparent data-active:border-primary data-active:bg-sidebar-accent data-active:font-semibold data-active:text-foreground data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground group-data-[collapsible=icon]:border-l-0 group-data-[collapsible=icon]:data-active:text-primary"
               />
             }
           >
@@ -97,7 +97,7 @@ function CollapsibleNavItem({
             <ChevronRight className="ml-auto" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-auto min-w-48 rounded-lg"
+            className="w-auto min-w-48 rounded-[var(--radius-overlay)]"
             side="right"
             align="start"
             sideOffset={8}
@@ -157,6 +157,7 @@ function CollapsibleNavItem({
             <SidebarMenuSubItem key={subItem.url}>
               <SidebarMenuSubButton
                 isActive={isPathActive(pathname, subItem.url, subItem.exact)}
+                className="rounded-[var(--radius-panel)] border-l-2 border-transparent data-active:border-primary data-active:bg-sidebar-accent data-active:font-semibold data-active:text-foreground"
                 render={<Link href={subItem.url} onClick={onNavigate} />}
               >
                 <span>{subItem.title}</span>
@@ -183,8 +184,12 @@ export function NavMain({
   if (items.length === 0) return null;
 
   return (
-    <SidebarGroup>
-      {label && <SidebarGroupLabel>{label}</SidebarGroupLabel>}
+    <SidebarGroup className="py-1.5">
+      {label && (
+        <SidebarGroupLabel className="px-2 text-xs font-medium text-muted-foreground">
+          {label}
+        </SidebarGroupLabel>
+      )}
       <SidebarMenu>
         {items.map((item) => {
           const Icon = item.icon;
@@ -196,6 +201,7 @@ export function NavMain({
                 <SidebarMenuButton
                   isActive={isPathActive(pathname, item.url, item.exact)}
                   tooltip={item.title}
+                  className="rounded-[var(--radius-panel)] border-l-2 border-transparent data-active:border-primary data-active:bg-sidebar-accent data-active:font-semibold data-active:text-foreground group-data-[collapsible=icon]:border-l-0 group-data-[collapsible=icon]:data-active:text-primary"
                   render={
                     <Link
                       href={item.url}

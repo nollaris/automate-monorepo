@@ -38,7 +38,7 @@ export function AppShell({
         <SidebarInset className="min-w-0">
           <BreadcrumbProvider>
             <SiteHeader />
-            <div className="flex flex-1 flex-col gap-4 p-4 min-w-0">
+            <div className="flex flex-1 flex-col gap-5 p-4 md:px-6 md:py-5 lg:px-8 min-w-0">
               {children}
             </div>
           </BreadcrumbProvider>

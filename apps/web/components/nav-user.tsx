@@ -53,21 +53,21 @@ export function NavUser() {
               />
             }
           >
-            <Avatar className="h-8 w-8 rounded-lg">
-              <AvatarFallback className="rounded-lg bg-primary text-primary-foreground text-xs">
+            <Avatar className="h-8 w-8 rounded-[var(--radius-panel)]">
+              <AvatarFallback className="rounded-[var(--radius-panel)] border border-primary/25 bg-primary/12 text-xs font-semibold text-primary">
                 {initials}
               </AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
               <span className="truncate font-medium">{displayName}</span>
-              <span className="truncate text-xs font-mono text-muted-foreground">
+              <span className="truncate text-xs text-muted-foreground">
                 {displayRole}
               </span>
             </div>
             <ChevronsUpDown className="ml-auto size-4" />
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            className="w-(--anchor-width) min-w-56 rounded-lg"
+            className="w-(--anchor-width) min-w-56 rounded-[var(--radius-overlay)]"
             side={isMobile ? "bottom" : "right"}
             align="end"
             sideOffset={4}
@@ -75,14 +75,14 @@ export function NavUser() {
             <DropdownMenuGroup>
               <DropdownMenuLabel className="p-0 font-normal">
                 <div className="flex items-center gap-2 px-1 py-1.5 text-left text-sm">
-                  <Avatar className="h-8 w-8 rounded-lg">
-                    <AvatarFallback className="rounded-lg bg-primary text-primary-foreground text-xs">
+                  <Avatar className="h-8 w-8 rounded-[var(--radius-panel)]">
+                    <AvatarFallback className="rounded-[var(--radius-panel)] border border-primary/25 bg-primary/12 text-xs font-semibold text-primary">
                       {initials}
                     </AvatarFallback>
                   </Avatar>
                   <div className="grid flex-1 text-left text-sm leading-tight">
                     <span className="truncate font-medium">{displayName}</span>
-                    <span className="truncate text-xs font-mono text-muted-foreground">
+                    <span className="truncate text-xs text-muted-foreground">
                       {displayRole}
                     </span>
                   </div>

@@ -29,15 +29,20 @@ export function TeamSwitcher({ teams }: { teams: TeamItem[] }) {
         <SidebarMenuButton
           size="lg"
           tooltip={activeTeam.name}
+          className="rounded-[var(--radius-panel)] hover:bg-sidebar-accent"
           render={<Link href="/" onClick={() => setOpenMobile(false)} />}
         >
-          <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+          <div className="flex aspect-square size-8 shrink-0 items-center justify-center rounded-[var(--radius-panel)] border-l-2 border-l-primary bg-primary/10 text-primary">
             {activeTeam.logo}
           </div>
-          <div className="grid flex-1 text-left text-sm leading-tight">
-            <span className="truncate font-medium">{activeTeam.name}</span>
+          <div className="grid flex-1 text-left leading-tight">
+            <span className="truncate font-heading text-sm font-semibold text-sidebar-foreground">
+              {activeTeam.name}
+            </span>
             {activeTeam.plan && (
-              <span className="truncate text-xs">{activeTeam.plan}</span>
+              <span className="truncate text-xs text-muted-foreground">
+                {activeTeam.plan}
+              </span>
             )}
           </div>
         </SidebarMenuButton>
