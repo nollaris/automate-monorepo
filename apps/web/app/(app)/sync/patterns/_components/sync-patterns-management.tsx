@@ -68,7 +68,17 @@ import { SyncPatternTester } from "./sync-pattern-tester";
 
 const VALID_PAGE_SIZES = [10, 15, 30, 50] as const;
 
-export default function SyncPatternsManagement() {
+interface SyncPatternsManagementProps {
+  showHeader?: boolean;
+  showTester?: boolean;
+  initialPatterns?: SyncPatternItem[];
+}
+
+export default function SyncPatternsManagement({
+  showHeader = true,
+  showTester = true,
+  initialPatterns,
+}: SyncPatternsManagementProps = {}) {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const queryClient = useQueryClient();
@@ -88,6 +98,7 @@ export default function SyncPatternsManagement() {
   const patternsQuery = useQuery({
     queryKey: syncPatternKeys.list(),
     queryFn: () => syncPatternService.listPatterns(),
+    initialData: initialPatterns,
     enabled: isAdmin,
   });
 
@@ -226,26 +237,34 @@ export default function SyncPatternsManagement() {
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              nativeButton={false}
-              render={<Link href="/sync" aria-label="กลับไปหน้าซิงก์ข้อมูล" />}
-            >
-              <ArrowLeft className="size-4" />
-            </Button>
-            <h1 className="text-lg font-semibold text-foreground">
-              รูปแบบการซิงก์ (Sync Patterns)
-            </h1>
+      <div
+        className={
+          showHeader
+            ? "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+            : "flex flex-wrap items-center justify-end gap-2"
+        }
+      >
+        {showHeader && (
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                nativeButton={false}
+                render={<Link href="/sync" aria-label="กลับไปหน้าซิงก์ข้อมูล" />}
+              >
+                <ArrowLeft className="size-4" />
+              </Button>
+              <h1 className="text-lg font-semibold text-foreground">
+                รูปแบบการซิงก์ (Sync Patterns)
+              </h1>
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              จัดการ pattern ที่ใช้คัดกรอง ดึงข้อมูล และจับคู่ในระบบซิงก์ (เก็บในฐานข้อมูลทั้งหมด ไม่มีค่า hardcode)
+            </p>
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            จัดการ pattern ที่ใช้คัดกรอง ดึงข้อมูล และจับคู่ในระบบซิงก์ (เก็บในฐานข้อมูลทั้งหมด ไม่มีค่า hardcode)
-          </p>
-        </div>
+        )}
 
         <Button
           size="sm"
@@ -258,7 +277,7 @@ export default function SyncPatternsManagement() {
           <Plus data-icon="inline-start" />
           <span>เพิ่ม Pattern</span>
         </Button>
-      </header>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Card size="sm">
@@ -304,7 +323,7 @@ export default function SyncPatternsManagement() {
 
       {errorMessage && <StatusToast tone="error" message={errorMessage} />}
 
-      <SyncPatternTester />
+      {showTester && <SyncPatternTester />}
 
       <div className="flex flex-wrap items-center gap-2">
         <SearchInput

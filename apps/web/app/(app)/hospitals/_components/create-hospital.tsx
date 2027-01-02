@@ -49,7 +49,13 @@ import { HospitalPatternTester } from "./hospital-pattern-tester";
 import { HospitalStatusIndicator } from "./hospital-status-indicator";
 import { PatternTagInput } from "./pattern-tag-input";
 
-export default function CreateHospital() {
+interface CreateHospitalProps {
+  showHeader?: boolean;
+}
+
+export default function CreateHospital({
+  showHeader = true,
+}: CreateHospitalProps = {}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { user: currentUser } = useAuth();
@@ -153,14 +159,16 @@ export default function CreateHospital() {
 
   return (
     <div className="w-full space-y-4">
-      <div className="min-w-0">
-        <h1 className="text-lg font-semibold text-foreground">
-          เพิ่มไซต์โรงพยาบาล
-        </h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          กำหนดข้อมูลไซต์และรูปแบบจับคู่เอกสาร
-        </p>
-      </div>
+      {showHeader && (
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold text-foreground">
+            เพิ่มไซต์โรงพยาบาล
+          </h1>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            กำหนดข้อมูลไซต์และรูปแบบจับคู่เอกสาร
+          </p>
+        </div>
+      )}
 
       <form
         onSubmit={handleSubmit}
