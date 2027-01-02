@@ -15,9 +15,9 @@ node_modules/
 **/.turbo/
 
 # Local secrets & VCS
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 .git/
 *.log
 

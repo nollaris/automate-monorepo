@@ -94,13 +94,20 @@ docker run --name automate-postgres \
   -d postgres:16-alpine
 ```
 
-### 2. Create the `.env` file
+### 2. Create the per-app `.env` files
 
-Create a `.env` file in the repository root:
+Copy the example file inside each app:
+
+```bash
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
+```
+
+Minimal values for `apps/api/.env`:
 
 ```dotenv
 SECRET_KEY=replace-with-a-long-random-secret
-DATABASE_PASSWORD=replace-with-a-strong-password
+DATABASE_PASSWORD=replace-with-a-strong-database-password
 DATABASE_HOST=127.0.0.1
 DATABASE_PORT=5432
 DATABASE_USER=automate
@@ -108,6 +115,11 @@ DATABASE_NAME=automate
 ADMIN_PASSWORD=replace-with-an-admin-password
 NEXT_PUBLIC_URL=http://localhost:3000
 COOKIE_SECURE=false
+```
+
+Minimal values for `apps/web/.env`:
+
+```dotenv
 API_URL=http://127.0.0.1:8000
 ```
 
@@ -236,7 +248,9 @@ docker build -f docker/web/Dockerfile -t automate-web:latest .
 
 ### Run with Docker Compose
 
-Create a `.env` file for the stack:
+Create `apps/api/.env` and `apps/web/.env` from their `.env.example` templates.
+
+In `apps/api/.env`:
 
 ```dotenv
 SECRET_KEY=replace-with-a-long-random-secret
@@ -253,16 +267,23 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=replace-with-an-admin-password
 COOKIE_SECURE=true
 FORWARDED_ALLOW_IPS=127.0.0.1
+TIMEZONE=Asia/Bangkok
+```
+
+In `apps/web/.env`:
+
+```dotenv
+API_URL=http://api:8000
 WEB_PORT=3000
 TIMEZONE=Asia/Bangkok
 ```
 
-Then build/start the stack and seed the database:
+Then build/start the stack (passing both env files for Compose interpolation) and seed the database:
 
 ```bash
-docker compose up -d --build
-docker compose exec api python -m app.seed
-docker compose ps
+docker compose --env-file apps/api/.env --env-file apps/web/.env up -d --build
+docker compose --env-file apps/api/.env --env-file apps/web/.env exec api python -m app.seed
+docker compose --env-file apps/api/.env --env-file apps/web/.env ps
 ```
 
 Useful commands:

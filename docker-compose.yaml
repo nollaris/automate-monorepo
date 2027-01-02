@@ -9,14 +9,14 @@ x-defaults: &defaults
       max-file: "5"
 
 x-api-shared-env: &api-shared-env
-  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in .env}
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in apps/api/.env}
   PORTAL_SECRET_KEY: ${PORTAL_SECRET_KEY:-}
   CITIZEN_ID_KEY: ${CITIZEN_ID_KEY:-}
   RUN_DB_MIGRATIONS: ${RUN_DB_MIGRATIONS:-true}
   DATABASE_HOST: ${DATABASE_HOST:-postgres}
   DATABASE_PORT: ${DATABASE_PORT:-5432}
   DATABASE_USER: ${DATABASE_USER:-automate}
-  DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+  DATABASE_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in apps/api/.env}
   DATABASE_NAME: ${DATABASE_NAME:-automate}
   TZ: ${TIMEZONE:-Asia/Bangkok}
 
@@ -26,7 +26,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${DATABASE_USER:-automate}
-      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?Set DATABASE_PASSWORD in apps/api/.env}
       POSTGRES_DB: ${DATABASE_NAME:-automate}
       TZ: ${TIMEZONE:-Asia/Bangkok}
     volumes:
@@ -44,11 +44,13 @@ services:
     build:
       context: ./apps/api
       dockerfile: ../../docker/api/Dockerfile
+    env_file:
+      - ./apps/api/.env
     environment:
       <<: *api-shared-env
       URGENT_PASSWORD_KEY: ${URGENT_PASSWORD_KEY:-}
       URGENT_PDF_STORAGE_DIR: /app/data/urgent_pdfs
-      NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:?Set NEXT_PUBLIC_URL in .env}
+      NEXT_PUBLIC_URL: ${NEXT_PUBLIC_URL:?Set NEXT_PUBLIC_URL in apps/api/.env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
       ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
@@ -84,11 +86,13 @@ services:
       context: ./apps/api
       dockerfile: ../../docker/api/Dockerfile
     command: ["python", "-m", "app.worker"]
+    env_file:
+      - ./apps/api/.env
     environment:
       <<: *api-shared-env
-      PAOLO_BASE_URL: ${PAOLO_BASE_URL:?Set PAOLO_BASE_URL in .env}
-      PHYATHAI_BASE_URL: ${PHYATHAI_BASE_URL:?Set PHYATHAI_BASE_URL in .env}
-      SYNC_AUTH_URL: ${SYNC_AUTH_URL:?Set SYNC_AUTH_URL in .env}
+      PAOLO_BASE_URL: ${PAOLO_BASE_URL:?Set PAOLO_BASE_URL in apps/api/.env}
+      PHYATHAI_BASE_URL: ${PHYATHAI_BASE_URL:?Set PHYATHAI_BASE_URL in apps/api/.env}
+      SYNC_AUTH_URL: ${SYNC_AUTH_URL:?Set SYNC_AUTH_URL in apps/api/.env}
       PAOLO_SKIP_EXISTING: ${PAOLO_SKIP_EXISTING:-true}
     depends_on:
       postgres:
@@ -114,6 +118,8 @@ services:
       dockerfile: docker/web/Dockerfile
     ports:
       - "${WEB_PORT:-3000}:3000"
+    env_file:
+      - ./apps/web/.env
     environment:
       API_URL: http://api:8000
       TZ: ${TIMEZONE:-Asia/Bangkok}

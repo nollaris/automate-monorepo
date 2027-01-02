@@ -1,7 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "ui": "tui",
-  "globalDependencies": [".env", ".env.local"],
   "tasks": {
     "@repo/api#build": {
       "inputs": ["pyproject.toml", "uv.lock"],

@@ -18,7 +18,6 @@ def load_env(env_path: str | None = None) -> None:
     """Loads environment variables from .env file into os.environ."""
     candidates = [
         env_path,
-        str(MONOREPO_ROOT / ".env"),
         str(API_DIR / ".env"),
     ]
     for target in candidates:
@@ -47,7 +46,7 @@ class Settings(BaseSettings):
     """Application settings validated via pydantic-settings with fail-fast secrets."""
 
     model_config = SettingsConfigDict(
-        env_file=(str(MONOREPO_ROOT / ".env"), str(API_DIR / ".env")),
+        env_file=str(API_DIR / ".env"),
         env_file_encoding="utf-8",
         extra="ignore",
     )
