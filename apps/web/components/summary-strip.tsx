@@ -128,3 +128,4 @@ export function SummaryStrip({ items, className }: SummaryStripProps) {
     </div>
   );
 }
+
