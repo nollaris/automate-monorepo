@@ -18,22 +18,15 @@ import type {
   RequestSortOption,
 } from "@/lib/request-filters";
 import { DataTablePagination } from "@/components/data-table-pagination";
+import { DataTableShell } from "@/components/data-table-shell";
+import { EmptyState } from "@/components/empty-state";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@repo/ui/components/button";
 import {
-  DataTable,
   DataTableToolbar,
   DataTableViewOptions,
   type SortingState,
 } from "@repo/ui/components/data-table";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import {
   Select,
   SelectContent,
@@ -410,7 +403,7 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
   );
 
   return (
-    <DataTable
+    <DataTableShell
       columns={columns}
       data={filteredRecords}
       isLoading={isLoading}
@@ -563,26 +556,22 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
         </DataTableToolbar>
       )}
       emptyState={
-        <Empty className="py-14">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Inbox />
-            </EmptyMedia>
-            <EmptyTitle>
-              {mode === "history"
-                ? "ไม่พบประวัติคำขอที่ปิดงานแล้ว"
-                : "ไม่พบรายการคำขอ"}
-            </EmptyTitle>
-            <EmptyDescription>
-              {hasActiveFilters
-                ? "ไม่พบคำขอที่ตรงกับเงื่อนไขการค้นหาหรือตัวกรองที่เลือก"
-                : mode === "history"
-                  ? "ยังไม่มีคำขอที่ดำเนินการเสร็จสิ้นในระบบ"
-                  : "ไม่มีคำขอที่รอดำเนินการในคิวขณะนี้"}
-            </EmptyDescription>
-          </EmptyHeader>
-          {hasActiveFilters && (
-            <EmptyContent>
+        <EmptyState
+          icon={<Inbox />}
+          title={
+            mode === "history"
+              ? "ไม่พบประวัติคำขอที่ปิดงานแล้ว"
+              : "ไม่พบรายการคำขอ"
+          }
+          description={
+            hasActiveFilters
+              ? "ไม่พบคำขอที่ตรงกับเงื่อนไขการค้นหาหรือตัวกรองที่เลือก"
+              : mode === "history"
+                ? "ยังไม่มีคำขอที่ดำเนินการเสร็จสิ้นในระบบ"
+                : "ไม่มีคำขอที่รอดำเนินการในคิวขณะนี้"
+          }
+          action={
+            hasActiveFilters ? (
               <Button
                 type="button"
                 variant="outline"
@@ -592,9 +581,9 @@ export const RequestsTable: React.FC<RequestsTableProps> = ({
                 <RotateCcw data-icon="inline-start" />
                 <span>ล้างตัวกรอง</span>
               </Button>
-            </EmptyContent>
-          )}
-        </Empty>
+            ) : undefined
+          }
+        />
       }
       footer={() => (
         <DataTablePagination

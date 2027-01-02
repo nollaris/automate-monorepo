@@ -186,7 +186,7 @@ export default function UrgentNewForm({
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 rounded-xl border border-border bg-card p-6"
+        className="space-y-5 rounded-[var(--radius-panel)] border border-border bg-card p-6"
       >
         <p className="text-[11px] text-muted-foreground">
           <span className="font-semibold text-destructive">*</span>{" "}
@@ -368,7 +368,7 @@ export default function UrgentNewForm({
           />
         </div>
 
-        <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+        <div className="space-y-3 border-t border-border pt-5">
           <div className="space-y-0.5">
             <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
               <KeyRound className="size-3.5 text-primary" />

@@ -47,7 +47,7 @@ export const StatusConfirmModal: React.FC<StatusConfirmModalProps> = ({
         if (!open && !isLoading) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="rounded-[var(--radius-overlay)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>

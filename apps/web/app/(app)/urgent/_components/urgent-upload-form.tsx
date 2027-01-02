@@ -303,7 +303,7 @@ export default function UrgentUploadForm({
       )}
 
       {step === "upload" ? (
-        <div className="space-y-4 rounded-xl border border-border bg-card p-6">
+        <div className="space-y-4 rounded-[var(--radius-panel)] border border-border bg-card p-6">
           <div
             role="button"
             tabIndex={0}
@@ -415,7 +415,7 @@ export default function UrgentUploadForm({
       ) : (
         <div className="space-y-4">
           {parsedMeta && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-border bg-card p-4 text-xs">
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-primary">
                   <FileText className="size-4" />
@@ -433,7 +433,7 @@ export default function UrgentUploadForm({
                 {parsedMeta.parsedOk ? (
                   <Badge
                     variant="outline"
-                    className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                    className="rounded-full border-status-done-border bg-status-done-soft text-status-done"
                   >
                     <CheckCircle2 className="mr-1 size-3" />
                     อัปโหลดและดึงข้อมูลสำเร็จ
@@ -441,7 +441,7 @@ export default function UrgentUploadForm({
                 ) : (
                   <Badge
                     variant="outline"
-                    className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                    className="rounded-full border-status-pending-border bg-status-pending-soft text-status-pending"
                   >
                     <AlertTriangle className="mr-1 size-3" />
                     กรุณาตรวจสอบและกรอกเพิ่มเติม
@@ -461,7 +461,7 @@ export default function UrgentUploadForm({
           )}
 
           {warnings.length > 0 && (
-            <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300">
+            <div className="flex items-start gap-2 rounded-[var(--radius-panel)] border border-status-pending-border bg-status-pending-soft p-3 text-xs text-status-pending">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               <div className="space-y-0.5">
                 {warnings.map((w, i) => (
@@ -473,7 +473,7 @@ export default function UrgentUploadForm({
 
           <form
             onSubmit={handleSubmit}
-            className="space-y-5 rounded-xl border border-border bg-card p-6"
+            className="space-y-5 rounded-[var(--radius-panel)] border border-border bg-card p-6"
           >
             <p className="text-[11px] text-muted-foreground">
               <span className="font-semibold text-destructive">*</span>{" "}
@@ -666,7 +666,7 @@ export default function UrgentUploadForm({
               />
             </div>
 
-            <div className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+            <div className="space-y-3 border-t border-border pt-5">
               <div className="space-y-0.5">
                 <h2 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                   <KeyRound className="size-3.5 text-primary" />

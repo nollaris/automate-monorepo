@@ -33,6 +33,7 @@ import {
 } from "@/lib/request-filters";
 import { StatusConfirmModal } from "./status-confirm-modal";
 import { StatusToast } from "@/components/status-toast";
+import { PageHeader } from "@/components/page-header";
 import { Button } from "@repo/ui/components/button";
 import { Spinner } from "@repo/ui/components/spinner";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -434,67 +435,90 @@ export default function RequestsPage({
   return (
     <div className="w-full space-y-5">
       {/* Workbench Header */}
-      {(showHeader || showActions) && (
-        <div
-          className={
-            showHeader
-              ? "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
-              : "flex flex-wrap items-center justify-end gap-2"
+      {showHeader ? (
+        <PageHeader
+          title={isHistory ? "ประวัติคำขอ" : "คิวคำขอ"}
+          description={
+            isHistory
+              ? isOperator
+                ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
+                : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"
+              : isOperator
+                ? "คำขอที่รอดำเนินการในโรงพยาบาลที่คุณรับผิดชอบ"
+                : "คิวคำขอเปิดสิทธิ์บัญชีโดเมนและกล่องจดหมายที่รอดำเนินการ"
           }
-        >
-          {showHeader && (
-            <div className="space-y-1">
-              <h1 className="text-lg font-semibold text-foreground">
-                {isHistory ? "ประวัติคำขอ" : "คิวคำขอ"}
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                {isHistory
-                  ? isOperator
-                    ? "คำขอที่ดำเนินการเสร็จสิ้นแล้วในโรงพยาบาลที่คุณรับผิดชอบ"
-                    : "คำขอเปิดสิทธิ์ที่ดำเนินการเสร็จสิ้นและปิดงานแล้ว"
-                  : isOperator
-                    ? "คำขอที่รอดำเนินการในโรงพยาบาลที่คุณรับผิดชอบ"
-                    : "คิวคำขอเปิดสิทธิ์บัญชีโดเมนและกล่องจดหมายที่รอดำเนินการ"}
-              </p>
-            </div>
-          )}
-
-          {/* Primary Workbench Actions */}
-          {showActions && (
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {!isHistory && isAdmin && (
+          actions={
+            showActions ? (
+              <>
+                {!isHistory && isAdmin && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={autoAssignMutation.isPending}
+                    onClick={() => autoAssignMutation.mutate()}
+                    title="มอบหมายคำขอที่ยังไม่มีผู้รับผิดชอบตามโรงพยาบาลอัตโนมัติ"
+                  >
+                    {autoAssignMutation.isPending ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <UserCheck data-icon="inline-start" />
+                    )}
+                    <span>
+                      {autoAssignMutation.isPending
+                        ? "กำลังมอบหมาย..."
+                        : "มอบหมายอัตโนมัติ"}
+                    </span>
+                  </Button>
+                )}
                 <Button
-                  type="button"
                   variant="outline"
                   size="sm"
-                  disabled={autoAssignMutation.isPending}
-                  onClick={() => autoAssignMutation.mutate()}
-                  title="มอบหมายคำขอที่ยังไม่มีผู้รับผิดชอบตามโรงพยาบาลอัตโนมัติ"
+                  nativeButton={false}
+                  render={<a href={exportUrl} download />}
                 >
-                  {autoAssignMutation.isPending ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <UserCheck data-icon="inline-start" />
-                  )}
-                  <span>
-                    {autoAssignMutation.isPending
-                      ? "กำลังมอบหมาย..."
-                      : "มอบหมายอัตโนมัติ"}
-                  </span>
+                  <FileSpreadsheet data-icon="inline-start" />
+                  <span>ส่งออกข้อมูล</span>
                 </Button>
-              )}
+              </>
+            ) : undefined
+          }
+        />
+      ) : (
+        showActions && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {!isHistory && isAdmin && (
               <Button
+                type="button"
                 variant="outline"
                 size="sm"
-                nativeButton={false}
-                render={<a href={exportUrl} download />}
+                disabled={autoAssignMutation.isPending}
+                onClick={() => autoAssignMutation.mutate()}
+                title="มอบหมายคำขอที่ยังไม่มีผู้รับผิดชอบตามโรงพยาบาลอัตโนมัติ"
               >
-                <FileSpreadsheet data-icon="inline-start" />
-                <span>ส่งออกข้อมูล</span>
+                {autoAssignMutation.isPending ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <UserCheck data-icon="inline-start" />
+                )}
+                <span>
+                  {autoAssignMutation.isPending
+                    ? "กำลังมอบหมาย..."
+                    : "มอบหมายอัตโนมัติ"}
+                </span>
               </Button>
-            </div>
-          )}
-        </div>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<a href={exportUrl} download />}
+            >
+              <FileSpreadsheet data-icon="inline-start" />
+              <span>ส่งออกข้อมูล</span>
+            </Button>
+          </div>
+        )
       )}
 
       {/* Feedback & Error Alerts */}

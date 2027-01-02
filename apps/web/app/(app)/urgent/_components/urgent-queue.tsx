@@ -32,6 +32,7 @@ import {
 } from "@/lib/api/urgent";
 import { requestKeys, urgentKeys } from "@/lib/query-keys";
 import { UrgentTable } from "./urgent-table";
+import { PageHeader } from "@/components/page-header";
 import { StatusToast } from "@/components/status-toast";
 import { Button } from "@repo/ui/components/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -278,72 +279,113 @@ export default function UrgentQueue({
   return (
     <div className="w-full space-y-5">
       {/* Workbench Header */}
-      {(showHeader || showActions) && (
-        <div
-          className={
-            showHeader
-              ? "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
-              : "flex flex-wrap items-center justify-end gap-2"
-          }
-        >
-          {showHeader && (
-            <div className="space-y-1">
-              <h1 className="text-lg font-semibold text-foreground">
-                งานเร่งด่วน
-              </h1>
-              <p className="text-xs text-muted-foreground">
-                คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF
-                และจับคู่ย้อนหลังหลังซิงก์ได้
-              </p>
-            </div>
-          )}
-
-          {showActions && (
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {isAdmin && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={runMatchMutation.isPending}
-                  onClick={() => runMatchMutation.mutate()}
-                >
-                  {runMatchMutation.isPending ? (
-                    <Spinner data-icon="inline-start" />
-                  ) : (
-                    <RefreshCw data-icon="inline-start" />
-                  )}
-                  <span>รันจับคู่</span>
-                </Button>
-              )}
-              {canEdit && (
-                <>
+      {showHeader ? (
+        <PageHeader
+          title="งานเร่งด่วน"
+          description="คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF และจับคู่ย้อนหลังหลังซิงก์ได้"
+          actions={
+            showActions ? (
+              <>
+                {isAdmin && (
                   <Button
+                    type="button"
                     variant="outline"
                     size="sm"
-                    nativeButton={false}
-                    render={
-                      <Link href="/urgent/new" onClick={flushAndSaveReturnUrl} />
-                    }
+                    disabled={runMatchMutation.isPending}
+                    onClick={() => runMatchMutation.mutate()}
                   >
-                    <Plus data-icon="inline-start" />
-                    <span>กรอกเอง</span>
+                    {runMatchMutation.isPending ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <RefreshCw data-icon="inline-start" />
+                    )}
+                    <span>รันจับคู่</span>
                   </Button>
-                  <Button
-                    size="sm"
-                    nativeButton={false}
-                    render={
-                      <Link href="/urgent/upload" onClick={flushAndSaveReturnUrl} />
-                    }
-                  >
-                    <Upload data-icon="inline-start" />
-                    <span>อัปโหลด PDF</span>
-                  </Button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
+                )}
+                {canEdit && (
+                  <>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      nativeButton={false}
+                      render={
+                        <Link
+                          href="/urgent/new"
+                          onClick={flushAndSaveReturnUrl}
+                        />
+                      }
+                    >
+                      <Plus data-icon="inline-start" />
+                      <span>กรอกเอง</span>
+                    </Button>
+                    <Button
+                      size="sm"
+                      nativeButton={false}
+                      render={
+                        <Link
+                          href="/urgent/upload"
+                          onClick={flushAndSaveReturnUrl}
+                        />
+                      }
+                    >
+                      <Upload data-icon="inline-start" />
+                      <span>อัปโหลด PDF</span>
+                    </Button>
+                  </>
+                )}
+              </>
+            ) : undefined
+          }
+        />
+      ) : (
+        showActions && (
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={runMatchMutation.isPending}
+                onClick={() => runMatchMutation.mutate()}
+              >
+                {runMatchMutation.isPending ? (
+                  <Spinner data-icon="inline-start" />
+                ) : (
+                  <RefreshCw data-icon="inline-start" />
+                )}
+                <span>รันจับคู่</span>
+              </Button>
+            )}
+            {canEdit && (
+              <>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  nativeButton={false}
+                  render={
+                    <Link href="/urgent/new" onClick={flushAndSaveReturnUrl} />
+                  }
+                >
+                  <Plus data-icon="inline-start" />
+                  <span>กรอกเอง</span>
+                </Button>
+                <Button
+                  size="sm"
+                  nativeButton={false}
+                  render={
+                    <Link
+                      href="/urgent/upload"
+                      onClick={flushAndSaveReturnUrl}
+                    />
+                  }
+                >
+                  <Upload data-icon="inline-start" />
+                  <span>อัปโหลด PDF</span>
+                </Button>
+              </>
+            )}
+          </div>
+        )
       )}
 
       {/* Feedback & Error Alerts */}

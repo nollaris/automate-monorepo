@@ -10,6 +10,7 @@ import {
   parseRequestSortOption,
 } from "@/lib/request-filters";
 import { buttonVariants } from "@repo/ui/components/button";
+import { PageHeader } from "@/components/page-header";
 import { FileSpreadsheet } from "lucide-react";
 import { getServerRequestsQueue } from "./_lib/request-server-service";
 
@@ -82,28 +83,27 @@ export default async function RequestsPage({
 
   return (
     <div className="w-full space-y-5">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-lg font-semibold text-foreground">คิวคำขอ</h1>
-          <p className="text-xs text-muted-foreground">
-            {isOperator
-              ? "คำขอที่รอดำเนินการในโรงพยาบาลที่คุณรับผิดชอบ"
-              : "คิวคำขอเปิดสิทธิ์บัญชีโดเมนและกล่องจดหมายที่รอดำเนินการ"}
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {isAdmin && <AutoAssignButton />}
-          <a
-            href="/api/v1/exports"
-            download
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <FileSpreadsheet data-icon="inline-start" />
-            <span>ส่งออกข้อมูล</span>
-          </a>
-        </div>
-      </header>
+      <PageHeader
+        title="คิวคำขอ"
+        description={
+          isOperator
+            ? "คำขอที่รอดำเนินการในโรงพยาบาลที่คุณรับผิดชอบ"
+            : "คิวคำขอเปิดสิทธิ์บัญชีโดเมนและกล่องจดหมายที่รอดำเนินการ"
+        }
+        actions={
+          <>
+            {isAdmin && <AutoAssignButton />}
+            <a
+              href="/api/v1/exports"
+              download
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <FileSpreadsheet data-icon="inline-start" />
+              <span>ส่งออกข้อมูล</span>
+            </a>
+          </>
+        }
+      />
 
       <Suspense
         fallback={

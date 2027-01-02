@@ -1,20 +1,8 @@
 "use client";
 
 import React, { useMemo } from "react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
+import { EmptyState } from "@/components/empty-state";
+import { StatusBadge, type StatusTone } from "@/components/status-badge";
 import { Skeleton } from "@repo/ui/components/skeleton";
 import { cn } from "@repo/ui/lib/utils";
 import { formatThaiDateTime } from "@/lib/date";
@@ -46,48 +34,39 @@ interface AuditTrailCardProps {
 const OUTCOME_STYLES: Record<
   AuditOutcome,
   {
+    tone: StatusTone;
     badge: string;
     iconBg: string;
-    dot: string;
-    pill: string;
   }
 > = {
   submitted: {
+    tone: "active",
     badge:
-      "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:border-blue-400/30 dark:bg-blue-400/15 dark:text-blue-300",
-    iconBg:
-      "bg-blue-500/10 text-blue-600 dark:bg-blue-400/15 dark:text-blue-400",
-    dot: "bg-blue-500",
-    pill: "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:border-blue-400/30 dark:bg-blue-400/15 dark:text-blue-300",
+      "border-status-active-border bg-status-active-soft text-status-active",
+    iconBg: "bg-status-active-soft text-status-active",
   },
   pending: {
+    tone: "pending",
     badge:
-      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
-    iconBg:
-      "bg-amber-500/10 text-amber-600 dark:bg-amber-400/15 dark:text-amber-400",
-    dot: "bg-amber-500",
-    pill: "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
+      "border-status-pending-border bg-status-pending-soft text-status-pending",
+    iconBg: "bg-status-pending-soft text-status-pending",
   },
   approved: {
-    badge:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-300",
-    iconBg:
-      "bg-emerald-500/10 text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-400",
-    dot: "bg-emerald-500",
-    pill: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-300",
+    tone: "done",
+    badge: "border-status-done-border bg-status-done-soft text-status-done",
+    iconBg: "bg-status-done-soft text-status-done",
   },
   rejected: {
+    tone: "rejected",
     badge:
-      "border-destructive/30 bg-destructive/10 text-destructive dark:border-destructive/40 dark:bg-destructive/15",
-    iconBg: "bg-destructive/10 text-destructive dark:bg-destructive/15",
-    dot: "bg-destructive",
-    pill: "border-destructive/30 bg-destructive/10 text-destructive dark:border-destructive/40 dark:bg-destructive/15",
+      "border-status-rejected-border bg-status-rejected-soft text-status-rejected",
+    iconBg: "bg-status-rejected-soft text-status-rejected",
   },
   neutral: {
-    badge: "border-border bg-muted text-muted-foreground",
-    iconBg: "bg-muted text-muted-foreground",
-    dot: "bg-muted-foreground",
-    pill: "border-border bg-muted text-muted-foreground",
+    tone: "neutral",
+    badge:
+      "border-status-neutral-border bg-status-neutral-soft text-status-neutral",
+    iconBg: "bg-status-neutral-soft text-status-neutral",
   },
 };
 
@@ -274,22 +253,10 @@ export function AuditTrailCard({
     : null;
 
   const latestStatusPill = latestStatusLabel && (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium",
-        OUTCOME_STYLES[latestOutcome].pill,
-      )}
-    >
-      <span
-        className={cn(
-          "size-1.5 rounded-full",
-          OUTCOME_STYLES[latestOutcome].dot,
-          latestOutcome === "pending" && "animate-pulse",
-        )}
-        aria-hidden="true"
-      />
-      <span>{latestStatusLabel}</span>
-    </span>
+    <StatusBadge
+      tone={OUTCOME_STYLES[latestOutcome].tone}
+      label={latestStatusLabel}
+    />
   );
 
   const syncSummary = (
@@ -319,28 +286,23 @@ export function AuditTrailCard({
       {[0, 1, 2].map((item) => (
         <div key={item} className="flex gap-4">
           <Skeleton className="hidden size-10 shrink-0 rounded-full sm:block" />
-          <div className="flex-1 space-y-2.5 rounded-xl border border-border p-4">
+          <div className="flex-1 space-y-2.5 rounded-[var(--radius-panel)] border border-border p-4">
             <div className="flex items-center justify-between gap-2">
               <Skeleton className="h-5 w-48" />
               <Skeleton className="h-4 w-32" />
             </div>
-            <Skeleton className="h-12 w-full rounded-lg" />
+            <Skeleton className="h-12 w-full rounded-[var(--radius-panel)]" />
           </div>
         </div>
       ))}
     </div>
   ) : enrichedTrails.length === 0 ? (
-    <Empty className="py-6">
-      <EmptyHeader>
-        <EmptyMedia variant="icon">
-          <History />
-        </EmptyMedia>
-        <EmptyTitle>ไม่มีประวัติการอนุมัติ</EmptyTitle>
-        <EmptyDescription>
-          ยังไม่มีข้อมูลประวัติการอนุมัติจากระบบต้นทางสำหรับคำขอนี้
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <EmptyState
+      icon={<History />}
+      title="ไม่มีประวัติการอนุมัติ"
+      description="ยังไม่มีข้อมูลประวัติการอนุมัติจากระบบต้นทางสำหรับคำขอนี้"
+      className="py-8"
+    />
   ) : (
     <div
       role={scrollable ? "region" : undefined}
@@ -348,14 +310,14 @@ export function AuditTrailCard({
       tabIndex={scrollable ? 0 : undefined}
       className={
         scrollable
-          ? "max-h-96 overflow-y-auto overscroll-contain rounded-lg pr-1.5 pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:pr-2"
+          ? "max-h-96 overflow-y-auto overscroll-contain rounded-[var(--radius-panel)] pr-1.5 pb-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card sm:pr-2"
           : undefined
       }
     >
       <ol className="relative space-y-4">
         <div
           aria-hidden="true"
-          className="hidden sm:block absolute left-[19px] top-6 bottom-6 w-0.5 bg-border"
+          className="hidden sm:block absolute left-[19px] top-6 bottom-6 w-px bg-border"
         />
         {enrichedTrails.map(({ trail, isLatest, leadTime }, idx) => {
           const outcome = classifyAuditOutcome(trail);
@@ -369,12 +331,12 @@ export function AuditTrailCard({
           return (
             <li
               key={trail.id ?? `${trail.seq}-${idx}`}
-              className="group relative flex flex-col gap-3 sm:flex-row sm:gap-5"
+              className="relative flex flex-col gap-3 sm:flex-row sm:gap-5"
             >
-              <div className="hidden sm:flex shrink-0 flex-col items-center z-10 mt-1">
+              <div className="z-10 mt-1 hidden shrink-0 flex-col items-center sm:flex">
                 <div
                   className={cn(
-                    "flex size-10 items-center justify-center rounded-full border-2 border-background shadow-xs ring-1 ring-border transition-transform group-hover:scale-105",
+                    "flex size-10 items-center justify-center rounded-full border-2 border-background ring-1 ring-border",
                     styles.iconBg,
                   )}
                 >
@@ -384,10 +346,10 @@ export function AuditTrailCard({
 
               <div
                 className={cn(
-                  "flex-1 rounded-xl border bg-card p-4 transition-colors",
+                  "flex-1 rounded-[var(--radius-panel)] border bg-card p-4",
                   isLatest
-                    ? "border-primary/40 shadow-xs ring-1 ring-primary/10"
-                    : "border-border hover:border-border/80",
+                    ? "border-l-2 border-l-primary border-border"
+                    : "border-border",
                 )}
               >
                 <div className="mb-3 flex flex-col justify-between gap-2 md:flex-row md:items-start">
@@ -497,27 +459,25 @@ export function AuditTrailCard({
   }
 
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="border-b">
-        <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-primary/10 p-2.5 text-primary shrink-0">
-            <History className="size-4" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-sm font-semibold">
-                ประวัติการดำเนินการ
-              </CardTitle>
-              {latestStatusPill}
-            </div>
-            <CardDescription className="flex items-center gap-1.5 text-xs">
-              {syncSummary}
-            </CardDescription>
-          </div>
+    <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+      <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+        <div className="shrink-0 rounded-[var(--radius-panel)] bg-primary/10 p-2 text-primary">
+          <History className="size-4" />
         </div>
-      </CardHeader>
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-heading text-sm font-semibold text-foreground">
+              ประวัติการดำเนินการ
+            </h2>
+            {latestStatusPill}
+          </div>
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {syncSummary}
+          </p>
+        </div>
+      </div>
 
-      <CardContent className="space-y-4">{bodyContent}</CardContent>
-    </Card>
+      <div className="space-y-4 p-5">{bodyContent}</div>
+    </section>
   );
 }

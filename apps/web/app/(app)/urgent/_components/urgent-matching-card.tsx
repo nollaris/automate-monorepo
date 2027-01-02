@@ -4,16 +4,10 @@ import React from "react";
 import Link from "next/link";
 import type { UrgentRequestItem } from "@/lib/api/urgent";
 import { getRequestStatusLabel } from "@/lib/display-labels";
+import { StatusBadge } from "@/components/status-badge";
 import { URGENT_MATCH_META } from "./urgent-detail-helpers";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
 import { Check, ExternalLink, Link2, Unlink, X } from "lucide-react";
 
 interface UrgentMatchingCardProps {
@@ -40,22 +34,28 @@ export function UrgentMatchingCard({
   const matchMeta = URGENT_MATCH_META[item.match_status];
 
   return (
-    <Card>
-      <CardHeader className="border-b border-border">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+    <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+        <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
           <Link2 className="size-4 text-primary" />
           <span>การจับคู่คำขอ Portal</span>
-        </CardTitle>
-        <CardAction>
-          <Badge variant="outline" className={matchMeta.badgeClass}>
-            {matchMeta.label}
-          </Badge>
-        </CardAction>
-      </CardHeader>
+        </h2>
+        <StatusBadge
+          tone={
+            item.match_status === "matched"
+              ? "done"
+              : item.match_status === "needs_review"
+                ? "pending"
+                : "neutral"
+          }
+          size="xs"
+          label={matchMeta.label}
+        />
+      </div>
 
-      <CardContent>
+      <div className="p-5">
         {item.matched_request ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-status-done-border bg-status-done-soft/60 p-3.5 text-xs">
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-2">
                 <Link
@@ -67,18 +67,21 @@ export function UrgentMatchingCard({
                 </Link>
                 {item.matched_request.status && (
                   <Badge variant="outline" className="text-[10px]">
-                    สถานะ Portal: {getRequestStatusLabel(item.matched_request.status)}
+                    สถานะ Portal:{" "}
+                    {getRequestStatusLabel(item.matched_request.status)}
                   </Badge>
                 )}
               </div>
-              <p className="text-muted-foreground">
+              <p className="flex flex-wrap gap-x-2 text-muted-foreground">
                 {[
                   item.matched_request.name_th || item.matched_request.name_en,
                   item.matched_request.employee_id,
                   item.matched_request.req_type,
                 ]
                   .filter(Boolean)
-                  .join(" • ") || "-"}
+                  .map((v, i) => (
+                    <span key={i}>{v}</span>
+                  ))}
               </p>
             </div>
 
@@ -100,7 +103,7 @@ export function UrgentMatchingCard({
             {item.match_candidates.map((c) => (
               <div
                 key={c.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/15 p-3 text-xs"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-border bg-muted/20 p-3 text-xs"
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -113,7 +116,7 @@ export function UrgentMatchingCard({
                     </Link>
                     <Badge
                       variant="secondary"
-                      className="font-mono text-[10px]"
+                      className="rounded-[var(--radius-panel)] text-[10px] tabular-nums"
                     >
                       คะแนน {c.match_score}
                     </Badge>
@@ -123,7 +126,7 @@ export function UrgentMatchingCard({
                       </Badge>
                     )}
                   </div>
-                  <p className="text-muted-foreground">
+                  <p className="flex flex-wrap gap-x-2 text-muted-foreground">
                     {[
                       c.name_th || c.name_en,
                       c.employee_id,
@@ -131,7 +134,9 @@ export function UrgentMatchingCard({
                       c.req_type,
                     ]
                       .filter(Boolean)
-                      .join(" • ") || "-"}
+                      .map((v, i) => (
+                        <span key={i}>{v}</span>
+                      ))}
                   </p>
                   {c.match_reason && (
                     <p className="text-[11px] text-muted-foreground/80">
@@ -172,7 +177,7 @@ export function UrgentMatchingCard({
             ระบบจะจับคู่อัตโนมัติหลังการซิงก์รอบถัดไป
           </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

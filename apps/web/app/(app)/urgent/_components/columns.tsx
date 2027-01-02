@@ -9,6 +9,7 @@ import type {
 } from "@/lib/api/urgent";
 import { formatThaiDateTime } from "@/lib/date";
 import { ENTITLEMENT_SCOPES } from "@/components/scope-badges";
+import { StatusBadge } from "@/components/status-badge";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
 import type { ColumnDef } from "@repo/ui/components/data-table";
@@ -19,7 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@repo/ui/components/dropdown-menu";
-import { Eye, Link2, MoreVertical, Trash2 } from "lucide-react";
+import { Eye, MoreVertical, Trash2 } from "lucide-react";
 
 export const URGENT_STATUS_LABEL: Record<UrgentStatus, string> = {
   pending: "รอดำเนินการ",
@@ -186,42 +187,32 @@ export function getUrgentColumns({
         const item = row.original;
         return (
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge
-              variant={
-                item.status === "completed"
-                  ? "default"
-                  : item.status === "cancelled"
-                    ? "secondary"
-                    : "outline"
-              }
-            >
-              {URGENT_STATUS_LABEL[item.status]}
-            </Badge>
+            <StatusBadge
+              status={item.status}
+              size="xs"
+              label={URGENT_STATUS_LABEL[item.status]}
+            />
             {item.match_status === "matched" && (
-              <Badge
-                variant="outline"
-                className="border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-              >
-                <Link2 data-icon="inline-start" className="size-3" />
-                {URGENT_MATCH_LABEL[item.match_status]}
-              </Badge>
+              <StatusBadge
+                tone="done"
+                size="xs"
+                label={URGENT_MATCH_LABEL[item.match_status]}
+              />
             )}
             {item.matched_request?.status === "completed" &&
               item.status !== "completed" && (
-                <Badge
-                  variant="outline"
-                  className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-                >
-                  ดำเนินการใน Portal แล้ว
-                </Badge>
+                <StatusBadge
+                  tone="urgent"
+                  size="xs"
+                  label="ดำเนินการใน Portal แล้ว"
+                />
               )}
             {item.match_status === "needs_review" && (
-              <Badge
-                variant="outline"
-                className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-              >
-                {URGENT_MATCH_LABEL[item.match_status]}
-              </Badge>
+              <StatusBadge
+                tone="pending"
+                size="xs"
+                label={URGENT_MATCH_LABEL[item.match_status]}
+              />
             )}
           </div>
         );

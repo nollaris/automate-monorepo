@@ -7,14 +7,6 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PasswordInput } from "@/components/password-input";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
 import { cn } from "@repo/ui/lib/utils";
 import { Check, Copy, Eye, EyeOff, KeyRound, Lock, Trash2 } from "lucide-react";
 
@@ -76,7 +68,7 @@ function CredentialCopyBox({
             aria-label={`คัดลอก${label}`}
           >
             {isCopied ? (
-              <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              <Check className="size-3.5 text-status-done" />
             ) : (
               <Copy className="size-3.5" />
             )}
@@ -107,24 +99,27 @@ export function UrgentCredentialsCard({
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
 
   return (
-    <Card>
-      <CardHeader className="border-b border-border">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-          <KeyRound className="size-4 text-primary" />
-          <span>บัญชีที่สร้างและรหัสผ่านชั่วคราว</span>
-        </CardTitle>
-        <CardDescription className="text-[11px]">
-          รหัสผ่านเข้ารหัสด้วย AES-256-GCM และลบอัตโนมัติตามกำหนดเวลา
-        </CardDescription>
-        <CardAction>
-          <Badge variant="outline" className="gap-1 text-[10px]">
-            <Lock className="size-3" />
-            {item.has_password ? "ตั้งรหัสผ่านแล้ว" : "ยังไม่มีรหัสผ่าน"}
-          </Badge>
-        </CardAction>
-      </CardHeader>
+    <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-4">
+        <div className="space-y-0.5">
+          <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
+            <KeyRound className="size-4 text-primary" />
+            <span>บัญชีที่สร้างและรหัสผ่านชั่วคราว</span>
+          </h2>
+          <p className="text-[11px] text-muted-foreground">
+            รหัสผ่านเข้ารหัสด้วย AES-256-GCM และลบอัตโนมัติตามกำหนดเวลา
+          </p>
+        </div>
+        <Badge
+          variant="outline"
+          className="gap-1 rounded-[var(--radius-panel)] text-[10px]"
+        >
+          <Lock className="size-3" />
+          {item.has_password ? "ตั้งรหัสผ่านแล้ว" : "ยังไม่มีรหัสผ่าน"}
+        </Badge>
+      </div>
 
-      <CardContent className="space-y-4">
+      <div className="space-y-4 p-6">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <CredentialCopyBox
             label="Username ที่สร้าง"
@@ -154,7 +149,7 @@ export function UrgentCredentialsCard({
                   รหัสผ่านชั่วคราว
                 </p>
                 {revealedPassword && (
-                  <span className="text-[11px] text-amber-700 dark:text-amber-300">
+                  <span className="text-[11px] text-status-pending">
                     ซ่อนอัตโนมัติใน 30 วินาที
                   </span>
                 )}
@@ -256,7 +251,7 @@ export function UrgentCredentialsCard({
             </form>
           </div>
         )}
-      </CardContent>
+      </div>
 
       <ConfirmDialog
         open={confirmDeleteOpen}
@@ -273,6 +268,6 @@ export function UrgentCredentialsCard({
           onDeletePassword();
         }}
       />
-    </Card>
+    </section>
   );
 }

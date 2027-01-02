@@ -16,6 +16,8 @@ import { hospitalKeys, urgentKeys } from "@/lib/query-keys";
 import { copyToClipboard } from "@/lib/clipboard";
 import { formatThaiDateTime } from "@/lib/date";
 import { StatusToast } from "@/components/status-toast";
+import { PageHeader } from "@/components/page-header";
+import { StatusBadge } from "@/components/status-badge";
 import { UrgentAdScriptPanel } from "./urgent-ad-script-panel";
 import { UrgentCredentialsCard } from "./urgent-credentials-card";
 import { URGENT_MATCH_META, URGENT_STATUS_META } from "./urgent-detail-helpers";
@@ -25,9 +27,7 @@ import { UrgentSidebar } from "./urgent-sidebar";
 import { UrgentDetailSkeleton } from "./urgent-skeleton";
 import { useUrgentDetailMutations } from "./use-urgent-detail-mutations";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
-import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { cn } from "@repo/ui/lib/utils";
 import { AlertTriangle, Check, Copy, ExternalLink } from "lucide-react";
 
 const INITIAL_EDIT_FORM: UrgentEditFormState = {
@@ -234,23 +234,13 @@ export default function UrgentDetail({
   const showPortalCompletedAlert =
     item.matched_request?.status === "completed" && item.status !== "completed";
 
-  const summaryParts = [
-    item.name_th || item.name_en,
-    item.request_id,
-    item.created_at
-      ? `สร้างเมื่อ ${formatThaiDateTime(item.created_at)}`
-      : null,
-  ].filter(Boolean);
-
   return (
     <div className="space-y-5">
       {/* Header */}
-      <header className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="font-mono text-xl font-semibold tracking-tight text-foreground">
-              {item.urgent_code}
-            </h1>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-mono">{item.urgent_code}</span>
             <Button
               type="button"
               variant="ghost"
@@ -260,64 +250,78 @@ export default function UrgentDetail({
               aria-label="คัดลอกรหัสงานเร่งด่วน"
             >
               {copiedKey === "urgent_code" ? (
-                <Check className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Check className="size-3.5 text-status-done" />
               ) : (
                 <Copy className="size-3.5 text-muted-foreground" />
               )}
             </Button>
-            <Badge variant="outline" className={statusMeta.badgeClass}>
-              <span
-                className={cn("size-1.5 rounded-full", statusMeta.dotClass)}
-                aria-hidden="true"
-              />
-              {statusMeta.label}
-            </Badge>
-            <Badge variant="outline" className={matchMeta.badgeClass}>
-              {matchMeta.label}
-            </Badge>
-          </div>
-          {summaryParts.length > 0 && (
-            <p className="text-xs text-muted-foreground">
-              {summaryParts.join(" • ")}
-            </p>
-          )}
-        </div>
-
-        {canEdit && (
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {item.status !== "in_progress" && item.status !== "completed" && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={statusMutation.isPending}
-                onClick={() => statusMutation.mutate("in_progress")}
-              >
-                กำลังดำเนินการ
-              </Button>
+            <StatusBadge status={item.status} label={statusMeta.label} />
+            <StatusBadge
+              tone={
+                item.match_status === "matched"
+                  ? "done"
+                  : item.match_status === "needs_review"
+                    ? "pending"
+                    : "neutral"
+              }
+              label={matchMeta.label}
+            />
+          </span>
+        }
+        meta={
+          <>
+            {(item.name_th || item.name_en) && (
+              <span className="text-foreground">
+                {item.name_th || item.name_en}
+              </span>
             )}
-            {item.status !== "completed" && (
-              <Button
-                size="sm"
-                disabled={statusMutation.isPending}
-                onClick={() => statusMutation.mutate("completed")}
-              >
-                <Check data-icon="inline-start" />
-                ปิดงาน
-              </Button>
+            {item.request_id && (
+              <span className="font-mono">{item.request_id}</span>
             )}
-            {item.status === "completed" && isAdmin && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={statusMutation.isPending}
-                onClick={() => statusMutation.mutate("pending")}
-              >
-                เปิดงานใหม่
-              </Button>
+            {item.created_at && (
+              <span className="tabular-nums">
+                สร้างเมื่อ {formatThaiDateTime(item.created_at)}
+              </span>
             )}
-          </div>
-        )}
-      </header>
+          </>
+        }
+        actions={
+          canEdit ? (
+            <>
+              {item.status !== "in_progress" && item.status !== "completed" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={statusMutation.isPending}
+                  onClick={() => statusMutation.mutate("in_progress")}
+                >
+                  กำลังดำเนินการ
+                </Button>
+              )}
+              {item.status !== "completed" && (
+                <Button
+                  size="sm"
+                  disabled={statusMutation.isPending}
+                  onClick={() => statusMutation.mutate("completed")}
+                >
+                  <Check data-icon="inline-start" />
+                  ปิดงาน
+                </Button>
+              )}
+              {item.status === "completed" && isAdmin && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={statusMutation.isPending}
+                  onClick={() => statusMutation.mutate("pending")}
+                >
+                  เปิดงานใหม่
+                </Button>
+              )}
+            </>
+          ) : undefined
+        }
+      />
 
       {notice && (
         <StatusToast
@@ -335,12 +339,12 @@ export default function UrgentDetail({
       )}
 
       {showPortalCompletedAlert && item.matched_request && (
-        <Alert className="border-amber-500/40 bg-amber-500/10 text-amber-900 dark:border-amber-400/35 dark:bg-amber-400/10 dark:text-amber-200">
-          <AlertTriangle className="size-4 text-amber-700 dark:text-amber-300" />
+        <Alert className="rounded-[var(--radius-panel)] border-status-urgent-border bg-status-urgent-soft text-status-urgent">
+          <AlertTriangle className="size-4 text-status-urgent" />
           <AlertTitle className="text-xs font-semibold">
             คำขอใน Portal ดำเนินการเสร็จสิ้นแล้ว
           </AlertTitle>
-          <AlertDescription className="text-xs text-amber-800/90 dark:text-amber-200/90">
+          <AlertDescription className="text-xs text-status-urgent">
             คำขอ{" "}
             <Link
               href={`/requests/${item.matched_request.id}`}

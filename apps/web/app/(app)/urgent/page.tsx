@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { buttonVariants } from "@repo/ui/components/button";
+import { PageHeader } from "@/components/page-header";
 import { Plus, Upload } from "lucide-react";
 import { RunMatchButton } from "./_components/run-match-button";
 import UrgentQueue from "./_components/urgent-queue";
@@ -72,37 +73,33 @@ export default async function UrgentPage({
 
   return (
     <div className="w-full space-y-5">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-lg font-semibold text-foreground">งานเร่งด่วน</h1>
-          <p className="text-xs text-muted-foreground">
-            คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF
-            และจับคู่ย้อนหลังหลังซิงก์ได้
-          </p>
-        </div>
-
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {isAdmin && <RunMatchButton />}
-          {canEdit && (
-            <>
-              <Link
-                href="/urgent/new"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <Plus data-icon="inline-start" />
-                <span>กรอกเอง</span>
-              </Link>
-              <Link
-                href="/urgent/upload"
-                className={buttonVariants({ size: "sm" })}
-              >
-                <Upload data-icon="inline-start" />
-                <span>อัปโหลด PDF</span>
-              </Link>
-            </>
-          )}
-        </div>
-      </header>
+      <PageHeader
+        title="งานเร่งด่วน"
+        description="คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF และจับคู่ย้อนหลังหลังซิงก์ได้"
+        actions={
+          <>
+            {isAdmin && <RunMatchButton />}
+            {canEdit && (
+              <>
+                <Link
+                  href="/urgent/new"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  <Plus data-icon="inline-start" />
+                  <span>กรอกเอง</span>
+                </Link>
+                <Link
+                  href="/urgent/upload"
+                  className={buttonVariants({ size: "sm" })}
+                >
+                  <Upload data-icon="inline-start" />
+                  <span>อัปโหลด PDF</span>
+                </Link>
+              </>
+            )}
+          </>
+        }
+      />
 
       <Suspense
         fallback={

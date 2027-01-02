@@ -32,7 +32,7 @@ export function RefCheckAlert({ refNo, excludeUrgentId }: RefCheckAlertProps) {
 
   if (data.already_completed) {
     return (
-      <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+      <div className="flex items-start gap-2 rounded-[var(--radius-panel)] border border-status-pending-border bg-status-pending-soft p-2.5 text-xs text-status-pending">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         <div className="space-y-0.5">
           <p className="font-semibold">
@@ -45,12 +45,12 @@ export function RefCheckAlert({ refNo, excludeUrgentId }: RefCheckAlertProps) {
             </Link>{" "}
             ดำเนินการเสร็จสิ้นแล้วใน Portal
           </p>
-          <p>
-            ผู้ขอ: {req.name_th || req.name_en || "-"} • รหัสพนักงาน:{" "}
-            {req.employee_id || "-"}
-            {data.already_matched_urgent_code
-              ? ` • ผูกกับงานเร่งด่วน ${data.already_matched_urgent_code} แล้ว`
-              : ""}
+          <p className="flex flex-wrap gap-x-3">
+            <span>ผู้ขอ: {req.name_th || req.name_en || "-"}</span>
+            <span>รหัสพนักงาน: {req.employee_id || "-"}</span>
+            {data.already_matched_urgent_code && (
+              <span>ผูกกับงานเร่งด่วน {data.already_matched_urgent_code} แล้ว</span>
+            )}
           </p>
         </div>
       </div>
@@ -59,7 +59,7 @@ export function RefCheckAlert({ refNo, excludeUrgentId }: RefCheckAlertProps) {
 
   if (data.already_matched_urgent_code) {
     return (
-      <div className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300">
+      <div className="flex items-start gap-2 rounded-[var(--radius-panel)] border border-status-pending-border bg-status-pending-soft p-2.5 text-xs text-status-pending">
         <AlertTriangle className="mt-0.5 size-4 shrink-0" />
         <div className="space-y-0.5">
           <p className="font-semibold">
@@ -79,7 +79,7 @@ export function RefCheckAlert({ refNo, excludeUrgentId }: RefCheckAlertProps) {
   }
 
   return (
-    <div className="flex items-start gap-2 rounded-md border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-xs text-emerald-800 dark:text-emerald-300">
+    <div className="flex items-start gap-2 rounded-[var(--radius-panel)] border border-status-done-border bg-status-done-soft p-2.5 text-xs text-status-done">
       <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
       <div className="space-y-0.5">
         <p className="font-semibold">

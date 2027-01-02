@@ -16,13 +16,6 @@ import {
 } from "./urgent-detail-helpers";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import {
@@ -121,7 +114,7 @@ function DetailField({
             aria-label={`คัดลอก${label}`}
           >
             {isCopied ? (
-              <Check className="size-3 text-emerald-600 dark:text-emerald-400" />
+              <Check className="size-3 text-status-done" />
             ) : (
               <Copy className="size-3" />
             )}
@@ -150,28 +143,26 @@ export function UrgentInfoCard({
 }: UrgentInfoCardProps) {
   const { data: adScriptCatalog } = useAdScriptCatalog();
   return (
-    <Card>
-      <CardHeader className="border-b border-border">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+    <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-4">
+        <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
           <UserIcon className="size-4 text-primary" />
           <span>ข้อมูลคำขอและผู้ขอ</span>
-        </CardTitle>
+        </h2>
         {canEdit && !isEditing && (
-          <CardAction>
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={onStartEdit}
-            >
-              <Pencil data-icon="inline-start" />
-              แก้ไขข้อมูล
-            </Button>
-          </CardAction>
+          <Button
+            type="button"
+            variant="outline"
+            size="xs"
+            onClick={onStartEdit}
+          >
+            <Pencil data-icon="inline-start" />
+            แก้ไขข้อมูล
+          </Button>
         )}
-      </CardHeader>
+      </div>
 
-      <CardContent>
+      <div className="p-6">
         {isEditing ? (
           <form
             className="space-y-4"
@@ -381,7 +372,7 @@ export function UrgentInfoCard({
               />
             </div>
 
-            <div className="space-y-3 rounded-lg border border-border bg-muted/25 p-4">
+            <div className="space-y-3 rounded-[var(--radius-panel)] border border-border bg-muted/25 p-4">
               <h3 className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                 <KeyRound className="size-3.5 text-primary" />
                 ข้อมูลบัญชีที่สร้าง (ถ้ามี)
@@ -606,7 +597,7 @@ export function UrgentInfoCard({
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

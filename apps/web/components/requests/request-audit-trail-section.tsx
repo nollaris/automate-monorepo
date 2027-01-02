@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { requestService } from "@/lib/api/requests";
 import { requestKeys } from "@/lib/query-keys";
 import type { RequestAuditTrailItem } from "@/types/domain";
-import { Card, CardContent } from "@repo/ui/components/card";
 import { cn } from "@repo/ui/lib/utils";
 import { ChevronDown } from "lucide-react";
 import { AuditTrailCard } from "./audit-trail-card";
@@ -42,19 +41,19 @@ export function RequestAuditTrailSection({
   const auditTrailsLoading = auditTrailsQuery.isLoading;
 
   return (
-    <Card className="w-full gap-0 overflow-hidden py-0">
+    <section className="w-full overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
       <button
         type="button"
         onClick={() => setIsStatusHistoryOpen((prev) => !prev)}
         aria-expanded={isStatusHistoryOpen}
-        className="flex w-full items-center justify-between gap-2 px-5 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        className="flex w-full items-center justify-between gap-2 px-5 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <div className="flex items-center gap-2">
-          <h2 className="text-sm font-semibold text-foreground">
+          <h2 className="font-heading text-sm font-semibold text-foreground">
             ประวัติสถานะ
           </h2>
           {!auditTrailsLoading && (
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
               {auditTrails.length}
             </span>
           )}
@@ -68,7 +67,7 @@ export function RequestAuditTrailSection({
       </button>
 
       {isStatusHistoryOpen && (
-        <CardContent className="border-t border-border p-4 sm:p-5">
+        <div className="border-t border-border p-4 sm:p-5">
           <AuditTrailCard
             auditTrails={auditTrails}
             isLoading={auditTrailsLoading}
@@ -76,8 +75,8 @@ export function RequestAuditTrailSection({
             sortOrder={sortOrder}
             scrollable={scrollable}
           />
-        </CardContent>
+        </div>
       )}
-    </Card>
+    </section>
   );
 }

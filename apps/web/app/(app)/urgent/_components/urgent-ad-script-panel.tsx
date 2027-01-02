@@ -186,22 +186,26 @@ export function UrgentAdScriptPanel({
       }}
       className="w-full"
     >
-      <div className="overflow-hidden rounded-lg border border-border">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-4 py-2.5">
           <div className="min-w-0">
-            <p className="flex items-center gap-1.5 font-mono text-xs font-semibold text-foreground">
+            <p className="flex items-center gap-1.5 font-heading text-xs font-semibold text-foreground">
               <Terminal className="size-3.5 text-muted-foreground" />
               <span>ชุดคำสั่งจัดการบัญชี</span>
             </p>
-            <p className="font-mono text-[11px] text-muted-foreground">
-              {activeTab === "ad"
-                ? "Active Directory"
-                : activeTab === "email"
-                  ? "Exchange / Mailbox"
-                  : "Exchange Hybrid"}
-              {emailDomain && trimmedUsername
-                ? ` • ${trimmedUsername}@${emailDomain}`
-                : ""}
+            <p className="flex flex-wrap gap-x-2 font-mono text-[11px] text-muted-foreground">
+              <span>
+                {activeTab === "ad"
+                  ? "Active Directory"
+                  : activeTab === "email"
+                    ? "Exchange / Mailbox"
+                    : "Exchange Hybrid"}
+              </span>
+              {emailDomain && trimmedUsername ? (
+                <span>
+                  {trimmedUsername}@{emailDomain}
+                </span>
+              ) : null}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

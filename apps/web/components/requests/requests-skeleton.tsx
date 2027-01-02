@@ -1,4 +1,3 @@
-import { Card, CardContent, CardHeader } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 export function RequestsQueueSkeleton({
@@ -62,22 +61,9 @@ export function RequestsQueueSkeleton({
             <Skeleton className="h-8 w-24" />
           </div>
         </div>
-        {!isHistory && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-7 w-16 rounded-md" />
-              ))}
-            </div>
-            <div className="flex items-center gap-2">
-              <Skeleton className="h-8 w-44" />
-              <Skeleton className="h-8 w-36" />
-            </div>
-          </div>
-        )}
       </div>
 
-      <div className="overflow-hidden rounded-md border border-border bg-card p-4 space-y-3">
+      <div className="space-y-3 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card p-4">
         {Array.from({ length: 8 }).map((_, i) => (
           <div
             key={i}
@@ -102,70 +88,72 @@ export function RequestDetailSkeleton({
 }) {
   return (
     <div
-      className="w-full space-y-4"
+      className="w-full space-y-5"
       aria-busy="true"
       aria-label="กำลังโหลดรายละเอียดคำขอ"
     >
       {showHeader && (
-        <div className="flex items-center justify-between gap-3">
-          <Skeleton className="h-8 w-40" />
-          <Skeleton className="h-5 w-32" />
+        <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1.5">
+            <Skeleton className="h-7 w-44" />
+            <Skeleton className="h-3.5 w-60" />
+          </div>
+          <Skeleton className="h-9 w-36" />
         </div>
       )}
 
-      <Card>
-        <CardHeader className="border-b">
-          <Skeleton className="h-5 w-48" />
-          <Skeleton className="h-4 w-32" />
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="border-b border-border px-6 py-4">
+          <Skeleton className="h-5 w-40" />
+        </div>
+        <div className="grid grid-cols-1 gap-4 p-6 sm:grid-cols-2 md:grid-cols-4">
           {Array.from({ length: 8 }).map((_, i) => (
             <div key={i} className="space-y-1.5">
               <Skeleton className="h-3 w-20" />
               <Skeleton className="h-4 w-32" />
             </div>
           ))}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
 
-      <Card>
-        <CardHeader className="border-b">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="border-b border-border px-6 py-4">
           <Skeleton className="h-4 w-44" />
-        </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-        </CardContent>
-      </Card>
+        </div>
+        <div className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-9 w-full" />
+        </div>
+      </div>
 
-      <Card>
-        <CardHeader className="border-b">
+      <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="border-b border-border px-6 py-4">
           <Skeleton className="h-5 w-44" />
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div className="p-6">
           <Skeleton className="h-44 w-full" />
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }
 
 export function RequestAuditTrailSkeleton() {
   return (
-    <Card
-      className="w-full gap-0 overflow-hidden py-0"
+    <div
+      className="w-full overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card"
       aria-busy="true"
       aria-label="กำลังโหลดประวัติสถานะ"
     >
-      <div className="flex items-center justify-between px-5 py-4">
+      <div className="flex items-center justify-between px-5 py-3.5">
         <div className="flex items-center gap-2">
           <Skeleton className="h-4 w-24" />
           <Skeleton className="h-5 w-7 rounded-full" />
         </div>
         <Skeleton className="size-4" />
       </div>
-      <CardContent className="space-y-3 border-t border-border p-4 sm:p-5">
+      <div className="space-y-3 border-t border-border p-4 sm:p-5">
         {Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="flex items-start gap-3">
             <Skeleton className="mt-1 size-2.5 shrink-0 rounded-full" />
@@ -175,7 +163,7 @@ export function RequestAuditTrailSkeleton() {
             </div>
           </div>
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }

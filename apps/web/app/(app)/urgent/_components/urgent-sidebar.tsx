@@ -3,16 +3,10 @@
 import React, { useRef } from "react";
 import { urgentService, type UrgentRequestItem } from "@/lib/api/urgent";
 import { formatThaiDateTime } from "@/lib/date";
+import { StatusBadge } from "@/components/status-badge";
 import { formatFileSize, URGENT_STATUS_META } from "./urgent-detail-helpers";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import { cn } from "@repo/ui/lib/utils";
 import { Clock, Download, Eye, FileText, Upload, Users } from "lucide-react";
 
 interface UrgentSidebarProps {
@@ -48,23 +42,21 @@ export function UrgentSidebar({
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader className="border-b border-border">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+      <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="border-b border-border px-5 py-3.5">
+          <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
             <Clock className="size-4 text-primary" />
             <span>ภาพรวมงาน</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+          </h2>
+        </div>
+        <div className="p-5">
           <dl className="divide-y divide-border/70">
             <MetaRow label="สถานะงาน">
-              <Badge variant="outline" className={statusMeta.badgeClass}>
-                <span
-                  className={cn("size-1.5 rounded-full", statusMeta.dotClass)}
-                  aria-hidden="true"
-                />
-                {statusMeta.label}
-              </Badge>
+              <StatusBadge
+                status={item.status}
+                size="xs"
+                label={statusMeta.label}
+              />
             </MetaRow>
 
             <MetaRow label="ผู้รับผิดชอบ">
@@ -109,25 +101,25 @@ export function UrgentSidebar({
 
             {item.completed_at && (
               <MetaRow label="วันที่ปิดงาน">
-                <span className="font-mono text-[11px] tabular-nums text-emerald-700 dark:text-emerald-300">
+                <span className="font-mono text-[11px] tabular-nums text-status-done">
                   {formatThaiDateTime(item.completed_at)}
                 </span>
               </MetaRow>
             )}
           </dl>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader className="border-b border-border">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+      <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="border-b border-border px-5 py-3.5">
+          <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
             <FileText className="size-4 text-primary" />
             <span>ไฟล์ PDF แนบ</span>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+          </h2>
+        </div>
+        <div className="space-y-3 p-5">
           {item.has_pdf ? (
-            <div className="space-y-3 rounded-lg border border-border bg-muted/25 p-3 text-xs">
+            <div className="space-y-3 rounded-[var(--radius-panel)] border border-border bg-muted/25 p-3 text-xs">
               <div className="min-w-0 space-y-0.5">
                 <p
                   className="truncate font-medium text-foreground"
@@ -135,9 +127,9 @@ export function UrgentSidebar({
                 >
                   {item.pdf_original_name || "เอกสาร.pdf"}
                 </p>
-                <p className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                  {formatFileSize(item.pdf_size_bytes)} •{" "}
-                  {formatThaiDateTime(item.pdf_uploaded_at)}
+                <p className="flex flex-wrap gap-x-2 font-mono text-[11px] tabular-nums text-muted-foreground">
+                  <span>{formatFileSize(item.pdf_size_bytes)}</span>
+                  <span>{formatThaiDateTime(item.pdf_uploaded_at)}</span>
                 </p>
               </div>
               {canEdit && (
@@ -174,7 +166,7 @@ export function UrgentSidebar({
               )}
             </div>
           ) : (
-            <div className="rounded-lg border border-dashed border-border bg-muted/15 px-3 py-4 text-center text-xs text-muted-foreground">
+            <div className="rounded-[var(--radius-panel)] border border-dashed border-border bg-muted/15 px-3 py-4 text-center text-xs text-muted-foreground">
               ยังไม่มีไฟล์ PDF แนบ
             </div>
           )}
@@ -205,8 +197,8 @@ export function UrgentSidebar({
               </Button>
             </>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

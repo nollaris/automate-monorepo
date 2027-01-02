@@ -11,21 +11,14 @@ import type {
   RequestHospitalFilterOption,
 } from "@/lib/api/requests";
 import { DataTablePagination } from "@/components/data-table-pagination";
+import { DataTableShell } from "@/components/data-table-shell";
+import { EmptyState } from "@/components/empty-state";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@repo/ui/components/button";
 import {
-  DataTable,
   DataTableToolbar,
   DataTableViewOptions,
 } from "@repo/ui/components/data-table";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import {
   Select,
   SelectContent,
@@ -153,12 +146,17 @@ export const UrgentTable: React.FC<UrgentTableProps> = ({
     (!isOperator && assigneeFilter !== "all");
 
   return (
-    <DataTable
+    <DataTableShell
       columns={columns}
       data={records}
       isLoading={isLoading}
       loadingRows={8}
       getRowId={(r) => String(r.id)}
+      isUrgentRow={(r) =>
+        r.status !== "completed" &&
+        r.status !== "cancelled" &&
+        r.match_status === "unmatched"
+      }
       features={{
         enableSorting: false,
         enableHiding: true,
@@ -322,24 +320,20 @@ export const UrgentTable: React.FC<UrgentTableProps> = ({
         </DataTableToolbar>
       )}
       emptyState={
-        <Empty className="py-14">
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Inbox />
-            </EmptyMedia>
-            <EmptyTitle>
-              {hasActiveFilters
-                ? "ไม่พบรายการงานเร่งด่วน"
-                : "ยังไม่มีงานเร่งด่วน"}
-            </EmptyTitle>
-            <EmptyDescription>
-              {hasActiveFilters
-                ? "ไม่พบงานเร่งด่วนที่ตรงกับเงื่อนไขการค้นหาหรือตัวกรองที่เลือก"
-                : 'กดปุ่ม "อัปโหลด PDF" หรือ "กรอกเอง" เพื่อสร้างรายการใหม่'}
-            </EmptyDescription>
-          </EmptyHeader>
-          {hasActiveFilters && (
-            <EmptyContent>
+        <EmptyState
+          icon={<Inbox />}
+          title={
+            hasActiveFilters
+              ? "ไม่พบรายการงานเร่งด่วน"
+              : "ยังไม่มีงานเร่งด่วน"
+          }
+          description={
+            hasActiveFilters
+              ? "ไม่พบงานเร่งด่วนที่ตรงกับเงื่อนไขการค้นหาหรือตัวกรองที่เลือก"
+              : 'กดปุ่ม "อัปโหลด PDF" หรือ "กรอกเอง" เพื่อสร้างรายการใหม่'
+          }
+          action={
+            hasActiveFilters ? (
               <Button
                 type="button"
                 variant="outline"
@@ -349,9 +343,9 @@ export const UrgentTable: React.FC<UrgentTableProps> = ({
                 <RotateCcw data-icon="inline-start" />
                 <span>ล้างตัวกรอง</span>
               </Button>
-            </EmptyContent>
-          )}
-        </Empty>
+            ) : undefined
+          }
+        />
       }
       footer={() => (
         <DataTablePagination

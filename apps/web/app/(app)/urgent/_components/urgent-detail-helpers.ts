@@ -30,25 +30,26 @@ export const URGENT_STATUS_META: Record<
 > = {
   pending: {
     label: "รอดำเนินการ",
-    badgeClass: "border-border bg-muted/60 text-foreground dark:bg-muted/40",
-    dotClass: "bg-muted-foreground",
+    badgeClass:
+      "border-status-neutral-border bg-status-neutral-soft text-status-neutral",
+    dotClass: "bg-status-neutral",
   },
   in_progress: {
     label: "กำลังดำเนินการ",
     badgeClass:
-      "border-blue-500/35 bg-blue-500/10 text-blue-700 dark:border-blue-400/35 dark:bg-blue-400/15 dark:text-blue-300",
-    dotClass: "bg-blue-600 dark:bg-blue-400",
+      "border-status-active-border bg-status-active-soft text-status-active",
+    dotClass: "bg-status-active",
   },
   completed: {
     label: "เสร็จสิ้น",
-    badgeClass:
-      "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-300",
-    dotClass: "bg-emerald-600 dark:bg-emerald-400",
+    badgeClass: "border-status-done-border bg-status-done-soft text-status-done",
+    dotClass: "bg-status-done",
   },
   cancelled: {
     label: "ยกเลิก",
-    badgeClass: "border-border bg-secondary text-muted-foreground",
-    dotClass: "bg-muted-foreground/60",
+    badgeClass:
+      "border-status-neutral-border bg-status-neutral-soft text-status-neutral",
+    dotClass: "bg-status-neutral",
   },
 };
 
@@ -61,17 +62,17 @@ export const URGENT_MATCH_META: Record<
 > = {
   matched: {
     label: "จับคู่แล้ว",
-    badgeClass:
-      "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-400/15 dark:text-emerald-300",
+    badgeClass: "border-status-done-border bg-status-done-soft text-status-done",
   },
   needs_review: {
     label: "รอตรวจสอบ",
     badgeClass:
-      "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300",
+      "border-status-pending-border bg-status-pending-soft text-status-pending",
   },
   unmatched: {
     label: "ยังไม่จับคู่",
-    badgeClass: "border-border bg-muted/40 text-muted-foreground",
+    badgeClass:
+      "border-status-neutral-border bg-status-neutral-soft text-status-neutral",
   },
 };
 
