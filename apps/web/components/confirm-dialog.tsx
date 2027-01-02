@@ -54,7 +54,10 @@ export function ConfirmDialog({
         onOpenChange(next);
       }}
     >
-      <AlertDialogContent size={size}>
+      <AlertDialogContent
+        size={size}
+        className="rounded-[var(--radius-overlay)]"
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

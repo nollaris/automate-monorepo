@@ -25,8 +25,8 @@ export const ENTITLEMENT_SCOPES: EntitlementScopeConfig[] = [
     detailLabel: "AD Domain",
     title: "บัญชี Active Directory",
     badgeClass:
-      "border-blue-500/30 bg-blue-500/10 text-blue-700 dark:border-blue-400/30 dark:bg-blue-400/15 dark:text-blue-300",
-    iconClass: "text-blue-600 dark:text-blue-400",
+      "rounded-[var(--radius-panel)] border-status-active-border bg-status-active-soft text-status-active",
+    iconClass: "text-status-active",
     Icon: Server,
   },
   {
@@ -36,8 +36,8 @@ export const ENTITLEMENT_SCOPES: EntitlementScopeConfig[] = [
     detailLabel: "Mailbox",
     title: "กล่องจดหมาย Exchange Online / O365",
     badgeClass:
-      "border-violet-500/30 bg-violet-500/10 text-violet-700 dark:border-violet-400/30 dark:bg-violet-400/15 dark:text-violet-300",
-    iconClass: "text-violet-600 dark:text-violet-400",
+      "rounded-[var(--radius-panel)] border-border bg-secondary text-secondary-foreground",
+    iconClass: "text-muted-foreground",
     Icon: Mail,
   },
   {
@@ -47,8 +47,8 @@ export const ENTITLEMENT_SCOPES: EntitlementScopeConfig[] = [
     detailLabel: "Internet",
     title: "สิทธิ์ใช้งาน Internet",
     badgeClass:
-      "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-400/15 dark:text-emerald-300",
-    iconClass: "text-emerald-600 dark:text-emerald-400",
+      "rounded-[var(--radius-panel)] border-status-done-border bg-status-done-soft text-status-done",
+    iconClass: "text-status-done",
     Icon: Wifi,
   },
   {
@@ -58,8 +58,8 @@ export const ENTITLEMENT_SCOPES: EntitlementScopeConfig[] = [
     detailLabel: "Web App",
     title: "สิทธิ์ใช้งาน External Web App",
     badgeClass:
-      "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:border-amber-400/30 dark:bg-amber-400/15 dark:text-amber-300",
-    iconClass: "text-amber-600 dark:text-amber-400",
+      "rounded-[var(--radius-panel)] border-status-pending-border bg-status-pending-soft text-status-pending",
+    iconClass: "text-status-pending",
     Icon: Globe,
   },
   {
@@ -69,8 +69,8 @@ export const ENTITLEMENT_SCOPES: EntitlementScopeConfig[] = [
     detailLabel: "VPN",
     title: "VPN สำหรับรังสีแพทย์",
     badgeClass:
-      "border-rose-500/30 bg-rose-500/10 text-rose-700 dark:border-rose-400/30 dark:bg-rose-400/15 dark:text-rose-300",
-    iconClass: "text-rose-600 dark:text-rose-400",
+      "rounded-[var(--radius-panel)] border-status-rejected-border bg-status-rejected-soft text-status-rejected",
+    iconClass: "text-status-rejected",
     Icon: Shield,
   },
 ];

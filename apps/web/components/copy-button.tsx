@@ -39,7 +39,7 @@ export function CopyButton({
       className={className}
     >
       {copied ? (
-        <Check data-icon="inline-start" className="text-emerald-600" />
+        <Check data-icon="inline-start" className="text-status-done" />
       ) : (
         <Copy data-icon="inline-start" />
       )}

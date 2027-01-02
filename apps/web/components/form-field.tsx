@@ -32,6 +32,10 @@ export const FormField = React.forwardRef<HTMLInputElement, FormFieldProps>(
   ) => {
     const generatedId = React.useId();
     const fieldId = id || generatedId;
+    const errorId = `${fieldId}-error`;
+    const describedBy = error
+      ? [props["aria-describedby"], errorId].filter(Boolean).join(" ")
+      : props["aria-describedby"];
 
     const inputControl = (
       <div className="relative">
@@ -44,6 +48,7 @@ export const FormField = React.forwardRef<HTMLInputElement, FormFieldProps>(
           ref={ref}
           id={fieldId}
           aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy}
           className={cn(
             "bg-card dark:bg-background",
             icon && "pl-8",
@@ -76,7 +81,11 @@ export const FormField = React.forwardRef<HTMLInputElement, FormFieldProps>(
         )}
         {inputControl}
         {error && (
-          <p role="alert" className="text-xs font-medium text-destructive">
+          <p
+            id={errorId}
+            role="alert"
+            className="text-xs font-medium text-destructive"
+          >
             {error}
           </p>
         )}

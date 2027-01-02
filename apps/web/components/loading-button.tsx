@@ -29,7 +29,8 @@ export function LoadingButton({
     <Button
       disabled={disabled || isLoading}
       className={cn(
-        tone === "done" && "bg-done text-white hover:bg-done/90 border-done",
+        tone === "done" &&
+          "border-status-done bg-status-done text-white hover:bg-status-done/90 dark:text-background",
         className,
       )}
       {...props}

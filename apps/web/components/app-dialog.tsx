@@ -55,7 +55,7 @@ export function AppDialog({
       <DialogContent
         showCloseButton={showCloseButton}
         className={cn(
-          "max-h-[90dvh] overflow-y-auto",
+          "max-h-[90dvh] overflow-y-auto rounded-[var(--radius-overlay)]",
           MAX_WIDTH_CLASS[maxWidth],
           className,
         )}

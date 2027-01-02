@@ -111,7 +111,7 @@ export function DataTablePagination<TData = unknown>({
         className,
       )}
     >
-      <div className="flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums text-muted-foreground">
         {showRowSelection && table ? (
           <span>
             เลือกแล้ว{" "}
@@ -190,7 +190,7 @@ export function DataTablePagination<TData = unknown>({
             <ChevronLeft data-icon="inline-start" />
             <span>ก่อนหน้า</span>
           </Button>
-          <span className="px-2 font-mono text-xs tabular-nums text-foreground">
+          <span className="px-2 text-xs font-medium tabular-nums text-foreground">
             {page} / {totalPages}
           </span>
           <Button
