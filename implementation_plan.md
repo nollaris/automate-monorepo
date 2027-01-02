@@ -237,3 +237,57 @@
 | 7 Sync/Hospitals/Users | L | |
 | 8 Logs/Settings/System | M | |
 | 9 Audit | S | รับรองคะแนนสุดท้าย |
+
+---
+
+## 11. ผลการดำเนินการและ Audit สรุป
+
+สถานะ: **ดำเนินการครบทั้ง 9 เฟสและผ่านการตรวจสอบแล้ว** (อยู่บน branch `main`, ไม่มีการแก้ไข `packages/ui/`)
+
+### 11.1 ผลเปรียบเทียบตัวชี้วัด AI Slop (`apps/web/app` + `apps/web/components`, `*.tsx`)
+
+| ตัวชี้วัด | ก่อนเริ่ม (เฟส 1) | หลังทำเสร็จ (เฟส 9) | เป้าหมาย | ผล |
+|---|---:|---:|---|---|
+| `<Card[\s>]` | 99 (40 ไฟล์) | **0** | ≤ 25 | PASS |
+| `uppercase` | 2 (2 ไฟล์) | **0** | 0 | PASS |
+| `rounded-(xl\|2xl)` | 27 (12 ไฟล์) | **0** | 0 | PASS |
+| `shadow-` (non-overlay) | 5 (4 ไฟล์) | **0** | 0 | PASS |
+| `gradient` | 0 | **0** | 0 | PASS |
+| `backdrop-blur` | 1 (1 ไฟล์) | **0** | 0 | PASS |
+| `hardcoded-colors` | 102 (25 ไฟล์) | **0** | 0 | PASS |
+| `animate-` | 7 (6 ไฟล์) | **5** (เฉพาะ `animate-spin` loading) | เฉพาะ functional | PASS |
+
+### 11.2 รายการ Commit (branch `main`)
+- `1eb5236` `docs(web): add ui redesign plan`
+- `b5d06bc` `style(web): add ledger design tokens`
+- `e37d74c` `refactor(web): redesign app shell and navigation`
+- `5875326` `feat(web): add ledger shared components`
+- `7cd3bca` `style(web): redesign login and dashboard`
+- `2bd9a23` `style(web): redesign request workflows`
+- `b74ae21` `style(web): redesign sync, hospitals and users`
+- `9e02dda` `style(web): redesign logs, settings and system states`
+- (commit ปิดงาน Audit นี้: `chore(web): finalize ui redesign audit`)
+
+### 11.3 ผลการตรวจสอบ
+- `pnpm lint`: **PASS** (4/4 packages)
+- `pnpm check-types`: **PASS** (6/6 packages)
+- `pnpm --filter @repo/web test`: **PASS** (13/13 tests)
+- `pnpm build:web`: **PASS** (Next.js 16.4.6 Turbopack build ครบทุก route)
+- `git diff --name-only 1eb5236..HEAD -- packages/ui/`: **PASS** (ว่างเปล่า ไม่มีการแก้ `packages/ui/`)
+- Contrast AA (20 คู่สี light/dark): **PASS** (ปรับ light `--status-urgent` เป็น `#8f570b` ได้ 5.35:1 บน `#fdf2dc`)
+- Live browser screenshots (26 routes × light/dark × desktop/mobile): **SKIPPED** (ไม่ได้เปิด PostgreSQL/dev server ตามข้อจำกัดที่ไม่แก้ `.env` หรือ seed ฐานข้อมูล)
+
+### 11.4 ประเมินคะแนน AI Slop (Rubric 5 ข้อ × 0–2, เป้า ≤ 2/10)
+
+| เกณฑ์ | คะแนน (0–2) | หลักฐาน |
+|---|---:|---|
+| 1. การ์ดเหมือนกัน (SaaS-card kit) | **0** | `<Card>` ลดจาก 99 เหลือ 0; ใช้ `SummaryStrip`, `DataTableShell`, ledger section คั่นด้วยเส้น |
+| 2. label ตัวใหญ่ / eyebrow / template chrome | **0** | `uppercase` = 0, `backdrop-blur` = 0; เอา `•` / `—` เกินจำเป็นออก |
+| 3. สีเริ่มต้น shadcn | **0** | ธีมเขียวหยกคลินิก `#0F6B5C` + พื้น `#F6F7F5` / dark `#121816`, `hardcoded-colors` = 0 |
+| 4. ฟอนต์เดียว / ไม่มีลำดับ | **0** | `IBM Plex Sans Thai` (เนื้อหา) + `IBM Plex Sans Thai Looped` (หัวข้อ) + `IBM Plex Mono` (รหัส/โค้ดเท่านั้น) |
+| 5. ตกแต่งเกินจำเป็น / motion / shadow | **1** | `shadow-` = 0, `gradient` = 0, `animate-` เหลือเฉพาะ `animate-spin`; หัก 1 คะแนนเพราะยังไม่ได้ตรวจ visual screenshot บนเบราว์เซอร์จริงกับข้อมูล seed |
+| **รวม** | **1 / 10** | ผ่านเป้าหมาย ≤ 2/10 (หลังตรวจภาพจริงบนเบราว์เซอร์ควรยืนยันอีกครั้ง) |
+
+### 11.5 ข้อจำกัดที่เหลือ
+- ควรรันแอปจริงพร้อมข้อมูล seed และตรวจ screenshot light/dark บน desktop (1440px) และ mobile (390px) โดยเฉพาะข้อความไทยยาว 60+ ตัวอักษรและการเดินคีย์บอร์ด
+- ไฟล์ shared components 5 ไฟล์จากเฟส 4 (`data-table-shell.tsx`, `empty-state.tsx`, `page-header.tsx`, `status-badge.tsx`, `summary-strip.tsx`) มี diff บรรทัดว่างท้ายไฟล์ (`+1`) ใน working tree ซึ่งไม่ถูก stage ปนใน commit
