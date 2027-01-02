@@ -1,7 +1,8 @@
 import React from "react";
-import Link from "next/link";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { AlertTriangle } from "lucide-react";
+import { SummaryStrip } from "@/components/summary-strip";
+import { StatusBadge } from "@/components/status-badge";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { formatThaiDateTime } from "@/lib/date";
 import type { KpiStats } from "@/types/domain";
@@ -62,96 +63,108 @@ export async function DashboardTelemetry({
     : null;
 
   return (
-    <div className="space-y-6">
-      {/* 3 KPI Cards */}
-      <section
-        aria-label="สรุปจำนวนคำขอ"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
-      >
-        {/* Pending Card (Most Prominent) */}
-        <Link
-          href="/requests"
-          className="block rounded-xl border border-amber-500/40 bg-amber-500/5 px-6 py-5 transition-colors hover:border-amber-500/60 hover:bg-amber-500/10 dark:border-amber-400/35 dark:bg-amber-400/10 dark:hover:border-amber-400/55"
-        >
-          <p className="text-sm font-medium text-amber-800 dark:text-amber-300">
-            รอดำเนินการ
-          </p>
-          <p className="mt-2 text-3xl font-bold tabular-nums text-amber-700 dark:text-amber-200">
-            {stats.pending.toLocaleString("th-TH")}
-          </p>
-          <p className="mt-1 text-xs text-amber-700/80 dark:text-amber-300/80">
-            คำขอที่ต้องจัดการ
-            {oldestPendingLabel ? (
-              <span className="tabular-nums">
-                {" "}
-                · เก่าสุด {oldestPendingLabel}
-              </span>
-            ) : null}
-          </p>
-          {(unassignedPending > 0 || proxyWarningCount > 0) && (
-            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-amber-800 dark:text-amber-200">
-              {unassignedPending > 0 && (
-                <span className="tabular-nums">
-                  ยังไม่มอบหมาย {unassignedPending.toLocaleString("th-TH")}
+    <div className="space-y-5">
+      {/* Ledger Summary Strip */}
+      <section aria-label="สรุปจำนวนคำขอ" className="space-y-0">
+        <SummaryStrip
+          items={[
+            {
+              key: "pending",
+              label: "รอดำเนินการ",
+              value: stats.pending.toLocaleString("th-TH"),
+              tone: stats.pending > 0 ? "pending" : "neutral",
+              href: "/requests",
+            },
+            {
+              key: "completed",
+              label: "เสร็จสิ้นแล้ว",
+              value: `${stats.completed.toLocaleString("th-TH")} (${completionPct}%)`,
+              tone: "done",
+              href: "/history",
+            },
+            {
+              key: "total",
+              label: "คำขอทั้งหมด",
+              value: stats.total.toLocaleString("th-TH"),
+              tone: "neutral",
+              href: "/requests",
+            },
+          ]}
+        />
+
+        {(oldestPendingLabel ||
+          unassignedPending > 0 ||
+          proxyWarningCount > 0) && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border bg-muted/30 px-4 py-2 text-xs">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              {oldestPendingLabel && (
+                <span className="tabular-nums text-muted-foreground">
+                  คำขอค้างเก่าสุด{" "}
+                  <span className="font-medium text-foreground">
+                    {oldestPendingLabel}
+                  </span>
                 </span>
               )}
+              {unassignedPending > 0 && (
+                <StatusBadge
+                  tone="pending"
+                  size="xs"
+                  label={`ยังไม่มอบหมาย ${unassignedPending.toLocaleString("th-TH")}`}
+                />
+              )}
               {proxyWarningCount > 0 && (
-                <span className="tabular-nums text-destructive">
-                  ต้องตรวจข้อมูล {proxyWarningCount.toLocaleString("th-TH")}
-                </span>
+                <StatusBadge
+                  tone="rejected"
+                  size="xs"
+                  label={`ต้องตรวจข้อมูล ${proxyWarningCount.toLocaleString("th-TH")}`}
+                />
+              )}
+            </div>
+            <div
+              role="img"
+              aria-label={`เสร็จสิ้น ${completionPct}% ค้างอยู่ ${pendingPct}%`}
+              className="flex h-1.5 w-full max-w-48 overflow-hidden rounded-full bg-muted"
+            >
+              {stats.completed > 0 && (
+                <div
+                  className="h-full bg-primary"
+                  style={{ width: `${completionPct}%` }}
+                />
+              )}
+              {stats.pending > 0 && (
+                <div
+                  className="h-full bg-status-pending"
+                  style={{ width: `${pendingPct}%` }}
+                />
+              )}
+            </div>
+          </div>
+        )}
+        {!(
+          oldestPendingLabel ||
+          unassignedPending > 0 ||
+          proxyWarningCount > 0
+        ) &&
+          stats.total > 0 && (
+            <div
+              role="img"
+              aria-label={`เสร็จสิ้น ${completionPct}% ค้างอยู่ ${pendingPct}%`}
+              className="flex h-1 w-full overflow-hidden bg-muted"
+            >
+              {stats.completed > 0 && (
+                <div
+                  className="h-full bg-primary"
+                  style={{ width: `${completionPct}%` }}
+                />
+              )}
+              {stats.pending > 0 && (
+                <div
+                  className="h-full bg-status-pending"
+                  style={{ width: `${pendingPct}%` }}
+                />
               )}
             </div>
           )}
-        </Link>
-
-        {/* Completed Card */}
-        <Link
-          href="/history"
-          className="block rounded-xl border border-border bg-card px-6 py-5 transition-colors hover:bg-muted/40"
-        >
-          <p className="text-sm font-medium text-muted-foreground">
-            เสร็จสิ้นแล้ว
-          </p>
-          <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">
-            {stats.completed.toLocaleString("th-TH")}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {completionPct}% ของคำขอทั้งหมด
-          </p>
-        </Link>
-
-        {/* Total Card with thin ratio bar */}
-        <Link
-          href="/requests"
-          className="flex flex-col justify-between rounded-xl border border-border bg-card px-6 py-5 transition-colors hover:bg-muted/40"
-        >
-          <div>
-            <p className="text-sm font-medium text-muted-foreground">
-              คำขอทั้งหมด
-            </p>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-foreground">
-              {stats.total.toLocaleString("th-TH")}
-            </p>
-          </div>
-          <div
-            role="img"
-            aria-label={`เสร็จสิ้น ${completionPct}% ค้างอยู่ ${pendingPct}%`}
-            className="mt-3 flex h-1.5 w-full overflow-hidden rounded-full bg-muted"
-          >
-            {stats.completed > 0 && (
-              <div
-                className="h-full bg-primary transition-all"
-                style={{ width: `${completionPct}%` }}
-              />
-            )}
-            {stats.pending > 0 && (
-              <div
-                className="h-full bg-amber-500/80 transition-all dark:bg-amber-400/80"
-                style={{ width: `${pendingPct}%` }}
-              />
-            )}
-          </div>
-        </Link>
       </section>
 
       {/* Main 2-column area */}

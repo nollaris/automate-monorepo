@@ -35,7 +35,7 @@ export async function SyncAlertBanner() {
     ? overview.queue?.current_job?.error ||
       overview.queue?.current_job?.message ||
       "งานซิงก์ล่าสุดเกิดข้อผิดพลาด"
-    : `${latestHistory?.finished_at || latestHistory?.started_at ? `เมื่อ ${formatThaiDateTime(latestHistory.finished_at || latestHistory.started_at)} — ` : ""}${latestHistory?.message || "กรุณาตรวจสอบรายละเอียดในหน้าซิงก์ข้อมูล"}`;
+    : `${latestHistory?.finished_at || latestHistory?.started_at ? `เมื่อ ${formatThaiDateTime(latestHistory.finished_at || latestHistory.started_at)}: ` : ""}${latestHistory?.message || "กรุณาตรวจสอบรายละเอียดในหน้าซิงก์ข้อมูล"}`;
 
   return (
     <Alert variant="destructive">

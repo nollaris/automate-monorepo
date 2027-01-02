@@ -16,9 +16,9 @@ export function DailyIntakeChart({ data = [] }: DailyIntakeChartProps) {
     return (
       <section
         aria-label="ปริมาณคำขอ 7 วันล่าสุด"
-        className="rounded-xl border border-border bg-card px-6 py-5"
+        className="rounded-[var(--radius-panel)] border border-border bg-card px-5 py-4"
       >
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="font-heading text-base font-semibold text-foreground">
           ปริมาณคำขอ 7 วันล่าสุด
         </h2>
         <p className="mt-3 text-xs text-muted-foreground">
@@ -35,11 +35,11 @@ export function DailyIntakeChart({ data = [] }: DailyIntakeChartProps) {
   return (
     <section
       aria-label="ปริมาณคำขอ 7 วันล่าสุด"
-      className="rounded-xl border border-border bg-card px-6 py-5"
+      className="rounded-[var(--radius-panel)] border border-border bg-card px-5 py-4"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 className="text-base font-semibold text-foreground">
+          <h2 className="font-heading text-base font-semibold text-foreground">
             ปริมาณคำขอ 7 วันล่าสุด
           </h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
@@ -50,7 +50,7 @@ export function DailyIntakeChart({ data = [] }: DailyIntakeChartProps) {
         <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span
-              className="size-2.5 rounded-xs bg-primary"
+              className="size-2.5 rounded-[2px] bg-chart-1"
               aria-hidden="true"
             />
             เสร็จสิ้น{" "}
@@ -60,7 +60,7 @@ export function DailyIntakeChart({ data = [] }: DailyIntakeChartProps) {
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span
-              className="size-2.5 rounded-xs bg-amber-500/85 dark:bg-amber-400/85"
+              className="size-2.5 rounded-[2px] bg-chart-3"
               aria-hidden="true"
             />
             รอดำเนินการ{" "}
@@ -97,21 +97,21 @@ export function DailyIntakeChart({ data = [] }: DailyIntakeChartProps) {
               <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
                 {bucket.total.toLocaleString("th-TH")}
               </span>
-              <div className="flex h-32 w-full max-w-12 items-end justify-center overflow-hidden rounded-t-md bg-muted/50">
+              <div className="flex h-32 w-full max-w-12 items-end justify-center overflow-hidden rounded-t-[2px] bg-muted/50">
                 {bucket.total > 0 && (
                   <div
-                    className="flex w-full flex-col justify-end overflow-hidden rounded-t-md transition-all"
+                    className="flex w-full flex-col justify-end overflow-hidden rounded-t-[2px]"
                     style={{ height: `${Math.max(totalPct, 6)}%` }}
                   >
                     {bucket.pending > 0 && (
                       <div
-                        className="w-full bg-amber-500/85 dark:bg-amber-400/85"
+                        className="w-full bg-chart-3"
                         style={{ height: `${pendingPct}%` }}
                       />
                     )}
                     {bucket.completed > 0 && (
                       <div
-                        className="w-full bg-primary"
+                        className="w-full bg-chart-1"
                         style={{ height: `${completedPct}%` }}
                       />
                     )}

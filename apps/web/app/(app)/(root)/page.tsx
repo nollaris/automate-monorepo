@@ -5,6 +5,7 @@ import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { buttonVariants } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 import { Layers, RefreshCw } from "lucide-react";
+import { PageHeader } from "@/components/page-header";
 import { DashboardOperations } from "./_components/dashboard-operations";
 import {
   DashboardAuditLogsSkeleton,
@@ -25,40 +26,37 @@ export default async function DashboardPage() {
   const canViewLogs = isAdmin || user?.role === "audit";
 
   return (
-    <div className="w-full min-w-0 space-y-6">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-xl font-bold text-foreground">ภาพรวมระบบ</h1>
-          <p className="text-sm text-muted-foreground">
-            คำขอสิทธิ์ที่ต้องจัดการวันนี้
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {isAdmin && (
+    <div className="w-full min-w-0 space-y-5">
+      <PageHeader
+        title="ภาพรวมระบบ"
+        description="คำขอสิทธิ์ที่ต้องจัดการวันนี้"
+        actions={
+          <>
+            {isAdmin && (
+              <Link
+                href="/sync"
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "sm" }),
+                  "min-h-9 gap-1.5",
+                )}
+              >
+                <RefreshCw className="size-4" aria-hidden="true" />
+                ซิงก์ข้อมูล
+              </Link>
+            )}
             <Link
-              href="/sync"
+              href="/requests"
               className={cn(
-                buttonVariants({ variant: "outline" }),
-                "min-h-10 gap-1.5",
+                buttonVariants({ variant: "default", size: "sm" }),
+                "min-h-9 gap-1.5",
               )}
             >
-              <RefreshCw className="size-4" aria-hidden="true" />
-              ซิงก์ข้อมูล
+              <Layers className="size-4" aria-hidden="true" />
+              ดูคิวคำขอ
             </Link>
-          )}
-          <Link
-            href="/requests"
-            className={cn(
-              buttonVariants({ variant: "default" }),
-              "min-h-10 gap-1.5",
-            )}
-          >
-            <Layers className="size-4" aria-hidden="true" />
-            ดูคิวคำขอ
-          </Link>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       {isAdmin && (
         <Suspense fallback={null}>

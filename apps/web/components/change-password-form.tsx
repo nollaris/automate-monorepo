@@ -13,13 +13,6 @@ import {
   type ChangePasswordFormValues,
 } from "@/lib/schemas/auth";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
 import { Label } from "@repo/ui/components/label";
 import { CopyButton } from "@/components/copy-button";
 import { FormField } from "@/components/form-field";
@@ -189,7 +182,7 @@ export function ChangePasswordForm({
                 {errors.newPassword.message}
               </p>
             )}
-            <p className="text-xs text-muted-foreground mt-1 font-mono">
+            <p className="mt-1 text-xs text-muted-foreground">
               อย่างน้อย 8 ตัวอักษร ประกอบด้วยพิมพ์ใหญ่ พิมพ์เล็ก ตัวเลข
               และอักขระพิเศษ
             </p>
@@ -233,18 +226,18 @@ export function ChangePasswordForm({
 
   if (variant === "section") {
     return (
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+      <section className="rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="space-y-1 border-b border-border px-6 py-4">
+          <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
             <KeyRound className="size-4 text-muted-foreground" />
             <span>เปลี่ยนรหัสผ่าน</span>
-          </CardTitle>
-          <CardDescription className="text-xs">
+          </h2>
+          <p className="text-xs text-muted-foreground">
             อัปเดตรหัสผ่านสำหรับเข้าใช้งานบัญชีของคุณ
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="pt-5">{formContent}</CardContent>
-      </Card>
+          </p>
+        </div>
+        <div className="px-6 py-5">{formContent}</div>
+      </section>
     );
   }
 
@@ -253,18 +246,18 @@ export function ChangePasswordForm({
   }
 
   return (
-    <div className="flex min-h-dvh w-full items-center justify-center bg-muted p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader className="text-center">
-          <CardTitle className="text-lg font-semibold">
+    <div className="flex min-h-dvh w-full items-center justify-center bg-background p-4">
+      <div className="w-full max-w-sm rounded-[var(--radius-panel)] border border-border bg-card p-6">
+        <div className="mb-5 space-y-1 border-b border-border pb-4 text-left">
+          <h1 className="font-heading text-lg font-semibold text-foreground">
             เปลี่ยนรหัสผ่าน
-          </CardTitle>
-          <CardDescription className="text-xs">
+          </h1>
+          <p className="text-xs text-muted-foreground">
             อัปเดตรหัสผ่านบัญชีของคุณ
-          </CardDescription>
-        </CardHeader>
-        <CardContent>{formContent}</CardContent>
-      </Card>
+          </p>
+        </div>
+        {formContent}
+      </div>
     </div>
   );
 }

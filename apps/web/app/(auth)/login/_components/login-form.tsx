@@ -7,19 +7,11 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useAuth } from "@/providers/auth-provider";
 import { loginSchema, type LoginFormValues } from "@/lib/schemas/auth";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import { LoadingButton } from "@/components/loading-button";
 import { PasswordInput } from "@/components/password-input";
 import { StatusToast } from "@/components/status-toast";
-import { Server } from "lucide-react";
 
 export function LoginForm() {
   const [serverError, setServerError] = useState("");
@@ -64,83 +56,99 @@ export function LoginForm() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-2 self-center font-medium">
-        <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
-          <Server className="size-4" />
-        </div>
-        <span>Automate Monorepo</span>
+      <div className="border-l-2 border-primary pl-3">
+        <p className="font-heading text-lg font-semibold leading-tight text-foreground">
+          Automate Monorepo
+        </p>
+        <p className="text-xs text-muted-foreground">
+          ระบบทะเบียนคำขอ IT โรงพยาบาล
+        </p>
       </div>
 
-      <Card>
-        <CardHeader className="text-center">
-          <CardTitle className="text-lg font-semibold">เข้าสู่ระบบ</CardTitle>
-          <CardDescription className="text-xs">
-            ลงชื่อเข้าใช้งานบัญชีระบบของคุณ
-          </CardDescription>
-        </CardHeader>
+      <div className="rounded-[var(--radius-panel)] border border-border bg-card p-6">
+        <div className="mb-5 space-y-1 border-b border-border pb-4 text-left">
+          <h1 className="font-heading text-xl font-semibold text-foreground">
+            เข้าสู่ระบบ
+          </h1>
+          <p className="text-xs text-muted-foreground">
+            ลงชื่อเข้าใช้งานบัญชีเจ้าหน้าที่
+          </p>
+        </div>
 
-        <CardContent>
-          <form
-            onSubmit={handleSubmit(onSubmit)}
-            className="grid gap-4"
-            noValidate
-          >
-            {serverError && (
-              <StatusToast
-                tone="error"
-                message={serverError}
-                onClose={() => setServerError("")}
-              />
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="grid gap-4"
+          noValidate
+        >
+          {serverError && (
+            <StatusToast
+              tone="error"
+              message={serverError}
+              onClose={() => setServerError("")}
+            />
+          )}
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="login-username">ชื่อผู้ใช้</Label>
+            <Input
+              id="login-username"
+              type="text"
+              placeholder="ระบุชื่อผู้ใช้"
+              autoComplete="username"
+              autoFocus
+              aria-invalid={Boolean(errors.username)}
+              aria-describedby={
+                errors.username?.message ? "login-username-error" : undefined
+              }
+              {...register("username")}
+            />
+            {errors.username?.message && (
+              <p
+                id="login-username-error"
+                role="alert"
+                className="text-xs text-destructive"
+              >
+                {errors.username.message}
+              </p>
             )}
+          </div>
 
-            <div className="grid gap-2">
-              <Label htmlFor="login-username">ชื่อผู้ใช้</Label>
-              <Input
-                id="login-username"
-                type="text"
-                placeholder="ระบุชื่อผู้ใช้"
-                autoComplete="username"
-                autoFocus
-                aria-invalid={Boolean(errors.username)}
-                {...register("username")}
-              />
-              {errors.username?.message && (
-                <p className="text-xs text-destructive">
-                  {errors.username.message}
-                </p>
-              )}
-            </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="login-password">รหัสผ่าน</Label>
+            <PasswordInput
+              id="login-password"
+              placeholder="••••••••"
+              autoComplete="current-password"
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={
+                errors.password?.message ? "login-password-error" : undefined
+              }
+              {...register("password")}
+            />
+            {errors.password?.message && (
+              <p
+                id="login-password-error"
+                role="alert"
+                className="text-xs text-destructive"
+              >
+                {errors.password.message}
+              </p>
+            )}
+          </div>
 
-            <div className="grid gap-2">
-              <Label htmlFor="login-password">รหัสผ่าน</Label>
-              <PasswordInput
-                id="login-password"
-                placeholder="••••••••"
-                autoComplete="current-password"
-                aria-invalid={Boolean(errors.password)}
-                {...register("password")}
-              />
-              {errors.password?.message && (
-                <p className="text-xs text-destructive">
-                  {errors.password.message}
-                </p>
-              )}
-            </div>
+          <LoadingButton
+            variant="default"
+            size="default"
+            type="submit"
+            isLoading={loginMutation.isPending}
+            className="mt-1 w-full"
+          >
+            <span>เข้าสู่ระบบ</span>
+          </LoadingButton>
+        </form>
+      </div>
 
-            <LoadingButton
-              variant="default"
-              size="default"
-              type="submit"
-              isLoading={loginMutation.isPending}
-              className="w-full"
-            >
-              <span>เข้าสู่ระบบ</span>
-            </LoadingButton>
-          </form>
-        </CardContent>
-      </Card>
-
-      <p className="px-6 text-center text-xs text-muted-foreground">
+      <p className="text-left text-xs text-muted-foreground">
         สำหรับเจ้าหน้าที่ฝ่ายเทคโนโลยีสารสนเทศที่ได้รับอนุญาตเท่านั้น
       </p>
     </div>

@@ -3,18 +3,11 @@ import Link from "next/link";
 import type { RequestRecord } from "@/types/domain";
 import { formatThaiDateTime } from "@/lib/date";
 import { ScopeBadgesList } from "@/components/scope-badges";
-import { Badge } from "@repo/ui/components/badge";
+import { EmptyState } from "@/components/empty-state";
+import { StatusBadge } from "@/components/status-badge";
 import { buttonVariants } from "@repo/ui/components/button";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import { cn } from "@repo/ui/lib/utils";
-import { AlertTriangle, CheckCircle2, Inbox } from "lucide-react";
+import { CheckCircle2, Inbox } from "lucide-react";
 
 interface RecentRequestsTableProps {
   records: RequestRecord[];
@@ -50,11 +43,11 @@ export function RecentRequestsTable({
   return (
     <section
       aria-label="คิวคำขอที่ต้องดำเนินการ"
-      className="overflow-hidden rounded-xl border border-border bg-card"
+      className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-6 py-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
         <div className="space-y-0.5">
-          <h2 className="text-base font-semibold text-foreground">
+          <h2 className="font-heading text-base font-semibold text-foreground">
             คิวคำขอที่ต้องดำเนินการ
           </h2>
           {pendingCount > records.length && records.length > 0 && (
@@ -67,35 +60,31 @@ export function RecentRequestsTable({
         </div>
         <Link
           href="/requests"
-          className="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
+          className="inline-flex min-h-9 items-center text-xs font-medium text-primary hover:underline"
         >
           ดูทั้งหมด {pendingCount.toLocaleString("th-TH")} รายการ
         </Link>
       </div>
 
       {records.length === 0 ? (
-        <div className="px-6 py-10">
-          <Empty className="py-6">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                {totalCount > 0 ? <CheckCircle2 /> : <Inbox />}
-              </EmptyMedia>
-              <EmptyTitle>
-                {totalCount > 0 ? "ไม่มีคำขอค้างในคิว" : "ยังไม่มีคำขอในระบบ"}
-              </EmptyTitle>
-              <EmptyDescription>
-                {totalCount > 0
-                  ? "ดำเนินการคำขอที่ค้างอยู่ครบแล้ว สามารถดูย้อนหลังได้ที่ประวัติคำขอ"
-                  : "สั่งซิงก์ข้อมูลเพื่อดึงคำขอใหม่เข้าระบบ"}
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent className="flex-row flex-wrap justify-center gap-2">
+        <EmptyState
+          icon={totalCount > 0 ? <CheckCircle2 /> : <Inbox />}
+          title={
+            totalCount > 0 ? "ไม่มีคำขอค้างในคิว" : "ยังไม่มีคำขอในระบบ"
+          }
+          description={
+            totalCount > 0
+              ? "ดำเนินการคำขอที่ค้างอยู่ครบแล้ว สามารถดูย้อนหลังได้ที่ประวัติคำขอ"
+              : "สั่งซิงก์ข้อมูลเพื่อดึงคำขอใหม่เข้าระบบ"
+          }
+          action={
+            <>
               {totalCount > 0 && (
                 <Link
                   href="/history"
                   className={cn(
-                    buttonVariants({ variant: "outline" }),
-                    "min-h-10",
+                    buttonVariants({ variant: "outline", size: "sm" }),
+                    "min-h-9",
                   )}
                 >
                   ดูประวัติคำขอ
@@ -107,16 +96,17 @@ export function RecentRequestsTable({
                   className={cn(
                     buttonVariants({
                       variant: totalCount > 0 ? "ghost" : "outline",
+                      size: "sm",
                     }),
-                    "min-h-10",
+                    "min-h-9",
                   )}
                 >
                   ไปหน้าซิงก์ข้อมูล
                 </Link>
               )}
-            </EmptyContent>
-          </Empty>
-        </div>
+            </>
+          }
+        />
       ) : (
         <>
           {/* Mobile stacked cards */}
@@ -159,25 +149,20 @@ export function RecentRequestsTable({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <ScopeBadgesList record={record} />
                     {unassigned && (
-                      <Badge
-                        variant="outline"
-                        className="border-amber-500/40 bg-amber-500/10 text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
-                      >
-                        ยังไม่มอบหมาย
-                      </Badge>
+                      <StatusBadge
+                        tone="pending"
+                        size="xs"
+                        label="ยังไม่มอบหมาย"
+                      />
                     )}
                     {warning && (
-                      <Badge
-                        variant="outline"
-                        title={record.proxy_parse_warning}
-                        className="border-destructive/40 bg-destructive/10 text-destructive"
-                      >
-                        <AlertTriangle
-                          data-icon="inline-start"
-                          className="size-3"
+                      <span title={record.proxy_parse_warning}>
+                        <StatusBadge
+                          tone="rejected"
+                          size="xs"
+                          label="ตรวจข้อมูล"
                         />
-                        ตรวจข้อมูล
-                      </Badge>
+                      </span>
                     )}
                   </div>
 
@@ -199,22 +184,22 @@ export function RecentRequestsTable({
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full border-collapse text-left text-sm">
               <thead>
-                <tr className="border-b border-border text-xs font-medium text-muted-foreground">
-                  <th scope="col" className="px-6 py-3 whitespace-nowrap">
+                <tr className="border-b border-border bg-muted/60 text-xs font-medium text-muted-foreground">
+                  <th scope="col" className="px-5 py-2.5 whitespace-nowrap">
                     เลขที่คำขอ
                   </th>
-                  <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  <th scope="col" className="px-4 py-2.5 whitespace-nowrap">
                     ผู้ขอ / โรงพยาบาล
                   </th>
-                  <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  <th scope="col" className="px-4 py-2.5 whitespace-nowrap">
                     สิทธิ์ที่ขอ
                   </th>
-                  <th scope="col" className="px-4 py-3 whitespace-nowrap">
+                  <th scope="col" className="px-4 py-2.5 whitespace-nowrap">
                     วันที่รับเรื่อง
                   </th>
                   <th
                     scope="col"
-                    className="px-6 py-3 text-right whitespace-nowrap"
+                    className="px-5 py-2.5 text-right whitespace-nowrap"
                   >
                     <span className="sr-only">ดำเนินการ</span>
                   </th>
@@ -237,10 +222,10 @@ export function RecentRequestsTable({
                       key={refNo || String(idx)}
                       className="transition-colors hover:bg-muted/40"
                     >
-                      <td className="px-6 py-3.5 align-middle whitespace-nowrap">
+                      <td className="px-5 py-3 align-middle whitespace-nowrap">
                         <Link
                           href={`/requests/${targetKey}`}
-                          className="text-xs font-medium text-foreground tabular-nums hover:text-primary hover:underline"
+                          className="font-mono text-xs font-medium text-foreground tabular-nums hover:text-primary hover:underline"
                         >
                           {refNo}
                         </Link>
@@ -257,25 +242,20 @@ export function RecentRequestsTable({
                         <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
                           <span className="truncate">{hospitalLabel}</span>
                           {unassigned && (
-                            <Badge
-                              variant="outline"
-                              className="h-4 border-amber-500/40 bg-amber-500/10 px-1.5 text-[10px] text-amber-800 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300"
-                            >
-                              ยังไม่มอบหมาย
-                            </Badge>
+                            <StatusBadge
+                              tone="pending"
+                              size="xs"
+                              label="ยังไม่มอบหมาย"
+                            />
                           )}
                           {warning && (
-                            <Badge
-                              variant="outline"
-                              title={record.proxy_parse_warning}
-                              className="h-4 border-destructive/40 bg-destructive/10 px-1.5 text-[10px] text-destructive"
-                            >
-                              <AlertTriangle
-                                data-icon="inline-start"
-                                className="size-2.5"
+                            <span title={record.proxy_parse_warning}>
+                              <StatusBadge
+                                tone="rejected"
+                                size="xs"
+                                label="ตรวจข้อมูล"
                               />
-                              ตรวจข้อมูล
-                            </Badge>
+                            </span>
                           )}
                         </div>
                       </td>

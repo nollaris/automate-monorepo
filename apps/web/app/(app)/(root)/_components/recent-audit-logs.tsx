@@ -10,12 +10,12 @@ import { getDashboardRecentLogs } from "../_lib/dashboard-service";
 function getLogStatusDot(status: string): string {
   switch (status.toLowerCase()) {
     case "success":
-      return "bg-emerald-500";
+      return "bg-status-done";
     case "failed":
     case "error":
-      return "bg-destructive";
+      return "bg-status-rejected";
     default:
-      return "bg-amber-500";
+      return "bg-status-pending";
   }
 }
 
@@ -35,10 +35,10 @@ export async function RecentAuditLogs() {
   return (
     <section
       aria-label="กิจกรรมล่าสุด"
-      className="rounded-xl border border-border bg-card px-6 py-5"
+      className="rounded-[var(--radius-panel)] border border-border bg-card px-5 py-4"
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="font-heading text-base font-semibold text-foreground">
           กิจกรรมล่าสุด
         </h2>
         <Link
@@ -52,7 +52,7 @@ export async function RecentAuditLogs() {
 
       <div className="mt-3">
         {error ? (
-          <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-destructive">
+          <div className="flex items-center gap-2 rounded-[var(--radius-panel)] border border-status-rejected-border bg-status-rejected-soft px-3 py-2.5 text-xs text-status-rejected">
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
             <span>ไม่สามารถโหลดบันทึกการใช้งานได้</span>
           </div>
@@ -73,12 +73,11 @@ export async function RecentAuditLogs() {
                     aria-hidden="true"
                   />
                   <div className="min-w-0 flex-1 space-y-0.5">
-                    <p className="truncate font-medium text-foreground">
-                      {getAuditActionLabel(log.action)}
+                    <p className="flex flex-wrap items-baseline gap-x-2 truncate font-medium text-foreground">
+                      <span>{getAuditActionLabel(log.action)}</span>
                       {log.target_id ? (
-                        <span className="font-normal text-muted-foreground">
-                          {" "}
-                          · {log.target_id}
+                        <span className="font-mono text-[11px] font-normal text-muted-foreground">
+                          {log.target_id}
                         </span>
                       ) : null}
                     </p>

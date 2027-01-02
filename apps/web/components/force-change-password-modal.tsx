@@ -26,7 +26,10 @@ export function ForceChangePasswordModal({
         if (!open) return;
       }}
     >
-      <DialogContent showCloseButton={false} className="sm:max-w-md">
+      <DialogContent
+        showCloseButton={false}
+        className="rounded-[var(--radius-overlay)] sm:max-w-md"
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <KeyRound className="size-4 text-muted-foreground" />

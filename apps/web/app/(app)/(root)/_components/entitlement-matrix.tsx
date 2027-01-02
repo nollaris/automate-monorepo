@@ -18,11 +18,11 @@ interface EntitlementMatrixProps {
 }
 
 const SCOPE_BAR_CLASS: Record<EntitlementScopeKey, string> = {
-  ad: "bg-blue-600 dark:bg-blue-400",
-  email: "bg-violet-600 dark:bg-violet-400",
-  internet: "bg-emerald-600 dark:bg-emerald-400",
-  webapp: "bg-amber-500 dark:bg-amber-400",
-  vpn: "bg-rose-600 dark:bg-rose-400",
+  ad: "bg-status-active",
+  email: "bg-chart-2",
+  internet: "bg-status-done",
+  webapp: "bg-status-pending",
+  vpn: "bg-status-rejected",
 };
 
 export function EntitlementMatrix({
@@ -92,16 +92,16 @@ export function EntitlementMatrix({
   return (
     <section
       aria-label="สัดส่วนสิทธิ์ที่ขอ"
-      className="rounded-xl border border-border bg-card px-6 py-5"
+      className="rounded-[var(--radius-panel)] border border-border bg-card px-5 py-4"
     >
       <div className="space-y-0.5">
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="font-heading text-base font-semibold text-foreground">
           {usingPending ? "สิทธิ์ในคิวรอดำเนินการ" : "สัดส่วนสิทธิ์ที่ขอ"}
         </h2>
         <p className="text-[11px] text-muted-foreground">
           {usingPending
-            ? `จากคำขอ Username ค้าง ${pendingDisplayTotal.toLocaleString("th-TH")} รายการ · คลิกเพื่อกรองคิว`
-            : `จากคำขอทั้งหมด ${total.toLocaleString("th-TH")} รายการ · คลิกเพื่อดูคิวค้าง`}
+            ? `จากคำขอ Username ค้าง ${pendingDisplayTotal.toLocaleString("th-TH")} รายการ (คลิกเพื่อกรองคิว)`
+            : `จากคำขอทั้งหมด ${total.toLocaleString("th-TH")} รายการ (คลิกเพื่อดูคิวค้าง)`}
         </p>
       </div>
 
@@ -134,7 +134,7 @@ export function EntitlementMatrix({
               </div>
               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                 <div
-                  className={cn("h-full rounded-full transition-all", barClass)}
+                  className={cn("h-full rounded-full", barClass)}
                   style={{ width: `${Math.min(pct, 100)}%` }}
                 />
               </div>
