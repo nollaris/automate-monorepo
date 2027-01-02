@@ -71,13 +71,13 @@ export function HospitalPatternTester({
           <div
             className={
               nameResult.matched
-                ? "flex items-start gap-1.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-800 dark:text-emerald-200"
-                : "flex items-start gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground"
+                ? "flex items-start gap-1.5 rounded-[var(--radius-panel)] border border-status-done-border bg-status-done-soft px-2.5 py-1.5 text-xs text-status-done"
+                : "flex items-start gap-1.5 rounded-[var(--radius-panel)] border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground"
             }
           >
             {nameResult.matched ? (
               <>
-                <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   ตรงกับ <span className="font-medium">{matchTypeLabel}</span>:{" "}
                   <span className="font-medium">{nameResult.matchedBy}</span>
@@ -108,10 +108,10 @@ export function HospitalPatternTester({
           <div
             className={
               refResult.error
-                ? "flex items-start gap-1.5 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1.5 text-xs text-destructive"
+                ? "flex items-start gap-1.5 rounded-[var(--radius-panel)] border border-status-rejected-border bg-status-rejected-soft px-2.5 py-1.5 text-xs text-status-rejected"
                 : refResult.matched
-                  ? "flex items-start gap-1.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-800 dark:text-emerald-200"
-                  : "flex items-start gap-1.5 rounded-md border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground"
+                  ? "flex items-start gap-1.5 rounded-[var(--radius-panel)] border border-status-done-border bg-status-done-soft px-2.5 py-1.5 text-xs text-status-done"
+                  : "flex items-start gap-1.5 rounded-[var(--radius-panel)] border border-border bg-muted/40 px-2.5 py-1.5 text-xs text-muted-foreground"
             }
           >
             {refResult.error ? (
@@ -121,7 +121,7 @@ export function HospitalPatternTester({
               </>
             ) : refResult.matched ? (
               <>
-                <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="mt-0.5 size-3.5 shrink-0" />
                 <span>
                   ตรงกับกฎ{" "}
                   <span className="rounded px-1 py-0.5 text-[10px] font-medium bg-background/70">

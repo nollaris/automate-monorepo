@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { AccessDeniedCard } from "@/components/access-denied-card";
+import { PageHeader } from "@/components/page-header";
 import CreateUser from "../_components/create-user";
 import { CreateUserSkeleton } from "../_components/users-skeleton";
 import { getServerRequestFilters } from "../_lib/user-server-service";
@@ -24,15 +25,11 @@ export default async function CreateUserPage() {
   }
 
   return (
-    <div className="w-full space-y-4">
-      <header className="min-w-0">
-        <h1 className="text-lg font-semibold text-foreground">
-          เพิ่มผู้ใช้งานใหม่
-        </h1>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          สร้างบัญชีใหม่พร้อมกำหนดบทบาทและโรงพยาบาลที่รับผิดชอบ
-        </p>
-      </header>
+    <div className="w-full space-y-5">
+      <PageHeader
+        title="เพิ่มผู้ใช้งานใหม่"
+        description="สร้างบัญชีใหม่พร้อมกำหนดบทบาทและโรงพยาบาลที่รับผิดชอบ"
+      />
 
       <Suspense fallback={<CreateUserSkeleton showHeader={false} />}>
         <CreateUserLoader />

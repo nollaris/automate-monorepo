@@ -18,29 +18,18 @@ import { userKeys } from "@/lib/query-keys";
 import type { User } from "@/types/domain";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTablePagination } from "@/components/data-table-pagination";
+import { DataTableShell } from "@/components/data-table-shell";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { SearchInput } from "@/components/search-input";
+import { SummaryStrip } from "@/components/summary-strip";
 import { Button } from "@repo/ui/components/button";
 import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  DataTable,
   DataTableToolbar,
   DataTableViewOptions,
   type ColumnFiltersState,
   type PaginationState,
 } from "@repo/ui/components/data-table";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import {
   Select,
   SelectContent,
@@ -51,14 +40,7 @@ import {
 import { StatusToast } from "@/components/status-toast";
 import { getUserColumns, USER_COLUMN_LABELS } from "./columns";
 import { ResetPasswordModal } from "./reset-password-modal";
-import {
-  Search,
-  ShieldAlert,
-  UserCheck,
-  UserPlus,
-  Users,
-  UserX,
-} from "lucide-react";
+import { Search, UserPlus, Users } from "lucide-react";
 
 type RoleFilter = "all" | "admin" | "operator" | "audit";
 type StatusFilter = "all" | "active" | "disabled";
@@ -286,26 +268,29 @@ export default function UsersPage({
 
   return (
     <div className="w-full space-y-4">
-      {(showHeader || showActions) && (
-        <div
-          className={
-            showHeader
-              ? "flex items-start justify-between gap-3"
-              : "flex justify-end"
+      {showHeader ? (
+        <PageHeader
+          title="จัดการผู้ใช้งาน"
+          description="จัดการสิทธิ์ผู้ใช้งานระดับเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ และผู้ดูแลระบบ"
+          actions={
+            showActions ? (
+              <Button
+                size="sm"
+                nativeButton={false}
+                render={
+                  <Link href="/users/new" onClick={flushAndSaveReturnUrl} />
+                }
+                className="shrink-0"
+              >
+                <UserPlus data-icon="inline-start" />
+                <span>เพิ่มผู้ใช้งาน</span>
+              </Button>
+            ) : undefined
           }
-        >
-          {showHeader && (
-            <div className="min-w-0">
-              <h1 className="text-lg font-semibold text-foreground">
-                จัดการผู้ใช้งาน
-              </h1>
-              <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-                จัดการสิทธิ์ผู้ใช้งานระดับเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ
-                และผู้ดูแลระบบ
-              </p>
-            </div>
-          )}
-          {showActions && (
+        />
+      ) : (
+        showActions && (
+          <div className="flex justify-end">
             <Button
               size="sm"
               nativeButton={false}
@@ -315,64 +300,34 @@ export default function UsersPage({
               <UserPlus data-icon="inline-start" />
               <span>เพิ่มผู้ใช้งาน</span>
             </Button>
-          )}
-        </div>
+          </div>
+        )
       )}
 
       {!loading && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription className="text-xs">
-                บัญชีทั้งหมด
-              </CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums">
-                {stats.total}
-              </CardTitle>
-              <CardAction>
-                <Users className="size-4 text-muted-foreground" />
-              </CardAction>
-            </CardHeader>
-          </Card>
-
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription className="text-xs">ใช้งานอยู่</CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums">
-                {stats.active}
-              </CardTitle>
-              <CardAction>
-                <UserCheck className="size-4 text-muted-foreground" />
-              </CardAction>
-            </CardHeader>
-          </Card>
-
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription className="text-xs">ปิดใช้งาน</CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums">
-                {stats.disabled}
-              </CardTitle>
-              <CardAction>
-                <UserX className="size-4 text-muted-foreground" />
-              </CardAction>
-            </CardHeader>
-          </Card>
-
-          <Card size="sm">
-            <CardHeader>
-              <CardDescription className="text-xs">
-                ต้องเปลี่ยนรหัสผ่าน
-              </CardDescription>
-              <CardTitle className="text-2xl font-semibold tabular-nums">
-                {stats.mustChangePassword}
-              </CardTitle>
-              <CardAction>
-                <ShieldAlert className="size-4 text-muted-foreground" />
-              </CardAction>
-            </CardHeader>
-          </Card>
-        </div>
+        <SummaryStrip
+          items={[
+            { key: "total", label: "บัญชีทั้งหมด", value: stats.total },
+            {
+              key: "active",
+              label: "ใช้งานอยู่",
+              value: stats.active,
+              tone: "done",
+            },
+            {
+              key: "disabled",
+              label: "ปิดใช้งาน",
+              value: stats.disabled,
+              tone: "neutral",
+            },
+            {
+              key: "must-change",
+              label: "ต้องเปลี่ยนรหัสผ่าน",
+              value: stats.mustChangePassword,
+              tone: stats.mustChangePassword > 0 ? "pending" : "neutral",
+            },
+          ]}
+        />
       )}
 
       {(usersQuery.isError || actionError) && (
@@ -396,7 +351,7 @@ export default function UsersPage({
           }
         }}
       >
-        <DataTable
+        <DataTableShell
           columns={columns}
           data={users}
           isLoading={loading}
@@ -464,50 +419,41 @@ export default function UsersPage({
           )}
           emptyState={
             users.length === 0 ? (
-              <Empty className="py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <Users />
-                  </EmptyMedia>
-                  <EmptyTitle>ยังไม่มีบัญชีผู้ใช้งาน</EmptyTitle>
-                  <EmptyDescription>
-                    สร้างบัญชีเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ หรือผู้ดูแลระบบ
-                    เพื่อกำหนดสิทธิ์เข้าใช้งาน
-                  </EmptyDescription>
-                </EmptyHeader>
-                <Button
-                  size="sm"
-                  nativeButton={false}
-                  render={
-                    <Link href="/users/new" onClick={flushAndSaveReturnUrl} />
-                  }
-                >
-                  <UserPlus data-icon="inline-start" />
-                  <span>เพิ่มผู้ใช้งาน</span>
-                </Button>
-              </Empty>
-            ) : (
-              <Empty className="py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <Search />
-                  </EmptyMedia>
-                  <EmptyTitle>ไม่พบบัญชีที่ตรงเงื่อนไข</EmptyTitle>
-                  <EmptyDescription>
-                    ลองปรับคำค้นหาหรือตัวกรองสถานะเพื่อดูรายการผู้ใช้งาน
-                  </EmptyDescription>
-                </EmptyHeader>
-                {hasActiveFilters && (
+              <EmptyState
+                icon={<Users />}
+                title="ยังไม่มีบัญชีผู้ใช้งาน"
+                description="สร้างบัญชีเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ หรือผู้ดูแลระบบ เพื่อกำหนดสิทธิ์เข้าใช้งาน"
+                action={
                   <Button
-                    type="button"
-                    variant="outline"
                     size="sm"
-                    onClick={clearFilters}
+                    nativeButton={false}
+                    render={
+                      <Link href="/users/new" onClick={flushAndSaveReturnUrl} />
+                    }
                   >
-                    ล้างตัวกรอง
+                    <UserPlus data-icon="inline-start" />
+                    <span>เพิ่มผู้ใช้งาน</span>
                   </Button>
-                )}
-              </Empty>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<Search />}
+                title="ไม่พบบัญชีที่ตรงเงื่อนไข"
+                description="ลองปรับคำค้นหาหรือตัวกรองสถานะเพื่อดูรายการผู้ใช้งาน"
+                action={
+                  hasActiveFilters ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={clearFilters}
+                    >
+                      ล้างตัวกรอง
+                    </Button>
+                  ) : undefined
+                }
+              />
             )
           }
           footer={(table) =>

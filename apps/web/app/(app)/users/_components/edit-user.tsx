@@ -17,22 +17,9 @@ import type { User } from "@/types/domain";
 import { requestKeys, userKeys } from "@/lib/query-keys";
 import { getListReturnUrl } from "@/lib/list-return-url";
 import { updateUserSchema, type UpdateUserFormValues } from "../_lib/user";
+import { AccessDeniedCard } from "@/components/access-denied-card";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import {
@@ -46,7 +33,7 @@ import { EditUserSkeleton } from "./users-skeleton";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
-import { ShieldAlert, UserCog } from "lucide-react";
+import { UserCog } from "lucide-react";
 
 type UserRole = UpdateUserFormValues["role"];
 
@@ -154,21 +141,7 @@ export default function EditUserPage({
 
   if (currentUser && !isAdmin) {
     return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardContent>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                การจัดการบัญชีผู้ใช้งานจำกัดเฉพาะผู้ดูแลระบบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardContent>
-      </Card>
+      <AccessDeniedCard description="การจัดการบัญชีผู้ใช้งานจำกัดเฉพาะผู้ดูแลระบบเท่านั้น" />
     );
   }
 
@@ -188,25 +161,25 @@ export default function EditUserPage({
       )}
 
       {targetUser && (
-        <Card>
-          <CardHeader className="border-b">
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+        <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+          <div className="space-y-0.5 border-b border-border px-6 py-4">
+            <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
               <UserCog className="size-4 text-muted-foreground" />
               <span>แก้ไขข้อมูลผู้ใช้งาน</span>
               <Badge variant="secondary" className="font-mono">
                 {targetUser.username}
               </Badge>
-            </CardTitle>
-            <CardDescription className="text-xs">
+            </h2>
+            <p className="text-xs text-muted-foreground">
               อัปเดตบทบาท สถานะ และโรงพยาบาลที่รับผิดชอบสำหรับ{" "}
               <span className="font-mono font-medium text-foreground">
                 {targetUser.username}
               </span>{" "}
               การเปลี่ยนโรงพยาบาลที่รับผิดชอบจะปรับการมอบหมายคำขอให้อัตโนมัติ
-            </CardDescription>
-          </CardHeader>
+            </p>
+          </div>
 
-          <CardContent className="pt-5">
+          <div className="p-6">
             <form
               onSubmit={handleSubmit(onSubmit)}
               className="space-y-4"
@@ -361,8 +334,8 @@ export default function EditUserPage({
                 </Button>
               </div>
             </form>
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
     </div>
   );

@@ -89,8 +89,8 @@ function PatternListCell({
               <span
                 className={
                   ruleType === "regex"
-                    ? "rounded bg-amber-500/15 px-1 font-sans text-[10px] font-medium text-amber-700 dark:text-amber-300"
-                    : "rounded bg-blue-500/15 px-1 font-sans text-[10px] font-medium text-blue-700 dark:text-blue-300"
+                    ? "rounded border border-status-pending-border bg-status-pending-soft px-1 font-sans text-[10px] font-medium text-status-pending"
+                    : "rounded border border-status-active-border bg-status-active-soft px-1 font-sans text-[10px] font-medium text-status-active"
                 }
               >
                 {ruleType === "regex" ? "Regex" : "Prefix"}

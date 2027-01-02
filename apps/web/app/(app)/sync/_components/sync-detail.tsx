@@ -2,31 +2,17 @@ import React from "react";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { Alert, AlertDescription, AlertTitle } from "@repo/ui/components/alert";
 import { badgeVariants } from "@repo/ui/components/badge";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
+import { AccessDeniedCard } from "@/components/access-denied-card";
 import { CopyButton } from "@/components/copy-button";
+import { StatusBadge } from "@/components/status-badge";
 import { BreadcrumbLabel } from "@/providers/breadcrumb-provider";
-import { AlertTriangle, ShieldAlert, Terminal } from "lucide-react";
+import { AlertTriangle, Terminal } from "lucide-react";
 import { getServerSyncHistoryItem } from "../_lib/sync-server-service";
 import { sanitizeSyncLogLine } from "../_lib/sanitize-log";
 import { getSyncScopeLabel } from "@/lib/display-labels";
 import {
   formatSyncTimestamp,
   getStatusLabel,
-  getStatusVariant,
   getSuccessFailureCounts,
   getSyncSourceLabel,
 } from "../_lib/sync-status";
@@ -51,21 +37,7 @@ export async function SyncDetail({ id }: { id: string }) {
     return (
       <>
         <BreadcrumbLabel label="ไม่มีสิทธิ์เข้าถึง" isError />
-        <Card className="mx-auto my-12 max-w-md">
-          <CardContent>
-            <Empty className="py-8">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <ShieldAlert />
-                </EmptyMedia>
-                <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-                <EmptyDescription>
-                  รายละเอียดการซิงก์ข้อมูลเปิดให้ดูได้เฉพาะผู้ดูแลระบบเท่านั้น
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          </CardContent>
-        </Card>
+        <AccessDeniedCard description="รายละเอียดการซิงก์ข้อมูลเปิดให้ดูได้เฉพาะผู้ดูแลระบบเท่านั้น" />
       </>
     );
   }
@@ -99,32 +71,27 @@ export async function SyncDetail({ id }: { id: string }) {
   return (
     <div className="w-full space-y-4">
       <BreadcrumbLabel label={`งานซิงก์ #${item.id.slice(0, 8)}`} />
-      <Card>
-        <CardHeader className="border-b">
+      <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="space-y-1 border-b border-border px-6 py-4">
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="font-mono text-sm font-semibold">
-              งานซิงก์ #{item.id.slice(0, 8)}
-            </CardTitle>
+            <h2 className="font-heading text-sm font-semibold text-foreground">
+              งานซิงก์ <span className="font-mono">#{item.id.slice(0, 8)}</span>
+            </h2>
             <span
               data-slot="badge"
               className={badgeVariants({ variant: "outline" })}
             >
               {getSyncScopeLabel(item.scope)}
             </span>
-            <span
-              data-slot="badge"
-              className={badgeVariants({
-                variant: getStatusVariant(item.status),
-              })}
-            >
-              {getStatusLabel(item.status)}
-            </span>
+            <StatusBadge
+              status={item.status}
+              size="xs"
+              label={getStatusLabel(item.status)}
+            />
           </div>
-          <CardDescription className="font-mono text-xs">
-            {item.id}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2 md:grid-cols-4">
+          <p className="font-mono text-xs text-muted-foreground">{item.id}</p>
+        </div>
+        <div className="grid grid-cols-1 gap-4 p-6 text-xs sm:grid-cols-2 md:grid-cols-4">
           <div className="space-y-1">
             <span className="block text-xs text-muted-foreground">
               เวลาเริ่ม
@@ -187,28 +154,26 @@ export async function SyncDetail({ id }: { id: string }) {
             </span>
             <span className="text-foreground">{item.message || "-"}</span>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+      <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="flex items-center justify-between gap-2 border-b border-border px-6 py-4">
+          <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
             <Terminal className="size-4 text-muted-foreground" />
             <span>บันทึกการทำงาน</span>
-          </CardTitle>
+          </h2>
           {sanitizedLogs.length > 0 && (
-            <CardAction>
-              <CopyButton
-                text={sanitizedLogs.join("\n")}
-                label="คัดลอกบันทึก"
-                variant="ghost"
-                size="xs"
-              />
-            </CardAction>
+            <CopyButton
+              text={sanitizedLogs.join("\n")}
+              label="คัดลอกบันทึก"
+              variant="ghost"
+              size="xs"
+            />
           )}
-        </CardHeader>
-        <CardContent>
-          <div className="max-h-96 space-y-0.5 overflow-y-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
+        </div>
+        <div className="p-6">
+          <div className="max-h-96 space-y-0.5 overflow-y-auto rounded-[var(--radius-panel)] border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs leading-relaxed text-zinc-100">
             {sanitizedLogs.length > 0 ? (
               sanitizedLogs.map((line, i) => (
                 <div
@@ -229,8 +194,8 @@ export async function SyncDetail({ id }: { id: string }) {
               </div>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

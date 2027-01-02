@@ -10,25 +10,15 @@ import {
   type SyncPatternItem,
 } from "@/lib/api/sync-patterns";
 import { syncPatternKeys } from "@/lib/query-keys";
+import { AccessDeniedCard } from "@/components/access-denied-card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTablePagination } from "@/components/data-table-pagination";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { SearchInput } from "@/components/search-input";
+import { SummaryStrip } from "@/components/summary-strip";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import {
   Select,
   SelectContent,
@@ -49,12 +39,9 @@ import { StatusToast } from "@/components/status-toast";
 import { formatThaiDateTime } from "@/lib/date";
 import {
   ArrowLeft,
-  CheckCircle2,
   Pencil,
   Plus,
   Search,
-  ShieldAlert,
-  Tags,
   Trash2,
   X,
 } from "lucide-react";
@@ -208,21 +195,7 @@ export default function SyncPatternsManagement({
 
   if (!isAdmin) {
     return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardHeader>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                หน้านี้เปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardHeader>
-      </Card>
+      <AccessDeniedCard description="หน้านี้เปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น" />
     );
   }
 
@@ -237,89 +210,75 @@ export default function SyncPatternsManagement({
 
   return (
     <div className="w-full min-w-0 space-y-4">
-      <div
-        className={
-          showHeader
-            ? "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-            : "flex flex-wrap items-center justify-end gap-2"
-        }
-      >
-        {showHeader && (
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
+      {showHeader ? (
+        <PageHeader
+          title={
+            <span className="flex items-center gap-2">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-xs"
                 nativeButton={false}
-                render={<Link href="/sync" aria-label="กลับไปหน้าซิงก์ข้อมูล" />}
+                render={
+                  <Link href="/sync" aria-label="กลับไปหน้าซิงก์ข้อมูล" />
+                }
               >
                 <ArrowLeft className="size-4" />
               </Button>
-              <h1 className="text-lg font-semibold text-foreground">
-                รูปแบบการซิงก์ (Sync Patterns)
-              </h1>
-            </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              จัดการ pattern ที่ใช้คัดกรอง ดึงข้อมูล และจับคู่ในระบบซิงก์ (เก็บในฐานข้อมูลทั้งหมด ไม่มีค่า hardcode)
-            </p>
-          </div>
-        )}
+              <span>รูปแบบการซิงก์</span>
+            </span>
+          }
+          description="จัดการ pattern ที่ใช้คัดกรอง ดึงข้อมูล และจับคู่ในระบบซิงก์ (เก็บในฐานข้อมูลทั้งหมด ไม่มีค่า hardcode)"
+          actions={
+            <Button
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                setEditing(null);
+                setDialogOpen(true);
+              }}
+            >
+              <Plus data-icon="inline-start" />
+              <span>เพิ่ม Pattern</span>
+            </Button>
+          }
+        />
+      ) : (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button
+            size="sm"
+            className="shrink-0"
+            onClick={() => {
+              setEditing(null);
+              setDialogOpen(true);
+            }}
+          >
+            <Plus data-icon="inline-start" />
+            <span>เพิ่ม Pattern</span>
+          </Button>
+        </div>
+      )}
 
-        <Button
-          size="sm"
-          className="shrink-0"
-          onClick={() => {
-            setEditing(null);
-            setDialogOpen(true);
-          }}
-        >
-          <Plus data-icon="inline-start" />
-          <span>เพิ่ม Pattern</span>
-        </Button>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription className="text-xs">ทั้งหมด</CardDescription>
-            <CardTitle className="text-2xl font-semibold tabular-nums">
-              {stats.total.toLocaleString("th-TH")}
-            </CardTitle>
-            <CardAction>
-              <Tags className="size-4 text-muted-foreground" />
-            </CardAction>
-          </CardHeader>
-        </Card>
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription className="text-xs">เปิดใช้งาน</CardDescription>
-            <CardTitle className="text-2xl font-semibold tabular-nums">
-              {stats.active.toLocaleString("th-TH")}
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                / {stats.total}
-              </span>
-            </CardTitle>
-            <CardAction>
-              <CheckCircle2 className="size-4 text-muted-foreground" />
-            </CardAction>
-          </CardHeader>
-        </Card>
-        <Card size="sm">
-          <CardHeader>
-            <CardDescription className="text-xs">จำนวนประเภท</CardDescription>
-            <CardTitle className="text-2xl font-semibold tabular-nums">
-              {stats.typeCount.toLocaleString("th-TH")}
-              <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                / {PATTERN_TYPE_META.length}
-              </span>
-            </CardTitle>
-            <CardAction>
-              <Tags className="size-4 text-muted-foreground" />
-            </CardAction>
-          </CardHeader>
-        </Card>
-      </div>
+      <SummaryStrip
+        items={[
+          {
+            key: "total",
+            label: "ทั้งหมด",
+            value: stats.total.toLocaleString("th-TH"),
+          },
+          {
+            key: "active",
+            label: "เปิดใช้งาน",
+            value: `${stats.active.toLocaleString("th-TH")} / ${stats.total}`,
+            tone: "done",
+          },
+          {
+            key: "types",
+            label: "จำนวนประเภท",
+            value: `${stats.typeCount.toLocaleString("th-TH")} / ${PATTERN_TYPE_META.length}`,
+          },
+        ]}
+      />
 
       {errorMessage && <StatusToast tone="error" message={errorMessage} />}
 
@@ -402,9 +361,9 @@ export default function SyncPatternsManagement({
         )}
       </div>
 
-      <div className="overflow-x-auto rounded-md border border-border bg-card">
+      <div className="overflow-x-auto rounded-[var(--radius-panel)] border border-border bg-card">
         <Table>
-          <TableHeader>
+          <TableHeader className="bg-muted/60">
             <TableRow>
               <TableHead className="w-16">ลำดับ</TableHead>
               <TableHead>ประเภท</TableHead>
@@ -428,18 +387,12 @@ export default function SyncPatternsManagement({
               </TableRow>
             ) : filtered.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="py-10">
-                  <Empty>
-                    <EmptyHeader>
-                      <EmptyMedia variant="icon">
-                        <Search />
-                      </EmptyMedia>
-                      <EmptyTitle>ไม่พบรายการ Pattern</EmptyTitle>
-                      <EmptyDescription>
-                        ลองปรับคำค้นหาหรือตัวกรอง หรือเพิ่ม Pattern ใหม่
-                      </EmptyDescription>
-                    </EmptyHeader>
-                  </Empty>
+                <TableCell colSpan={8} className="py-4">
+                  <EmptyState
+                    icon={<Search />}
+                    title="ไม่พบรายการ Pattern"
+                    description="ลองปรับคำค้นหาหรือตัวกรอง หรือเพิ่ม Pattern ใหม่"
+                  />
                 </TableCell>
               </TableRow>
             ) : (
@@ -456,7 +409,7 @@ export default function SyncPatternsManagement({
                       <span className="font-mono text-[10px] text-muted-foreground">
                         {item.pattern_type}
                         {isRequiredPatternType(item.pattern_type) && (
-                          <span className="ml-1 text-amber-600 dark:text-amber-400">
+                          <span className="ml-1 text-status-pending">
                             (จำเป็น)
                           </span>
                         )}

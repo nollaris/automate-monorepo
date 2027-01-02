@@ -1,4 +1,3 @@
-import { Card, CardHeader } from "@repo/ui/components/card";
 import { Skeleton } from "@repo/ui/components/skeleton";
 
 export function SyncPatternsSkeleton() {
@@ -12,14 +11,12 @@ export function SyncPatternsSkeleton() {
         <Skeleton className="h-8 w-28" />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="flex items-stretch divide-x divide-border overflow-hidden border-y border-border bg-card">
         {Array.from({ length: 3 }).map((_, i) => (
-          <Card key={i} size="sm">
-            <CardHeader>
-              <Skeleton className="h-3.5 w-20" />
-              <Skeleton className="mt-1 h-7 w-16" />
-            </CardHeader>
-          </Card>
+          <div key={i} className="flex-1 space-y-2 px-4 py-3">
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="h-6 w-16" />
+          </div>
         ))}
       </div>
 
@@ -29,7 +26,7 @@ export function SyncPatternsSkeleton() {
         <Skeleton className="h-8 w-36" />
       </div>
 
-      <div className="overflow-hidden rounded-md border border-border bg-card p-4 space-y-3">
+      <div className="space-y-3 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card p-4">
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}

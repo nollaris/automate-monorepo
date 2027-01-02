@@ -13,21 +13,10 @@ import {
 } from "@/lib/api/hospitals";
 import { getListReturnUrl } from "@/lib/list-return-url";
 import { hospitalKeys, requestKeys } from "@/lib/query-keys";
+import { AccessDeniedCard } from "@/components/access-denied-card";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import {
@@ -41,7 +30,7 @@ import { Separator } from "@repo/ui/components/separator";
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
-import { Building2, Check, Circle, ShieldAlert } from "lucide-react";
+import { Building2, Check, Circle } from "lucide-react";
 import { GROUP_OPTIONS, getGroupLabel } from "../_lib/hospital-meta";
 import { validateRefPattern } from "../_lib/hospital-patterns";
 import { HospitalGroupBadge } from "./hospital-group-badge";
@@ -128,21 +117,7 @@ export default function CreateHospital({
 
   if (currentUser && !isAdmin) {
     return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardContent>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                หน้านี้เปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardContent>
-      </Card>
+      <AccessDeniedCard description="หน้านี้เปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น" />
     );
   }
 
@@ -160,14 +135,10 @@ export default function CreateHospital({
   return (
     <div className="w-full space-y-4">
       {showHeader && (
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-foreground">
-            เพิ่มไซต์โรงพยาบาล
-          </h1>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            กำหนดข้อมูลไซต์และรูปแบบจับคู่เอกสาร
-          </p>
-        </div>
+        <PageHeader
+          title="เพิ่มไซต์โรงพยาบาล"
+          description="กำหนดข้อมูลไซต์และรูปแบบจับคู่เอกสาร"
+        />
       )}
 
       <form
@@ -176,15 +147,15 @@ export default function CreateHospital({
         noValidate
       >
         <div className="lg:col-span-2">
-          <Card>
-            <CardHeader className="border-b">
-              <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+          <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+            <div className="border-b border-border px-6 py-4">
+              <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
                 <Building2 className="size-4 text-muted-foreground" />
                 <span>ข้อมูลพื้นฐาน</span>
-              </CardTitle>
-            </CardHeader>
+              </h2>
+            </div>
 
-            <CardContent className="space-y-5 pt-5">
+            <div className="space-y-5 p-6">
               {formError && (
                 <StatusToast
                   tone="error"
@@ -201,7 +172,7 @@ export default function CreateHospital({
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                     placeholder="PT2"
-                    className="font-mono uppercase"
+                    className="font-mono"
                     maxLength={32}
                     disabled={submitting}
                     required
@@ -317,24 +288,22 @@ export default function CreateHospital({
                   <span>เพิ่มโรงพยาบาล</span>
                 </Button>
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
 
         <div className="space-y-4 lg:sticky lg:top-20">
-          <Card size="sm">
-            <CardHeader className="border-b">
-              <div className="flex items-center justify-between gap-2">
-                <CardTitle className="text-sm font-semibold">
-                  ตัวอย่าง
-                </CardTitle>
-                <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                  {completedCount}/{checklist.length}
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-3 pt-4">
-              <div className="space-y-1.5 rounded-lg border bg-muted/30 p-3">
+          <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+            <div className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+              <h2 className="font-heading text-sm font-semibold text-foreground">
+                ตัวอย่าง
+              </h2>
+              <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                {completedCount}/{checklist.length}
+              </span>
+            </div>
+            <div className="space-y-3 p-5">
+              <div className="space-y-1.5 rounded-[var(--radius-panel)] border border-border bg-muted/30 p-3">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Badge variant="outline" className="font-mono font-semibold">
                     {code.trim().toUpperCase() || "CODE"}
@@ -363,7 +332,7 @@ export default function CreateHospital({
                     }
                   >
                     {item.done ? (
-                      <Check className="size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <Check className="size-3.5 shrink-0 text-status-done" />
                     ) : (
                       <Circle className="size-3 shrink-0 opacity-40" />
                     )}
@@ -371,16 +340,16 @@ export default function CreateHospital({
                   </li>
                 ))}
               </ul>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card size="sm">
-            <CardHeader className="border-b">
-              <CardTitle className="text-sm font-semibold">
+          <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+            <div className="border-b border-border px-5 py-3.5">
+              <h2 className="font-heading text-sm font-semibold text-foreground">
                 ทดสอบการจับคู่
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-4">
+              </h2>
+            </div>
+            <div className="p-5">
               <HospitalPatternTester
                 idPrefix="new-page-tester"
                 nameTh={nameTh}
@@ -388,8 +357,8 @@ export default function CreateHospital({
                 namePatterns={namePatterns}
                 refNoPatterns={refNoPatterns}
               />
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
       </form>
     </div>

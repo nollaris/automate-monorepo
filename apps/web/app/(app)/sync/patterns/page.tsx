@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { AccessDeniedCard } from "@/components/access-denied-card";
+import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@repo/ui/components/button";
 import { ArrowLeft } from "lucide-react";
 import { SyncPatternTester } from "./_components/sync-pattern-tester";
@@ -34,24 +35,22 @@ export default async function SyncPatternsPage() {
   }
 
   return (
-    <div className="w-full min-w-0 space-y-4">
-      <header className="min-w-0">
-        <div className="flex items-center gap-2">
-          <Link
-            href="/sync"
-            aria-label="กลับไปหน้าซิงก์ข้อมูล"
-            className={buttonVariants({ variant: "ghost", size: "icon-xs" })}
-          >
-            <ArrowLeft className="size-4" />
-          </Link>
-          <h1 className="text-lg font-semibold text-foreground">
-            รูปแบบการซิงก์ (Sync Patterns)
-          </h1>
-        </div>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          จัดการ pattern ที่ใช้คัดกรอง ดึงข้อมูล และจับคู่ในระบบซิงก์ (เก็บในฐานข้อมูลทั้งหมด ไม่มีค่า hardcode)
-        </p>
-      </header>
+    <div className="w-full min-w-0 space-y-5">
+      <PageHeader
+        title={
+          <span className="flex items-center gap-2">
+            <Link
+              href="/sync"
+              aria-label="กลับไปหน้าซิงก์ข้อมูล"
+              className={buttonVariants({ variant: "ghost", size: "icon-xs" })}
+            >
+              <ArrowLeft className="size-4" />
+            </Link>
+            <span>รูปแบบการซิงก์</span>
+          </span>
+        }
+        description="จัดการ pattern ที่ใช้คัดกรอง ดึงข้อมูล และจับคู่ในระบบซิงก์ (เก็บในฐานข้อมูลทั้งหมด ไม่มีค่า hardcode)"
+      />
 
       <SyncPatternTester />
 

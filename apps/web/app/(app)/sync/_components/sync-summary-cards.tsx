@@ -4,21 +4,8 @@ import React from "react";
 import type { AutoSyncSettings } from "@/lib/api/settings";
 import type { SyncHistoryItem } from "@/lib/api/sync";
 import { formatThaiDateTime } from "@/lib/date";
-import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
+import { SummaryStrip } from "@/components/summary-strip";
 import { Skeleton } from "@repo/ui/components/skeleton";
-import {
-  CalendarClock,
-  CheckCircle2,
-  Clock,
-  RefreshCw,
-  XCircle,
-} from "lucide-react";
 import { getStatusLabel } from "../_lib/sync-status";
 
 interface SyncSummaryCardsProps {
@@ -34,7 +21,7 @@ function computeNextRunLabel(
   hasCredentials: boolean,
 ): { value: string; subtitle?: string } {
   if (!settings) {
-    return { value: "—", subtitle: "กำลังโหลดข้อมูล" };
+    return { value: "-", subtitle: "กำลังโหลดข้อมูล" };
   }
   if (!hasCredentials) {
     return { value: "ยังไม่พร้อม", subtitle: "กรุณาตั้งค่าบัญชีพอร์ทัล" };
@@ -50,7 +37,7 @@ function computeNextRunLabel(
   }
   const lastDate = new Date(settings.last_run_at);
   if (Number.isNaN(lastDate.getTime())) {
-    return { value: "—", subtitle: `ทุก ${settings.interval_minutes} นาที` };
+    return { value: "-", subtitle: `ทุก ${settings.interval_minutes} นาที` };
   }
   const nextDate = new Date(
     lastDate.getTime() + settings.interval_minutes * 60_000,
@@ -77,18 +64,15 @@ export function SyncSummaryCards({
   if (isLoading) {
     return (
       <div
-        className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="flex items-stretch divide-x divide-border overflow-hidden border-y border-border bg-card"
         aria-busy="true"
         aria-label="กำลังโหลดสรุปสถานะการซิงก์"
       >
         {Array.from({ length: 4 }).map((_, i) => (
-          <Card key={i} size="sm">
-            <CardHeader>
-              <Skeleton className="h-3.5 w-24" />
-              <Skeleton className="mt-1 h-6 w-32" />
-              <Skeleton className="mt-1 h-3 w-28" />
-            </CardHeader>
-          </Card>
+          <div key={i} className="flex-1 space-y-2 px-4 py-3">
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="h-5 w-28" />
+          </div>
         ))}
       </div>
     );
@@ -130,7 +114,7 @@ export function SyncSummaryCards({
     ? "กำลังซิงก์..."
     : latestRun
       ? getStatusLabel(latestRun.status)
-      : "—";
+      : "-";
   const lastResultSub = isRunning
     ? "กำลังประมวลผลรายการคำขอ"
     : latestRun
@@ -142,77 +126,61 @@ export function SyncSummaryCards({
       : "ยังไม่มีผลลัพธ์";
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Card size="sm">
-        <CardHeader>
-          <CardDescription className="text-xs">ซิงก์อัตโนมัติ</CardDescription>
-          <CardTitle className="text-base font-semibold">
-            {autoSyncValue}
-          </CardTitle>
-          <p className="text-xs text-muted-foreground">{autoSyncSub}</p>
-          <CardAction>
-            <RefreshCw className="size-4 text-muted-foreground" />
-          </CardAction>
-        </CardHeader>
-      </Card>
-
-      <Card size="sm">
-        <CardHeader>
-          <CardDescription className="text-xs">ซิงก์ล่าสุด</CardDescription>
-          <CardTitle className="font-mono text-base font-semibold tabular-nums">
-            {latestRunValue}
-          </CardTitle>
-          <p className="truncate text-xs text-muted-foreground">
-            {latestRunSub}
-          </p>
-          <CardAction>
-            <Clock className="size-4 text-muted-foreground" />
-          </CardAction>
-        </CardHeader>
-      </Card>
-
-      <Card size="sm">
-        <CardHeader>
-          <CardDescription className="text-xs">รอบถัดไป</CardDescription>
-          <CardTitle className="font-mono text-base font-semibold tabular-nums">
-            {nextRun.value}
-          </CardTitle>
-          {nextRun.subtitle && (
-            <p className="text-xs text-muted-foreground">{nextRun.subtitle}</p>
-          )}
-          <CardAction>
-            <CalendarClock className="size-4 text-muted-foreground" />
-          </CardAction>
-        </CardHeader>
-      </Card>
-
-      <Card size="sm">
-        <CardHeader>
-          <CardDescription className="text-xs">ผลล่าสุด</CardDescription>
-          <CardTitle
-            className={
-              isLastFailed && !isRunning
-                ? "text-base font-semibold text-destructive"
-                : "text-base font-semibold"
-            }
-          >
-            {lastResultValue}
-          </CardTitle>
-          <p
-            className="truncate text-xs text-muted-foreground"
-            title={latestRun?.message || undefined}
-          >
-            {lastResultSub}
-          </p>
-          <CardAction>
-            {isLastFailed && !isRunning ? (
-              <XCircle className="size-4 text-destructive" />
-            ) : (
-              <CheckCircle2 className="size-4 text-muted-foreground" />
-            )}
-          </CardAction>
-        </CardHeader>
-      </Card>
+    <div className="space-y-0">
+      <SummaryStrip
+        items={[
+          {
+            key: "auto-sync",
+            label: "ซิงก์อัตโนมัติ",
+            value: <span className="text-base">{autoSyncValue}</span>,
+            tone: !hasCredentials
+              ? "pending"
+              : settings?.enabled
+                ? "done"
+                : "neutral",
+          },
+          {
+            key: "latest-run",
+            label: "ซิงก์ล่าสุด",
+            value: (
+              <span className="text-sm font-semibold tabular-nums md:text-base">
+                {latestRunValue}
+              </span>
+            ),
+            tone: "neutral",
+          },
+          {
+            key: "next-run",
+            label: "รอบถัดไป",
+            value: (
+              <span className="text-sm font-semibold tabular-nums md:text-base">
+                {nextRun.value}
+              </span>
+            ),
+            tone: "neutral",
+          },
+          {
+            key: "last-result",
+            label: "ผลล่าสุด",
+            value: <span className="text-base">{lastResultValue}</span>,
+            tone: isRunning
+              ? "active"
+              : isLastFailed
+                ? "rejected"
+                : isLastDone
+                  ? "done"
+                  : "neutral",
+          },
+        ]}
+      />
+      <div className="grid grid-cols-2 gap-x-4 gap-y-1 border-b border-border bg-muted/30 px-4 py-2 text-[11px] text-muted-foreground lg:grid-cols-4">
+        <span className="truncate">{autoSyncSub}</span>
+        <span className="truncate">{latestRunSub}</span>
+        <span className="truncate">{nextRun.subtitle || "-"}</span>
+        <span className="truncate" title={latestRun?.message || undefined}>
+          {lastResultSub}
+        </span>
+      </div>
     </div>
   );
 }

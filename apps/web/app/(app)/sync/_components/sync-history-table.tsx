@@ -7,20 +7,12 @@ import { parsePositiveIntParam, replaceUrlQuery } from "@/lib/url-state";
 import { cn } from "@repo/ui/lib/utils";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import { Card, CardContent } from "@repo/ui/components/card";
 import {
-  DataTable,
   DataTableToolbar,
   type PaginationState,
 } from "@repo/ui/components/data-table";
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
+import { DataTableShell } from "@/components/data-table-shell";
+import { EmptyState } from "@/components/empty-state";
 import { AlertTriangle, History, RefreshCw, Settings } from "lucide-react";
 import { getSyncHistoryColumns, SYNC_COLUMN_LABELS } from "./columns";
 import { DataTablePagination } from "@/components/data-table-pagination";
@@ -75,38 +67,30 @@ export function SyncHistoryTable({
       className="min-w-0 space-y-3"
     >
       {errorMessage ? (
-        <Card>
-          <CardContent className="py-8">
-            <Empty>
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <AlertTriangle className="text-destructive" />
-                </EmptyMedia>
-                <EmptyTitle>โหลดประวัติการซิงก์ไม่สำเร็จ</EmptyTitle>
-                <EmptyDescription>
-                  {errorMessage} — กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง
-                </EmptyDescription>
-              </EmptyHeader>
-              <EmptyContent>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={onRefresh}
-                  disabled={isFetching}
-                >
-                  <RefreshCw
-                    data-icon="inline-start"
-                    className={cn(isFetching && "animate-spin")}
-                  />
-                  <span>ลองใหม่อีกครั้ง</span>
-                </Button>
-              </EmptyContent>
-            </Empty>
-          </CardContent>
-        </Card>
+        <div className="rounded-[var(--radius-panel)] border border-border bg-card">
+          <EmptyState
+            icon={<AlertTriangle className="text-destructive" />}
+            title="โหลดประวัติการซิงก์ไม่สำเร็จ"
+            description={`${errorMessage} กรุณาตรวจสอบการเชื่อมต่อแล้วลองใหม่อีกครั้ง`}
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={onRefresh}
+                disabled={isFetching}
+              >
+                <RefreshCw
+                  data-icon="inline-start"
+                  className={cn(isFetching && "animate-spin")}
+                />
+                <span>ลองใหม่อีกครั้ง</span>
+              </Button>
+            }
+          />
+        </div>
       ) : (
-        <DataTable
+        <DataTableShell
           columns={columns}
           data={items}
           isLoading={isLoading}
@@ -162,20 +146,16 @@ export function SyncHistoryTable({
             </DataTableToolbar>
           )}
           emptyState={
-            <Empty className="py-10">
-              <EmptyHeader>
-                <EmptyMedia variant="icon">
-                  <History />
-                </EmptyMedia>
-                <EmptyTitle>ยังไม่มีประวัติการซิงก์ข้อมูล</EmptyTitle>
-                <EmptyDescription>
-                  {hasCredentials
-                    ? "กดปุ่ม “ซิงก์ทันที” ด้านบนเพื่อเริ่มดึงข้อมูลครั้งแรก"
-                    : "กรุณาตั้งค่าชื่อผู้ใช้และรหัสผ่านพอร์ทัลก่อนเริ่มซิงก์ข้อมูล"}
-                </EmptyDescription>
-              </EmptyHeader>
-              {!hasCredentials && onOpenSettings && (
-                <EmptyContent>
+            <EmptyState
+              icon={<History />}
+              title="ยังไม่มีประวัติการซิงก์ข้อมูล"
+              description={
+                hasCredentials
+                  ? "กดปุ่ม “ซิงก์ทันที” ด้านบนเพื่อเริ่มดึงข้อมูลครั้งแรก"
+                  : "กรุณาตั้งค่าชื่อผู้ใช้และรหัสผ่านพอร์ทัลก่อนเริ่มซิงก์ข้อมูล"
+              }
+              action={
+                !hasCredentials && onOpenSettings ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -185,9 +165,9 @@ export function SyncHistoryTable({
                     <Settings data-icon="inline-start" />
                     <span>ตั้งค่าบัญชีพอร์ทัล</span>
                   </Button>
-                </EmptyContent>
-              )}
-            </Empty>
+                ) : undefined
+              }
+            />
           }
           footer={(table) =>
             items.length > 0 ? (

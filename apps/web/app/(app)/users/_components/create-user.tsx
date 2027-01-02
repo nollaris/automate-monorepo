@@ -18,22 +18,9 @@ import { generateRandomPassword } from "@/lib/password";
 import { CopyButton } from "@/components/copy-button";
 import { PasswordInput } from "@/components/password-input";
 import { createUserSchema, type CreateUserFormValues } from "../_lib/user";
+import { AccessDeniedCard } from "@/components/access-denied-card";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import {
@@ -46,11 +33,7 @@ import {
 import { Spinner } from "@repo/ui/components/spinner";
 import { Switch } from "@repo/ui/components/switch";
 import { StatusToast } from "@/components/status-toast";
-import {
-  ShieldAlert,
-  Sparkles,
-  UserPlus,
-} from "lucide-react";
+import { Sparkles, UserPlus } from "lucide-react";
 
 type UserRole = CreateUserFormValues["role"];
 
@@ -143,38 +126,24 @@ export default function CreateUserPage({
 
   if (currentUser && !isAdmin) {
     return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardContent>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                การสร้างบัญชีผู้ใช้งานจำกัดเฉพาะผู้ดูแลระบบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardContent>
-      </Card>
+      <AccessDeniedCard description="การสร้างบัญชีผู้ใช้งานจำกัดเฉพาะผู้ดูแลระบบเท่านั้น" />
     );
   }
 
   return (
     <div className="w-full space-y-4">
-      <Card>
-        <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+      <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+        <div className="space-y-0.5 border-b border-border px-6 py-4">
+          <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
             <UserPlus className="size-4 text-muted-foreground" />
             <span>สร้างบัญชีผู้ใช้งานใหม่</span>
-          </CardTitle>
-          <CardDescription className="text-xs">
+          </h2>
+          <p className="text-xs text-muted-foreground">
             สร้างบัญชีใหม่พร้อมกำหนดบทบาทและโรงพยาบาลที่รับผิดชอบ
-          </CardDescription>
-        </CardHeader>
+          </p>
+        </div>
 
-        <CardContent className="pt-5">
+        <div className="p-6">
           <form
             onSubmit={handleSubmit(onSubmit)}
             className="space-y-4"
@@ -373,8 +342,8 @@ export default function CreateUserPage({
               </Button>
             </div>
           </form>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </div>
   );
 }

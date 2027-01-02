@@ -16,22 +16,10 @@ import {
 import { getListReturnUrl } from "@/lib/list-return-url";
 import { hospitalKeys, requestKeys } from "@/lib/query-keys";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import {
@@ -215,17 +203,11 @@ export default function EditHospital({
   if (!isAdmin) {
     return (
       <div className="w-full py-12">
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <ShieldAlert />
-            </EmptyMedia>
-            <EmptyTitle>ต้องใช้สิทธิ์ผู้ดูแลระบบ</EmptyTitle>
-            <EmptyDescription>
-              เฉพาะผู้ดูแลระบบเท่านั้นที่สามารถแก้ไขข้อมูลโรงพยาบาลและรูปแบบการจับคู่เอกสารได้
-            </EmptyDescription>
-          </EmptyHeader>
-        </Empty>
+        <EmptyState
+          icon={<ShieldAlert />}
+          title="ต้องใช้สิทธิ์ผู้ดูแลระบบ"
+          description="เฉพาะผู้ดูแลระบบเท่านั้นที่สามารถแก้ไขข้อมูลโรงพยาบาลและรูปแบบการจับคู่เอกสารได้"
+        />
       </div>
     );
   }
@@ -237,28 +219,26 @@ export default function EditHospital({
   if (!validId || hospitalQuery.isError || !hospital) {
     return (
       <div className="w-full py-12">
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia variant="icon">
-              <Building2 />
-            </EmptyMedia>
-            <EmptyTitle>ไม่พบข้อมูลไซต์โรงพยาบาล</EmptyTitle>
-            <EmptyDescription>
-              {hospitalQuery.error instanceof Error
-                ? hospitalQuery.error.message
-                : "ไม่พบไซต์โรงพยาบาลที่ต้องการแก้ไข หรือรายการนี้อาจถูกลบไปแล้ว"}
-            </EmptyDescription>
-          </EmptyHeader>
-          <Button
-            variant="outline"
-            size="sm"
-            nativeButton={false}
-            render={<Link href="/hospitals" />}
-          >
-            <ArrowLeft data-icon="inline-start" />
-            กลับไปหน้ารายการโรงพยาบาล
-          </Button>
-        </Empty>
+        <EmptyState
+          icon={<Building2 />}
+          title="ไม่พบข้อมูลไซต์โรงพยาบาล"
+          description={
+            hospitalQuery.error instanceof Error
+              ? hospitalQuery.error.message
+              : "ไม่พบไซต์โรงพยาบาลที่ต้องการแก้ไข หรือรายการนี้อาจถูกลบไปแล้ว"
+          }
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/hospitals" />}
+            >
+              <ArrowLeft data-icon="inline-start" />
+              กลับไปหน้ารายการโรงพยาบาล
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -266,64 +246,68 @@ export default function EditHospital({
   const submitting = updateMutation.isPending;
 
   return (
-    <form onSubmit={handleSubmit} className="w-full space-y-4">
+    <form onSubmit={handleSubmit} className="w-full space-y-5">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className="font-mono font-semibold">
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant="outline"
+              className="rounded-[var(--radius-panel)] font-mono font-semibold"
+            >
               {code || hospital.code}
             </Badge>
-            <h1 className="text-base font-semibold tracking-tight sm:text-lg">
-              {nameTh || hospital.name_th}
-            </h1>
+            <span>{nameTh || hospital.name_th}</span>
             <HospitalGroupBadge group={group} />
             <HospitalStatusIndicator isActive={isActive} />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={submitting || deleteMutation.isPending}
-            onClick={() => setDeleteOpen(true)}
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 data-icon="inline-start" />
-            <span>ลบโรงพยาบาล</span>
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={submitting}
-            nativeButton={false}
-            render={<Link href={backHref} />}
-          >
-            ยกเลิก
-          </Button>
-          <Button type="submit" size="sm" disabled={submitting}>
-            <Save data-icon="inline-start" />
-            <span>
-              {submitting ? "กำลังบันทึก..." : "บันทึกการเปลี่ยนแปลง"}
-            </span>
-          </Button>
-        </div>
-      </div>
+          </span>
+        }
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={submitting || deleteMutation.isPending}
+              onClick={() => setDeleteOpen(true)}
+              className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 data-icon="inline-start" />
+              <span>ลบโรงพยาบาล</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={submitting}
+              nativeButton={false}
+              render={<Link href={backHref} />}
+            >
+              ยกเลิก
+            </Button>
+            <Button type="submit" size="sm" disabled={submitting}>
+              <Save data-icon="inline-start" />
+              <span>
+                {submitting ? "กำลังบันทึก..." : "บันทึกการเปลี่ยนแปลง"}
+              </span>
+            </Button>
+          </>
+        }
+      />
 
       {/* Main 2-column layout */}
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>ข้อมูลพื้นฐาน</CardTitle>
-              <CardDescription>
+          <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+            <div className="space-y-0.5 border-b border-border px-6 py-4">
+              <h2 className="font-heading text-sm font-semibold text-foreground">
+                ข้อมูลพื้นฐาน
+              </h2>
+              <p className="text-xs text-muted-foreground">
                 ข้อมูลหลักของไซต์โรงพยาบาลที่ใช้แสดงผลทั่วทั้งระบบ
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
+              </p>
+            </div>
+            <div className="space-y-4 p-6">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="edit-hospital-code">รหัสไซต์ *</Label>
@@ -332,7 +316,7 @@ export default function EditHospital({
                     value={code}
                     onChange={(e) => setCode(e.target.value.toUpperCase())}
                     placeholder="เช่น PT2, PLK"
-                    className="font-mono uppercase"
+                    className="font-mono"
                     maxLength={32}
                     disabled={submitting}
                     required
@@ -406,18 +390,20 @@ export default function EditHospital({
                   disabled={submitting}
                 />
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>รูปแบบการจับคู่เอกสาร</CardTitle>
-              <CardDescription>
+          <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+            <div className="space-y-0.5 border-b border-border px-6 py-4">
+              <h2 className="font-heading text-sm font-semibold text-foreground">
+                รูปแบบการจับคู่เอกสาร
+              </h2>
+              <p className="text-xs text-muted-foreground">
                 กำหนดชื่อเรียกอื่นและคำนำหน้าหรือ Regex ของ Ref No
                 สำหรับใช้อ่านไฟล์ PDF และซิงก์ข้อมูลจากพอร์ทัล
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
+              </p>
+            </div>
+            <div className="space-y-5 p-6">
               <div className="space-y-1.5">
                 <Label htmlFor="edit-hospital-name-patterns">
                   ชื่อเรียกอื่นในเอกสาร
@@ -456,11 +442,11 @@ export default function EditHospital({
                   validateItem={validateRefPattern}
                 />
               </div>
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
           {formError && (
-            <p className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <p className="rounded-[var(--radius-panel)] border border-status-rejected-border bg-status-rejected-soft px-3 py-2 text-xs text-status-rejected">
               {formError}
             </p>
           )}
@@ -468,14 +454,16 @@ export default function EditHospital({
 
         {/* Sticky side panel */}
         <div className="space-y-4 lg:sticky lg:top-20">
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>ทดสอบรูปแบบการจับคู่</CardTitle>
-              <CardDescription>
+          <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+            <div className="space-y-0.5 border-b border-border px-5 py-3.5">
+              <h2 className="font-heading text-sm font-semibold text-foreground">
+                ทดสอบรูปแบบการจับคู่
+              </h2>
+              <p className="text-xs text-muted-foreground">
                 ทดสอบกับค่าที่กำลังแก้ไขอยู่แบบเรียลไทม์ก่อนบันทึก
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+              </p>
+            </div>
+            <div className="p-5">
               <HospitalPatternTester
                 idPrefix="edit-page-tester"
                 nameTh={nameTh}
@@ -483,15 +471,19 @@ export default function EditHospital({
                 namePatterns={namePatterns}
                 refNoPatterns={refNoPatterns}
               />
-            </CardContent>
-          </Card>
+            </div>
+          </section>
 
-          <Card size="sm">
-            <CardHeader>
-              <CardTitle>ข้อมูลสรุปไซต์</CardTitle>
-              <CardDescription>สถิติการเชื่อมโยงข้อมูลปัจจุบัน</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-xs">
+          <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+            <div className="space-y-0.5 border-b border-border px-5 py-3.5">
+              <h2 className="font-heading text-sm font-semibold text-foreground">
+                ข้อมูลสรุปไซต์
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                สถิติการเชื่อมโยงข้อมูลปัจจุบัน
+              </p>
+            </div>
+            <div className="space-y-3 p-5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Link2 className="size-3.5" />
@@ -538,8 +530,8 @@ export default function EditHospital({
                   แทน
                 </p>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </section>
         </div>
       </div>
 

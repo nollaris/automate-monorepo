@@ -8,13 +8,6 @@ import {
 } from "@/lib/api/sync-patterns";
 import { Badge } from "@repo/ui/components/badge";
 import { Button } from "@repo/ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
 import { Input } from "@repo/ui/components/input";
 import { Label } from "@repo/ui/components/label";
 import {
@@ -62,17 +55,18 @@ export function SyncPatternTester() {
   };
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+    <section className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-card">
+      <div className="space-y-0.5 border-b border-border px-5 py-3.5">
+        <h2 className="flex items-center gap-2 font-heading text-sm font-semibold text-foreground">
           <FlaskConical className="size-4 text-muted-foreground" />
           <span>ทดสอบการจับคู่ Pattern</span>
-        </CardTitle>
-        <CardDescription className="text-xs">
-          กรอกชื่อหรือข้อความตัวอย่างเพื่อตรวจสอบว่า match กับ pattern ใดที่เปิดใช้งานอยู่ในฐานข้อมูล
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3 pt-4">
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          กรอกชื่อหรือข้อความตัวอย่างเพื่อตรวจสอบว่า match กับ pattern
+          ใดที่เปิดใช้งานอยู่ในฐานข้อมูล
+        </p>
+      </div>
+      <div className="space-y-3 p-5">
         <form
           onSubmit={handleSubmit}
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
@@ -131,7 +125,7 @@ export function SyncPatternTester() {
         </form>
 
         {errorMsg && (
-          <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <div className="flex items-start gap-2 rounded-[var(--radius-panel)] border border-status-rejected-border bg-status-rejected-soft px-3 py-2 text-xs text-status-rejected">
             <XCircle className="mt-0.5 size-3.5 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -140,14 +134,15 @@ export function SyncPatternTester() {
         {result && (
           <div className="space-y-2">
             {result.matched ? (
-              <div className="space-y-2 rounded-md border border-emerald-500/25 bg-emerald-500/10 p-3">
-                <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-800 dark:text-emerald-200">
-                  <CheckCircle2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
+              <div className="space-y-2 rounded-[var(--radius-panel)] border border-status-done-border bg-status-done-soft p-3">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-status-done">
+                  <CheckCircle2 className="size-3.5" />
                   <span>
-                    ตรงกับ {result.matches.length} pattern (เรียงตามลำดับการประเมิน)
+                    ตรงกับ {result.matches.length} pattern
+                    (เรียงตามลำดับการประเมิน)
                   </span>
                 </div>
-                <div className="divide-y divide-emerald-500/15 rounded-md border border-emerald-500/20 bg-background/70">
+                <div className="divide-y divide-border rounded-[var(--radius-panel)] border border-border bg-card">
                   {result.matches.map((m, idx) => (
                     <div
                       key={`${m.id}-${idx}`}
@@ -165,8 +160,7 @@ export function SyncPatternTester() {
                       <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px]">
                         {m.pattern_value}
                       </code>
-                      <span className="text-muted-foreground">→</span>
-                      <span className="font-mono text-[11px] font-medium text-emerald-700 dark:text-emerald-300">
+                      <span className="font-mono text-[11px] font-medium text-status-done">
                         &quot;{m.matched_text}&quot;
                       </span>
                       {m.target_value && (
@@ -177,16 +171,17 @@ export function SyncPatternTester() {
                 </div>
               </div>
             ) : (
-              <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+              <div className="flex items-center gap-2 rounded-[var(--radius-panel)] border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                 <XCircle className="size-3.5 shrink-0" />
                 <span>
-                  ไม่ตรงกับ pattern ใดที่เปิดใช้งานสำหรับข้อความ &quot;{result.sample}&quot;
+                  ไม่ตรงกับ pattern ใดที่เปิดใช้งานสำหรับข้อความ &quot;
+                  {result.sample}&quot;
                 </span>
               </div>
             )}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

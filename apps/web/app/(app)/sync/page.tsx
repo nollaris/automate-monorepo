@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { AccessDeniedCard } from "@/components/access-denied-card";
+import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@repo/ui/components/button";
 import { SlidersHorizontal } from "lucide-react";
 import PortalSync from "./_components/portal-sync";
@@ -51,23 +52,20 @@ export default async function SyncPage() {
   }
 
   return (
-    <div className="w-full min-w-0 space-y-4">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-foreground">ซิงก์ข้อมูล</h1>
-          <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-            ซิงก์รายการคำขอเปิดสิทธิ์ของพนักงานจากระบบพอร์ทัลโรงพยาบาล
-          </p>
-        </div>
-
-        <Link
-          href="/sync/patterns"
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <SlidersHorizontal data-icon="inline-start" />
-          <span>รูปแบบการซิงก์</span>
-        </Link>
-      </header>
+    <div className="w-full min-w-0 space-y-5">
+      <PageHeader
+        title="ซิงก์ข้อมูล"
+        description="ซิงก์รายการคำขอเปิดสิทธิ์ของพนักงานจากระบบพอร์ทัลโรงพยาบาล"
+        actions={
+          <Link
+            href="/sync/patterns"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <SlidersHorizontal data-icon="inline-start" />
+            <span>รูปแบบการซิงก์</span>
+          </Link>
+        }
+      />
 
       <Suspense fallback={<SyncControlsSkeleton />}>
         <SyncControlsLoader

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
 import { AccessDeniedCard } from "@/components/access-denied-card";
+import { PageHeader } from "@/components/page-header";
 import { buttonVariants } from "@repo/ui/components/button";
 import { cn } from "@repo/ui/lib/utils";
 import { UserPlus } from "lucide-react";
@@ -34,26 +35,20 @@ export default async function UsersPage() {
   }
 
   return (
-    <div className="w-full space-y-4">
-      <header className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-foreground">
-            จัดการผู้ใช้งาน
-          </h1>
-          <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-            จัดการสิทธิ์ผู้ใช้งานระดับเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ
-            และผู้ดูแลระบบ
-          </p>
-        </div>
-
-        <Link
-          href="/users/new"
-          className={cn(buttonVariants({ size: "sm" }), "shrink-0")}
-        >
-          <UserPlus data-icon="inline-start" />
-          <span>เพิ่มผู้ใช้งาน</span>
-        </Link>
-      </header>
+    <div className="w-full space-y-5">
+      <PageHeader
+        title="จัดการผู้ใช้งาน"
+        description="จัดการสิทธิ์ผู้ใช้งานระดับเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ และผู้ดูแลระบบ"
+        actions={
+          <Link
+            href="/users/new"
+            className={cn(buttonVariants({ size: "sm" }), "shrink-0")}
+          >
+            <UserPlus data-icon="inline-start" />
+            <span>เพิ่มผู้ใช้งาน</span>
+          </Link>
+        }
+      />
 
       <Suspense
         fallback={

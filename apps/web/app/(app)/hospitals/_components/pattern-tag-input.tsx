@@ -127,8 +127,8 @@ export function PatternTagInput({
                   <span
                     className={
                       ruleType === "regex"
-                        ? "rounded px-1 py-0 text-[10px] font-sans font-medium bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                        : "rounded px-1 py-0 text-[10px] font-sans font-medium bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                        ? "rounded px-1 py-0 text-[10px] font-sans font-medium bg-status-pending-soft text-status-pending border border-status-pending-border"
+                        : "rounded px-1 py-0 text-[10px] font-sans font-medium bg-status-active-soft text-status-active border border-status-active-border"
                     }
                   >
                     {ruleType === "regex" ? "Regex" : "คำนำหน้า"}

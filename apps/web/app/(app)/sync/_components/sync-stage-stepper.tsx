@@ -1,7 +1,6 @@
 import React from "react";
 import type { SyncJob } from "@/lib/api/sync";
 import { cn } from "@repo/ui/lib/utils";
-import { Card, CardContent } from "@repo/ui/components/card";
 import {
   Progress,
   ProgressLabel,
@@ -131,77 +130,75 @@ export function SyncStageStepper({
 
   return (
     <nav aria-label="ความคืบหน้าการซิงก์ข้อมูล">
-      <Card size="sm">
-        <CardContent className="space-y-3">
-          {clampedProgress !== undefined && (
-            <Progress value={clampedProgress} className="gap-1.5">
-              <ProgressLabel className="text-xs font-medium text-foreground">
-                {message || stage.activeLabel}
-              </ProgressLabel>
-              <ProgressValue className="font-mono text-xs tabular-nums" />
-            </Progress>
-          )}
-          <ol className="grid grid-cols-1 gap-2 sm:grid-cols-5">
-            {SYNC_STAGES.map((item, idx) => {
-              const isDone =
-                stage.isCompleted ||
-                (!stage.isFailed && idx < stage.activeIndex);
-              const isCurrent = !stage.isCompleted && idx === stage.activeIndex;
-              const isCurrentFailed = isCurrent && stage.isFailed;
-              const isCurrentCancelled = isCurrent && stage.isCancelled;
+      <div className="space-y-3 rounded-[var(--radius-panel)] border border-border bg-card p-4">
+        {clampedProgress !== undefined && (
+          <Progress value={clampedProgress} className="gap-1.5">
+            <ProgressLabel className="text-xs font-medium text-foreground">
+              {message || stage.activeLabel}
+            </ProgressLabel>
+            <ProgressValue className="font-mono text-xs tabular-nums" />
+          </Progress>
+        )}
+        <ol className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+          {SYNC_STAGES.map((item, idx) => {
+            const isDone =
+              stage.isCompleted ||
+              (!stage.isFailed && idx < stage.activeIndex);
+            const isCurrent = !stage.isCompleted && idx === stage.activeIndex;
+            const isCurrentFailed = isCurrent && stage.isFailed;
+            const isCurrentCancelled = isCurrent && stage.isCancelled;
 
-              return (
-                <li
-                  key={item.key}
-                  aria-current={isCurrent ? "step" : undefined}
+            return (
+              <li
+                key={item.key}
+                aria-current={isCurrent ? "step" : undefined}
+                className={cn(
+                  "flex min-w-0 items-center gap-2 rounded-[var(--radius-panel)] px-2.5 py-1.5 text-xs",
+                  isCurrent &&
+                    !isCurrentFailed &&
+                    !isCurrentCancelled &&
+                    "bg-muted font-medium text-foreground",
+                  isCurrentFailed &&
+                    "bg-status-rejected-soft font-medium text-status-rejected",
+                  isCurrentCancelled &&
+                    "bg-muted font-medium text-muted-foreground",
+                  isDone && "font-medium text-foreground",
+                  !isDone && !isCurrent && "text-muted-foreground",
+                )}
+              >
+                <span
+                  aria-hidden="true"
                   className={cn(
-                    "flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs",
+                    "flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-xs tabular-nums",
+                    isDone &&
+                      "border-primary bg-primary text-primary-foreground",
                     isCurrent &&
                       !isCurrentFailed &&
                       !isCurrentCancelled &&
-                      "bg-muted font-medium text-foreground",
+                      "border-primary bg-primary text-primary-foreground",
                     isCurrentFailed &&
-                      "bg-destructive/10 font-medium text-destructive",
+                      "border-destructive bg-destructive text-destructive-foreground",
                     isCurrentCancelled &&
-                      "bg-muted font-medium text-muted-foreground",
-                    isDone && "font-medium text-foreground",
-                    !isDone && !isCurrent && "text-muted-foreground",
+                      "border-border bg-muted text-foreground",
+                    !isDone && !isCurrent && "border-border bg-background",
                   )}
                 >
-                  <span
-                    aria-hidden="true"
-                    className={cn(
-                      "flex size-5 shrink-0 items-center justify-center rounded-full border font-mono text-xs tabular-nums",
-                      isDone &&
-                        "border-primary bg-primary text-primary-foreground",
-                      isCurrent &&
-                        !isCurrentFailed &&
-                        !isCurrentCancelled &&
-                        "border-primary bg-primary text-primary-foreground",
-                      isCurrentFailed &&
-                        "border-destructive bg-destructive text-destructive-foreground",
-                      isCurrentCancelled &&
-                        "border-border bg-muted text-foreground",
-                      !isDone && !isCurrent && "border-border bg-background",
-                    )}
-                  >
-                    {isDone ? (
-                      <Check className="size-3" />
-                    ) : isCurrentFailed ? (
-                      <XCircle className="size-3" />
-                    ) : isCurrent && !isCurrentCancelled ? (
-                      <Loader2 className="size-3 animate-spin" />
-                    ) : (
-                      idx + 1
-                    )}
-                  </span>
-                  <span className="truncate">{item.label}</span>
-                </li>
-              );
-            })}
-          </ol>
-        </CardContent>
-      </Card>
+                  {isDone ? (
+                    <Check className="size-3" />
+                  ) : isCurrentFailed ? (
+                    <XCircle className="size-3" />
+                  ) : isCurrent && !isCurrentCancelled ? (
+                    <Loader2 className="size-3 animate-spin" />
+                  ) : (
+                    idx + 1
+                  )}
+                </span>
+                <span className="truncate">{item.label}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
     </nav>
   );
 }

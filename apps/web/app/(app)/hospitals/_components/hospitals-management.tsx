@@ -20,31 +20,21 @@ import {
 } from "@/lib/api/hospitals";
 import { saveListReturnUrl } from "@/lib/list-return-url";
 import { hospitalKeys, requestKeys } from "@/lib/query-keys";
+import { AccessDeniedCard } from "@/components/access-denied-card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTablePagination } from "@/components/data-table-pagination";
+import { DataTableShell } from "@/components/data-table-shell";
+import { EmptyState } from "@/components/empty-state";
+import { PageHeader } from "@/components/page-header";
 import { SearchInput } from "@/components/search-input";
+import { SummaryStrip } from "@/components/summary-strip";
 import { Button } from "@repo/ui/components/button";
 import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@repo/ui/components/card";
-import {
-  DataTable,
   DataTableToolbar,
   DataTableViewOptions,
   type ColumnFiltersState,
   type PaginationState,
 } from "@repo/ui/components/data-table";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
 import {
   Select,
   SelectContent,
@@ -54,16 +44,7 @@ import {
 } from "@repo/ui/components/select";
 import { TooltipProvider } from "@repo/ui/components/tooltip";
 import { StatusToast } from "@/components/status-toast";
-import {
-  Building2,
-  CheckCircle2,
-  Link2,
-  Plus,
-  Search,
-  ShieldAlert,
-  Tags,
-  X,
-} from "lucide-react";
+import { Building2, Plus, Search, X } from "lucide-react";
 import { GROUP_OPTIONS, getGroupLabel } from "../_lib/hospital-meta";
 import { getHospitalColumns, HOSPITAL_COLUMN_LABELS } from "./columns";
 import { HospitalDetailSheet } from "./hospital-detail-sheet";
@@ -466,21 +447,7 @@ export default function HospitalsManagement({
 
   if (!isAdmin) {
     return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardHeader>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                หน้านี้เปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardHeader>
-      </Card>
+      <AccessDeniedCard description="หน้านี้เปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น" />
     );
   }
 
@@ -495,25 +462,32 @@ export default function HospitalsManagement({
   return (
     <TooltipProvider delay={150}>
       <div className="w-full space-y-4">
-        {(showHeader || showActions) && (
-          <div
-            className={
-              showHeader
-                ? "flex items-start justify-between gap-3"
-                : "flex justify-end"
+        {showHeader ? (
+          <PageHeader
+            title="ไซต์โรงพยาบาล"
+            description="จัดการข้อมูลไซต์และรูปแบบจับคู่เอกสาร"
+            actions={
+              showActions ? (
+                <Button
+                  size="sm"
+                  className="shrink-0"
+                  nativeButton={false}
+                  render={
+                    <Link
+                      href="/hospitals/new"
+                      onClick={flushAndSaveReturnUrl}
+                    />
+                  }
+                >
+                  <Plus data-icon="inline-start" />
+                  <span>เพิ่มโรงพยาบาล</span>
+                </Button>
+              ) : undefined
             }
-          >
-            {showHeader && (
-              <div className="min-w-0">
-                <h1 className="text-lg font-semibold text-foreground">
-                  ไซต์โรงพยาบาล
-                </h1>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  จัดการข้อมูลไซต์และรูปแบบจับคู่เอกสาร
-                </p>
-              </div>
-            )}
-            {showActions && (
+          />
+        ) : (
+          showActions && (
+            <div className="flex justify-end">
               <Button
                 size="sm"
                 className="shrink-0"
@@ -525,77 +499,41 @@ export default function HospitalsManagement({
                 <Plus data-icon="inline-start" />
                 <span>เพิ่มโรงพยาบาล</span>
               </Button>
-            )}
-          </div>
+            </div>
+          )
         )}
 
         {!loading && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Card size="sm">
-              <CardHeader>
-                <CardDescription className="text-xs">ทั้งหมด</CardDescription>
-                <CardTitle className="text-2xl font-semibold tabular-nums">
-                  {stats.total.toLocaleString("th-TH")}
-                </CardTitle>
-                <CardAction>
-                  <Building2 className="size-4 text-muted-foreground" />
-                </CardAction>
-              </CardHeader>
-            </Card>
-
-            <Card size="sm">
-              <CardHeader>
-                <CardDescription className="text-xs">
-                  ใช้งานอยู่
-                </CardDescription>
-                <CardTitle className="text-2xl font-semibold tabular-nums">
-                  {stats.active.toLocaleString("th-TH")}
-                </CardTitle>
-                <CardAction>
-                  <CheckCircle2 className="size-4 text-muted-foreground" />
-                </CardAction>
-              </CardHeader>
-            </Card>
-
-            <Card size="sm">
-              <CardHeader>
-                <CardDescription className="text-xs">
-                  มีรูปแบบจับคู่
-                </CardDescription>
-                <CardTitle className="text-2xl font-semibold tabular-nums">
-                  {stats.withPatterns.toLocaleString("th-TH")}
-                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                    / {stats.total}
-                  </span>
-                </CardTitle>
-                <CardAction>
-                  <Tags className="size-4 text-muted-foreground" />
-                </CardAction>
-              </CardHeader>
-            </Card>
-
-            <Card size="sm">
-              <CardHeader>
-                <CardDescription className="text-xs">
-                  คำขอที่เชื่อมโยง
-                </CardDescription>
-                <CardTitle className="text-2xl font-semibold tabular-nums">
-                  {stats.totalRequests.toLocaleString("th-TH")}
-                  <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                    ({stats.totalUsers} ผู้ใช้)
-                  </span>
-                </CardTitle>
-                <CardAction>
-                  <Link2 className="size-4 text-muted-foreground" />
-                </CardAction>
-              </CardHeader>
-            </Card>
-          </div>
+          <SummaryStrip
+            items={[
+              {
+                key: "total",
+                label: "ทั้งหมด",
+                value: stats.total.toLocaleString("th-TH"),
+              },
+              {
+                key: "active",
+                label: "ใช้งานอยู่",
+                value: stats.active.toLocaleString("th-TH"),
+                tone: "done",
+              },
+              {
+                key: "patterns",
+                label: "มีรูปแบบจับคู่",
+                value: `${stats.withPatterns.toLocaleString("th-TH")} / ${stats.total}`,
+              },
+              {
+                key: "links",
+                label: "คำขอที่เชื่อมโยง",
+                value: `${stats.totalRequests.toLocaleString("th-TH")} (${stats.totalUsers} ผู้ใช้)`,
+              },
+            ]}
+          />
         )}
 
         {errorMessage && <StatusToast tone="error" message={errorMessage} />}
 
-        <DataTable
+        <DataTableShell
           columns={columns}
           data={filteredHospitals}
           isLoading={loading}
@@ -720,50 +658,44 @@ export default function HospitalsManagement({
           )}
           emptyState={
             hospitals.length === 0 ? (
-              <Empty className="py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <Building2 />
-                  </EmptyMedia>
-                  <EmptyTitle>ยังไม่มีข้อมูลโรงพยาบาล</EmptyTitle>
-                  <EmptyDescription>
-                    เริ่มต้นเพิ่มไซต์โรงพยาบาลใหม่
-                  </EmptyDescription>
-                </EmptyHeader>
-                <Button
-                  size="sm"
-                  nativeButton={false}
-                  render={
-                    <Link
-                      href="/hospitals/new"
-                      onClick={flushAndSaveReturnUrl}
-                    />
-                  }
-                >
-                  <Plus data-icon="inline-start" />
-                  <span>เพิ่มโรงพยาบาล</span>
-                </Button>
-              </Empty>
-            ) : (
-              <Empty className="py-10">
-                <EmptyHeader>
-                  <EmptyMedia variant="icon">
-                    <Search />
-                  </EmptyMedia>
-                  <EmptyTitle>ไม่พบรายการที่ตรงเงื่อนไข</EmptyTitle>
-                  <EmptyDescription>ลองปรับคำค้นหาหรือตัวกรอง</EmptyDescription>
-                </EmptyHeader>
-                {hasActiveFilters && (
+              <EmptyState
+                icon={<Building2 />}
+                title="ยังไม่มีข้อมูลโรงพยาบาล"
+                description="เริ่มต้นเพิ่มไซต์โรงพยาบาลใหม่"
+                action={
                   <Button
-                    type="button"
-                    variant="outline"
                     size="sm"
-                    onClick={clearFilters}
+                    nativeButton={false}
+                    render={
+                      <Link
+                        href="/hospitals/new"
+                        onClick={flushAndSaveReturnUrl}
+                      />
+                    }
                   >
-                    ล้างตัวกรอง
+                    <Plus data-icon="inline-start" />
+                    <span>เพิ่มโรงพยาบาล</span>
                   </Button>
-                )}
-              </Empty>
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={<Search />}
+                title="ไม่พบรายการที่ตรงเงื่อนไข"
+                description="ลองปรับคำค้นหาหรือตัวกรอง"
+                action={
+                  hasActiveFilters ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={clearFilters}
+                    >
+                      ล้างตัวกรอง
+                    </Button>
+                  ) : undefined
+                }
+              />
             )
           }
           footer={(table) =>
