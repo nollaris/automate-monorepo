@@ -1,15 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
-import { Card, CardContent } from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
-import { ShieldAlert } from "lucide-react";
+import { AccessDeniedCard } from "@/components/access-denied-card";
 import { LogsDataTable } from "./_components/logs-data-table";
 import { LogsTableSkeleton } from "./_components/logs-skeleton";
 import { getServerAuditLogs } from "./_lib/log-server-service";
@@ -26,34 +18,11 @@ function readSingle(
   return Array.isArray(value) ? value[0] : value;
 }
 
-async function LogsContent({
+async function LogsTableLoader({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const user = await getServerCurrentUser();
-  const canViewLogs = user?.role === "admin" || user?.role === "audit";
-
-  if (!canViewLogs) {
-    return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardContent>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                บันทึกการใช้งานเปิดให้ดูได้เฉพาะผู้ดูแลระบบและผู้ตรวจสอบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardContent>
-      </Card>
-    );
-  }
-
   const sp = await searchParams;
   const rawPage = Number(readSingle(sp.page));
   const page = Number.isInteger(rawPage) && rawPage > 0 ? rawPage : 1;
@@ -72,14 +41,23 @@ async function LogsContent({
   );
 }
 
-export default function LogsPage({
+export default async function LogsPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const user = await getServerCurrentUser();
+  const canViewLogs = user?.role === "admin" || user?.role === "audit";
+
+  if (!canViewLogs) {
+    return (
+      <AccessDeniedCard description="บันทึกการใช้งานเปิดให้ดูได้เฉพาะผู้ดูแลระบบและผู้ตรวจสอบเท่านั้น" />
+    );
+  }
+
   return (
     <div className="w-full space-y-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-lg font-semibold text-foreground">
             บันทึกการใช้งาน
@@ -89,10 +67,10 @@ export default function LogsPage({
             และกิจกรรมฐานข้อมูล
           </p>
         </div>
-      </div>
+      </header>
 
       <Suspense fallback={<LogsTableSkeleton />}>
-        <LogsContent searchParams={searchParams} />
+        <LogsTableLoader searchParams={searchParams} />
       </Suspense>
     </div>
   );

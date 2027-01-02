@@ -1,6 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
+import { buttonVariants } from "@repo/ui/components/button";
+import { Plus, Upload } from "lucide-react";
+import { RunMatchButton } from "./_components/run-match-button";
 import UrgentQueue from "./_components/urgent-queue";
 import { UrgentQueueSkeleton } from "./_components/urgent-skeleton";
 import { getServerUrgentQueue } from "./_lib/urgent-server-service";
@@ -41,6 +45,7 @@ async function UrgentLoader({
   return (
     <UrgentQueue
       showHeader={false}
+      showActions={false}
       initialData={initial.list ?? undefined}
       initialFilters={initial.filters ?? undefined}
       initialParams={{
@@ -56,22 +61,54 @@ async function UrgentLoader({
   );
 }
 
-export default function UrgentPage({
+export default async function UrgentPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const user = await getServerCurrentUser();
+  const isAdmin = user?.role === "admin";
+  const canEdit = isAdmin || user?.role === "operator";
+
   return (
     <div className="w-full space-y-5">
-      <div className="space-y-1">
-        <h1 className="text-lg font-semibold text-foreground">งานเร่งด่วน</h1>
-        <p className="text-xs text-muted-foreground">
-          คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF
-          และจับคู่ย้อนหลังหลังซิงก์ได้
-        </p>
-      </div>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-lg font-semibold text-foreground">งานเร่งด่วน</h1>
+          <p className="text-xs text-muted-foreground">
+            คำขอเร่งด่วนที่ยังไม่มีเลขที่คำขอใน Portal สามารถอัปโหลด PDF
+            และจับคู่ย้อนหลังหลังซิงก์ได้
+          </p>
+        </div>
 
-      <Suspense fallback={<UrgentQueueSkeleton showHeader={false} />}>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {isAdmin && <RunMatchButton />}
+          {canEdit && (
+            <>
+              <Link
+                href="/urgent/new"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <Plus data-icon="inline-start" />
+                <span>กรอกเอง</span>
+              </Link>
+              <Link
+                href="/urgent/upload"
+                className={buttonVariants({ size: "sm" })}
+              >
+                <Upload data-icon="inline-start" />
+                <span>อัปโหลด PDF</span>
+              </Link>
+            </>
+          )}
+        </div>
+      </header>
+
+      <Suspense
+        fallback={
+          <UrgentQueueSkeleton showHeader={false} showActions={false} />
+        }
+      >
         <UrgentLoader searchParams={searchParams} />
       </Suspense>
     </div>

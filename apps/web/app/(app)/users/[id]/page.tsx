@@ -1,15 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getServerCurrentUser } from "@/lib/api/server-auth";
-import { Card, CardContent } from "@repo/ui/components/card";
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from "@repo/ui/components/empty";
-import { ShieldAlert } from "lucide-react";
+import { AccessDeniedCard } from "@/components/access-denied-card";
 import EditUser from "../_components/edit-user";
 import { EditUserSkeleton } from "../_components/users-skeleton";
 import {
@@ -51,27 +43,20 @@ export default async function EditUserPage({
   const currentUser = await getServerCurrentUser();
   if (currentUser?.role !== "admin") {
     return (
-      <Card className="mx-auto my-12 max-w-md">
-        <CardContent>
-          <Empty className="py-8">
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <ShieldAlert />
-              </EmptyMedia>
-              <EmptyTitle>ไม่มีสิทธิ์เข้าถึง</EmptyTitle>
-              <EmptyDescription>
-                หน้าแก้ไขผู้ใช้งานเปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        </CardContent>
-      </Card>
+      <AccessDeniedCard description="หน้าแก้ไขผู้ใช้งานเปิดให้ใช้งานได้เฉพาะผู้ดูแลระบบเท่านั้น" />
     );
   }
 
   return (
     <div className="w-full space-y-4">
-      <Suspense fallback={<EditUserSkeleton />}>
+      <header className="min-w-0">
+        <h1 className="text-lg font-semibold text-foreground">แก้ไขผู้ใช้งาน</h1>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          ปรับปรุงข้อมูลบัญชี บทบาท และโรงพยาบาลที่รับผิดชอบ
+        </p>
+      </header>
+
+      <Suspense fallback={<EditUserSkeleton showHeader={false} />}>
         <EditUserLoader params={params} />
       </Suspense>
     </div>

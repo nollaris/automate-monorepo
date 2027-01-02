@@ -95,11 +95,13 @@ function buildUsersSearchParams(options: {
 
 interface UsersManagementProps {
   showHeader?: boolean;
+  showActions?: boolean;
   initialUsers?: User[];
 }
 
 export default function UsersPage({
   showHeader = true,
+  showActions = true,
   initialUsers,
 }: UsersManagementProps = {}) {
   const { user: currentUser } = useAuth();
@@ -284,34 +286,38 @@ export default function UsersPage({
 
   return (
     <div className="w-full space-y-4">
-      <div
-        className={
-          showHeader
-            ? "flex items-start justify-between gap-3"
-            : "flex justify-end"
-        }
-      >
-        {showHeader && (
-          <div className="min-w-0">
-            <h1 className="text-lg font-semibold text-foreground">
-              จัดการผู้ใช้งาน
-            </h1>
-            <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
-              จัดการสิทธิ์ผู้ใช้งานระดับเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ
-              และผู้ดูแลระบบ
-            </p>
-          </div>
-        )}
-        <Button
-          size="sm"
-          nativeButton={false}
-          render={<Link href="/users/new" onClick={flushAndSaveReturnUrl} />}
-          className="shrink-0"
+      {(showHeader || showActions) && (
+        <div
+          className={
+            showHeader
+              ? "flex items-start justify-between gap-3"
+              : "flex justify-end"
+          }
         >
-          <UserPlus data-icon="inline-start" />
-          <span>เพิ่มผู้ใช้งาน</span>
-        </Button>
-      </div>
+          {showHeader && (
+            <div className="min-w-0">
+              <h1 className="text-lg font-semibold text-foreground">
+                จัดการผู้ใช้งาน
+              </h1>
+              <p className="mt-0.5 max-w-prose text-xs text-muted-foreground">
+                จัดการสิทธิ์ผู้ใช้งานระดับเจ้าหน้าที่ปฏิบัติการ ผู้ตรวจสอบ
+                และผู้ดูแลระบบ
+              </p>
+            </div>
+          )}
+          {showActions && (
+            <Button
+              size="sm"
+              nativeButton={false}
+              render={<Link href="/users/new" onClick={flushAndSaveReturnUrl} />}
+              className="shrink-0"
+            >
+              <UserPlus data-icon="inline-start" />
+              <span>เพิ่มผู้ใช้งาน</span>
+            </Button>
+          )}
+        </div>
+      )}
 
       {!loading && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

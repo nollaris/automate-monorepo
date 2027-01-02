@@ -120,12 +120,14 @@ function hasAnyPattern(hospital: HospitalSite): boolean {
 
 interface HospitalsManagementProps {
   showHeader?: boolean;
+  showActions?: boolean;
   initialHospitals?: HospitalSite[];
   initialError?: string;
 }
 
 export default function HospitalsManagement({
   showHeader = true,
+  showActions = true,
   initialHospitals,
   initialError,
 }: HospitalsManagementProps = {}) {
@@ -493,35 +495,39 @@ export default function HospitalsManagement({
   return (
     <TooltipProvider delay={150}>
       <div className="w-full space-y-4">
-        <div
-          className={
-            showHeader
-              ? "flex items-start justify-between gap-3"
-              : "flex justify-end"
-          }
-        >
-          {showHeader && (
-            <div className="min-w-0">
-              <h1 className="text-lg font-semibold text-foreground">
-                ไซต์โรงพยาบาล
-              </h1>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                จัดการข้อมูลไซต์และรูปแบบจับคู่เอกสาร
-              </p>
-            </div>
-          )}
-          <Button
-            size="sm"
-            className="shrink-0"
-            nativeButton={false}
-            render={
-              <Link href="/hospitals/new" onClick={flushAndSaveReturnUrl} />
+        {(showHeader || showActions) && (
+          <div
+            className={
+              showHeader
+                ? "flex items-start justify-between gap-3"
+                : "flex justify-end"
             }
           >
-            <Plus data-icon="inline-start" />
-            <span>เพิ่มโรงพยาบาล</span>
-          </Button>
-        </div>
+            {showHeader && (
+              <div className="min-w-0">
+                <h1 className="text-lg font-semibold text-foreground">
+                  ไซต์โรงพยาบาล
+                </h1>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  จัดการข้อมูลไซต์และรูปแบบจับคู่เอกสาร
+                </p>
+              </div>
+            )}
+            {showActions && (
+              <Button
+                size="sm"
+                className="shrink-0"
+                nativeButton={false}
+                render={
+                  <Link href="/hospitals/new" onClick={flushAndSaveReturnUrl} />
+                }
+              >
+                <Plus data-icon="inline-start" />
+                <span>เพิ่มโรงพยาบาล</span>
+              </Button>
+            )}
+          </div>
+        )}
 
         {!loading && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

@@ -3,8 +3,10 @@ import { Skeleton } from "@repo/ui/components/skeleton";
 
 export function UrgentQueueSkeleton({
   showHeader = true,
+  showActions = true,
 }: {
   showHeader?: boolean;
+  showActions?: boolean;
 }) {
   return (
     <div
@@ -18,18 +20,22 @@ export function UrgentQueueSkeleton({
             <Skeleton className="h-6 w-36" />
             <Skeleton className="h-3.5 w-full max-w-80" />
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          {showActions && (
+            <div className="flex flex-wrap items-center gap-2">
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-8 w-24" />
+              <Skeleton className="h-8 w-28" />
+            </div>
+          )}
+        </div>
+      ) : (
+        showActions && (
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <Skeleton className="h-8 w-24" />
             <Skeleton className="h-8 w-24" />
             <Skeleton className="h-8 w-28" />
           </div>
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Skeleton className="h-8 w-24" />
-          <Skeleton className="h-8 w-24" />
-          <Skeleton className="h-8 w-28" />
-        </div>
+        )
       )}
 
       <div className="space-y-3">
